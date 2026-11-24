@@ -1,6 +1,16 @@
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import { backupFileName, backupKey, backupS3, dbTarget, dumpDatabase, newestBackup, pruneBackups, shrinkError, uploadBackup } from "./lib/backup";
+import {
+  backupFileName,
+  backupKey,
+  backupS3,
+  dbTarget,
+  dumpDatabase,
+  newestBackup,
+  pruneBackups,
+  shrinkError,
+  uploadBackup,
+} from "./lib/backup";
 
 // Sao lưu DB lên bucket sao lưu, chạy trên máy chủ bằng timer mgi-bank-backup.timer (docs/deploy.md mục Sao lưu).
 // Biến: BACKUP_S3_BUCKET (bắt buộc, khác bucket ảnh), BACKUP_S3_* (thiếu thì dùng S3_*), BACKUP_DB_CONTAINER (mgi-bank-db),
@@ -35,10 +45,15 @@ async function main() {
   await uploadBackup(s3, key, file);
   console.log(`[backup] đã lên s3://${s3.bucket}/${key}`);
 
-  const local = readdirSync(localDir).filter((f) => /^mgi-bank-.*\.dump$/.test(f)).sort().reverse();
+  const local = readdirSync(localDir)
+    .filter((f) => /^mgi-bank-.*\.dump$/.test(f))
+    .sort()
+    .reverse();
   for (const old of local.slice(keepLocal)) rmSync(path.join(localDir, old));
   const removed = await pruneBackups(s3, now, keepDays);
-  console.log(`[backup] XONG. Xoá ${Math.max(0, local.length - keepLocal)} file cũ trên đĩa, ${removed} bản cũ hơn ${keepDays} ngày trên S3.`);
+  console.log(
+    `[backup] XONG. Xoá ${Math.max(0, local.length - keepLocal)} file cũ trên đĩa, ${removed} bản cũ hơn ${keepDays} ngày trên S3.`,
+  );
 }
 
 main().catch((e) => fail(e instanceof Error ? e.message : String(e)));

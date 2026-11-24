@@ -7,7 +7,8 @@ const globalForDb = globalThis as unknown as { mgiBankPool?: Pool };
 
 // Thiếu biến này thì `pg` không báo lỗi mà tự nối localhost:5432, tức là một database khác.
 const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("DATABASE_URL chưa đặt. Tạo .env.local từ .env.example rồi chạy lại.");
+if (!connectionString)
+  throw new Error("DATABASE_URL chưa đặt. Tạo .env.local từ .env.example rồi chạy lại.");
 
 const pool = globalForDb.mgiBankPool ?? new Pool({ connectionString, max: 10 });
 

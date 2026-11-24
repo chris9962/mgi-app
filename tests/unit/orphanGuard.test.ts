@@ -3,7 +3,9 @@ import { orphanGuard } from "../../src/server/orphanGuard";
 
 describe("chốt chặn của job dọn ảnh mồ côi", () => {
   test("DB không có dòng proof_photos nào mà bucket có ảnh cũ: nghi DB rỗng hoặc khôi phục sai, không xoá", () => {
-    expect(orphanGuard({ candidates: 3, orphans: 3, dbRows: 0 })).toContain("không có dòng proof_photos");
+    expect(orphanGuard({ candidates: 3, orphans: 3, dbRows: 0 })).toContain(
+      "không có dòng proof_photos",
+    );
   });
 
   test("tỷ lệ mồ côi vượt 10% và hơn 20 ảnh: không xoá", () => {

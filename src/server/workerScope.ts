@@ -7,7 +7,14 @@ export const ofSchools = (customerBankId: AnyColumn, schoolIds?: string[]): SQL 
   schoolIds === undefined
     ? undefined
     : schoolIds.length
-      ? inArray(customerBankId, db.select({ id: customerBanks.id }).from(customerBanks).innerJoin(customers, eq(customers.id, customerBanks.customerId)).where(inArray(customers.schoolId, schoolIds)))
+      ? inArray(
+          customerBankId,
+          db
+            .select({ id: customerBanks.id })
+            .from(customerBanks)
+            .innerJoin(customers, eq(customers.id, customerBanks.customerId))
+            .where(inArray(customers.schoolId, schoolIds)),
+        )
       : sql`false`;
 
 export { schoolsFlag } from "./workerFlags";

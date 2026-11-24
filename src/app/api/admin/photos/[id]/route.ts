@@ -11,5 +11,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!isUuid(id)) return notFound();
   const r = await photoForView(auth.user, id);
   if (!r.ok) return notFound();
-  return new Response(null, { status: 302, headers: { Location: await presignGet(r.key, PHOTO_LINK_SECONDS), "Cache-Control": "no-store" } });
+  return new Response(null, {
+    status: 302,
+    headers: { Location: await presignGet(r.key, PHOTO_LINK_SECONDS), "Cache-Control": "no-store" },
+  });
 }

@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { closeOcr, ocrLines } from "../../src/server/ocr/reader";
 
 // Trỏ reader sang OCR giả chạy bằng bun: test được treo, chết, chữ rác mà không cần Python.
-const env = { OCR_PYTHON: process.execPath, OCR_SERVER: join(import.meta.dir, "../support/fakeOcrServer.ts"), OCR_TIMEOUT_MS: "1000" };
+const env = {
+  OCR_PYTHON: process.execPath,
+  OCR_SERVER: join(import.meta.dir, "../support/fakeOcrServer.ts"),
+  OCR_TIMEOUT_MS: "1000",
+};
 const image = (text: string) => new TextEncoder().encode(text);
 
 beforeAll(() => {

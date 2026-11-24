@@ -25,7 +25,13 @@ export function cpuPercentBetween(before: CpuSample, after: CpuSample): number {
 
 // Không dùng MemFree: Linux mượn RAM rảnh làm bộ đệm đĩa, MemFree luôn gần 0 trên máy chạy lâu.
 export function parseMeminfo(text: string): Usage | null {
-  const kb = (key: string) => Number(text.split("\n").find((l) => l.startsWith(`${key}:`))?.replace(/\D+/g, "") ?? 0);
+  const kb = (key: string) =>
+    Number(
+      text
+        .split("\n")
+        .find((l) => l.startsWith(`${key}:`))
+        ?.replace(/\D+/g, "") ?? 0,
+    );
   const total = kb("MemTotal") * 1024;
   if (total <= 0) return null;
   return { used: total - kb("MemAvailable") * 1024, total };
@@ -45,7 +51,13 @@ export async function readCpuSample(): Promise<CpuSample | null> {
   if (text) return parseCpuSample(text);
   const all = cpus().map((c) => c.times);
   if (!all.length) return null;
-  return all.reduce((s, t) => ({ idle: s.idle + t.idle, total: s.total + t.user + t.nice + t.sys + t.idle + t.irq }), { idle: 0, total: 0 });
+  return all.reduce(
+    (s, t) => ({
+      idle: s.idle + t.idle,
+      total: s.total + t.user + t.nice + t.sys + t.idle + t.irq,
+    }),
+    { idle: 0, total: 0 },
+  );
 }
 
 export async function readMemory(): Promise<Usage | null> {
@@ -65,14 +77,27 @@ export function readDisk(path: string): Usage | null {
 // S3 không có lệnh đọc dung lượng bucket: cộng Size của mọi object, 1000 khoá một lượt gọi, nên chỉ đo mỗi giờ.
 export async function measureS3(): Promise<{ bytes: number; objects: number } | null> {
   const endpoint = (process.env.S3_ENDPOINT ?? "").replace(/\/+$/, "");
-  const { S3_REGION: region = "", S3_BUCKET: bucket = "", S3_ACCESS_KEY_ID: accessKeyId = "", S3_SECRET_ACCESS_KEY: secretAccessKey = "" } = process.env;
+  const {
+    S3_REGION: region = "",
+    S3_BUCKET: bucket = "",
+    S3_ACCESS_KEY_ID: accessKeyId = "",
+    S3_SECRET_ACCESS_KEY: secretAccessKey = "",
+  } = process.env;
   if (!endpoint || !region || !bucket || !accessKeyId || !secretAccessKey) return null;
-  const client = new S3Client({ endpoint, region, forcePathStyle: true, credentials: { accessKeyId, secretAccessKey } });
+  const client = new S3Client({
+    endpoint,
+    region,
+    forcePathStyle: true,
+    credentials: { accessKeyId, secretAccessKey },
+  });
   let bytes = 0;
   let objects = 0;
   let token: string | undefined;
   do {
-    const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }), { abortSignal: AbortSignal.timeout(60_000) });
+    const page = await client.send(
+      new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }),
+      { abortSignal: AbortSignal.timeout(60_000) },
+    );
     for (const item of page.Contents ?? []) {
       bytes += item.Size ?? 0;
       objects += 1;

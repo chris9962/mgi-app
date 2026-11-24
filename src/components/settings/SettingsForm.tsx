@@ -9,11 +9,21 @@ import { Field, inputClass } from "@/components/ui/Field";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { INSURANCE_PRODUCTS, type InsuranceKey } from "@/lib/insurance";
-import { renderSms, SettingsForm as Schema, SMS_FIELDS, SMS_SAMPLE, smsParts, type SettingsValues } from "@/lib/sms";
+import {
+  renderSms,
+  SettingsForm as Schema,
+  SMS_FIELDS,
+  SMS_SAMPLE,
+  smsParts,
+  type SettingsValues,
+} from "@/lib/sms";
 import { QrPreview } from "./QrPreview";
 
 // Khoá cài đặt của từng sản phẩm bảo hiểm: link và hướng dẫn mua.
-const INSURANCE_FIELDS: Record<InsuranceKey, { url: keyof SettingsValues; guide: keyof SettingsValues }> = {
+const INSURANCE_FIELDS: Record<
+  InsuranceKey,
+  { url: keyof SettingsValues; guide: keyof SettingsValues }
+> = {
   student: { url: "insuranceStudentUrl", guide: "insuranceStudentGuide" },
   moto: { url: "insuranceMotoUrl", guide: "insuranceMotoGuide" },
   electric: { url: "insuranceElectricUrl", guide: "insuranceElectricGuide" },
@@ -32,7 +42,10 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
   async function save() {
     setStatus("");
     const parsed = Schema.safeParse(values);
-    if (!parsed.success) return setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    if (!parsed.success)
+      return setErrors(
+        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+      );
     setErrors({});
     setPending(true);
     const r = await apiSend("PATCH", "/api/admin/settings", values);
@@ -45,7 +58,15 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
     const fieldId = `${id}-${k}`;
     return (
       <Field id={fieldId} label={label} error={errors[k]} hint={hint}>
-        <textarea id={fieldId} rows={rows} value={values[k]} onChange={(e) => set(k)(e.target.value)} aria-invalid={errors[k] ? true : undefined} aria-describedby={errors[k] ? `${fieldId}-error` : undefined} className={`${inputClass} leading-6`} />
+        <textarea
+          id={fieldId}
+          rows={rows}
+          value={values[k]}
+          onChange={(e) => set(k)(e.target.value)}
+          aria-invalid={errors[k] ? true : undefined}
+          aria-describedby={errors[k] ? `${fieldId}-error` : undefined}
+          className={`${inputClass} leading-6`}
+        />
       </Field>
     );
   };
@@ -96,7 +117,13 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
             <div className="flex items-start gap-4">
               <QrPreview value={values.zaloUrl} label="QR kết bạn Zalo" />
               <div className="flex-1">
-                <TextField label="Link Zalo" value={values.zaloUrl} onChange={(e) => set("zaloUrl")(e.target.value)} error={errors.zaloUrl} placeholder="https://zalo.me/…" />
+                <TextField
+                  label="Link Zalo"
+                  value={values.zaloUrl}
+                  onChange={(e) => set("zaloUrl")(e.target.value)}
+                  error={errors.zaloUrl}
+                  placeholder="https://zalo.me/…"
+                />
               </div>
             </div>
           </Card>
@@ -104,17 +131,32 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
             <div className="flex items-start gap-4">
               <QrPreview value={values.pviAppUrl} label="QR tới app PVI" />
               <div className="flex-1">
-                <TextField label="Link app PVI" value={values.pviAppUrl} onChange={(e) => set("pviAppUrl")(e.target.value)} error={errors.pviAppUrl} />
+                <TextField
+                  label="Link app PVI"
+                  value={values.pviAppUrl}
+                  onChange={(e) => set("pviAppUrl")(e.target.value)}
+                  error={errors.pviAppUrl}
+                />
               </div>
             </div>
           </Card>
         </div>
-        <Card title="Bảo hiểm ở màn Kết quả" icon={<ShieldCheck size={17} aria-hidden />} meta="Sản phẩm chưa có link thì web học sinh không hiện">
+        <Card
+          title="Bảo hiểm ở màn Kết quả"
+          icon={<ShieldCheck size={17} aria-hidden />}
+          meta="Sản phẩm chưa có link thì web học sinh không hiện"
+        >
           <div className="flex flex-col gap-5">
             {INSURANCE_PRODUCTS.map((p) => (
               <fieldset key={p.key} className="flex flex-col gap-3">
                 <legend className="mb-2 text-sm font-semibold">{p.name}</legend>
-                <TextField label="Link MyPVI" value={values[INSURANCE_FIELDS[p.key].url]} onChange={(e) => set(INSURANCE_FIELDS[p.key].url)(e.target.value)} error={errors[INSURANCE_FIELDS[p.key].url]} placeholder="https://" />
+                <TextField
+                  label="Link MyPVI"
+                  value={values[INSURANCE_FIELDS[p.key].url]}
+                  onChange={(e) => set(INSURANCE_FIELDS[p.key].url)(e.target.value)}
+                  error={errors[INSURANCE_FIELDS[p.key].url]}
+                  placeholder="https://"
+                />
                 {textarea(INSURANCE_FIELDS[p.key].guide, "Hướng dẫn mua", 3)}
               </fieldset>
             ))}

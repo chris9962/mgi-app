@@ -6,7 +6,13 @@ import { bankPhotoSlots, customerBanks, customers, proofPhotos } from "../../src
 import { createBank } from "../../src/server/banks";
 import { createSchool } from "../../src/server/schools";
 import { createCode } from "../../src/server/referralCodes";
-import { createCustomer, reserveBanks, studentState, submitForReview, type Customer } from "../../src/server/customers";
+import {
+  createCustomer,
+  reserveBanks,
+  studentState,
+  submitForReview,
+  type Customer,
+} from "../../src/server/customers";
 import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
 import { BankForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
@@ -25,7 +31,14 @@ const slot: Record<string, string> = {};
 async function student(): Promise<Customer> {
   phoneSeq += 1;
   const r = await createCustomer(
-    CustomerForm.parse({ schoolId, fullName: "Học Sinh Ảnh", className: "10A1", parentPhone: `0910000${phoneSeq}`, consent: true, existingBankIds: [] }),
+    CustomerForm.parse({
+      schoolId,
+      fullName: "Học Sinh Ảnh",
+      className: "10A1",
+      parentPhone: `0910000${phoneSeq}`,
+      consent: true,
+      existingBankIds: [],
+    }),
     null,
     MONTH,
   );
@@ -36,28 +49,87 @@ async function student(): Promise<Customer> {
   return (await db.select().from(customers).where(eq(customers.id, r.id)))[0];
 }
 
-const rowOf = async (c: Customer, bankKey: string) => (await db.select().from(customerBanks).where(and(eq(customerBanks.customerId, c.id), eq(customerBanks.bankId, bank[bankKey]))))[0];
+const rowOf = async (c: Customer, bankKey: string) =>
+  (
+    await db
+      .select()
+      .from(customerBanks)
+      .where(and(eq(customerBanks.customerId, c.id), eq(customerBanks.bankId, bank[bankKey])))
+  )[0];
 
-async function upload(c: Customer, bankKey: string, slotKey: string, fake: ReturnType<typeof fakeStore>, bytes = FAKE_WEBP) {
+async function upload(
+  c: Customer,
+  bankKey: string,
+  slotKey: string,
+  fake: ReturnType<typeof fakeStore>,
+  bytes = FAKE_WEBP,
+) {
   const cb = await rowOf(c, bankKey);
-  const result = await uploadPhoto(c, { customerBankId: cb.id, slotId: slot[slotKey] }, bytes, fake.store);
-  const [row] = await db.select().from(proofPhotos).where(and(eq(proofPhotos.customerBankId, cb.id), eq(proofPhotos.slotId, slot[slotKey]), isNull(proofPhotos.replacedAt)));
+  const result = await uploadPhoto(
+    c,
+    { customerBankId: cb.id, slotId: slot[slotKey] },
+    bytes,
+    fake.store,
+  );
+  const [row] = await db
+    .select()
+    .from(proofPhotos)
+    .where(
+      and(
+        eq(proofPhotos.customerBankId, cb.id),
+        eq(proofPhotos.slotId, slot[slotKey]),
+        isNull(proofPhotos.replacedAt),
+      ),
+    );
   return { cb, stored: row?.s3Key, result };
 }
 
-const activeRows = (customerBankId: string) => db.select().from(proofPhotos).where(and(eq(proofPhotos.customerBankId, customerBankId), isNull(proofPhotos.replacedAt)));
+const activeRows = (customerBankId: string) =>
+  db
+    .select()
+    .from(proofPhotos)
+    .where(and(eq(proofPhotos.customerBankId, customerBankId), isNull(proofPhotos.replacedAt)));
 
 beforeAll(async () => {
   await cleanTestUsers();
   manager = await makeActor("photo_manager", "manager");
-  const s = await createSchool(manager, SchoolForm.parse({ name: TEST_NAME + "THPT Ảnh", provinceCode: "80", wardCode: "25585", contactName: "A", contactPhone: "0903111222" }));
+  const s = await createSchool(
+    manager,
+    SchoolForm.parse({
+      name: TEST_NAME + "THPT Ảnh",
+      provinceCode: "80",
+      wardCode: "25585",
+      contactName: "A",
+      contactPhone: "0903111222",
+    }),
+  );
   if (!s.ok) throw new Error(s.message);
   schoolId = s.id;
   for (const [i, k] of ["A", "B"].entries()) {
-    const b = await createBank(manager, BankForm.parse({ code: "ZZPH" + k, name: TEST_NAME + "Ảnh " + k, sortOrder: String(i), managerIds: [] }));
+    const b = await createBank(
+      manager,
+      BankForm.parse({
+        code: "ZZPH" + k,
+        name: TEST_NAME + "Ảnh " + k,
+        sortOrder: String(i),
+        managerIds: [],
+      }),
+    );
     if (!b.ok) throw new Error(b.message);
     bank[k] = b.id;
-    const c = await createCode(manager, CodeForm.parse({ bankId: b.id, displayName: TEST_NAME + "Ảnh " + k, code: "PH-" + k, qrKey: null, openUrl: "", monthlyQuota: "100", priority: "0", schoolIds: [schoolId] }));
+    const c = await createCode(
+      manager,
+      CodeForm.parse({
+        bankId: b.id,
+        displayName: TEST_NAME + "Ảnh " + k,
+        code: "PH-" + k,
+        qrKey: null,
+        openUrl: "",
+        monthlyQuota: "100",
+        priority: "0",
+        schoolIds: [schoolId],
+      }),
+    );
     if (!c.ok) throw new Error(c.message);
   }
   const rows = await db
@@ -77,7 +149,13 @@ describe("nộp ảnh", () => {
   test("ảnh nộp xong ghi một dòng với khoá và dung lượng của object đã ghi lên S3", async () => {
     const c = await student();
     const fake = fakeStore();
-    const { cb, result } = await upload(c, "A", "A1", fake, new Uint8Array([...FAKE_WEBP, ...new Array(500).fill(1)]));
+    const { cb, result } = await upload(
+      c,
+      "A",
+      "A1",
+      fake,
+      new Uint8Array([...FAKE_WEBP, ...new Array(500).fill(1)]),
+    );
     expect(result).toEqual({ ok: true });
     const rows = await db.select().from(proofPhotos).where(eq(proofPhotos.customerBankId, cb.id));
     expect(rows.map((r) => [r.slotId, r.sizeBytes, r.uploadedBy])).toEqual([[slot.A1, 1500, null]]);
@@ -94,7 +172,9 @@ describe("nộp ảnh", () => {
       [c, slot.Agone],
       [other, slot.A1],
     ] as const) {
-      expect(await uploadPhoto(who, { customerBankId: cbA, slotId }, FAKE_WEBP, fake.store)).toMatchObject({ ok: false, status: 404 });
+      expect(
+        await uploadPhoto(who, { customerBankId: cbA, slotId }, FAKE_WEBP, fake.store),
+      ).toMatchObject({ ok: false, status: 404 });
     }
     expect(fake.puts()).toBe(0);
     expect(await activeRows(cbA)).toEqual([]);
@@ -109,8 +189,22 @@ describe("nộp ảnh", () => {
     expect(await submitForReview(c)).toEqual({ ok: true });
     const [locked] = await db.select().from(customers).where(eq(customers.id, c.id));
     const before = fake.puts();
-    expect(await uploadPhoto(locked, { customerBankId: (await rowOf(c, "A")).id, slotId: slot.A1 }, FAKE_WEBP, fake.store)).toMatchObject({ ok: false, status: 409 });
-    expect(await uploadPhoto(c, { customerBankId: (await rowOf(c, "A")).id, slotId: slot.A1 }, FAKE_WEBP, fake.store)).toMatchObject({ ok: false, status: 409 });
+    expect(
+      await uploadPhoto(
+        locked,
+        { customerBankId: (await rowOf(c, "A")).id, slotId: slot.A1 },
+        FAKE_WEBP,
+        fake.store,
+      ),
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(
+      await uploadPhoto(
+        c,
+        { customerBankId: (await rowOf(c, "A")).id, slotId: slot.A1 },
+        FAKE_WEBP,
+        fake.store,
+      ),
+    ).toMatchObject({ ok: false, status: 409 });
     expect(fake.puts()).toBe(before);
   });
 
@@ -139,7 +233,9 @@ describe("nộp ảnh", () => {
       },
     };
     const cb = await rowOf(c, "A");
-    expect(await uploadPhoto(c, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, store)).toMatchObject({ ok: false, status: 409 });
+    expect(
+      await uploadPhoto(c, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, store),
+    ).toMatchObject({ ok: false, status: 409 });
     expect(new Set(fake.objects.keys())).toEqual(kept);
   });
 
@@ -148,8 +244,18 @@ describe("nộp ảnh", () => {
     const fake = fakeStore();
     const cb = await rowOf(c, "A");
     // Dung lượng vượt kiểu integer của cột size_bytes: câu insert lỗi thật ở Postgres.
-    const store = { ...fake.store, put: async (bytes: Uint8Array) => ({ ...(await fake.store.put(bytes)), size: 2 ** 31 }) as { ok: true; key: string; size: number } };
-    await expect(uploadPhoto(c, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, store)).rejects.toThrow();
+    const store = {
+      ...fake.store,
+      put: async (bytes: Uint8Array) =>
+        ({ ...(await fake.store.put(bytes)), size: 2 ** 31 }) as {
+          ok: true;
+          key: string;
+          size: number;
+        },
+    };
+    await expect(
+      uploadPhoto(c, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, store),
+    ).rejects.toThrow();
     expect(fake.puts()).toBe(1);
     expect(fake.objects.size).toBe(0);
     expect(await activeRows(cb.id)).toEqual([]);
@@ -161,7 +267,10 @@ describe("nộp ảnh", () => {
     const first = await upload(c, "A", "A1", fake);
     const second = await upload(c, "A", "A1", fake, new Uint8Array([...FAKE_WEBP, 1, 2, 3]));
     expect(second.result.ok).toBe(true);
-    const rows = await db.select().from(proofPhotos).where(eq(proofPhotos.customerBankId, first.cb.id));
+    const rows = await db
+      .select()
+      .from(proofPhotos)
+      .where(eq(proofPhotos.customerBankId, first.cb.id));
     expect(rows.map((r) => [r.s3Key, r.sizeBytes])).toEqual([[second.stored, 1003]]);
     expect(fake.removed).toEqual([first.stored!]);
     expect([...fake.objects.keys()]).toEqual([second.stored]);
@@ -184,7 +293,16 @@ describe("nộp ảnh", () => {
         return r;
       },
     };
-    const results = await Promise.all([1, 2].map((n) => uploadPhoto(c, { customerBankId: cb.id, slotId: slot.A1 }, new Uint8Array([...FAKE_WEBP, n]), store)));
+    const results = await Promise.all(
+      [1, 2].map((n) =>
+        uploadPhoto(
+          c,
+          { customerBankId: cb.id, slotId: slot.A1 },
+          new Uint8Array([...FAKE_WEBP, n]),
+          store,
+        ),
+      ),
+    );
     expect(results).toEqual([{ ok: true }, { ok: true }]);
     const rows = await activeRows(cb.id);
     expect(rows.length).toBe(1);
@@ -195,7 +313,13 @@ describe("nộp ảnh", () => {
   test("hồ sơ hiện các khung chưa bỏ theo thứ tự, khung đã có ảnh kèm link xem", async () => {
     const c = await student();
     const fake = fakeStore();
-    const { stored } = await upload(c, "A", "A2", fake, new Uint8Array([...FAKE_WEBP, ...new Array(240_000).fill(1)]));
+    const { stored } = await upload(
+      c,
+      "A",
+      "A2",
+      fake,
+      new Uint8Array([...FAKE_WEBP, ...new Array(240_000).fill(1)]),
+    );
     const state = await studentState(c, MONTH, fake.store);
     expect(state.banks.map((b) => [b.slot, b.bankId, b.referralCode])).toEqual([
       [1, bank.A, "PH-A"],
@@ -216,13 +340,24 @@ describe("Quay lại chọn ngân hàng", () => {
     const a = await upload(c, "A", "A1", fake);
     const b = await upload(c, "B", "B1", fake);
     expect(await cancelBanks(c, fake.store)).toEqual({ ok: true });
-    expect(await db.select().from(customerBanks).where(eq(customerBanks.customerId, c.id))).toEqual([]);
-    expect(await db.select().from(proofPhotos).where(isNull(proofPhotos.replacedAt)).then((rows) => rows.filter((r) => [a.stored, b.stored].includes(r.s3Key)))).toEqual([]);
+    expect(await db.select().from(customerBanks).where(eq(customerBanks.customerId, c.id))).toEqual(
+      [],
+    );
+    expect(
+      await db
+        .select()
+        .from(proofPhotos)
+        .where(isNull(proofPhotos.replacedAt))
+        .then((rows) => rows.filter((r) => [a.stored, b.stored].includes(r.s3Key))),
+    ).toEqual([]);
     expect(fake.removed).toEqual(expect.arrayContaining([a.stored!, b.stored!]));
     expect(fake.objects.size).toBe(0);
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     expect(row.status).toBe("new");
-    expect((await studentState(row, MONTH, fake.store)).eligibleBanks.map((x) => x.id)).toEqual([bank.A, bank.B]);
+    expect((await studentState(row, MONTH, fake.store)).eligibleBanks.map((x) => x.id)).toEqual([
+      bank.A,
+      bank.B,
+    ]);
     expect((await reserveBanks(row, [bank.B, bank.A], MONTH)).ok).toBe(true);
   });
 

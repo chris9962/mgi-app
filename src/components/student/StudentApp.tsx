@@ -32,12 +32,24 @@ type Screen =
 const NETWORK = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
 // Như màn đăng nhập của mgst-app: máy chủ có trả lời mà lỗi (502 lúc khởi động lại, 500, 429) thì không bảo học sinh kiểm tra mạng.
 const LATER = "Thử lại sau ít phút.";
-const loadFailed = (status: number, link?: string): Screen => ({ kind: "error", message: status === 0 ? NETWORK : LATER, link });
+const loadFailed = (status: number, link?: string): Screen => ({
+  kind: "error",
+  message: status === 0 ? NETWORK : LATER,
+  link,
+});
 
 const PROFILE_STEP = { new: 2, no_bank: 2, banks_selected: 3, pending_review: 4, reviewed: 4 };
 // Còn ngân hàng đang chọn thì vẫn ở bước 3 dù đã gửi ngân hàng khác; đang mở thêm thì ở bước 2.
 const stepOf = (s: Screen, adding = false) =>
-  s.kind === "form" || s.kind === "edit" ? 1 : s.kind === "profile" ? (adding ? 2 : s.state.banks.some((b) => b.status === "selected") ? 3 : PROFILE_STEP[s.state.customer.status]) : 0;
+  s.kind === "form" || s.kind === "edit"
+    ? 1
+    : s.kind === "profile"
+      ? adding
+        ? 2
+        : s.state.banks.some((b) => b.status === "selected")
+          ? 3
+          : PROFILE_STEP[s.state.customer.status]
+      : 0;
 
 async function fetchSchool(id: string): Promise<StudentSchool | null | { failed: number }> {
   const r = await studentApi<StudentSchool>("GET", `/api/schools/${id}`);
@@ -52,7 +64,12 @@ async function resolveScreen(linkId?: string): Promise<Screen> {
     if (linked && "failed" in linked) return loadFailed(linked.failed, linkId);
     // Cắt URL về / để lần sau mở web là vào đúng trường và bước đang dở.
     history.replaceState(null, "", "/");
-    const decision = decideLink({ linkId, linkFound: Boolean(linked), storedId: device.schoolId, hasProfile: Boolean(device.token) });
+    const decision = decideLink({
+      linkId,
+      linkFound: Boolean(linked),
+      storedId: device.schoolId,
+      hasProfile: Boolean(device.token),
+    });
     if (decision.kind === "ask" && linked) {
       const current = await fetchSchool(device.schoolId!);
       if (current && "failed" in current) return loadFailed(current.failed, linkId);
@@ -125,7 +142,10 @@ export function StudentApp({ linkId }: { linkId?: string }) {
   // Trả câu lỗi cho màn đang đứng; mở được màn sửa thì trả null.
   const editInfo = async (schoolId: string): Promise<string | null> => {
     const load = ++loads.current;
-    const [info, school] = await Promise.all([studentApi<CustomerSelfEditInput>("GET", "/api/customers/me/info"), fetchSchool(schoolId)]);
+    const [info, school] = await Promise.all([
+      studentApi<CustomerSelfEditInput>("GET", "/api/customers/me/info"),
+      fetchSchool(schoolId),
+    ]);
     if (load !== loads.current) return null;
     // 401, 409: hồ sơ đã đổi ở máy chủ (đã gửi kiểm tra ở tab khác): tải lại để màn khớp máy chủ.
     if (!info.ok && (info.status === 401 || info.status === 409)) {
@@ -152,7 +172,11 @@ export function StudentApp({ linkId }: { linkId?: string }) {
     return () => document.removeEventListener("visibilitychange", refresh);
   }, [onProfile]);
 
-  const hasHead = screen.kind === "closed" || screen.kind === "form" || screen.kind === "edit" || screen.kind === "profile";
+  const hasHead =
+    screen.kind === "closed" ||
+    screen.kind === "form" ||
+    screen.kind === "edit" ||
+    screen.kind === "profile";
   const step = stepOf(screen, adding);
   const profile = screen.kind === "profile" ? screen.state : null;
   // Trường đóng lúc chưa chọn ngân hàng thì màn chỉ có tiêu đề "Trường đã đóng", không có thanh bước.
@@ -160,15 +184,41 @@ export function StudentApp({ linkId }: { linkId?: string }) {
   const canBack = profile !== null && profile.school.active;
   return (
     <HeadSlotContext value={headSlot}>
-      <StepNavContext value={{ pending: pendingStep, setPending: setPendingStep, handle: backHandle }}>
+      <StepNavContext
+        value={{ pending: pendingStep, setPending: setPendingStep, handle: backHandle }}
+      >
         <header className="mb-4 flex items-center gap-2.5 py-3">
-          <Image src="/brand/logo.png" alt="" width={36} height={36} priority className="flex-none rounded-full shadow-sm" />
-          {!hasHead && <span className="text-[13px] font-semibold tracking-wide text-text-2">{BRAND_SHORT}</span>}
-          <div ref={setHeadSlot} className={clsx("min-w-0 flex-1 flex-col", hasHead ? "flex" : "hidden")} />
-          {showSteps && <Steps current={step as 1 | 2 | 3} pendingStep={pendingStep} onBack={canBack ? (target) => backHandle.current?.(target) : undefined} />}
+          <Image
+            src="/brand/logo.png"
+            alt=""
+            width={36}
+            height={36}
+            priority
+            className="flex-none rounded-full shadow-sm"
+          />
+          {!hasHead && (
+            <span className="text-[13px] font-semibold tracking-wide text-text-2">
+              {BRAND_SHORT}
+            </span>
+          )}
+          <div
+            ref={setHeadSlot}
+            className={clsx("min-w-0 flex-1 flex-col", hasHead ? "flex" : "hidden")}
+          />
+          {showSteps && (
+            <Steps
+              current={step as 1 | 2 | 3}
+              pendingStep={pendingStep}
+              onBack={canBack ? (target) => backHandle.current?.(target) : undefined}
+            />
+          )}
         </header>
         {/* Khoá theo bước: tải lại hồ sơ trong cùng bước (nộp ảnh, quay lại web) không chạy lại chuyển động và không mất state của màn. */}
-        <div key={`${screen.kind}:${step}`} data-dir={back ? "back" : undefined} className={clsx("flex flex-1 flex-col", screen.kind !== "loading" && "anim-step")}>
+        <div
+          key={`${screen.kind}:${step}`}
+          data-dir={back ? "back" : undefined}
+          className={clsx("flex flex-1 flex-col", screen.kind !== "loading" && "anim-step")}
+        >
           {body()}
         </div>
       </StepNavContext>
@@ -180,15 +230,26 @@ export function StudentApp({ linkId }: { linkId?: string }) {
       case "loading":
         return (
           // Trễ 200 ms: mạng nhanh thì không chớp vòng xoay.
-          <p role="status" className="anim-fade flex flex-col items-center gap-3 py-16 text-center text-sm text-text-2 [animation-delay:200ms]">
-            <span aria-hidden className="size-7 animate-spin rounded-full border-[3px] border-line border-t-accent" />
+          <p
+            role="status"
+            className="anim-fade flex flex-col items-center gap-3 py-16 text-center text-sm text-text-2 [animation-delay:200ms]"
+          >
+            <span
+              aria-hidden
+              className="size-7 animate-spin rounded-full border-[3px] border-line border-t-accent"
+            />
             Đang tải
           </p>
         );
       case "error":
         return (
           <>
-            <EndBlock main icon={<TriangleAlert size={26} />} title="Không tải được" hint={screen.message} />
+            <EndBlock
+              main
+              icon={<TriangleAlert size={26} />}
+              title="Không tải được"
+              hint={screen.message}
+            />
             <Bottom>
               {/* Như ErrorState của mgst-app: aria-disabled thay disabled để tiêu điểm không rời nút giữa lúc chờ. */}
               <Button
@@ -210,7 +271,12 @@ export function StudentApp({ linkId }: { linkId?: string }) {
       case "noSchool":
         return (
           <>
-            <EndBlock main icon={<QrCode size={26} />} title="Chưa có trường" hint="Quét mã QR dán ở trường." />
+            <EndBlock
+              main
+              icon={<QrCode size={26} />}
+              title="Chưa có trường"
+              hint="Quét mã QR dán ở trường."
+            />
             <Bottom>
               <Button large block onClick={() => setScanning(true)}>
                 Quét mã QR
@@ -231,7 +297,14 @@ export function StudentApp({ linkId }: { linkId?: string }) {
       case "closed":
         return <AppHead title="Trường đã đóng" subtitle={screen.school.name} />;
       case "ask":
-        return <SwitchSchool current={screen.current} next={screen.next} onSwitch={() => go()} onKeep={() => go()} />;
+        return (
+          <SwitchSchool
+            current={screen.current}
+            next={screen.next}
+            onSwitch={() => go()}
+            onKeep={() => go()}
+          />
+        );
       case "form":
         return (
           <>
@@ -280,20 +353,52 @@ type ProfileProps = {
 
 const INFO_LOCKED = "Đã gửi kiểm tra, không sửa được thông tin.";
 
-function Profile({ state, notice, adding, onAddMore, giftOpen, onGift, onChange, onEdit }: ProfileProps) {
+function Profile({
+  state,
+  notice,
+  adding,
+  onAddMore,
+  giftOpen,
+  onGift,
+  onChange,
+  onEdit,
+}: ProfileProps) {
   const { status } = state.customer;
-  if (!state.school.active && (status === "new" || status === "no_bank")) return <AppHead title="Trường đã đóng" subtitle={state.school.name} />;
-  const gift = giftOpen && state.gift.eligible && !state.gift.claim && <GiftDialog gift={state.gift} fullName={state.customer.fullName} onClose={() => onGift(false)} onSaved={() => onChange()} />;
+  if (!state.school.active && (status === "new" || status === "no_bank"))
+    return <AppHead title="Trường đã đóng" subtitle={state.school.name} />;
+  const gift = giftOpen && state.gift.eligible && !state.gift.claim && (
+    <GiftDialog
+      gift={state.gift}
+      fullName={state.customer.fullName}
+      onClose={() => onGift(false)}
+      onSaved={() => onChange()}
+    />
+  );
   // Gửi xong ngân hàng thứ hai thì hỏi tài khoản nhận quà ngay.
   const onSubmitted = (submitted: number) => submitted >= 2 && onGift(true);
   switch (status) {
     case "new":
       if (!state.eligibleBanks.length) return <BanksFull state={state} onEdit={onEdit} />;
-      return <ChooseBanks key={state.eligibleBanks.map((b) => b.id).join()} state={state} notice={notice} onDone={onChange} onEdit={onEdit} />;
+      return (
+        <ChooseBanks
+          key={state.eligibleBanks.map((b) => b.id).join()}
+          state={state}
+          notice={notice}
+          onDone={onChange}
+          onEdit={onEdit}
+        />
+      );
     case "no_bank":
       return <NoBank state={state} onEdit={onEdit} />;
     case "banks_selected":
-      return <OpenAccount state={state} onChange={() => onChange()} onEdit={onEdit} onSubmitted={onSubmitted} />;
+      return (
+        <OpenAccount
+          state={state}
+          onChange={() => onChange()}
+          onEdit={onEdit}
+          onSubmitted={onSubmitted}
+        />
+      );
     case "pending_review":
     case "reviewed":
       // Gửi kiểm tra từng ngân hàng: còn ngân hàng đang chọn thì vẫn ở bước 3; đã gửi hết thì xem kết quả, mở thêm được nếu còn ngân hàng.
@@ -313,19 +418,47 @@ function Profile({ state, notice, adding, onAddMore, giftOpen, onGift, onChange,
             {gift}
           </>
         );
-      if (adding && state.eligibleBanks.length) return <ChooseBanks key={state.eligibleBanks.map((b) => b.id).join()} state={state} notice={notice} onDone={onChange} onEdit={async () => INFO_LOCKED} />;
+      if (adding && state.eligibleBanks.length)
+        return (
+          <ChooseBanks
+            key={state.eligibleBanks.map((b) => b.id).join()}
+            state={state}
+            notice={notice}
+            onDone={onChange}
+            onEdit={async () => INFO_LOCKED}
+          />
+        );
       return (
         <>
-          <Result state={state} onAddMore={state.school.active && state.eligibleBanks.length > 0 ? onAddMore : undefined} onGift={() => onGift(true)} />
+          <Result
+            state={state}
+            onAddMore={
+              state.school.active && state.eligibleBanks.length > 0 ? onAddMore : undefined
+            }
+            onGift={() => onGift(true)}
+          />
           {gift}
         </>
       );
   }
 }
 
-function SwitchSchool({ current, next, onSwitch, onKeep }: { current: StudentSchool; next: StudentSchool; onSwitch: () => void; onKeep: () => void }) {
+function SwitchSchool({
+  current,
+  next,
+  onSwitch,
+  onKeep,
+}: {
+  current: StudentSchool;
+  next: StudentSchool;
+  onSwitch: () => void;
+  onKeep: () => void;
+}) {
   return (
-    <section aria-labelledby="switch-title" className="my-auto flex flex-col gap-3 rounded-2xl border border-line bg-card p-5 shadow-sm">
+    <section
+      aria-labelledby="switch-title"
+      className="my-auto flex flex-col gap-3 rounded-2xl border border-line bg-card p-5 shadow-sm"
+    >
       <h1 id="switch-title" className="text-lg font-semibold">
         Đổi trường
       </h1>

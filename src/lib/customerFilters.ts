@@ -3,7 +3,13 @@ import { dayRange, pickParam, queryOf, readDay, readParam, type Params } from ".
 
 export { dayRange };
 
-export const CUSTOMER_STATUSES = ["new", "banks_selected", "pending_review", "reviewed", "no_bank"] as const satisfies readonly CustomerStatus[];
+export const CUSTOMER_STATUSES = [
+  "new",
+  "banks_selected",
+  "pending_review",
+  "reviewed",
+  "no_bank",
+] as const satisfies readonly CustomerStatus[];
 
 export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = {
   new: "Mới",
@@ -13,7 +19,11 @@ export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = {
   no_bank: "Không có ngân hàng",
 };
 
-export const PASSED_LABEL = { "1": "Đạt 1 ngân hàng", "2": "Đạt 2 ngân hàng", "3": "Đạt từ 3 ngân hàng" } as const;
+export const PASSED_LABEL = {
+  "1": "Đạt 1 ngân hàng",
+  "2": "Đạt 2 ngân hàng",
+  "3": "Đạt từ 3 ngân hàng",
+} as const;
 export const CHECK_LABEL = { full: "Đủ khung đạt", missing: "Có khung không đạt" } as const;
 
 export type CustomerFilters = {
@@ -37,4 +47,7 @@ export function parseCustomerFilters(sp: Params): CustomerFilters {
   };
 }
 
-export const customerFilterQuery = (f: CustomerFilters, extra: Record<string, string> = {}): string => queryOf({ ...f, ...extra });
+export const customerFilterQuery = (
+  f: CustomerFilters,
+  extra: Record<string, string> = {},
+): string => queryOf({ ...f, ...extra });

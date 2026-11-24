@@ -41,9 +41,7 @@ async function zxingReader() {
   return zxing.readBarcodes;
 }
 
-export type QrReadResult =
-  | { ok: true; text: string }
-  | { ok: false; message: string };
+export type QrReadResult = { ok: true; text: string } | { ok: false; message: string };
 
 /**
  * Vẽ ảnh lên canvas, thu về dưới `MAX_EDGE` nếu lớn hơn. Đi qua canvas chứ không
@@ -79,7 +77,11 @@ async function decodeBlob(blob: Blob): Promise<QrReadResult> {
 
     const readBarcodes = await zxingReader();
     // `tryInvert` mặc định bật: QR in trên nền tối của tờ rơi ngân hàng vẫn đọc được.
-    const [found] = await readBarcodes(pixels, { formats: ["QRCode"], tryHarder: true, maxNumberOfSymbols: 1 });
+    const [found] = await readBarcodes(pixels, {
+      formats: ["QRCode"],
+      tryHarder: true,
+      maxNumberOfSymbols: 1,
+    });
     const text = found?.text.trim();
 
     if (!text)

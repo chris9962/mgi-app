@@ -1,7 +1,20 @@
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "./db/client";
-import { bankPhotoSlots, banks, customerBanks, customerExistingBanks, customers, photoChecks, proofPhotos, schools, smsMessages, userManagedBanks, users, vouchers } from "./db/schema";
+import {
+  bankPhotoSlots,
+  banks,
+  customerBanks,
+  customerExistingBanks,
+  customers,
+  photoChecks,
+  proofPhotos,
+  schools,
+  smsMessages,
+  userManagedBanks,
+  users,
+  vouchers,
+} from "./db/schema";
 import { writeAudit } from "./audit";
 import { customerWhere } from "./customerList";
 import { giftDetail, type GiftDetail } from "./gift";
@@ -16,10 +29,20 @@ import type { CustomerBankStatus, CustomerStatus } from "@/lib/studentState";
 import type { SessionUser } from "@/lib/types";
 
 type Fail = { ok: false; message: string; status: 400 | 404 | 409 | 500; field?: string };
-const fail = (message: string, status: Fail["status"], field?: string): Fail => ({ ok: false, message, status, field });
+const fail = (message: string, status: Fail["status"], field?: string): Fail => ({
+  ok: false,
+  message,
+  status,
+  field,
+});
 const NOT_FOUND = fail("Không tìm thấy hồ sơ.", 404);
 
-export type DetailPhoto = { id: string; slotId: string; uploadedBy: string | null; createdAt: Date };
+export type DetailPhoto = {
+  id: string;
+  slotId: string;
+  uploadedBy: string | null;
+  createdAt: Date;
+};
 export type DetailSlot = { id: string; name: string; removed: boolean; photo: DetailPhoto | null };
 export type DetailBank = {
   id: string;
@@ -49,7 +72,13 @@ export type CustomerDetail = {
   existingBanks: string[];
   duplicates: { id: string; fullName: string; schoolName: string }[];
   voucher: { code: string; issuedAt: Date } | null;
-  sms: { status: "queued" | "sent" | "failed"; toPhone: string; sentAt: Date | null; attempts: number; error: string } | null;
+  sms: {
+    status: "queued" | "sent" | "failed";
+    toPhone: string;
+    sentAt: Date | null;
+    attempts: number;
+    error: string;
+  } | null;
   gift: { eligible: boolean; claim: GiftDetail };
   canEdit: boolean;
   banks: DetailBank[];
@@ -57,7 +86,10 @@ export type CustomerDetail = {
 
 const uploader = alias(users, "uploader");
 
-export async function getCustomerDetail(actor: SessionUser, id: string): Promise<CustomerDetail | null> {
+export async function getCustomerDetail(
+  actor: SessionUser,
+  id: string,
+): Promise<CustomerDetail | null> {
   const [c] = await db
     .select({
       id: customers.id,
@@ -96,44 +128,85 @@ export async function getCustomerDetail(actor: SessionUser, id: string): Promise
   const mine = rows.filter((r) => reviewsBank(actor, r.bankId));
   const mineIds = mine.map((r) => r.id);
   const bankIds = rows.map((r) => r.bankId);
-  const [managers, slots, photos, checks, existing, duplicates, [voucher], [sms]] = await Promise.all([
-    bankIds.length
-      ? db
-          .select({ bankId: userManagedBanks.bankId, name: users.fullName })
-          .from(userManagedBanks)
-          .innerJoin(users, and(eq(users.id, userManagedBanks.userId), eq(users.active, true)))
-          .where(inArray(userManagedBanks.bankId, bankIds))
-          .orderBy(asc(users.fullName))
-      : [],
-    mine.length ? db.select().from(bankPhotoSlots).where(inArray(bankPhotoSlots.bankId, mine.map((r) => r.bankId))).orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name)) : [],
-    mineIds.length
-      ? db
-          .select({ id: proofPhotos.id, customerBankId: proofPhotos.customerBankId, slotId: proofPhotos.slotId, uploadedBy: uploader.fullName, createdAt: proofPhotos.createdAt })
-          .from(proofPhotos)
-          .leftJoin(uploader, eq(uploader.id, proofPhotos.uploadedBy))
-          .where(and(inArray(proofPhotos.customerBankId, mineIds), isNull(proofPhotos.replacedAt)))
-      : [],
-    mineIds.length
-      ? db
-          .selectDistinctOn([photoChecks.customerBankId])
-          .from(photoChecks)
-          .where(inArray(photoChecks.customerBankId, mineIds))
-          .orderBy(photoChecks.customerBankId, desc(photoChecks.createdAt))
-      : [],
-    db.select({ name: banks.name }).from(customerExistingBanks).innerJoin(banks, eq(banks.id, customerExistingBanks.bankId)).where(eq(customerExistingBanks.customerId, id)).orderBy(asc(banks.sortOrder)),
-    db
-      .select({ id: customers.id, fullName: customers.fullName, schoolName: schools.name })
-      .from(customers)
-      .innerJoin(schools, eq(schools.id, customers.schoolId))
-      .where(and(eq(customers.nameSearch, c.nameSearch), eq(customers.parentPhone, c.parentPhone), ne(customers.id, id), customerWhere(actor, parseCustomerFilters({}))))
-      .orderBy(asc(customers.createdAt))
-      .limit(10),
-    db.select({ code: vouchers.code, issuedAt: vouchers.issuedAt }).from(vouchers).where(eq(vouchers.customerId, id)),
-    db
-      .select({ status: smsMessages.status, toPhone: smsMessages.toPhone, sentAt: smsMessages.sentAt, attempts: smsMessages.attempts, error: smsMessages.error })
-      .from(smsMessages)
-      .where(and(eq(smsMessages.customerId, id), eq(smsMessages.kind, SMS_KIND_VOUCHER))),
-  ]);
+  const [managers, slots, photos, checks, existing, duplicates, [voucher], [sms]] =
+    await Promise.all([
+      bankIds.length
+        ? db
+            .select({ bankId: userManagedBanks.bankId, name: users.fullName })
+            .from(userManagedBanks)
+            .innerJoin(users, and(eq(users.id, userManagedBanks.userId), eq(users.active, true)))
+            .where(inArray(userManagedBanks.bankId, bankIds))
+            .orderBy(asc(users.fullName))
+        : [],
+      mine.length
+        ? db
+            .select()
+            .from(bankPhotoSlots)
+            .where(
+              inArray(
+                bankPhotoSlots.bankId,
+                mine.map((r) => r.bankId),
+              ),
+            )
+            .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name))
+        : [],
+      mineIds.length
+        ? db
+            .select({
+              id: proofPhotos.id,
+              customerBankId: proofPhotos.customerBankId,
+              slotId: proofPhotos.slotId,
+              uploadedBy: uploader.fullName,
+              createdAt: proofPhotos.createdAt,
+            })
+            .from(proofPhotos)
+            .leftJoin(uploader, eq(uploader.id, proofPhotos.uploadedBy))
+            .where(
+              and(inArray(proofPhotos.customerBankId, mineIds), isNull(proofPhotos.replacedAt)),
+            )
+        : [],
+      mineIds.length
+        ? db
+            .selectDistinctOn([photoChecks.customerBankId])
+            .from(photoChecks)
+            .where(inArray(photoChecks.customerBankId, mineIds))
+            .orderBy(photoChecks.customerBankId, desc(photoChecks.createdAt))
+        : [],
+      db
+        .select({ name: banks.name })
+        .from(customerExistingBanks)
+        .innerJoin(banks, eq(banks.id, customerExistingBanks.bankId))
+        .where(eq(customerExistingBanks.customerId, id))
+        .orderBy(asc(banks.sortOrder)),
+      db
+        .select({ id: customers.id, fullName: customers.fullName, schoolName: schools.name })
+        .from(customers)
+        .innerJoin(schools, eq(schools.id, customers.schoolId))
+        .where(
+          and(
+            eq(customers.nameSearch, c.nameSearch),
+            eq(customers.parentPhone, c.parentPhone),
+            ne(customers.id, id),
+            customerWhere(actor, parseCustomerFilters({})),
+          ),
+        )
+        .orderBy(asc(customers.createdAt))
+        .limit(10),
+      db
+        .select({ code: vouchers.code, issuedAt: vouchers.issuedAt })
+        .from(vouchers)
+        .where(eq(vouchers.customerId, id)),
+      db
+        .select({
+          status: smsMessages.status,
+          toPhone: smsMessages.toPhone,
+          sentAt: smsMessages.sentAt,
+          attempts: smsMessages.attempts,
+          error: smsMessages.error,
+        })
+        .from(smsMessages)
+        .where(and(eq(smsMessages.customerId, id), eq(smsMessages.kind, SMS_KIND_VOUCHER))),
+    ]);
 
   return {
     id: c.id,
@@ -152,7 +225,14 @@ export async function getCustomerDetail(actor: SessionUser, id: string): Promise
     canEdit: !voucher,
     banks: rows.map((r) => {
       const managed = mineIds.includes(r.id);
-      const current = photos.filter((ph) => ph.customerBankId === r.id).map((ph) => ({ id: ph.id, slotId: ph.slotId, uploadedBy: ph.uploadedBy, createdAt: ph.createdAt }));
+      const current = photos
+        .filter((ph) => ph.customerBankId === r.id)
+        .map((ph) => ({
+          id: ph.id,
+          slotId: ph.slotId,
+          uploadedBy: ph.uploadedBy,
+          createdAt: ph.createdAt,
+        }));
       const check = checks.find((ch) => ch.customerBankId === r.id);
       return {
         ...r,
@@ -163,11 +243,27 @@ export async function getCustomerDetail(actor: SessionUser, id: string): Promise
         // Khung đã bỏ vẫn hiện nếu còn ảnh đang dùng: ảnh đã nộp giữ tên khung.
         slots: managed
           ? slots
-              .filter((s) => s.bankId === r.bankId && (!s.removedAt || current.some((ph) => ph.slotId === s.id)))
-              .map((s) => ({ id: s.id, name: s.name, removed: Boolean(s.removedAt), photo: current.find((ph) => ph.slotId === s.id) ?? null }))
+              .filter(
+                (s) =>
+                  s.bankId === r.bankId &&
+                  (!s.removedAt || current.some((ph) => ph.slotId === s.id)),
+              )
+              .map((s) => ({
+                id: s.id,
+                name: s.name,
+                removed: Boolean(s.removedAt),
+                photo: current.find((ph) => ph.slotId === s.id) ?? null,
+              }))
           : [],
         check: check
-          ? { status: check.status, checkedAt: check.checkedAt?.toISOString() ?? null, passed: check.passed, total: check.total, error: check.error, items: checkItems(check.result) }
+          ? {
+              status: check.status,
+              checkedAt: check.checkedAt?.toISOString() ?? null,
+              passed: check.passed,
+              total: check.total,
+              error: check.error,
+              items: checkItems(check.result),
+            }
           : null,
       };
     }),
@@ -176,7 +272,10 @@ export async function getCustomerDetail(actor: SessionUser, id: string): Promise
 
 export const PHOTO_LINK_SECONDS = 600;
 
-export async function photoForView(actor: SessionUser, photoId: string): Promise<{ ok: true; key: string } | Fail> {
+export async function photoForView(
+  actor: SessionUser,
+  photoId: string,
+): Promise<{ ok: true; key: string } | Fail> {
   const [row] = await db
     .select({ key: proofPhotos.s3Key, bankId: customerBanks.bankId })
     .from(proofPhotos)
@@ -195,16 +294,29 @@ export async function lockCustomer(tx: Tx, actor: SessionUser, id: string) {
   return { customer: c, rows };
 }
 
-export async function updateCustomerInfo(actor: SessionUser, id: string, values: CustomerEditValues, ip: string | null): Promise<{ ok: true } | Fail> {
+export async function updateCustomerInfo(
+  actor: SessionUser,
+  id: string,
+  values: CustomerEditValues,
+  ip: string | null,
+): Promise<{ ok: true } | Fail> {
   return db.transaction(async (tx) => {
     const locked = await lockCustomer(tx, actor, id);
     if (!locked) return NOT_FOUND;
     const { customer: before, rows } = locked;
-    const [voucher] = await tx.select({ id: vouchers.id }).from(vouchers).where(eq(vouchers.customerId, id));
+    const [voucher] = await tx
+      .select({ id: vouchers.id })
+      .from(vouchers)
+      .where(eq(vouchers.customerId, id));
     if (voucher) return fail("Hồ sơ đã có voucher, không sửa được thông tin.", 409);
     await tx
       .update(customers)
-      .set({ fullName: values.fullName, nameSearch: plain(values.fullName), className: values.className, parentPhone: values.parentPhone })
+      .set({
+        fullName: values.fullName,
+        nameSearch: plain(values.fullName),
+        className: values.className,
+        parentPhone: values.parentPhone,
+      })
       .where(eq(customers.id, id));
     if (values.fullName !== before.fullName) {
       // Họ tên đổi thì kết quả tìm họ tên trên ảnh cũ không còn đúng; dòng chưa gửi kiểm tra sẽ được xếp lúc gửi.
@@ -213,16 +325,35 @@ export async function updateCustomerInfo(actor: SessionUser, id: string, values:
         ? await tx
             .selectDistinct({ bankId: bankPhotoSlots.bankId })
             .from(bankPhotoSlots)
-            .where(and(inArray(bankPhotoSlots.bankId, sent.map((r) => r.bankId)), isNull(bankPhotoSlots.removedAt), eq(bankPhotoSlots.checkName, true)))
+            .where(
+              and(
+                inArray(
+                  bankPhotoSlots.bankId,
+                  sent.map((r) => r.bankId),
+                ),
+                isNull(bankPhotoSlots.removedAt),
+                eq(bankPhotoSlots.checkName, true),
+              ),
+            )
         : [];
       await queuePhotoChecks(
         tx,
         sent.filter((r) => named.some((n) => n.bankId === r.bankId)).map((r) => r.id),
       );
     }
-    const pick = ({ fullName, className, parentPhone }: CustomerEditValues) => ({ fullName, className, parentPhone });
-    await writeAudit(tx, { userId: actor.id, action: "update_customer", targetType: "customers", targetId: id, detail: { before: pick(before), after: pick(values) }, ip });
+    const pick = ({ fullName, className, parentPhone }: CustomerEditValues) => ({
+      fullName,
+      className,
+      parentPhone,
+    });
+    await writeAudit(tx, {
+      userId: actor.id,
+      action: "update_customer",
+      targetType: "customers",
+      targetId: id,
+      detail: { before: pick(before), after: pick(values) },
+      ip,
+    });
     return { ok: true as const };
   });
 }
-

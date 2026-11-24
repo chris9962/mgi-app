@@ -9,5 +9,7 @@ export async function GET(request: Request) {
   const auth = await requireApi(request);
   if (!auth.ok) return auth.response;
   if (!canManageAnyBank(auth.user)) return forbidden();
-  return Response.json(await searchSchoolOptions(readParam(new URL(request.url).searchParams, "q")));
+  return Response.json(
+    await searchSchoolOptions(readParam(new URL(request.url).searchParams, "q")),
+  );
 }

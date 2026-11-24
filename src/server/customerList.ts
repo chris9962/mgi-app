@@ -10,7 +10,15 @@ import type { SessionUser } from "@/lib/types";
 export const PAGE_SIZE = 15;
 
 export type PhotoCheckCount = { passed: number; total: number };
-export type ListBank = { id: string; slot: number; bankId: string; name: string; status: CustomerBankStatus; managed: boolean; check: PhotoCheckCount | null };
+export type ListBank = {
+  id: string;
+  slot: number;
+  bankId: string;
+  name: string;
+  status: CustomerBankStatus;
+  managed: boolean;
+  check: PhotoCheckCount | null;
+};
 export type CustomerListRow = {
   id: string;
   fullName: string;
@@ -44,24 +52,31 @@ export const scopedBankIds = (actor: SessionUser): string[] | null => {
 };
 
 // Lượt kiểm mới nhất của mỗi dòng ngân hàng; lượt cũ hơn không còn đúng với ảnh đang dùng.
-export const latestCheck = (cbId: SQL) => sql`(select pc.status, pc.passed, pc.total from photo_checks pc where pc.customer_bank_id = ${cbId} order by pc.created_at desc limit 1)`;
+export const latestCheck = (cbId: SQL) =>
+  sql`(select pc.status, pc.passed, pc.total from photo_checks pc where pc.customer_bank_id = ${cbId} order by pc.created_at desc limit 1)`;
 
 export function customerSearch(q: string): SQL | undefined {
   if (!q) return undefined;
   const digits = phoneDigits(q);
-  return digits ? like(customers.parentPhone, containsPattern(digits)) : likeEachTerm(customers.nameSearch, q);
+  return digits
+    ? like(customers.parentPhone, containsPattern(digits))
+    : likeEachTerm(customers.nameSearch, q);
 }
 
 export function customerWhere(actor: SessionUser, f: CustomerFilters): SQL | undefined {
   const ids = scopedBankIds(actor);
   const { start, end } = dayRange(f.from, f.to);
   return and(
-    ids ? sql`exists (select 1 from ${customerBanks} cb where cb.customer_id = ${CUSTOMER_ID} and ${inBanks(ids)})` : undefined,
+    ids
+      ? sql`exists (select 1 from ${customerBanks} cb where cb.customer_id = ${CUSTOMER_ID} and ${inBanks(ids)})`
+      : undefined,
     f.status ? eq(customers.status, f.status) : undefined,
     start ? gte(customers.createdAt, start) : undefined,
     end ? lt(customers.createdAt, end) : undefined,
     // Mốc 3 là "từ 3 trở lên": học sinh chọn được nhiều ngân hàng, không liệt kê từng số.
-    f.passed ? sql`(select count(*) from ${customerBanks} cb where cb.customer_id = ${CUSTOMER_ID} and cb.status = 'passed') ${f.passed === "3" ? sql`>=` : sql`=`} ${Number(f.passed)}` : undefined,
+    f.passed
+      ? sql`(select count(*) from ${customerBanks} cb where cb.customer_id = ${CUSTOMER_ID} and cb.status = 'passed') ${f.passed === "3" ? sql`>=` : sql`=`} ${Number(f.passed)}`
+      : undefined,
     f.check
       ? sql`exists (select 1 from ${customerBanks} cb cross join lateral ${latestCheck(sql`cb.id`)} pc
           where cb.customer_id = ${CUSTOMER_ID} and ${inBanks(ids)} and pc.status = 'done'
@@ -110,10 +125,17 @@ export async function banksOf(actor: SessionUser, customerIds: string[]) {
   });
 }
 
-export async function listCustomers(actor: SessionUser, f: CustomerFilters, page: number): Promise<{ rows: CustomerListRow[]; total: number; page: number }> {
+export async function listCustomers(
+  actor: SessionUser,
+  f: CustomerFilters,
+  page: number,
+): Promise<{ rows: CustomerListRow[]; total: number; page: number }> {
   const where = customerWhere(actor, f);
   const [{ total }] = await db.select({ total: count() }).from(customers).where(where);
-  const safePage = Math.min(Math.max(1, Math.trunc(page) || 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const safePage = Math.min(
+    Math.max(1, Math.trunc(page) || 1),
+    Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  );
   const rows = await db
     .select(rowColumns)
     .from(customers)
@@ -133,7 +155,15 @@ export async function listCustomers(actor: SessionUser, f: CustomerFilters, page
       const mine = bankRows.filter((b) => b.customerId === r.id);
       return {
         ...r,
-        banks: mine.map(({ id, slot, bankId, name, status, managed, check }) => ({ id, slot, bankId, name, status, managed, check })),
+        banks: mine.map(({ id, slot, bankId, name, status, managed, check }) => ({
+          id,
+          slot,
+          bankId,
+          name,
+          status,
+          managed,
+          check,
+        })),
         reviewers: [...new Set(mine.flatMap((b) => (b.reviewer ? [b.reviewer] : [])))],
       };
     }),

@@ -6,5 +6,7 @@ import { readParam } from "@/lib/urlParams";
 export async function GET(request: Request) {
   const auth = await requireApi(request, "customers");
   if (!auth.ok) return auth.response;
-  return Response.json(await searchSchoolOptions(readParam(new URL(request.url).searchParams, "q"), { closed: true }));
+  return Response.json(
+    await searchSchoolOptions(readParam(new URL(request.url).searchParams, "q"), { closed: true }),
+  );
 }

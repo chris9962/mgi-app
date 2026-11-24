@@ -8,12 +8,17 @@ import { bodyTooLarge } from "@/lib/imageKey";
 export async function POST(request: Request) {
   const auth = await requireStudent(request);
   if (!auth.ok) return auth.response;
-  if (bodyTooLarge(request)) return Response.json({ message: "Ảnh lớn hơn 20 MB.", field: "file" }, { status: 413 });
+  if (bodyTooLarge(request))
+    return Response.json({ message: "Ảnh lớn hơn 20 MB.", field: "file" }, { status: 413 });
   const form = await request.formData().catch(() => null);
-  const parsed = PhotoTargetForm.safeParse({ customerBankId: form?.get("customerBankId"), slotId: form?.get("slotId") });
+  const parsed = PhotoTargetForm.safeParse({
+    customerBankId: form?.get("customerBankId"),
+    slotId: form?.get("slotId"),
+  });
   if (!parsed.success) return zodFail(parsed.error);
   const file = form?.get("file");
-  if (!(file instanceof File)) return Response.json({ message: "Chọn ảnh.", field: "file" }, { status: 400 });
+  if (!(file instanceof File))
+    return Response.json({ message: "Chọn ảnh.", field: "file" }, { status: 400 });
   // Như putImage của mgst-app: học sinh đã chọn một file, chỉ là file hỏng, nên câu "Chọn ảnh." sai nghĩa.
   if (!file.size) return Response.json({ message: "File rỗng.", field: "file" }, { status: 400 });
   const r = await uploadPhoto(auth.customer, parsed.data, new Uint8Array(await file.arrayBuffer()));

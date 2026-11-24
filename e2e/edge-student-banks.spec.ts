@@ -28,7 +28,8 @@ withEdgeData();
 
 const next = (page: Page) => page.getByRole("button", { name: "Tiếp tục" });
 const alertIn = (page: Page) => page.getByRole("main").getByRole("alert");
-const tab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
+const tab = (page: Page, name: string) =>
+  page.getByRole("tab", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
 
 async function openAt(page: Page, schoolId: string, s: ApiStudent) {
   await onDevice(page, device(schoolId, s));
@@ -42,8 +43,15 @@ async function uploadIn(page: Page, slot: string) {
 }
 
 test.describe("C. B2 chọn ngân hàng", () => {
-  test("C1 chọn được cả 3 ngân hàng, bỏ chọn một thì còn 2; chưa chọn thì nút Tiếp tục khoá", async ({ page, request }) => {
-    await openAt(page, SCHOOL.photo, await apiCreate(request, SCHOOL.photo, info("Chọn Ba Ngân Hàng")));
+  test("C1 chọn được cả 3 ngân hàng, bỏ chọn một thì còn 2; chưa chọn thì nút Tiếp tục khoá", async ({
+    page,
+    request,
+  }) => {
+    await openAt(
+      page,
+      SCHOOL.photo,
+      await apiCreate(request, SCHOOL.photo, info("Chọn Ba Ngân Hàng")),
+    );
     await expect(next(page)).toBeDisabled();
     await page.getByRole("button", { name: NAME.p1 }).click();
     await page.getByRole("button", { name: NAME.p3 }).click();
@@ -51,11 +59,17 @@ test.describe("C. B2 chọn ngân hàng", () => {
     await expect(page.getByText("Đã chọn 3.")).toBeVisible();
     await expect(next(page)).toBeEnabled();
     await page.getByRole("button", { name: NAME.p1 }).click();
-    await expect(page.getByRole("button", { name: NAME.p1 })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: NAME.p1 })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     await expect(page.getByText("Đã chọn 2.")).toBeVisible();
   });
 
-  test("C2, C5 còn 1 ngân hàng thì chọn sẵn; lượt được trả lại cũng không bắt chọn thêm, bấm Tiếp tục vào B3 với ngân hàng đó", async ({ page, request }) => {
+  test("C2, C5 còn 1 ngân hàng thì chọn sẵn; lượt được trả lại cũng không bắt chọn thêm, bấm Tiếp tục vào B3 với ngân hàng đó", async ({
+    page,
+    request,
+  }) => {
     dbOp("reset", SCHOOL.quota);
     const other = await apiCreate(request, SCHOOL.quota, info("Lấy Lượt Cuối"));
     await apiPick(request, other, [BANK.q1, BANK.q2]);
@@ -66,7 +80,9 @@ test.describe("C. B2 chọn ngân hàng", () => {
     await expect(page.getByText(NAME.q2)).toBeVisible();
     await expect(page.getByText(NAME.q1)).toHaveCount(0);
 
-    expect((await request.delete(`${STUDENT}/api/customers/me/banks`, { headers: other.auth })).status()).toBe(204);
+    expect(
+      (await request.delete(`${STUDENT}/api/customers/me/banks`, { headers: other.auth })).status(),
+    ).toBe(204);
     // Chọn 1 ngân hàng đã hợp lệ (chốt 2026-11-17): lượt trả lại không làm web bắt chọn lại.
     await next(page).click();
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
@@ -74,13 +90,19 @@ test.describe("C. B2 chọn ngân hàng", () => {
     await expect(alertIn(page)).toHaveCount(0);
   });
 
-  test("C4 đang xem 2 ngân hàng thì học sinh khác lấy lượt cuối: báo vừa hết lượt, danh sách còn 1 chọn sẵn", async ({ page, request }) => {
+  test("C4 đang xem 2 ngân hàng thì học sinh khác lấy lượt cuối: báo vừa hết lượt, danh sách còn 1 chọn sẵn", async ({
+    page,
+    request,
+  }) => {
     dbOp("reset", SCHOOL.quota);
     const me = await apiCreate(request, SCHOOL.quota, info("Chậm Một Bước"));
     await openAt(page, SCHOOL.quota, me);
     await page.getByRole("button", { name: NAME.q1 }).click();
     await page.getByRole("button", { name: NAME.q2 }).click();
-    await apiPick(request, await apiCreate(request, SCHOOL.quota, info("Nhanh Một Bước")), [BANK.q1, BANK.q2]);
+    await apiPick(request, await apiCreate(request, SCHOOL.quota, info("Nhanh Một Bước")), [
+      BANK.q1,
+      BANK.q2,
+    ]);
     await next(page).click();
     await expect(alertIn(page)).toHaveText("Ngân hàng vừa hết lượt. Chọn lại.");
     await expect(page.getByText("Chỉ còn 1 ngân hàng chưa có tài khoản.")).toBeVisible();
@@ -89,19 +111,37 @@ test.describe("C. B2 chọn ngân hàng", () => {
     await expect(page.getByRole("tab")).toHaveCount(1);
   });
 
-  test("C3 hết lượt cả hai ngân hàng thì thấy Ngân hàng đã hết lượt trong tháng này", async ({ page, request }) => {
+  test("C3 hết lượt cả hai ngân hàng thì thấy Ngân hàng đã hết lượt trong tháng này", async ({
+    page,
+    request,
+  }) => {
     dbOp("reset", SCHOOL.quota);
     dbOp("quota", CODE.q2, "1");
-    await apiPick(request, await apiCreate(request, SCHOOL.quota, info("Lấy Hết Lượt")), [BANK.q1, BANK.q2]);
+    await apiPick(request, await apiCreate(request, SCHOOL.quota, info("Lấy Hết Lượt")), [
+      BANK.q1,
+      BANK.q2,
+    ]);
     await openAt(page, SCHOOL.quota, await apiCreate(request, SCHOOL.quota, info("Tới Sau Cùng")));
-    await expect(page.getByRole("heading", { name: "Ngân hàng đã hết lượt trong tháng này" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Ngân hàng đã hết lượt trong tháng này" }),
+    ).toBeVisible();
     dbOp("reset", SCHOOL.quota);
   });
 
-  test("C6 tên ngân hàng dài có và không có dấu cách: nút và dấu tích nằm trong màn hình, không cuộn ngang", async ({ page, request }) => {
-    await openAt(page, SCHOOL.long, await apiCreate(request, SCHOOL.long, info("Tên Ngân Hàng Dài")));
+  test("C6 tên ngân hàng dài có và không có dấu cách: nút và dấu tích nằm trong màn hình, không cuộn ngang", async ({
+    page,
+    request,
+  }) => {
+    await openAt(
+      page,
+      SCHOOL.long,
+      await apiCreate(request, SCHOOL.long, info("Tên Ngân Hàng Dài")),
+    );
     // Mỗi thẻ có thêm nút Thông tin (nhỏ, góc dưới phải): chỉ đếm nút chọn mang tên ngân hàng.
-    const buttons = page.getByRole("main").getByRole("listitem").getByRole("button", { name: /ZZE2E/ });
+    const buttons = page
+      .getByRole("main")
+      .getByRole("listitem")
+      .getByRole("button", { name: /ZZE2E/ });
     await expect(buttons).toHaveCount(2);
     await buttons.nth(0).click();
     await buttons.nth(1).click();
@@ -118,11 +158,15 @@ test.describe("C. B2 chọn ngân hàng", () => {
     await expectBoxSize(marks, 24, 24);
   });
 
-  test("C7 bấm đúp Tiếp tục: giữ chỗ một lần, vào B3, không có câu lỗi", async ({ page, request }) => {
+  test("C7 bấm đúp Tiếp tục: giữ chỗ một lần, vào B3, không có câu lỗi", async ({
+    page,
+    request,
+  }) => {
     await openAt(page, SCHOOL.photo, await apiCreate(request, SCHOOL.photo, info("Bấm Đúp Chọn")));
     let posts = 0;
     page.on("request", (r) => {
-      if (r.method() === "POST" && new URL(r.url()).pathname === "/api/customers/me/banks") posts += 1;
+      if (r.method() === "POST" && new URL(r.url()).pathname === "/api/customers/me/banks")
+        posts += 1;
     });
     await page.getByRole("button", { name: NAME.p1 }).click();
     await page.getByRole("button", { name: NAME.p3 }).click();
@@ -132,7 +176,10 @@ test.describe("C. B2 chọn ngân hàng", () => {
     expect(posts).toBe(1);
   });
 
-  test("C8 trường đóng lúc học sinh ở B2: bấm Tiếp tục thì thấy Trường đã đóng, không giữ chỗ", async ({ page, request }) => {
+  test("C8 trường đóng lúc học sinh ở B2: bấm Tiếp tục thì thấy Trường đã đóng, không giữ chỗ", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.closing, info("Đóng Lúc Chọn Ngân Hàng"));
     await openAt(page, SCHOOL.closing, s);
     await page.getByRole("button", { name: NAME.p1 }).click();
@@ -148,7 +195,10 @@ test.describe("C. B2 chọn ngân hàng", () => {
     }
   });
 
-  test("C9 hai tab ở B2: tab kia đã giữ chỗ, bấm Tiếp tục thì sang B3 với ngân hàng tab kia đã chọn", async ({ page, request }) => {
+  test("C9 hai tab ở B2: tab kia đã giữ chỗ, bấm Tiếp tục thì sang B3 với ngân hàng tab kia đã chọn", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Hai Tab Chọn Ngân Hàng"));
     await openAt(page, SCHOOL.photo, s);
     await page.getByRole("button", { name: NAME.p3 }).click();
@@ -164,7 +214,10 @@ test.describe("C. B2 chọn ngân hàng", () => {
 });
 
 test.describe("D. B3 mở tài khoản", () => {
-  test("D1, D2, D3, D6, D7 chữ dài ở tab, bước hướng dẫn, mã, khung ảnh, ảnh mẫu: nguyên văn, không cuộn ngang, tab dính đầu màn", async ({ page, request }) => {
+  test("D1, D2, D3, D6, D7 chữ dài ở tab, bước hướng dẫn, mã, khung ảnh, ảnh mẫu: nguyên văn, không cuộn ngang, tab dính đầu màn", async ({
+    page,
+    request,
+  }) => {
     const dialogs = watchDialogs(page);
     const s = await apiCreate(request, SCHOOL.long, info("Xem Chữ Dài"));
     await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
@@ -176,11 +229,15 @@ test.describe("D. B3 mở tài khoản", () => {
     await expectInsideBox(tabs.getByRole("tab"), ":scope > span[aria-hidden]");
 
     const panel = page.getByRole("tabpanel");
-    await expect(panel.getByRole("listitem").filter({ hasText: /^Tải app|^Mở https|^Nhập/ })).toHaveText(GUIDE_LONG);
+    await expect(
+      panel.getByRole("listitem").filter({ hasText: /^Tải app|^Mở https|^Nhập/ }),
+    ).toHaveText(GUIDE_LONG);
     await expect(panel.getByText(LONG_CODE, { exact: true })).toBeVisible();
     await expectInsideScreen(page, panel.getByRole("button", { name: "Sao chép" }));
     const open = panel.getByRole("link", { name: "Quét QR code" });
-    expect(await open.evaluate((a: HTMLAnchorElement) => a.href)).toBe("https://example.com/mo%20tai%20khoan?ref=HSB%20LONG");
+    expect(await open.evaluate((a: HTMLAnchorElement) => a.href)).toBe(
+      "https://example.com/mo%20tai%20khoan?ref=HSB%20LONG",
+    );
     await expect(open).toHaveAttribute("target", "_blank");
     await expect(panel.getByText(`1. ${NAME.slotLongSpace}`)).toBeVisible();
     await expect(panel.getByText(`2. ${NAME.slotLongWord}`)).toBeVisible();
@@ -197,7 +254,9 @@ test.describe("D. B3 mở tài khoản", () => {
 
     await tab(page, NAME.bankLongWord).click();
     await expect(tab(page, NAME.bankLongWord)).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tabpanel").getByRole("link", { name: "Quét QR code" })).toHaveCount(0);
+    await expect(
+      page.getByRole("tabpanel").getByRole("link", { name: "Quét QR code" }),
+    ).toHaveCount(0);
     await expectNoSideScroll(page);
 
     await tab(page, NAME.bankLongSpace).click();
@@ -206,12 +265,18 @@ test.describe("D. B3 mở tài khoản", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("D19 tab tên dài cạnh tab tên ngắn, hai tab tên dài: tab là thẻ 104 px không bị bóp, tên đầy đủ hiện nguyên văn dưới thanh tab, không cuộn ngang", async ({ page, request }) => {
+  test("D19 tab tên dài cạnh tab tên ngắn, hai tab tên dài: tab là thẻ 104 px không bị bóp, tên đầy đủ hiện nguyên văn dưới thanh tab, không cuộn ngang", async ({
+    page,
+    request,
+  }) => {
     const mixed = await apiCreate(request, SCHOOL.mixed, info("Tab Dài Tab Ngắn"));
     await apiPick(request, mixed, [BANK.longSpace, BANK.p3]);
     await openAt(page, SCHOOL.mixed, mixed);
     await expect(page.getByRole("tab")).toHaveCount(2);
-    for (const box of await page.getByRole("tab").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))) expect(box, "bề ngang tab").toBeCloseTo(104, 0);
+    for (const box of await page
+      .getByRole("tab")
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width)))
+      expect(box, "bề ngang tab").toBeCloseTo(104, 0);
     await tab(page, NAME.bankLongSpace).click();
     await expect(page.getByRole("heading", { level: 2, name: NAME.bankLongSpace })).toBeVisible();
     await tab(page, NAME.p3).click();
@@ -229,7 +294,11 @@ test.describe("D. B3 mở tài khoản", () => {
     await expectNoSideScroll(page);
   });
 
-  test("D4 Sao chép khi trình duyệt cho ghi clipboard: báo Đã sao chép qua vùng aria-live, clipboard có đúng mã, 2 giây sau về như cũ", async ({ page, request, context }) => {
+  test("D4 Sao chép khi trình duyệt cho ghi clipboard: báo Đã sao chép qua vùng aria-live, clipboard có đúng mã, 2 giây sau về như cũ", async ({
+    page,
+    request,
+    context,
+  }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: STUDENT });
     const s = await apiCreate(request, SCHOOL.long, info("Sao Chép Được"));
     await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
@@ -239,7 +308,9 @@ test.describe("D. B3 mở tài khoản", () => {
     const status = panel.locator('[aria-live="polite"]');
     await expect(status).toHaveText("");
     // Vùng báo rỗng không được thêm một hàng trống giữa nút Sao chép và nút Quét QR code.
-    const gap = async () => (await panel.getByRole("link", { name: "Quét QR code" }).boundingBox())!.y - ((await copy.boundingBox())!.y + (await copy.boundingBox())!.height);
+    const gap = async () =>
+      (await panel.getByRole("link", { name: "Quét QR code" }).boundingBox())!.y -
+      ((await copy.boundingBox())!.y + (await copy.boundingBox())!.height);
     expect(await gap()).toBeLessThanOrEqual(8);
     await copy.click();
     await expect(status).toHaveText("Đã sao chép");
@@ -248,8 +319,13 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(copy).toBeVisible();
   });
 
-  test("D5 Sao chép khi trình duyệt không có clipboard: không báo Đã sao chép, báo Không sao chép được, 2 giây sau về như cũ", async ({ page, request }) => {
-    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined }));
+  test("D5 Sao chép khi trình duyệt không có clipboard: không báo Đã sao chép, báo Không sao chép được, 2 giây sau về như cũ", async ({
+    page,
+    request,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined }),
+    );
     const s = await apiCreate(request, SCHOOL.long, info("Không Sao Chép Được"));
     await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
     await openAt(page, SCHOOL.long, s);
@@ -260,10 +336,17 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(panel.getByText("Đã sao chép")).toHaveCount(0);
     await expect(status).toHaveText("", { timeout: 5_000 });
     // Như CopyValue của mgst-app: chép tay thì một cú bấm chọn hết mã, không chỉ một đoạn giữa hai dấu "-".
-    expect(await panel.getByText(LONG_CODE, { exact: true }).evaluate((el) => getComputedStyle(el).userSelect)).toBe("all");
+    expect(
+      await panel
+        .getByText(LONG_CODE, { exact: true })
+        .evaluate((el) => getComputedStyle(el).userSelect),
+    ).toBe("all");
   });
 
-  test("D8 ngân hàng chưa cài hướng dẫn: vào màn là hỏi đã hoàn thành ngay; Huỷ thì tab chỉ có mã, ghi đủ ảnh; ngân hàng kia đủ ảnh gửi xong thì hỏi lại ngân hàng này", async ({ page, request }) => {
+  test("D8 ngân hàng chưa cài hướng dẫn: vào màn là hỏi đã hoàn thành ngay; Huỷ thì tab chỉ có mã, ghi đủ ảnh; ngân hàng kia đủ ảnh gửi xong thì hỏi lại ngân hàng này", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.noGuide, info("Chưa Có Hướng Dẫn"));
     await apiPick(request, s, [BANK.p2, BANK.p3]);
     await openAt(page, SCHOOL.noGuide, s);
@@ -283,7 +366,10 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   });
 
-  test("D9 Quay lại khi chưa có ảnh thì về B2 không hỏi; đã có ảnh thì hỏi, Huỷ giữ nguyên ảnh", async ({ page, request }) => {
+  test("D9 Quay lại khi chưa có ảnh thì về B2 không hỏi; đã có ảnh thì hỏi, Huỷ giữ nguyên ảnh", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Quay Lại Chọn"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await openAt(page, SCHOOL.photo, s);
@@ -299,11 +385,16 @@ test.describe("D. B3 mở tài khoản", () => {
     const confirm = page.getByRole("dialog", { name: "Quay lại chọn ngân hàng" });
     await confirm.getByRole("button", { name: "Huỷ" }).click();
     await expect(confirm).toHaveCount(0);
-    await expect(page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
+    await expect(
+      page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại"),
+    ).toBeAttached();
     expect((await s.me()).banks[0].slots[0].photo).not.toBeNull();
   });
 
-  test("D10 trường đóng lúc học sinh ở B3: nút Quay lại ẩn, vẫn nộp ảnh và gửi kiểm tra được", async ({ page, request }) => {
+  test("D10 trường đóng lúc học sinh ở B3: nút Quay lại ẩn, vẫn nộp ảnh và gửi kiểm tra được", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.closing, info("Trường Đóng Ở B3"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await apiPhotos(request, s, [SLOT.p3]);
@@ -327,7 +418,10 @@ test.describe("D. B3 mở tài khoản", () => {
     }
   });
 
-  test("D14 trường vừa đóng mà web chưa tải lại: bấm Quay lại, có ảnh hay chưa, thì web tải lại, nút Quay lại ẩn", async ({ page, request }) => {
+  test("D14 trường vừa đóng mà web chưa tải lại: bấm Quay lại, có ảnh hay chưa, thì web tải lại, nút Quay lại ẩn", async ({
+    page,
+    request,
+  }) => {
     const noPhoto = await apiCreate(request, SCHOOL.closing, info("Quay Lại Trường Đóng"));
     await apiPick(request, noPhoto, [BANK.p1, BANK.p3]);
     const withPhoto = await apiCreate(request, SCHOOL.closing, info("Quay Lại Có Ảnh Trường Đóng"));
@@ -356,14 +450,19 @@ test.describe("D. B3 mở tài khoản", () => {
       await expect(confirm).toHaveCount(0);
       await expect(alertIn(page)).toHaveText("Trường đã đóng.");
       await expect(back).toHaveCount(0);
-      await expect(page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
+      await expect(
+        page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại"),
+      ).toBeAttached();
       await expect(alertIn(page)).toBeFocused();
     } finally {
       dbOp("school", SCHOOL.closing, "open");
     }
   });
 
-  test("D20 bấm Quay lại trong hộp hỏi trên mạng chậm: Huỷ khoá, X và Esc không đóng hộp, xong thì về B2", async ({ page, request }) => {
+  test("D20 bấm Quay lại trong hộp hỏi trên mạng chậm: Huỷ khoá, X và Esc không đóng hộp, xong thì về B2", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Huỷ Lúc Đang Quay Lại"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await apiPhotos(request, s, [SLOT.p3]);
@@ -377,7 +476,9 @@ test.describe("D. B3 mở tài khoản", () => {
     });
     await page.getByRole("button", { name: "Quay lại chọn ngân hàng" }).click();
     const confirm = page.getByRole("dialog", { name: "Quay lại chọn ngân hàng" });
-    const deleting = page.waitForRequest((r) => r.method() === "DELETE" && new URL(r.url()).pathname === "/api/customers/me/banks");
+    const deleting = page.waitForRequest(
+      (r) => r.method() === "DELETE" && new URL(r.url()).pathname === "/api/customers/me/banks",
+    );
     await confirm.getByRole("button", { name: "Quay lại", exact: true }).click();
     await deleting;
     await expect(confirm.getByRole("button", { name: "Huỷ" })).toBeDisabled();
@@ -389,13 +490,20 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(confirm).toHaveCount(0);
   });
 
-  test("D21 hộp hỏi Quay lại báo mất mạng, Huỷ rồi mở lại: hộp không còn câu lỗi cũ", async ({ page, request }) => {
+  test("D21 hộp hỏi Quay lại báo mất mạng, Huỷ rồi mở lại: hộp không còn câu lỗi cũ", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Mở Lại Hộp Hỏi"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await apiPhotos(request, s, [SLOT.p3]);
     await openAt(page, SCHOOL.photo, s);
     await dismissSend(page);
-    await page.route("**/api/customers/me/banks", (route) => (route.request().method() === "DELETE" ? route.abort("internetdisconnected") : route.continue()));
+    await page.route("**/api/customers/me/banks", (route) =>
+      route.request().method() === "DELETE"
+        ? route.abort("internetdisconnected")
+        : route.continue(),
+    );
     const back = page.getByRole("button", { name: "Quay lại chọn ngân hàng" });
     const confirm = page.getByRole("dialog", { name: "Quay lại chọn ngân hàng" });
     await back.click();
@@ -411,20 +519,33 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
   });
 
-  test("D22 tab kia bấm Quay lại nên hồ sơ về B2: tab này nộp ảnh thì web tải lại sang B2, không báo Hồ sơ đã gửi kiểm tra", async ({ page, request }) => {
+  test("D22 tab kia bấm Quay lại nên hồ sơ về B2: tab này nộp ảnh thì web tải lại sang B2, không báo Hồ sơ đã gửi kiểm tra", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Tab Kia Quay Lại"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await openAt(page, SCHOOL.photo, s);
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
-    expect((await request.delete(`${STUDENT}/api/customers/me/banks`, { headers: s.auth })).status()).toBe(204);
-    await page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
-    await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible({ timeout: 30_000 });
+    expect(
+      (await request.delete(`${STUDENT}/api/customers/me/banks`, { headers: s.auth })).status(),
+    ).toBe(204);
+    await page
+      .getByRole("tabpanel")
+      .getByLabel("Ảnh màn hình chính: chọn ảnh")
+      .setInputFiles(PHOTO);
+    await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.getByText("Hồ sơ đã gửi kiểm tra.")).toHaveCount(0);
     await expect(alertIn(page)).toHaveCount(0);
     expect((await s.me()).banks).toEqual([]);
   });
 
-  test("D15 hai tab ở B3: tab kia đã gửi kiểm tra, bấm Quay lại thì sang màn kết quả", async ({ page, request }) => {
+  test("D15 hai tab ở B3: tab kia đã gửi kiểm tra, bấm Quay lại thì sang màn kết quả", async ({
+    page,
+    request,
+  }) => {
     const who = info("Hai Tab Quay Lại");
     const s = await apiCreate(request, SCHOOL.photo, who);
     await apiPick(request, s, [BANK.p1, BANK.p3]);
@@ -433,19 +554,28 @@ test.describe("D. B3 mở tài khoản", () => {
     await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
     await apiSubmit(request, s);
     await page.getByRole("button", { name: "Quay lại chọn ngân hàng" }).click();
-    await page.getByRole("dialog", { name: "Quay lại chọn ngân hàng" }).getByRole("button", { name: "Quay lại", exact: true }).click();
-    await expect(page.getByRole("heading", { name: `${who.fullName} - ${who.className}` })).toBeVisible();
+    await page
+      .getByRole("dialog", { name: "Quay lại chọn ngân hàng" })
+      .getByRole("button", { name: "Quay lại", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: `${who.fullName} - ${who.className}` }),
+    ).toBeVisible();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("D16 bấm đúp Quay lại khi chưa có ảnh trên mạng chậm: nút khoá, chỉ một request, về B2", async ({ page, request }) => {
+  test("D16 bấm đúp Quay lại khi chưa có ảnh trên mạng chậm: nút khoá, chỉ một request, về B2", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Quay Lại Bấm Đúp"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await openAt(page, SCHOOL.photo, s);
     let deletes = 0;
     page.on("request", (r) => {
-      if (r.method() === "DELETE" && new URL(r.url()).pathname === "/api/customers/me/banks") deletes += 1;
+      if (r.method() === "DELETE" && new URL(r.url()).pathname === "/api/customers/me/banks")
+        deletes += 1;
     });
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -462,7 +592,10 @@ test.describe("D. B3 mở tài khoản", () => {
     expect(deletes).toBe(1);
   });
 
-  test("D17 trang ẩn rồi hiện lại lúc đang nộp ảnh: kết quả tải lại cũ về muộn không xoá ảnh vừa nộp", async ({ page, request }) => {
+  test("D17 trang ẩn rồi hiện lại lúc đang nộp ảnh: kết quả tải lại cũ về muộn không xoá ảnh vừa nộp", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Chụp Bằng Camera Android"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await openAt(page, SCHOOL.photo, s);
@@ -487,13 +620,18 @@ test.describe("D. B3 mở tài khoản", () => {
     const late = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/customers/me");
     release();
     await late;
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
     const panel = page.getByRole("tabpanel");
     await expect(panel.getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
     await expect(panel.getByLabel("Ảnh màn hình chính: chọn ảnh")).toHaveCount(0);
   });
 
-  test("D18 link ảnh mẫu, ảnh đã nộp, ảnh QR hết hạn trả 403: khung vẫn ghi Đã gửi, khung giữ kích thước, trang không cuộn ngang", async ({ page, request }) => {
+  test("D18 link ảnh mẫu, ảnh đã nộp, ảnh QR hết hạn trả 403: khung vẫn ghi Đã gửi, khung giữ kích thước, trang không cuộn ngang", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Link Ảnh Hết Hạn"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await apiPhotos(request, s, [SLOT.p1Transfer]);
@@ -504,7 +642,11 @@ test.describe("D. B3 mở tài khoản", () => {
       (route) => {
         if (route.request().resourceType() !== "image") return route.continue();
         denied.push(route.request().url());
-        return route.fulfill({ status: 403, contentType: "application/xml", body: "<Error><Code>AccessDenied</Code></Error>" });
+        return route.fulfill({
+          status: 403,
+          contentType: "application/xml",
+          body: "<Error><Code>AccessDenied</Code></Error>",
+        });
       },
     );
     await openAt(page, SCHOOL.photo, s);
@@ -517,12 +659,19 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(main.getByText("Chọn lại")).toBeVisible();
     await expect(main.getByText("Ảnh mẫu", { exact: true })).toBeVisible();
     await expectBoxSize(qr, 96, 96);
-    for (const box of [main.locator("label"), main.getByRole("button", { name: "Xem ảnh mẫu Ảnh màn hình chính" })]) expect((await box.boundingBox())!.height).toBeCloseTo(160, 0);
+    for (const box of [
+      main.locator("label"),
+      main.getByRole("button", { name: "Xem ảnh mẫu Ảnh màn hình chính" }),
+    ])
+      expect((await box.boundingBox())!.height).toBeCloseTo(160, 0);
     await expectInsideScreen(page, panel.getByRole("button", { name: "Sao chép" }));
     await expectNoSideScroll(page);
   });
 
-  test("D11 vào màn là hỏi gửi ngân hàng đã đủ ảnh, Huỷ được; ngân hàng kia đủ ảnh thì bấm đúp Gửi kiểm tra chỉ gửi một lần; hỏi tiếp ngân hàng đầu, gửi nốt thì vào màn kết quả", async ({ page, request }) => {
+  test("D11 vào màn là hỏi gửi ngân hàng đã đủ ảnh, Huỷ được; ngân hàng kia đủ ảnh thì bấm đúp Gửi kiểm tra chỉ gửi một lần; hỏi tiếp ngân hàng đầu, gửi nốt thì vào màn kết quả", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Gửi Bấm Đúp"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
     await apiPhotos(request, s, [SLOT.p3]);
@@ -533,7 +682,11 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(sendDialog(page)).toHaveCount(0);
     let posts = 0;
     page.on("request", (r) => {
-      if (r.method() === "POST" && /\/api\/customers\/me\/banks\/[^/]+\/submit$/.test(new URL(r.url()).pathname)) posts += 1;
+      if (
+        r.method() === "POST" &&
+        /\/api\/customers\/me\/banks\/[^/]+\/submit$/.test(new URL(r.url()).pathname)
+      )
+        posts += 1;
     });
     await uploadIn(page, "Ảnh màn hình chính");
     await sendDialog(page).getByRole("button", { name: "Gửi kiểm tra" }).dblclick();
@@ -547,7 +700,10 @@ test.describe("D. B3 mở tài khoản", () => {
     expect(posts).toBe(2);
   });
 
-  test("D13 người quản lý bỏ một khung trống lúc học sinh ở B3: nộp vào khung đó thì web tải lại, khung biến mất, hộp hỏi đã hoàn thành mở", async ({ page, request }) => {
+  test("D13 người quản lý bỏ một khung trống lúc học sinh ở B3: nộp vào khung đó thì web tải lại, khung biến mất, hộp hỏi đã hoàn thành mở", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.stale, info("Khung Vừa Bỏ"));
     await apiPick(request, s, [BANK.stale, BANK.p3]);
     await apiPhotos(request, s, [SLOT.stale2]);
@@ -572,7 +728,10 @@ test.describe("D. B3 mở tài khoản", () => {
     }
   });
 
-  test("D12 người quản lý thêm khung lúc học sinh đã đủ ảnh: Gửi kiểm tra báo còn khung trống, web tải lại hiện khung mới", async ({ page, request }) => {
+  test("D12 người quản lý thêm khung lúc học sinh đã đủ ảnh: Gửi kiểm tra báo còn khung trống, web tải lại hiện khung mới", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.stale, info("Khung Vừa Thêm"));
     await apiPick(request, s, [BANK.stale, BANK.p3]);
     await apiPhotos(request, s);

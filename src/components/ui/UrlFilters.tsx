@@ -11,10 +11,26 @@ import { MultiSelect, type Option } from "./MultiSelect";
 export type FilterDef =
   // none: giá trị nghĩa là không lọc, mặc định chuỗi rỗng; trang mở sẵn một bộ lọc thì khai giá trị khác, ví dụ "all".
   // multiple: chọn nhiều giá trị, ghép bằng dấu phẩy trên URL.
-  | { kind: "choice"; id: string; label: string; key: string; options: { value: string; label: string }[]; none?: string; multiple?: boolean }
+  | {
+      kind: "choice";
+      id: string;
+      label: string;
+      key: string;
+      options: { value: string; label: string }[];
+      none?: string;
+      multiple?: boolean;
+    }
   | { kind: "dates"; id: string; label: string; fromKey: string; toKey: string }
   // search: danh sách lớn dần, tìm qua route url (tối đa 20 dòng); selected là nhãn của các id đang lọc, máy chủ đọc sẵn.
-  | { kind: "search"; id: string; label: string; key: string; url: string; selected: Option[]; placeholder?: string };
+  | {
+      kind: "search";
+      id: string;
+      label: string;
+      key: string;
+      url: string;
+      selected: Option[];
+      placeholder?: string;
+    };
 
 const listOf = (v: string) => (v ? v.split(",") : []);
 
@@ -26,20 +42,47 @@ const ROW =
 function ChoiceBox(props: ComponentProps<"input">) {
   return (
     <span className="relative grid size-[18px] flex-none place-items-center">
-      <input {...props} className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded-md border-[1.5px] border-field-border bg-card checked:border-accent checked:bg-accent focus-visible:outline-none" />
-      <Check size={12} strokeWidth={2.5} aria-hidden className="pointer-events-none relative hidden text-on-accent peer-checked:block" />
+      <input
+        {...props}
+        className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded-md border-[1.5px] border-field-border bg-card checked:border-accent checked:bg-accent focus-visible:outline-none"
+      />
+      <Check
+        size={12}
+        strokeWidth={2.5}
+        aria-hidden
+        className="pointer-events-none relative hidden text-on-accent peer-checked:block"
+      />
     </span>
   );
 }
 
-function MultiChoices({ def, value, onPick }: { def: Extract<FilterDef, { kind: "choice" }>; value: string; onPick: (v: string) => void }) {
+function MultiChoices({
+  def,
+  value,
+  onPick,
+}: {
+  def: Extract<FilterDef, { kind: "choice" }>;
+  value: string;
+  onPick: (v: string) => void;
+}) {
   const picked = listOf(value);
   return (
     <fieldset className={LIST}>
       <legend className="sr-only">{def.label}</legend>
       {def.options.map((o) => (
         <label key={o.value} className={ROW}>
-          <ChoiceBox type="checkbox" checked={picked.includes(o.value)} onChange={(e) => onPick((e.target.checked ? [...picked, o.value] : picked.filter((v) => v !== o.value)).join(","))} />
+          <ChoiceBox
+            type="checkbox"
+            checked={picked.includes(o.value)}
+            onChange={(e) =>
+              onPick(
+                (e.target.checked
+                  ? [...picked, o.value]
+                  : picked.filter((v) => v !== o.value)
+                ).join(","),
+              )
+            }
+          />
           <span className="min-w-0 truncate">{o.label}</span>
         </label>
       ))}
@@ -47,10 +90,19 @@ function MultiChoices({ def, value, onPick }: { def: Extract<FilterDef, { kind: 
   );
 }
 
-function SearchChoices({ def, value, onPick }: { def: Extract<FilterDef, { kind: "search" }>; value: string; onPick: (v: string) => void }) {
+function SearchChoices({
+  def,
+  value,
+  onPick,
+}: {
+  def: Extract<FilterDef, { kind: "search" }>;
+  value: string;
+  onPick: (v: string) => void;
+}) {
   // Nhãn của mục vừa chọn giữ ở đây cho tới khi trang máy chủ trả selected mới.
   const [known, setKnown] = useState<Option[]>(def.selected);
-  const label = (id: string) => def.selected.find((o) => o.id === id) ?? known.find((o) => o.id === id) ?? { id, label: id };
+  const label = (id: string) =>
+    def.selected.find((o) => o.id === id) ?? known.find((o) => o.id === id) ?? { id, label: id };
   return (
     <MultiSelect
       label={def.label}
@@ -68,14 +120,27 @@ function SearchChoices({ def, value, onPick }: { def: Extract<FilterDef, { kind:
   );
 }
 
-function Choices({ def, value, onPick }: { def: Extract<FilterDef, { kind: "choice" }>; value: string; onPick: (v: string) => void }) {
+function Choices({
+  def,
+  value,
+  onPick,
+}: {
+  def: Extract<FilterDef, { kind: "choice" }>;
+  value: string;
+  onPick: (v: string) => void;
+}) {
   const name = useId();
   return (
     <fieldset className={LIST}>
       <legend className="sr-only">{def.label}</legend>
       {def.options.map((o) => (
         <label key={o.value} className={ROW}>
-          <ChoiceBox type="radio" name={name} checked={value === o.value} onChange={() => onPick(o.value)} />
+          <ChoiceBox
+            type="radio"
+            name={name}
+            checked={value === o.value}
+            onChange={() => onPick(o.value)}
+          />
           <span className="min-w-0 truncate">{o.label}</span>
         </label>
       ))}
@@ -91,7 +156,17 @@ function toDate(v: string): Date | undefined {
   return format(d, "yyyy-MM-dd") === v ? d : undefined;
 }
 
-function Dates({ label, from, to, onChange }: { label: string; from: string; to: string; onChange: (from: string, to: string) => void }) {
+function Dates({
+  label,
+  from,
+  to,
+  onChange,
+}: {
+  label: string;
+  from: string;
+  to: string;
+  onChange: (from: string, to: string) => void;
+}) {
   const start = toDate(from);
   const end = toDate(to);
   return (
@@ -99,13 +174,26 @@ function Dates({ label, from, to, onChange }: { label: string; from: string; to:
       label={label}
       hideLabel
       value={start || end ? { from: start ?? end, to: end } : undefined}
-      onChange={(r) => onChange(r?.from ? format(r.from, "yyyy-MM-dd") : "", r?.to ? format(r.to, "yyyy-MM-dd") : "")}
+      onChange={(r) =>
+        onChange(
+          r?.from ? format(r.from, "yyyy-MM-dd") : "",
+          r?.to ? format(r.to, "yyyy-MM-dd") : "",
+        )
+      }
     />
   );
 }
 
 // Bộ lọc ghi lên URL rồi để trang máy chủ lọc lại; đổi lọc thì về trang 1.
-export function UrlFilters({ path, params: committed, defs }: { path: string; params: Record<string, string>; defs: FilterDef[] }) {
+export function UrlFilters({
+  path,
+  params: committed,
+  defs,
+}: {
+  path: string;
+  params: Record<string, string>;
+  defs: FilterDef[];
+}) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   // Ô chọn đổi ngay khi bấm; trang máy chủ lọc xong thì giá trị trên URL thay vào.
@@ -118,7 +206,16 @@ export function UrlFilters({ path, params: committed, defs }: { path: string; pa
       router.push(`${path}${next.length ? `?${new URLSearchParams(next)}` : ""}`);
     });
   };
-  const cleared = Object.fromEntries(defs.flatMap((d) => (d.kind === "dates" ? [[d.fromKey, ""], [d.toKey, ""]] : [[d.key, d.kind === "choice" ? (d.none ?? "") : ""]])));
+  const cleared = Object.fromEntries(
+    defs.flatMap((d) =>
+      d.kind === "dates"
+        ? [
+            [d.fromKey, ""],
+            [d.toKey, ""],
+          ]
+        : [[d.key, d.kind === "choice" ? (d.none ?? "") : ""]],
+    ),
+  );
   return (
     <FilterButton
       onClear={() => go(cleared)}
@@ -128,16 +225,43 @@ export function UrlFilters({ path, params: committed, defs }: { path: string; pa
               id: d.id,
               label: d.label,
               count: listOf(params[d.key] ?? "").length,
-              content: d.kind === "search" ? <SearchChoices def={d} value={params[d.key] ?? ""} onPick={(v) => go({ [d.key]: v })} /> : <MultiChoices def={d} value={params[d.key] ?? ""} onPick={(v) => go({ [d.key]: v })} />,
+              content:
+                d.kind === "search" ? (
+                  <SearchChoices
+                    def={d}
+                    value={params[d.key] ?? ""}
+                    onPick={(v) => go({ [d.key]: v })}
+                  />
+                ) : (
+                  <MultiChoices
+                    def={d}
+                    value={params[d.key] ?? ""}
+                    onPick={(v) => go({ [d.key]: v })}
+                  />
+                ),
             }
           : d.kind === "choice"
-          ? { id: d.id, label: d.label, count: (params[d.key] ?? "") !== (d.none ?? "") ? 1 : 0, content: <Choices def={d} value={params[d.key] ?? ""} onPick={(v) => go({ [d.key]: v })} /> }
-          : {
-              id: d.id,
-              label: d.label,
-              count: params[d.fromKey] || params[d.toKey] ? 1 : 0,
-              content: <Dates label={d.label} from={params[d.fromKey] ?? ""} to={params[d.toKey] ?? ""} onChange={(f, t) => go({ [d.fromKey]: f, [d.toKey]: t })} />,
-            },
+            ? {
+                id: d.id,
+                label: d.label,
+                count: (params[d.key] ?? "") !== (d.none ?? "") ? 1 : 0,
+                content: (
+                  <Choices def={d} value={params[d.key] ?? ""} onPick={(v) => go({ [d.key]: v })} />
+                ),
+              }
+            : {
+                id: d.id,
+                label: d.label,
+                count: params[d.fromKey] || params[d.toKey] ? 1 : 0,
+                content: (
+                  <Dates
+                    label={d.label}
+                    from={params[d.fromKey] ?? ""}
+                    to={params[d.toKey] ?? ""}
+                    onChange={(f, t) => go({ [d.fromKey]: f, [d.toKey]: t })}
+                  />
+                ),
+              },
       )}
     />
   );

@@ -8,7 +8,14 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
-import { PERMISSION_LABEL, PERMISSIONS, ROLE_LABEL, ROLES, type Permission, type Role } from "@/lib/types";
+import {
+  PERMISSION_LABEL,
+  PERMISSIONS,
+  ROLE_LABEL,
+  ROLES,
+  type Permission,
+  type Role,
+} from "@/lib/types";
 import { UserForm } from "@/lib/userForm";
 import { PasswordDialog } from "./PasswordDialog";
 
@@ -23,9 +30,27 @@ export type UserFormDefaults = {
   permissions: Permission[];
 };
 
-const EMPTY: UserFormDefaults = { fullName: "", staffCode: "", phone: "", username: "", role: "staff", title: "", permissions: [] };
+const EMPTY: UserFormDefaults = {
+  fullName: "",
+  staffCode: "",
+  phone: "",
+  username: "",
+  role: "staff",
+  title: "",
+  permissions: [],
+};
 
-export function UserFormDialog({ open, onClose, initial, canGrantAdmin }: { open: boolean; onClose: () => void; initial?: UserFormDefaults; canGrantAdmin: boolean }) {
+export function UserFormDialog({
+  open,
+  onClose,
+  initial,
+  canGrantAdmin,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initial?: UserFormDefaults;
+  canGrantAdmin: boolean;
+}) {
   const router = useRouter();
   const start = initial ?? EMPTY;
   const [role, setRole] = useState<Role>(start.role);
@@ -70,7 +95,10 @@ export function UserFormDialog({ open, onClose, initial, canGrantAdmin }: { open
     else onClose();
   }
 
-  if (created) return <PasswordDialog open name={created.name} password={created.password} onClose={onClose} />;
+  if (created)
+    return (
+      <PasswordDialog open name={created.name} password={created.password} onClose={onClose} />
+    );
 
   const roles = ROLES.filter((r) => canGrantAdmin || r !== "admin" || start.role === "admin");
   return (
@@ -92,12 +120,37 @@ export function UserFormDialog({ open, onClose, initial, canGrantAdmin }: { open
       }
     >
       <form id="user-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-        <TextField name="fullName" label="Họ tên" defaultValue={start.fullName} error={errors.fullName} data-autofocus />
+        <TextField
+          name="fullName"
+          label="Họ tên"
+          defaultValue={start.fullName}
+          error={errors.fullName}
+          data-autofocus
+        />
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
-          <TextField name="staffCode" label="Mã tài khoản" placeholder="Không bắt buộc" defaultValue={start.staffCode} error={errors.staffCode} />
-          <TextField name="phone" label="Số điện thoại" inputMode="numeric" defaultValue={start.phone} error={errors.phone} />
+          <TextField
+            name="staffCode"
+            label="Mã tài khoản"
+            placeholder="Không bắt buộc"
+            defaultValue={start.staffCode}
+            error={errors.staffCode}
+          />
+          <TextField
+            name="phone"
+            label="Số điện thoại"
+            inputMode="numeric"
+            defaultValue={start.phone}
+            error={errors.phone}
+          />
         </div>
-        <TextField name="username" label="Tên đăng nhập" autoCapitalize="none" spellCheck={false} defaultValue={start.username} error={errors.username} />
+        <TextField
+          name="username"
+          label="Tên đăng nhập"
+          autoCapitalize="none"
+          spellCheck={false}
+          defaultValue={start.username}
+          error={errors.username}
+        />
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
           <Select
             name="role"
@@ -107,14 +160,25 @@ export function UserFormDialog({ open, onClose, initial, canGrantAdmin }: { open
             options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
             error={errors.role}
           />
-          <TextField name="title" label="Chức danh hiển thị" defaultValue={start.title} error={errors.title} />
+          <TextField
+            name="title"
+            label="Chức danh hiển thị"
+            defaultValue={start.title}
+            error={errors.title}
+          />
         </div>
         {role === "staff" && (
           <fieldset className="rounded-[10px] border border-line px-3.5 py-3">
             <legend className="px-1.5 text-[12.5px] text-text-2">Quyền</legend>
             <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 narrow:grid-cols-1">
               {PERMISSIONS.map((p) => (
-                <Checkbox key={p} name="permissions" value={p} label={PERMISSION_LABEL[p]} defaultChecked={start.permissions.includes(p)} />
+                <Checkbox
+                  key={p}
+                  name="permissions"
+                  value={p}
+                  label={PERMISSION_LABEL[p]}
+                  defaultChecked={start.permissions.includes(p)}
+                />
               ))}
             </div>
           </fieldset>

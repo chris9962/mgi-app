@@ -4,9 +4,19 @@ import { removeDiacritics } from "@/lib/text";
 // Bỏ 0, O, 1, I, L: phụ huynh đọc mã từ SMS rồi gõ lại trên app PVI.
 export const VOUCHER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-export type VoucherInput = { customerId: string; provinceCode: string; wardCode: string; schoolName: string; fullName: string; className: string };
+export type VoucherInput = {
+  customerId: string;
+  provinceCode: string;
+  wardCode: string;
+  schoolName: string;
+  fullName: string;
+  className: string;
+};
 
-const letters = (s: string) => removeDiacritics(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+const letters = (s: string) =>
+  removeDiacritics(s)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
 
 const words = (name: string) => name.split(/\s+/).filter(Boolean);
 
@@ -19,7 +29,11 @@ export const nameInitials = (name: string): string =>
 // Tên trường: từ viết hoa toàn bộ như THPT, THCS là chữ viết tắt sẵn nên giữ cả từ; từ khác lấy chữ cái đầu.
 export const abbreviate = (name: string): string =>
   words(name)
-    .map((w) => (w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase() ? letters(w) : letters(w).slice(0, 1)))
+    .map((w) =>
+      w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()
+        ? letters(w)
+        : letters(w).slice(0, 1),
+    )
     .join("");
 
 export const classPart = (className: string): string => letters(className);
@@ -28,8 +42,18 @@ export const classPart = (className: string): string => letters(className);
 // attempt > 0 khi mã đã có người dùng: thêm số lượt vào thông điệp để ra ký tự kiểm khác, vẫn tính lại được.
 export function voucherCode(input: VoucherInput, secret: string, attempt = 0): string {
   if (!secret) throw new Error("Thiếu VOUCHER_SECRET, không sinh được mã voucher.");
-  const parts = [abbreviate(input.schoolName), nameInitials(input.fullName), classPart(input.className)];
-  const message = [input.customerId, input.provinceCode, input.wardCode, ...parts, ...(attempt ? [`#${attempt}`] : [])].join("\n");
+  const parts = [
+    abbreviate(input.schoolName),
+    nameInitials(input.fullName),
+    classPart(input.className),
+  ];
+  const message = [
+    input.customerId,
+    input.provinceCode,
+    input.wardCode,
+    ...parts,
+    ...(attempt ? [`#${attempt}`] : []),
+  ].join("\n");
   let n = createHmac("sha256", secret).update(message).digest().readBigUInt64BE(0);
   let check = "";
   for (let i = 0; i < 4; i++) {

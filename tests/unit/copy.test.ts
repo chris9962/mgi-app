@@ -10,6 +10,8 @@ const files = (dir: string): string[] =>
 
 // Luật câu chữ của chủ dự án: chữ trên màn hình không xưng "Bạn".
 test("chữ hiện cho người dùng không xưng Bạn", () => {
-  const hits = files(join(import.meta.dir, "../../src")).filter((f) => /["'`]Bạn /.test(readFileSync(f, "utf8")));
+  const hits = files(join(import.meta.dir, "../../src")).filter((f) =>
+    /["'`]Bạn /.test(readFileSync(f, "utf8")),
+  );
   expect(hits).toEqual([]);
 });

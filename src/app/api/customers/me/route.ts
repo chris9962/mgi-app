@@ -1,4 +1,9 @@
-import { customerFromRequest, studentState, touchCustomer, updateOwnCustomer } from "@/server/customers";
+import {
+  customerFromRequest,
+  studentState,
+  touchCustomer,
+  updateOwnCustomer,
+} from "@/server/customers";
 import { jsonBody } from "@/server/http/responses";
 import { requireStudent, studentUnauthorized } from "@/server/http/student";
 import { failResponse, zodFail } from "@/server/http/zod";

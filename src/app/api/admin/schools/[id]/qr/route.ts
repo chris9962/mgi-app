@@ -11,7 +11,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const school = isUuid(id) ? await getSchool(id) : null;
   if (!school) return notFound();
-  const png = await QRCode.toBuffer(studentLink(id), { width: 800, margin: 2, errorCorrectionLevel: "M" });
-  const filename = `qr-${school.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-")}.png`;
-  return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Content-Disposition": `attachment; filename="${filename}"` } });
+  const png = await QRCode.toBuffer(studentLink(id), {
+    width: 800,
+    margin: 2,
+    errorCorrectionLevel: "M",
+  });
+  const filename = `qr-${school.name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .replace(/[^A-Za-z0-9]+/g, "-")}.png`;
+  return new Response(new Uint8Array(png), {
+    headers: {
+      "Content-Type": "image/png",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
 }

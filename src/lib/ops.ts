@@ -17,4 +17,5 @@ export function formatBytes(bytes: number): string {
 export const formatCount = (n: number): string => new Intl.NumberFormat("vi-VN").format(n);
 
 // Mẫu số 0 nghĩa là chưa biết tổng (S3 chưa khai hạn mức): không có phần trăm để hiện.
-export const resourcePercent = (used: number, total: number): number | null => (total > 0 ? Math.min(100, Math.round((used / total) * 100)) : null);
+export const resourcePercent = (used: number, total: number): number | null =>
+  total > 0 ? Math.min(100, Math.round((used / total) * 100)) : null;

@@ -3,17 +3,40 @@ import { flowVideo } from "./video";
 import { PHONE, expect, loginAs, sidebar, test } from "./support";
 import { openSidebarGroups } from "../sidebar-groups";
 
-test.use({ ...PHONE, video: flowVideo(390, 844), permissions: ["clipboard-read", "clipboard-write"] });
+test.use({
+  ...PHONE,
+  video: flowVideo(390, 844),
+  permissions: ["clipboard-read", "clipboard-write"],
+});
 
 const bottomNav = (page: Page) => page.getByRole("navigation", { name: "Điều hướng nhanh" });
-const box = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number; top: number; bottom: number });
-const pageWidth = (page: Page) => page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+const box = (locator: Locator) =>
+  locator.evaluate(
+    (el) =>
+      el.getBoundingClientRect().toJSON() as {
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+      },
+  );
+const pageWidth = (page: Page) =>
+  page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
 
-test("Flow 11: trang quản lý trên điện thoại: thanh đáy, sidebar trượt, bảng cuộn trong khung, Bộ lọc trọn màn hình, Chép link", async ({ page }) => {
+test("Flow 11: trang quản lý trên điện thoại: thanh đáy, sidebar trượt, bảng cuộn trong khung, Bộ lọc trọn màn hình, Chép link", async ({
+  page,
+}) => {
   await test.step("Quản trị đăng nhập trên điện thoại: thanh đáy có 3 trang và nút Thêm", async () => {
     await loginAs(page, "zz_e2e_admin");
     await expect(sidebar(page)).toBeHidden();
-    await expect(bottomNav(page).getByRole("link")).toHaveText(["Hồ sơ học sinh", "Ngân hàng", "Mã voucher"]);
+    await expect(bottomNav(page).getByRole("link")).toHaveText([
+      "Hồ sơ học sinh",
+      "Ngân hàng",
+      "Mã voucher",
+    ]);
     await expect(bottomNav(page).getByRole("button", { name: "Thêm" })).toBeVisible();
   });
 
@@ -31,12 +54,18 @@ test("Flow 11: trang quản lý trên điện thoại: thanh đáy, sidebar trư
     await bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" }).click();
     await expect(page).toHaveURL(/\/customers$/);
     await page.waitForLoadState("networkidle");
-    await expect(bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" })).toHaveAttribute("aria-current", "page");
+    await expect(bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   await test.step("Bảng cuộn ngang trong khung, trang không cuộn ngang", async () => {
     const scroller = page.getByRole("region", { name: "Hồ sơ học sinh" }).locator(".table-scroll");
-    const before = await scroller.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    const before = await scroller.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
     expect(before.scroll).toBeGreaterThan(before.client);
     await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "smooth" }));
     await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
@@ -72,7 +101,9 @@ test("Flow 11: trang quản lý trên điện thoại: thanh đáy, sidebar trư
     await copy.scrollIntoViewIfNeeded();
     await copy.click();
     await expect(page.getByRole("status").filter({ hasText: "Đã chép link" })).toHaveCount(1);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^http:\/\/bank\.localhost:3100\/t\/e2e0a000-0000-4000-8000-000000000001$/);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+      /^http:\/\/bank\.localhost:3100\/t\/e2e0a000-0000-4000-8000-000000000001$/,
+    );
     const width = await pageWidth(page);
     expect(width.scroll).toBe(width.client);
   });

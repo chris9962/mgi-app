@@ -9,7 +9,11 @@ export function toHeic(png: Uint8Array): Uint8Array | null {
   const dir = mkdtempSync(join(tmpdir(), "mgi-heic-"));
   try {
     writeFileSync(join(dir, "a.png"), png);
-    execFileSync("/usr/bin/sips", ["-s", "format", "heic", join(dir, "a.png"), "--out", join(dir, "a.heic")], { stdio: "ignore" });
+    execFileSync(
+      "/usr/bin/sips",
+      ["-s", "format", "heic", join(dir, "a.png"), "--out", join(dir, "a.heic")],
+      { stdio: "ignore" },
+    );
     return new Uint8Array(readFileSync(join(dir, "a.heic")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -17,4 +21,6 @@ export function toHeic(png: Uint8Array): Uint8Array | null {
 }
 
 // Ảnh HEIC dựng sẵn bằng sips, nằm trong repo: máy không có sips vẫn chạy đủ test HEIC.
-export const heicFixture = (name: "heic-320x240.heic" | "heic-1200x1600-luoi.heic" | "heic-8192x8192-phang.heic"): Uint8Array => new Uint8Array(readFileSync(join(import.meta.dir, "../fixtures", name)));
+export const heicFixture = (
+  name: "heic-320x240.heic" | "heic-1200x1600-luoi.heic" | "heic-8192x8192-phang.heic",
+): Uint8Array => new Uint8Array(readFileSync(join(import.meta.dir, "../fixtures", name)));

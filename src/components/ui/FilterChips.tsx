@@ -9,7 +9,10 @@ export function FilterChips({ chips }: { chips: { label: string; href: string }[
     <div className="mb-[17.6px] flex flex-wrap items-center gap-2 leading-[1.55]">
       <span className="text-[12.5px] text-text-3">Đang lọc</span>
       {chips.map((c) => (
-        <span key={c.label} className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-[5px] pr-1.5 pl-[11px] text-[12.5px] font-semibold text-accent-ink">
+        <span
+          key={c.label}
+          className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-[5px] pr-1.5 pl-[11px] text-[12.5px] font-semibold text-accent-ink"
+        >
           {c.label}
           <Link
             href={c.href}

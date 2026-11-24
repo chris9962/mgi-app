@@ -12,6 +12,11 @@ export async function POST(request: Request) {
   const parsed = PasswordForm.safeParse(await jsonBody(request));
   if (!parsed.success) return zodFail(parsed.error);
   const token = tokenFromRequest(request);
-  const r = await changeOwnPassword(auth.user, token ? hashToken(token) : null, parsed.data, ipFrom(request));
+  const r = await changeOwnPassword(
+    auth.user,
+    token ? hashToken(token) : null,
+    parsed.data,
+    ipFrom(request),
+  );
   return r.ok ? new Response(null, { status: 204 }) : failResponse(r);
 }

@@ -2,7 +2,10 @@ import { Gift, Landmark, MessageSquareText, ScanText, UserRound } from "lucide-r
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CustomerEditButton } from "@/components/customers/CustomerEditButton";
-import { DeleteCustomerBankButton, DeleteCustomerButton } from "@/components/customers/DeleteButtons";
+import {
+  DeleteCustomerBankButton,
+  DeleteCustomerButton,
+} from "@/components/customers/DeleteButtons";
 import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
 import { NoteButton, ReviewActions } from "@/components/customers/ReviewActions";
 import { bankTag, customerTag } from "@/components/customers/customerView";
@@ -40,19 +43,31 @@ function PhotoCheck({ check }: { check: NonNullable<DetailBank["check"]> }) {
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <ScanText size={16} aria-hidden className="text-accent" />
         Xác thực ảnh
-        {check.checkedAt && <span className="text-[13px] font-normal text-text-3 tabular-nums">{formatDateTime(check.checkedAt)}</span>}
+        {check.checkedAt && (
+          <span className="text-[13px] font-normal text-text-3 tabular-nums">
+            {formatDateTime(check.checkedAt)}
+          </span>
+        )}
       </h3>
       {check.status === "pending" ? (
         <p className="text-sm text-text-3">Đang kiểm</p>
       ) : check.status === "failed" ? (
         <p className="text-sm">
-          <StatusTag tone="neutral">Không kiểm được</StatusTag> <span className="text-text-2">{check.error}</span>
+          <StatusTag tone="neutral">Không kiểm được</StatusTag>{" "}
+          <span className="text-text-2">{check.error}</span>
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
           {check.items.map((item, i) => (
-            <li key={`${item.slotId}-${i}`} className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm">
-              {item.passed ? <StatusTag tone="ok">Đạt</StatusTag> : <StatusTag tone="warn">Không đạt</StatusTag>}
+            <li
+              key={`${item.slotId}-${i}`}
+              className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm"
+            >
+              {item.passed ? (
+                <StatusTag tone="ok">Đạt</StatusTag>
+              ) : (
+                <StatusTag tone="warn">Không đạt</StatusTag>
+              )}
               <div className="flex flex-col gap-0.5">
                 <b className="font-semibold">{item.slotName}</b>
                 <span className="text-text-2">{item.reason}</span>
@@ -68,13 +83,40 @@ function PhotoCheck({ check }: { check: NonNullable<DetailBank["check"]> }) {
   );
 }
 
-function BankCard({ bank, customer, canDelete }: { bank: DetailBank; customer: CustomerDetail; canDelete: boolean }) {
-  const actionBank = { id: bank.id, name: bank.name, status: bank.status, note: bank.note, slots: bank.slots.filter((s) => !s.removed).map((s) => ({ id: s.id, name: s.name })), photos: bank.photos.map((ph) => ph.id) };
-  const meta = [`Ngân hàng ${bank.slot}`, bank.referralCode && `Mã giới thiệu ${bank.referralCode}`, bank.managers.length && `Người quản ${bank.managers.join(", ")}`].filter(Boolean).join(" - ");
+function BankCard({
+  bank,
+  customer,
+  canDelete,
+}: {
+  bank: DetailBank;
+  customer: CustomerDetail;
+  canDelete: boolean;
+}) {
+  const actionBank = {
+    id: bank.id,
+    name: bank.name,
+    status: bank.status,
+    note: bank.note,
+    slots: bank.slots.filter((s) => !s.removed).map((s) => ({ id: s.id, name: s.name })),
+    photos: bank.photos.map((ph) => ph.id),
+  };
+  const meta = [
+    `Ngân hàng ${bank.slot}`,
+    bank.referralCode && `Mã giới thiệu ${bank.referralCode}`,
+    bank.managers.length && `Người quản ${bank.managers.join(", ")}`,
+  ]
+    .filter(Boolean)
+    .join(" - ");
   const action = (
     <>
       {bankTag(bank.status, true)}
-      {canDelete && <DeleteCustomerBankButton customerBankId={bank.id} bankName={bank.name} fullName={customer.fullName} />}
+      {canDelete && (
+        <DeleteCustomerBankButton
+          customerBankId={bank.id}
+          bankName={bank.name}
+          fullName={customer.fullName}
+        />
+      )}
     </>
   );
   return (
@@ -87,14 +129,29 @@ function BankCard({ bank, customer, canDelete }: { bank: DetailBank; customer: C
                 <figure className="flex flex-col gap-1.5">
                   <figcaption className="text-[13px] text-text-2">{s.name}</figcaption>
                   {s.photo ? (
-                    <a href={`/api/admin/photos/${s.photo.id}`} target="_blank" rel="noopener" className="block overflow-hidden rounded-xl border border-line bg-surface">
+                    <a
+                      href={`/api/admin/photos/${s.photo.id}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="block overflow-hidden rounded-xl border border-line bg-surface"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element -- ảnh đi qua route kiểm quyền và ghi audit rồi chuyển sang link S3 có hạn, next/image không tải được */}
-                      <img src={`/api/admin/photos/${s.photo.id}`} alt={`${s.name} của ${customer.fullName}`} className="h-48 w-full object-contain" />
+                      <img
+                        src={`/api/admin/photos/${s.photo.id}`}
+                        alt={`${s.name} của ${customer.fullName}`}
+                        className="h-48 w-full object-contain"
+                      />
                     </a>
                   ) : (
-                    <span className="grid h-48 place-items-center rounded-xl border border-dashed border-line text-sm text-text-3">Chưa có ảnh</span>
+                    <span className="grid h-48 place-items-center rounded-xl border border-dashed border-line text-sm text-text-3">
+                      Chưa có ảnh
+                    </span>
                   )}
-                  {s.photo?.uploadedBy && <span className="text-xs text-text-3">Ảnh thay thế của {s.photo.uploadedBy}</span>}
+                  {s.photo?.uploadedBy && (
+                    <span className="text-xs text-text-3">
+                      Ảnh thay thế của {s.photo.uploadedBy}
+                    </span>
+                  )}
                 </figure>
               </li>
             ))}
@@ -105,7 +162,9 @@ function BankCard({ bank, customer, canDelete }: { bank: DetailBank; customer: C
               Ghi chú nội bộ
               <NoteButton bank={actionBank} />
             </h3>
-            <p className="rounded-xl bg-panel px-3 py-2.5 text-sm whitespace-pre-line">{bank.note || muted("Chưa có ghi chú")}</p>
+            <p className="rounded-xl bg-panel px-3 py-2.5 text-sm whitespace-pre-line">
+              {bank.note || muted("Chưa có ghi chú")}
+            </p>
           </section>
           {bank.reviewer && bank.reviewedAt && (
             <p className="text-[13px] text-text-2">
@@ -138,7 +197,12 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
     ["Trường", c.schoolName],
     [
       "SĐT phụ huynh",
-      <a key="pp" href={`tel:${c.parentPhone}`} className="text-link tabular-nums hover:underline" aria-label={`Gọi ${formatPhone(c.parentPhone)}`}>
+      <a
+        key="pp"
+        href={`tel:${c.parentPhone}`}
+        className="text-link tabular-nums hover:underline"
+        aria-label={`Gọi ${formatPhone(c.parentPhone)}`}
+      >
         {formatPhone(c.parentPhone)}
       </a>,
     ],
@@ -157,8 +221,22 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         muted("Không có hồ sơ cùng tên và SĐT phụ huynh")
       ),
     ],
-    ["Gửi lúc", c.submittedAt ? <span className="tabular-nums">{formatDateTime(c.submittedAt)}</span> : muted("Chưa gửi")],
-    ["Mở web lần cuối", c.lastSeenAt ? <span className="tabular-nums">{formatDateTime(c.lastSeenAt)}</span> : muted("Chưa có")],
+    [
+      "Gửi lúc",
+      c.submittedAt ? (
+        <span className="tabular-nums">{formatDateTime(c.submittedAt)}</span>
+      ) : (
+        muted("Chưa gửi")
+      ),
+    ],
+    [
+      "Mở web lần cuối",
+      c.lastSeenAt ? (
+        <span className="tabular-nums">{formatDateTime(c.lastSeenAt)}</span>
+      ) : (
+        muted("Chưa có")
+      ),
+    ],
   ];
 
   return (
@@ -167,11 +245,24 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       {/* Họ tên, phụ huynh, ghi chú không dấu cách vẫn xuống dòng, không đẩy trang cuộn ngang. */}
       <main className="flex flex-col gap-4 p-6 wrap-anywhere">
         <BackLink href="/customers">Hồ sơ học sinh</BackLink>
-        <Card title="Thông tin" icon={<UserRound size={17} aria-hidden />} action={customerTag(c.status)}>
+        <Card
+          title="Thông tin"
+          icon={<UserRound size={17} aria-hidden />}
+          action={customerTag(c.status)}
+        >
           <InfoList items={info} />
           {(c.canEdit || canDelete) && (
             <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-              {c.canEdit && <CustomerEditButton customer={{ id: c.id, fullName: c.fullName, className: c.className, parentPhone: c.parentPhone }} />}
+              {c.canEdit && (
+                <CustomerEditButton
+                  customer={{
+                    id: c.id,
+                    fullName: c.fullName,
+                    className: c.className,
+                    parentPhone: c.parentPhone,
+                  }}
+                />
+              )}
               {canDelete && <DeleteCustomerButton customerId={c.id} fullName={c.fullName} />}
             </div>
           )}
@@ -184,7 +275,15 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           icon={<Gift size={17} aria-hidden />}
           meta="Từ ngân hàng thứ hai"
           action={
-            c.gift.claim?.paidAt ? <StatusTag tone="ok">Đã chuyển</StatusTag> : c.gift.claim ? <StatusTag tone="progress">Chờ chuyển</StatusTag> : c.gift.eligible ? <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag> : <StatusTag tone="neutral">Chưa đủ 2 ngân hàng</StatusTag>
+            c.gift.claim?.paidAt ? (
+              <StatusTag tone="ok">Đã chuyển</StatusTag>
+            ) : c.gift.claim ? (
+              <StatusTag tone="progress">Chờ chuyển</StatusTag>
+            ) : c.gift.eligible ? (
+              <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
+            ) : (
+              <StatusTag tone="neutral">Chưa đủ 2 ngân hàng</StatusTag>
+            )
           }
         >
           {c.gift.claim && (
@@ -192,10 +291,22 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               <InfoList
                 items={[
                   ["Ngân hàng nhận", c.gift.claim.bankName],
-                  ["Số tài khoản", <span key="n" className="font-mono font-semibold">{c.gift.claim.accountNumber}</span>],
+                  [
+                    "Số tài khoản",
+                    <span key="n" className="font-mono font-semibold">
+                      {c.gift.claim.accountNumber}
+                    </span>,
+                  ],
                   ["Chủ tài khoản", c.gift.claim.accountName],
                   ["Khai lúc", formatDateTime(c.gift.claim.createdAt)],
-                  ...(c.gift.claim.paidAt ? ([["Chuyển lúc", `${formatDateTime(c.gift.claim.paidAt)}${c.gift.claim.paidBy ? ` bởi ${c.gift.claim.paidBy}` : ""}`]] as [string, React.ReactNode][]) : []),
+                  ...(c.gift.claim.paidAt
+                    ? ([
+                        [
+                          "Chuyển lúc",
+                          `${formatDateTime(c.gift.claim.paidAt)}${c.gift.claim.paidBy ? ` bởi ${c.gift.claim.paidBy}` : ""}`,
+                        ],
+                      ] as [string, React.ReactNode][])
+                    : []),
                 ]}
               />
               {!c.gift.claim.paidAt && can(user, "vouchers") && (
@@ -206,15 +317,39 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             </div>
           )}
         </Card>
-        <Card title="SMS cho phụ huynh" icon={<MessageSquareText size={17} aria-hidden />} action={c.sms ? SMS_TAG[c.sms.status] : <StatusTag tone="neutral">Chưa gửi</StatusTag>}>
+        <Card
+          title="SMS cho phụ huynh"
+          icon={<MessageSquareText size={17} aria-hidden />}
+          action={c.sms ? SMS_TAG[c.sms.status] : <StatusTag tone="neutral">Chưa gửi</StatusTag>}
+        >
           {(c.voucher || c.sms) && (
             <InfoList
               items={[
-                ...(c.voucher ? ([["Mã voucher", <b key="v" className="font-mono font-semibold">{c.voucher.code}</b>], ["Ngày cấp", formatDateTime(c.voucher.issuedAt)]] as [string, React.ReactNode][]) : []),
+                ...(c.voucher
+                  ? ([
+                      [
+                        "Mã voucher",
+                        <b key="v" className="font-mono font-semibold">
+                          {c.voucher.code}
+                        </b>,
+                      ],
+                      ["Ngày cấp", formatDateTime(c.voucher.issuedAt)],
+                    ] as [string, React.ReactNode][])
+                  : []),
                 ...(c.sms
                   ? ([
-                      ["Gửi tới", <span key="t" className="tabular-nums">{formatPhone(c.sms.toPhone)}</span>],
-                      ["Gửi lúc", c.sms.sentAt ? formatDateTime(c.sms.sentAt) : muted(`Lần gửi ${c.sms.attempts}/3`)],
+                      [
+                        "Gửi tới",
+                        <span key="t" className="tabular-nums">
+                          {formatPhone(c.sms.toPhone)}
+                        </span>,
+                      ],
+                      [
+                        "Gửi lúc",
+                        c.sms.sentAt
+                          ? formatDateTime(c.sms.sentAt)
+                          : muted(`Lần gửi ${c.sms.attempts}/3`),
+                      ],
                       ...(c.sms.error ? [["Lỗi", c.sms.error]] : []),
                     ] as [string, React.ReactNode][])
                   : []),

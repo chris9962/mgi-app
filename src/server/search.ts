@@ -11,7 +11,8 @@ export const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 export const containsPattern = (s: string) => `%${escapeLike(s.replaceAll("\u0000", ""))}%`;
 
 // Không theo thứ tự từ: "anh nguyen" vẫn ra "Nguyễn Thị Anh".
-export const likeEachTerm = (column: AnyColumn, q: string): SQL | undefined => and(...searchTerms(q).map((t) => like(column, containsPattern(t))));
+export const likeEachTerm = (column: AnyColumn, q: string): SQL | undefined =>
+  and(...searchTerms(q).map((t) => like(column, containsPattern(t))));
 
 // Người dùng gõ SĐT theo cách đọc, có dấu cách hoặc dấu chấm.
 export const phoneDigits = (q: string): string | null => {
@@ -20,7 +21,9 @@ export const phoneDigits = (q: string): string | null => {
 };
 
 // Cột chưa có bản bỏ dấu lưu sẵn: Postgres bỏ dấu bằng unaccent, máy chủ bỏ dấu từ khoá bằng plain, rồi so chuỗi con.
-export const matchesPlain = (column: AnyColumn | SQL, term: string): SQL => sql`unaccent(lower(${column})) like ${containsPattern(plain(term).replace(/\s+/g, " "))}`;
+export const matchesPlain = (column: AnyColumn | SQL, term: string): SQL =>
+  sql`unaccent(lower(${column})) like ${containsPattern(plain(term).replace(/\s+/g, " "))}`;
 
 // Như ô tìm nhân sự của mgst-app: mỗi từ khớp ít nhất một cột, "nguyen chau thanh" ra trường Nguyễn ở xã Châu Thành.
-export const matchesEachTerm = (columns: (AnyColumn | SQL)[], q: string): SQL | undefined => and(...searchTerms(q).map((t) => or(...columns.map((c) => matchesPlain(c, t)))));
+export const matchesEachTerm = (columns: (AnyColumn | SQL)[], q: string): SQL | undefined =>
+  and(...searchTerms(q).map((t) => or(...columns.map((c) => matchesPlain(c, t)))));

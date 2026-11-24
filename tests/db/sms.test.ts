@@ -5,7 +5,14 @@ import { cleanTestUsers, makeActor } from "./helpers";
 import { insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
 import { auditLog, smsMessages } from "../../src/server/db/schema";
-import { failedSmsCount, listSms, queuedSmsIds, resendSms, runSmsQueue, sendOneSms } from "../../src/server/sms/queue";
+import {
+  failedSmsCount,
+  listSms,
+  queuedSmsIds,
+  resendSms,
+  runSmsQueue,
+  sendOneSms,
+} from "../../src/server/sms/queue";
 import { parseSmsFilters } from "../../src/lib/smsFilters";
 import type { SmsSender } from "../../src/server/sms/send";
 import type { SessionUser } from "../../src/lib/types";
@@ -14,13 +21,37 @@ let p: Program;
 let staffA: SessionUser;
 let staffB: SessionUser;
 
-async function queued(fullName = "Smsds Trần Minh Anh", bank = "A", status: "queued" | "sent" | "failed" = "queued", attempts = 0, program = p) {
-  const c = await insertCustomer(program, { fullName, parentPhone: "0987654321", status: "reviewed", submittedAt: new Date(), banks: [{ key: bank, status: "passed" }] });
-  const [row] = await db.insert(smsMessages).values({ customerId: c.id, kind: "voucher", toPhone: "0987654321", body: "TRAN MINH ANH da mo tai khoan", status, attempts, error: status === "failed" ? "Số không tồn tại" : "" }).returning();
+async function queued(
+  fullName = "Smsds Trần Minh Anh",
+  bank = "A",
+  status: "queued" | "sent" | "failed" = "queued",
+  attempts = 0,
+  program = p,
+) {
+  const c = await insertCustomer(program, {
+    fullName,
+    parentPhone: "0987654321",
+    status: "reviewed",
+    submittedAt: new Date(),
+    banks: [{ key: bank, status: "passed" }],
+  });
+  const [row] = await db
+    .insert(smsMessages)
+    .values({
+      customerId: c.id,
+      kind: "voucher",
+      toPhone: "0987654321",
+      body: "TRAN MINH ANH da mo tai khoan",
+      status,
+      attempts,
+      error: status === "failed" ? "Số không tồn tại" : "",
+    })
+    .returning();
   return row;
 }
 
-const smsRow = async (id: string) => (await db.select().from(smsMessages).where(eq(smsMessages.id, id)))[0];
+const smsRow = async (id: string) =>
+  (await db.select().from(smsMessages).where(eq(smsMessages.id, id)))[0];
 const ok: SmsSender = async () => ({ ok: true, providerMessageId: "prov-1" });
 const broken: SmsSender = async () => ({ ok: false, error: "Nhà mạng từ chối" });
 
@@ -37,23 +68,41 @@ describe("worker SMS", () => {
     const s = await queued();
     expect(await queuedSmsIds()).toContain(s.id);
     const sent: string[] = [];
-    expect(await sendOneSms(s.id, async (to, body) => (sent.push(`${to}|${body}`), { ok: true, providerMessageId: "prov-1" }))).toBe("sent");
+    expect(
+      await sendOneSms(
+        s.id,
+        async (to, body) => (sent.push(`${to}|${body}`), { ok: true, providerMessageId: "prov-1" }),
+      ),
+    ).toBe("sent");
     expect(sent).toEqual(["0987654321|TRAN MINH ANH da mo tai khoan"]);
     const row = await smsRow(s.id);
-    expect([row.status, row.attempts, row.providerMessageId, row.sentAt !== null]).toEqual(["sent", 1, "prov-1", true]);
+    expect([row.status, row.attempts, row.providerMessageId, row.sentAt !== null]).toEqual([
+      "sent",
+      1,
+      "prov-1",
+      true,
+    ]);
     expect(await queuedSmsIds()).not.toContain(s.id);
   });
 
   test("lỗi thì giữ queued để thử lại, lỗi lần thứ 3 thì sang failed và không gửi nữa", async () => {
     const s = await queued();
     expect(await sendOneSms(s.id, broken)).toBe("retry");
-    expect([(await smsRow(s.id)).status, (await smsRow(s.id)).attempts, (await smsRow(s.id)).error]).toEqual(["queued", 1, "Nhà mạng từ chối"]);
-    expect(await sendOneSms(s.id, async () => Promise.reject(new Error("Hết thời gian chờ")))).toBe("retry");
+    expect([
+      (await smsRow(s.id)).status,
+      (await smsRow(s.id)).attempts,
+      (await smsRow(s.id)).error,
+    ]).toEqual(["queued", 1, "Nhà mạng từ chối"]);
+    expect(await sendOneSms(s.id, async () => Promise.reject(new Error("Hết thời gian chờ")))).toBe(
+      "retry",
+    );
     expect((await smsRow(s.id)).error).toBe("Hết thời gian chờ");
     expect(await sendOneSms(s.id, broken)).toBe("failed");
     expect([(await smsRow(s.id)).status, (await smsRow(s.id)).attempts]).toEqual(["failed", 3]);
     let called = false;
-    expect(await sendOneSms(s.id, async () => ((called = true), { ok: true, providerMessageId: null }))).toBe("skipped");
+    expect(
+      await sendOneSms(s.id, async () => ((called = true), { ok: true, providerMessageId: null })),
+    ).toBe("skipped");
     expect(called).toBe(false);
     expect(await queuedSmsIds()).not.toContain(s.id);
   });
@@ -78,18 +127,36 @@ describe("Gửi lại", () => {
     const s = await queued("Smsds Lê Hoàng Nam", "A", "failed", 3);
     expect(await resendSms(staffA, s.id, "0912 000 111", null)).toEqual({ ok: true });
     const row = await smsRow(s.id);
-    expect([row.status, row.attempts, row.error, row.toPhone]).toEqual(["queued", 0, "", "0912000111"]);
-    const [a] = await db.select().from(auditLog).where(and(eq(auditLog.action, "resend_sms"), eq(auditLog.targetId, s.id)));
+    expect([row.status, row.attempts, row.error, row.toPhone]).toEqual([
+      "queued",
+      0,
+      "",
+      "0912000111",
+    ]);
+    const [a] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "resend_sms"), eq(auditLog.targetId, s.id)));
     expect(a.detail).toEqual({ before: "0987654321", after: "0912000111" });
     expect(await sendOneSms(s.id, ok)).toBe("sent");
   });
 
   test("ngoài phạm vi trả 404, tin chưa lỗi trả 409, SĐT sai trả 400", async () => {
     const s = await queued("Smsds Lê Hoàng Nam", "A", "failed", 3);
-    expect(await resendSms(staffB, s.id, "0987654321", null)).toMatchObject({ ok: false, status: 404 });
-    expect(await resendSms(staffA, s.id, "12345", null)).toMatchObject({ ok: false, status: 400, field: "toPhone" });
+    expect(await resendSms(staffB, s.id, "0987654321", null)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+    expect(await resendSms(staffA, s.id, "12345", null)).toMatchObject({
+      ok: false,
+      status: 400,
+      field: "toPhone",
+    });
     const sent = await queued("Smsds Lê Hoàng Nam", "A", "sent", 1);
-    expect(await resendSms(staffA, sent.id, "0987654321", null)).toMatchObject({ ok: false, status: 409 });
+    expect(await resendSms(staffA, sent.id, "0987654321", null)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
   });
 });
 
@@ -98,13 +165,27 @@ describe("Trang Tin SMS lỗi", () => {
     await queued("Smslist Phạm Thu Hà", "A", "failed", 3);
     await queued("Smslist Võ Kim Ngân", "B", "failed", 3);
     await queued("Smslist Nguyễn Gia Bảo", "A", "sent", 1);
-    const names = async (actor: SessionUser, sp: Record<string, string>) => (await listSms(actor, parseSmsFilters(sp), 1)).rows.map((r) => r.fullName).sort();
+    const names = async (actor: SessionUser, sp: Record<string, string>) =>
+      (await listSms(actor, parseSmsFilters(sp), 1)).rows.map((r) => r.fullName).sort();
     expect(await names(staffA, { q: "smslist" })).toEqual(["Smslist Phạm Thu Hà"]);
-    expect(await names(p.manager, { q: "smslist" })).toEqual(["Smslist Phạm Thu Hà", "Smslist Võ Kim Ngân"]);
-    expect(await names(p.manager, { q: "smslist", status: "all" })).toEqual(["Smslist Nguyễn Gia Bảo", "Smslist Phạm Thu Hà", "Smslist Võ Kim Ngân"]);
+    expect(await names(p.manager, { q: "smslist" })).toEqual([
+      "Smslist Phạm Thu Hà",
+      "Smslist Võ Kim Ngân",
+    ]);
+    expect(await names(p.manager, { q: "smslist", status: "all" })).toEqual([
+      "Smslist Nguyễn Gia Bảo",
+      "Smslist Phạm Thu Hà",
+      "Smslist Võ Kim Ngân",
+    ]);
     expect(await names(p.manager, { q: "smslist vo kim" })).toEqual(["Smslist Võ Kim Ngân"]);
     const [row] = (await listSms(staffA, parseSmsFilters({ q: "smslist" }), 1)).rows;
-    expect([row.toPhone, row.error, row.attempts, row.status, row.schoolName]).toEqual(["0987654321", "Số không tồn tại", 3, "failed", p.schoolName]);
+    expect([row.toPhone, row.error, row.attempts, row.status, row.schoolName]).toEqual([
+      "0987654321",
+      "Số không tồn tại",
+      3,
+      "failed",
+      p.schoolName,
+    ]);
     const before = await failedSmsCount(staffB);
     await queued("Smslist Thêm", "B", "failed", 3);
     expect(await failedSmsCount(staffB)).toBe(before + 1);
@@ -114,8 +195,13 @@ describe("Trang Tin SMS lỗi", () => {
 
 describe("worker SMS chỉ gửi tin của trường được chỉ", () => {
   let other: Program;
-  const worker = (...args: string[]) => spawn("bun", ["scripts/sms-worker.ts", ...args], { env: process.env, stdio: ["ignore", "pipe", "pipe"] });
-  const exited = (child: ReturnType<typeof worker>) => new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
+  const worker = (...args: string[]) =>
+    spawn("bun", ["scripts/sms-worker.ts", ...args], {
+      env: process.env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  const exited = (child: ReturnType<typeof worker>) =>
+    new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
 
   beforeAll(async () => {
     other = await setupProgram("smsother", ["C"]);
@@ -126,7 +212,10 @@ describe("worker SMS chỉ gửi tin của trường được chỉ", () => {
     const theirs = await queued("Smsscope Khác Trường", "C", "queued", 0, other);
     await runSmsQueue(ok, [p.schoolId]);
     expect((await smsRow(mine.id)).status).toBe("sent");
-    expect([(await smsRow(theirs.id)).status, (await smsRow(theirs.id)).attempts]).toEqual(["queued", 0]);
+    expect([(await smsRow(theirs.id)).status, (await smsRow(theirs.id)).attempts]).toEqual([
+      "queued",
+      0,
+    ]);
   });
 
   test("--mot-vong --truong gửi tin đang chờ của trường đó, ghi log rồi thoát mã 0", async () => {

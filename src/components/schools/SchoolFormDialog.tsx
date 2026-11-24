@@ -10,11 +10,32 @@ import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { SchoolForm } from "@/lib/schoolForm";
 
-export type SchoolDefaults = { id?: string; name: string; provinceCode: string; wardCode: string; contactName: string; contactPhone: string };
+export type SchoolDefaults = {
+  id?: string;
+  name: string;
+  provinceCode: string;
+  wardCode: string;
+  contactName: string;
+  contactPhone: string;
+};
 
-export function SchoolFormDialog({ provinces, initial, onClose }: { provinces: { code: string; name: string }[]; initial?: SchoolDefaults; onClose: () => void }) {
+export function SchoolFormDialog({
+  provinces,
+  initial,
+  onClose,
+}: {
+  provinces: { code: string; name: string }[];
+  initial?: SchoolDefaults;
+  onClose: () => void;
+}) {
   const router = useRouter();
-  const start = initial ?? { name: "", provinceCode: "", wardCode: "", contactName: "", contactPhone: "" };
+  const start = initial ?? {
+    name: "",
+    provinceCode: "",
+    wardCode: "",
+    contactName: "",
+    contactPhone: "",
+  };
   const [provinceCode, setProvinceCode] = useState(start.provinceCode);
   const [wardCode, setWardCode] = useState(start.wardCode);
   const [wards, setWards] = useState<{ code: string; name: string }[]>([]);
@@ -38,13 +59,24 @@ export function SchoolFormDialog({ provinces, initial, onClose }: { provinces: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
-    const raw = { name: f.get("name"), provinceCode, wardCode, contactName: f.get("contactName"), contactPhone: f.get("contactPhone") };
+    const raw = {
+      name: f.get("name"),
+      provinceCode,
+      wardCode,
+      contactName: f.get("contactName"),
+      contactPhone: f.get("contactPhone"),
+    };
     const parsed = SchoolForm.safeParse(raw);
-    if (!parsed.success) return setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    if (!parsed.success)
+      return setErrors(
+        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+      );
     setErrors({});
     setFormError("");
     setPending(true);
-    const r = start.id ? await apiSend("PATCH", `/api/admin/schools/${start.id}`, raw) : await apiSend("POST", "/api/admin/schools", raw);
+    const r = start.id
+      ? await apiSend("PATCH", `/api/admin/schools/${start.id}`, raw)
+      : await apiSend("POST", "/api/admin/schools", raw);
     setPending(false);
     if (!r.ok) return r.field ? setErrors({ [r.field]: r.message }) : setFormError(r.message);
     onClose();
@@ -69,7 +101,13 @@ export function SchoolFormDialog({ provinces, initial, onClose }: { provinces: {
       }
     >
       <form id="school-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-        <TextField name="name" label="Tên trường" defaultValue={start.name} error={errors.name} data-autofocus />
+        <TextField
+          name="name"
+          label="Tên trường"
+          defaultValue={start.name}
+          error={errors.name}
+          data-autofocus
+        />
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
           <Select
             label="Tỉnh/thành phố"
@@ -79,7 +117,10 @@ export function SchoolFormDialog({ provinces, initial, onClose }: { provinces: {
               setWardCode("");
               setWards([]);
             }}
-            options={[{ value: "", label: "Chọn tỉnh/thành phố" }, ...provinces.map((p) => ({ value: p.code, label: p.name }))]}
+            options={[
+              { value: "", label: "Chọn tỉnh/thành phố" },
+              ...provinces.map((p) => ({ value: p.code, label: p.name })),
+            ]}
             error={errors.provinceCode}
           />
           <Combobox
@@ -94,8 +135,19 @@ export function SchoolFormDialog({ provinces, initial, onClose }: { provinces: {
           />
         </div>
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
-          <TextField name="contactName" label="Họ tên người liên hệ" defaultValue={start.contactName} error={errors.contactName} />
-          <TextField name="contactPhone" label="SĐT người liên hệ" inputMode="numeric" defaultValue={start.contactPhone} error={errors.contactPhone} />
+          <TextField
+            name="contactName"
+            label="Họ tên người liên hệ"
+            defaultValue={start.contactName}
+            error={errors.contactName}
+          />
+          <TextField
+            name="contactPhone"
+            label="SĐT người liên hệ"
+            inputMode="numeric"
+            defaultValue={start.contactPhone}
+            error={errors.contactPhone}
+          />
         </div>
         {formError && (
           <p role="alert" className="text-[12.5px] text-danger">

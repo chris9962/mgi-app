@@ -83,17 +83,37 @@ const base = () =>
     .innerJoin(schools, eq(schools.id, customers.schoolId))
     .leftJoin(users, eq(users.id, customerBanks.reviewedBy));
 
-export async function countCustomerBanks(actor: SessionUser, f: CustomerBankFilters): Promise<number> {
-  const [{ total }] = await db.select({ total: count() }).from(customerBanks).innerJoin(customers, eq(customers.id, customerBanks.customerId)).where(customerBankWhere(actor, f));
+export async function countCustomerBanks(
+  actor: SessionUser,
+  f: CustomerBankFilters,
+): Promise<number> {
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(customerBanks)
+    .innerJoin(customers, eq(customers.id, customerBanks.customerId))
+    .where(customerBankWhere(actor, f));
   return total;
 }
 
-export const allCustomerBanks = (actor: SessionUser, f: CustomerBankFilters): Promise<CustomerBankRow[]> => base().where(customerBankWhere(actor, f)).orderBy(...customerBankOrder(f.dir));
+export const allCustomerBanks = (
+  actor: SessionUser,
+  f: CustomerBankFilters,
+): Promise<CustomerBankRow[]> =>
+  base()
+    .where(customerBankWhere(actor, f))
+    .orderBy(...customerBankOrder(f.dir));
 
-export async function listCustomerBanks(actor: SessionUser, f: CustomerBankFilters, page: number): Promise<{ rows: CustomerBankRow[]; total: number; page: number }> {
+export async function listCustomerBanks(
+  actor: SessionUser,
+  f: CustomerBankFilters,
+  page: number,
+): Promise<{ rows: CustomerBankRow[]; total: number; page: number }> {
   const where = customerBankWhere(actor, f);
   const total = await countCustomerBanks(actor, f);
-  const safePage = Math.min(Math.max(1, Math.trunc(page) || 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const safePage = Math.min(
+    Math.max(1, Math.trunc(page) || 1),
+    Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  );
   const rows = await base()
     .where(where)
     .orderBy(...customerBankOrder(f.dir))

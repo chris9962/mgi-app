@@ -1,0 +1,10 @@
+# Chỉ định dạng code. Tài liệu, migration drizzle sinh ra, file triển khai và dữ liệu seed giữ nguyên.
+*.md
+*.html
+*.yml
+drizzle/
+docs/
+deploy/
+public/
+scripts/data/
+bun.lock

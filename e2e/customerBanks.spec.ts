@@ -7,7 +7,12 @@ const STUDENT = "Lương Thị Hai Dòng";
 const QUERY = `q=${encodeURIComponent("luong thi hai dong")}`;
 
 async function loginAs(browser: Browser, username: string): Promise<Page> {
-  const page = await (await browser.newContext({ baseURL: "http://admin.localhost:3100", viewport: { width: 1366, height: 768 } })).newPage();
+  const page = await (
+    await browser.newContext({
+      baseURL: "http://admin.localhost:3100",
+      viewport: { width: 1366, height: 768 },
+    })
+  ).newPage();
   await page.goto("/login");
   await page.getByLabel("Tài khoản").fill(username);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(PASSWORD);
@@ -19,7 +24,14 @@ async function loginAs(browser: Browser, username: string): Promise<Page> {
 
 // Học sinh khai rồi chọn VPBank trước, TPBank sau: mỗi ngân hàng một dòng customer_banks, chưa cần nộp ảnh.
 async function studentWithTwoBanks(browser: Browser) {
-  const page = await (await browser.newContext({ baseURL: "http://bank.localhost:3100", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  const page = await (
+    await browser.newContext({
+      baseURL: "http://bank.localhost:3100",
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    })
+  ).newPage();
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
   await page.getByLabel("Họ và tên", { exact: true }).fill(STUDENT);
   await page.getByLabel("Lớp").fill("10a1");
@@ -33,15 +45,23 @@ async function studentWithTwoBanks(browser: Browser) {
   await page.context().close();
 }
 
-const rowsOf = (page: Page) => page.getByRole("region", { name: "Ngân hàng", exact: true }).getByRole("row", { name: new RegExp(STUDENT) });
+const rowsOf = (page: Page) =>
+  page
+    .getByRole("region", { name: "Ngân hàng", exact: true })
+    .getByRole("row", { name: new RegExp(STUDENT) });
 
-test("Trang Ngân hàng: học sinh chọn 2 ngân hàng ra 2 dòng, lọc theo ngân hàng, Nhân viên chỉ thấy dòng ngân hàng mình quản; Trang 3 gộp một cột Ngân hàng", async ({ browser }) => {
+test("Trang Ngân hàng: học sinh chọn 2 ngân hàng ra 2 dòng, lọc theo ngân hàng, Nhân viên chỉ thấy dòng ngân hàng mình quản; Trang 3 gộp một cột Ngân hàng", async ({
+  browser,
+}) => {
   test.setTimeout(90_000);
   await studentWithTwoBanks(browser);
 
   const admin = await loginAs(browser, "zz_e2e_admin");
   await openSidebarGroups(admin);
-  const work = admin.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("listitem").filter({ has: admin.getByRole("button", { name: "Nghiệp vụ" }) });
+  const work = admin
+    .getByRole("navigation", { name: "Điều hướng chính" })
+    .getByRole("listitem")
+    .filter({ has: admin.getByRole("button", { name: "Nghiệp vụ" }) });
   await work.getByRole("link", { name: "Ngân hàng", exact: true }).click();
   await expect(admin).toHaveURL(/\/customer-banks$/);
   await expect(admin.getByRole("heading", { level: 1, name: "Ngân hàng" })).toBeVisible();
@@ -58,7 +78,10 @@ test("Trang Ngân hàng: học sinh chọn 2 ngân hàng ra 2 dòng, lọc theo 
   await expect(rowsOf(admin).nth(1)).toContainText("10A1");
 
   await admin.getByRole("button", { name: "Bộ lọc" }).click();
-  await admin.getByRole("navigation", { name: "Mục lọc" }).getByRole("button", { name: "Ngân hàng" }).click();
+  await admin
+    .getByRole("navigation", { name: "Mục lọc" })
+    .getByRole("button", { name: "Ngân hàng" })
+    .click();
   await admin.getByRole("checkbox", { name: "ZZE2E HS TPBank" }).check();
   await expect(admin).toHaveURL(/bank=/);
   await admin.getByRole("button", { name: "Xong" }).click();
@@ -85,15 +108,24 @@ test("Trang Ngân hàng: học sinh chọn 2 ngân hàng ra 2 dòng, lọc theo 
   await expect(rowsOf(reviewer)).toHaveCount(1);
   await expect(rowsOf(reviewer)).toContainText("ZZE2E HS VPBank");
   await reviewer.getByRole("button", { name: "Bộ lọc" }).click();
-  await expect(reviewer.getByRole("navigation", { name: "Mục lọc" }).getByRole("button", { name: "Ngân hàng" })).toHaveCount(0);
+  await expect(
+    reviewer
+      .getByRole("navigation", { name: "Mục lọc" })
+      .getByRole("button", { name: "Ngân hàng" }),
+  ).toHaveCount(0);
 });
 
-test("Bộ lọc: Esc trong ô tìm trường chỉ đóng gợi ý, Esc lần nữa đóng bảng và trả focus về nút Bộ lọc", async ({ browser }) => {
+test("Bộ lọc: Esc trong ô tìm trường chỉ đóng gợi ý, Esc lần nữa đóng bảng và trả focus về nút Bộ lọc", async ({
+  browser,
+}) => {
   const admin = await loginAs(browser, "zz_e2e_admin");
   await admin.goto("/customer-banks");
   const button = admin.getByRole("button", { name: "Bộ lọc" });
   await button.click();
-  await admin.getByRole("navigation", { name: "Mục lọc" }).getByRole("button", { name: "Trường" }).click();
+  await admin
+    .getByRole("navigation", { name: "Mục lọc" })
+    .getByRole("button", { name: "Trường" })
+    .click();
   const search = admin.getByRole("combobox", { name: "Trường" });
   await search.fill("zze2e");
   await expect(admin.getByRole("listbox")).toBeVisible();
@@ -105,7 +137,9 @@ test("Bộ lọc: Esc trong ô tìm trường chỉ đóng gợi ý, Esc lần n
   await expect(button).toBeFocused();
 });
 
-test("Bộ lọc: chọn 2 ngân hàng thì mục Ngân hàng ghi 2, nút Bộ lọc không đeo số", async ({ browser }) => {
+test("Bộ lọc: chọn 2 ngân hàng thì mục Ngân hàng ghi 2, nút Bộ lọc không đeo số", async ({
+  browser,
+}) => {
   const admin = await loginAs(browser, "zz_e2e_admin");
   await admin.goto("/customer-banks");
   await admin.getByRole("button", { name: "Bộ lọc" }).click();

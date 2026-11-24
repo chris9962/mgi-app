@@ -18,10 +18,23 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
   },
   {
     title: "Mục đích",
-    lines: ["Xác nhận học sinh đã mở tài khoản ngân hàng.", "Gửi mã voucher bảo hiểm qua SMS tới SĐT phụ huynh.", `${BRAND_SHORT} không dùng dữ liệu cho mục đích khác.`],
+    lines: [
+      "Xác nhận học sinh đã mở tài khoản ngân hàng.",
+      "Gửi mã voucher bảo hiểm qua SMS tới SĐT phụ huynh.",
+      `${BRAND_SHORT} không dùng dữ liệu cho mục đích khác.`,
+    ],
   },
-  { title: "Bên nhận dữ liệu", lines: ["Đơn vị gửi tin SMS nhận SĐT phụ huynh và nội dung tin.", `${BRAND_SHORT} không bán dữ liệu.`] },
-  { title: "Thời gian lưu", lines: [`${BRAND_SHORT} lưu dữ liệu tới khi học sinh hoặc phụ huynh yêu cầu xoá.`] },
+  {
+    title: "Bên nhận dữ liệu",
+    lines: [
+      "Đơn vị gửi tin SMS nhận SĐT phụ huynh và nội dung tin.",
+      `${BRAND_SHORT} không bán dữ liệu.`,
+    ],
+  },
+  {
+    title: "Thời gian lưu",
+    lines: [`${BRAND_SHORT} lưu dữ liệu tới khi học sinh hoặc phụ huynh yêu cầu xoá.`],
+  },
   {
     title: "Quyền của học sinh và phụ huynh",
     lines: [
@@ -33,7 +46,11 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
   },
   {
     title: "Cam kết của người khai",
-    lines: ["Người khai đủ 16 tuổi.", "Thông tin khai đầy đủ, chính xác.", "Phụ huynh đã đồng ý cho khai SĐT của phụ huynh."],
+    lines: [
+      "Người khai đủ 16 tuổi.",
+      "Thông tin khai đầy đủ, chính xác.",
+      "Phụ huynh đã đồng ý cho khai SĐT của phụ huynh.",
+    ],
   },
   { title: "Liên hệ", lines: [`Gửi yêu cầu qua Zalo của ${BRAND_SHORT} trên trang này.`] },
 ];

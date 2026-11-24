@@ -14,7 +14,10 @@ const startsWith = (prefix: string) => `${escapeLike(prefix)}%`;
 
 // Flow Cài đặt lưu vào cài đặt thật của DB local: trả về giá trị trước lần lưu đầu của tài khoản e2e (ghi trong audit), giá trị mặc định thì xoá dòng như lúc chưa ai lưu.
 async function restoreSettings(users: string[]) {
-  const rows = await db.select({ key: s.settings.key }).from(s.settings).where(inArray(s.settings.updatedBy, users));
+  const rows = await db
+    .select({ key: s.settings.key })
+    .from(s.settings)
+    .where(inArray(s.settings.updatedBy, users));
   if (!rows.length) return;
   const [first] = await db
     .select({ detail: s.auditLog.detail })
@@ -27,15 +30,26 @@ async function restoreSettings(users: string[]) {
     const key = SETTING_KEYS[field];
     if (!rows.some((r) => r.key === key)) continue;
     const value = before[field] ?? SETTING_DEFAULTS[field];
-    if (value === SETTING_DEFAULTS[field]) await db.delete(s.settings).where(eq(s.settings.key, key));
+    if (value === SETTING_DEFAULTS[field])
+      await db.delete(s.settings).where(eq(s.settings.key, key));
     else await db.update(s.settings).set({ value, updatedBy: null }).where(eq(s.settings.key, key));
   }
 }
 
 // Dọn theo thứ tự khoá ngoại: mã, ngân hàng, trường do e2e tạo rồi mới tới tài khoản e2e.
 export async function cleanE2e() {
-  const banks = (await db.select({ id: s.banks.id }).from(s.banks).where(like(s.banks.name, startsWith(E2E_NAME)))).map((r) => r.id);
-  const users = (await db.select({ id: s.users.id }).from(s.users).where(like(s.users.username, startsWith(E2E_PREFIX)))).map((r) => r.id);
+  const banks = (
+    await db
+      .select({ id: s.banks.id })
+      .from(s.banks)
+      .where(like(s.banks.name, startsWith(E2E_NAME)))
+  ).map((r) => r.id);
+  const users = (
+    await db
+      .select({ id: s.users.id })
+      .from(s.users)
+      .where(like(s.users.username, startsWith(E2E_PREFIX)))
+  ).map((r) => r.id);
   // Mã do e2e tạo có thể nằm ở ngân hàng không phải của e2e, nên dọn cả theo tên và theo người tạo.
   const codes = (
     await db
@@ -49,8 +63,20 @@ export async function cleanE2e() {
         ),
       )
   ).map((r) => r.id);
-  const schools = (await db.select({ id: s.schools.id }).from(s.schools).where(like(s.schools.name, startsWith(E2E_NAME)))).map((r) => r.id);
-  const customers = schools.length ? (await db.select({ id: s.customers.id }).from(s.customers).where(inArray(s.customers.schoolId, schools))).map((r) => r.id) : [];
+  const schools = (
+    await db
+      .select({ id: s.schools.id })
+      .from(s.schools)
+      .where(like(s.schools.name, startsWith(E2E_NAME)))
+  ).map((r) => r.id);
+  const customers = schools.length
+    ? (
+        await db
+          .select({ id: s.customers.id })
+          .from(s.customers)
+          .where(inArray(s.customers.schoolId, schools))
+      ).map((r) => r.id)
+    : [];
   // or() của hai điều kiện đều rỗng trả undefined, và where(undefined) chọn mọi dòng của hồ sơ thật: không có id nào thì không chọn gì.
   const customerBanks =
     customers.length || codes.length
@@ -58,17 +84,41 @@ export async function cleanE2e() {
           await db
             .select({ id: s.customerBanks.id })
             .from(s.customerBanks)
-            .where(or(customers.length ? inArray(s.customerBanks.customerId, customers) : undefined, codes.length ? inArray(s.customerBanks.referralCodeId, codes) : undefined))
+            .where(
+              or(
+                customers.length ? inArray(s.customerBanks.customerId, customers) : undefined,
+                codes.length ? inArray(s.customerBanks.referralCodeId, codes) : undefined,
+              ),
+            )
         ).map((r) => r.id)
       : [];
   // Ảnh học sinh, ảnh mẫu và logo do e2e tải lên nằm trên bucket dev: đọc khoá trước khi xoá dòng.
   const keys = [
-    ...(customerBanks.length ? await db.select({ key: s.proofPhotos.s3Key }).from(s.proofPhotos).where(inArray(s.proofPhotos.customerBankId, customerBanks)) : []),
-    ...(banks.length ? await db.select({ key: s.bankPhotoSlots.sampleKey }).from(s.bankPhotoSlots).where(inArray(s.bankPhotoSlots.bankId, banks)).then((rows) => rows.filter((r) => r.key)) : []),
-    ...(banks.length ? await db.select({ key: s.banks.logoKey }).from(s.banks).where(inArray(s.banks.id, banks)).then((rows) => rows.filter((r) => r.key)) : []),
+    ...(customerBanks.length
+      ? await db
+          .select({ key: s.proofPhotos.s3Key })
+          .from(s.proofPhotos)
+          .where(inArray(s.proofPhotos.customerBankId, customerBanks))
+      : []),
+    ...(banks.length
+      ? await db
+          .select({ key: s.bankPhotoSlots.sampleKey })
+          .from(s.bankPhotoSlots)
+          .where(inArray(s.bankPhotoSlots.bankId, banks))
+          .then((rows) => rows.filter((r) => r.key))
+      : []),
+    ...(banks.length
+      ? await db
+          .select({ key: s.banks.logoKey })
+          .from(s.banks)
+          .where(inArray(s.banks.id, banks))
+          .then((rows) => rows.filter((r) => r.key))
+      : []),
   ].map((r) => r.key!);
   if (customers.length) {
-    await db.delete(s.customerExistingBanks).where(inArray(s.customerExistingBanks.customerId, customers));
+    await db
+      .delete(s.customerExistingBanks)
+      .where(inArray(s.customerExistingBanks.customerId, customers));
     await db.delete(s.smsMessages).where(inArray(s.smsMessages.customerId, customers));
     await db.delete(s.vouchers).where(inArray(s.vouchers.customerId, customers));
   }
@@ -77,10 +127,17 @@ export async function cleanE2e() {
     await db.delete(s.customerBanks).where(inArray(s.customerBanks.id, customerBanks));
   }
   if (customers.length) await db.delete(s.customers).where(inArray(s.customers.id, customers));
-  for (const key of keys) await deleteImage(key).catch((e) => console.error("Không xoá được ảnh e2e trên S3:", key, e instanceof Error ? e.message : e));
+  for (const key of keys)
+    await deleteImage(key).catch((e) =>
+      console.error("Không xoá được ảnh e2e trên S3:", key, e instanceof Error ? e.message : e),
+    );
   if (codes.length) {
-    await db.delete(s.referralCodeSchools).where(inArray(s.referralCodeSchools.referralCodeId, codes));
-    await db.delete(s.referralCodeMonths).where(inArray(s.referralCodeMonths.referralCodeId, codes));
+    await db
+      .delete(s.referralCodeSchools)
+      .where(inArray(s.referralCodeSchools.referralCodeId, codes));
+    await db
+      .delete(s.referralCodeMonths)
+      .where(inArray(s.referralCodeMonths.referralCodeId, codes));
     await db.delete(s.referralCodes).where(inArray(s.referralCodes.id, codes));
   }
   if (banks.length) {

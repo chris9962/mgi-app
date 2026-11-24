@@ -12,6 +12,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isUuid(id)) return notFound();
   const parsed = ReviewForm.safeParse(await jsonBody(request));
   if (!parsed.success) return zodFail(parsed.error);
-  const r = await reviewCustomerBank(auth.user, { customerBankId: id, ...parsed.data }, ipFrom(request));
+  const r = await reviewCustomerBank(
+    auth.user,
+    { customerBankId: id, ...parsed.data },
+    ipFrom(request),
+  );
   return r.ok ? new Response(null, { status: 204 }) : failResponse(r);
 }

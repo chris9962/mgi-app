@@ -54,6 +54,8 @@ Mỗi kế hoạch giai đoạn có mục "Việc để lại" của review trư
 - `bun run test` (unit, không cần DB), `bun test:db` (DB local, dữ liệu test tiền tố `zz_test_` / `ZZTEST `, dọn ở `tests/db/helpers.ts`),
   `bun test:s3` (bucket dev), `bun run e2e` (Playwright trên bản build production: `scripts/e2e-run.sh` build, bật `next start` ở cổng 3100 thay dev server, seed, chạy, dọn; tài khoản `zz_e2e_*`, dữ liệu `ZZE2E `, seed và dọn ở `scripts/e2e-*.ts`),
   `bunx tsc --noEmit`, `bun run lint`. Viết test trước, xem test fail rồi mới code (TDD).
+- Định dạng code bằng prettier (`.prettierrc.json`, dòng 100 ký tự). Chạy `bun run format` trước khi commit. `bun run format:check` báo file chưa định dạng.
+  Prettier không định dạng `*.md`, `docs/`, `drizzle/`, `deploy/`, `public/`, `scripts/data/` (xem `.prettierignore`).
 - Không đóng pool trong file test DB: các file chạy chung tiến trình.
 - Git: commit trên nhánh `dev`, ký `chuyentina2 <chuyentina2@gmail.com>` (đã cài local). Không merge vào `main`, không push, không deploy.
   Message tiếng Việt, không dấu gạch ngang dài, kết thúc bằng dòng `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.

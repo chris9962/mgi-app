@@ -3,12 +3,25 @@ import { and, eq } from "drizzle-orm";
 import { TEST_NAME, cleanTestUsers, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
 import { auditLog, customers, schools } from "../../src/server/db/schema";
-import { createSchool, listSchools, searchSchoolOptions, setSchoolActive, updateSchool } from "../../src/server/schools";
+import {
+  createSchool,
+  listSchools,
+  searchSchoolOptions,
+  setSchoolActive,
+  updateSchool,
+} from "../../src/server/schools";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import type { SessionUser } from "../../src/lib/types";
 
 const form = (name: string, extra: Record<string, string> = {}) =>
-  SchoolForm.parse({ name: TEST_NAME + name, provinceCode: "80", wardCode: "25585", contactName: "Lê Thu Hương", contactPhone: "0903111222", ...extra });
+  SchoolForm.parse({
+    name: TEST_NAME + name,
+    provinceCode: "80",
+    wardCode: "25585",
+    contactName: "Lê Thu Hương",
+    contactPhone: "0903111222",
+    ...extra,
+  });
 
 let actor: SessionUser;
 beforeAll(async () => {
@@ -44,7 +57,12 @@ describe("trường", () => {
     const [row] = await db.select().from(schools).where(eq(schools.id, r.id));
     expect(row.name).toBe(TEST_NAME + "Đã sửa");
     expect(row.active).toBe(false);
-    const actions = (await db.select({ a: auditLog.action }).from(auditLog).where(and(eq(auditLog.userId, actor.id), eq(auditLog.targetId, r.id)))).map((x) => x.a);
+    const actions = (
+      await db
+        .select({ a: auditLog.action })
+        .from(auditLog)
+        .where(and(eq(auditLog.userId, actor.id), eq(auditLog.targetId, r.id)))
+    ).map((x) => x.a);
     expect(actions.sort()).toEqual(["close_school", "create_school", "update_school"]);
   });
 
@@ -59,7 +77,13 @@ describe("trường", () => {
 test("cột Hồ sơ và Đạt ≥ 1 đếm đúng hồ sơ của trường", async () => {
   const r = await createSchool(actor, form("Đếm hồ sơ"));
   if (!r.ok) throw new Error(r.message);
-  const base = { schoolId: r.id, fullName: "A", nameSearch: "a", className: "11A1", parentPhone: "0900000002" };
+  const base = {
+    schoolId: r.id,
+    fullName: "A",
+    nameSearch: "a",
+    className: "11A1",
+    parentPhone: "0900000002",
+  };
   await db.insert(customers).values([
     { ...base, tokenHash: "zz-test-1-" + r.id },
     { ...base, tokenHash: "zz-test-2-" + r.id, firstPassedAt: new Date() },

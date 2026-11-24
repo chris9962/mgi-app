@@ -3,7 +3,8 @@ import { generatePassword, hashPassword, verifyPassword } from "../../src/server
 
 describe("mật khẩu", () => {
   test("sinh 10 ký tự, bỏ ký tự dễ đọc nhầm", () => {
-    for (let i = 0; i < 200; i++) expect(generatePassword()).toMatch(/^[abcdefghjkmnpqrstuvwxyz23456789]{10}$/);
+    for (let i = 0; i < 200; i++)
+      expect(generatePassword()).toMatch(/^[abcdefghjkmnpqrstuvwxyz23456789]{10}$/);
   });
 
   test("mỗi lần sinh ra mật khẩu khác nhau", () => {

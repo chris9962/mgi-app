@@ -6,8 +6,10 @@ import { hostMetrics } from "../../src/server/db/schema";
 
 // Bỏ biến S3 để lượt chạy thử không duyệt cả bucket dev; lượt đo S3 có test riêng ở hàm đo.
 const env = { ...process.env, S3_ENDPOINT: "", OPS_WATCH_SLEEP: "1" };
-const watch = (...args: string[]) => spawn("bun", ["scripts/ops-watch.ts", ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
-const exited = (child: ReturnType<typeof watch>) => new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
+const watch = (...args: string[]) =>
+  spawn("bun", ["scripts/ops-watch.ts", ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
+const exited = (child: ReturnType<typeof watch>) =>
+  new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
 const written: number[] = [];
 
 afterAll(async () => {
@@ -37,6 +39,10 @@ describe("scripts/ops-watch.ts", () => {
     while (!out.includes("ghi số đo")) await new Promise((r) => setTimeout(r, 50));
     child.kill("SIGTERM");
     expect(await done).toBe(0);
-    written.push(...(await db.select({ id: hostMetrics.id }).from(hostMetrics).where(gt(hostMetrics.at, since))).map((r) => r.id));
+    written.push(
+      ...(
+        await db.select({ id: hostMetrics.id }).from(hostMetrics).where(gt(hostMetrics.at, since))
+      ).map((r) => r.id),
+    );
   }, 30_000);
 });

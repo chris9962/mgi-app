@@ -17,12 +17,30 @@ export default async function BanksPage() {
   const canAssign = can(user, "manage_banks");
   return (
     <>
-      <TopBar title="Ngân hàng & mã giới thiệu" actions={canAssign ? <AddBankButton /> : undefined} />
+      <TopBar
+        title="Ngân hàng & mã giới thiệu"
+        actions={canAssign ? <AddBankButton /> : undefined}
+      />
       <main className="p-6">
         <BankTabs current="banks" />
-        <Card title="Kho ngân hàng" icon={<Landmark size={17} aria-hidden />} meta={`${rows.length} ngân hàng`}>
+        <Card
+          title="Kho ngân hàng"
+          icon={<Landmark size={17} aria-hidden />}
+          meta={`${rows.length} ngân hàng`}
+        >
           <DataTable caption="Ngân hàng, ảnh cần nộp, mã còn chỗ, người quản và trạng thái">
-            <TableHead columns={["Mã ngân hàng", "Tên ngân hàng", "Ưu tiên", "Ảnh cần nộp", "Mã còn chỗ", "Người quản", "Trạng thái", "Thao tác"]} />
+            <TableHead
+              columns={[
+                "Mã ngân hàng",
+                "Tên ngân hàng",
+                "Ưu tiên",
+                "Ảnh cần nộp",
+                "Mã còn chỗ",
+                "Người quản",
+                "Trạng thái",
+                "Thao tác",
+              ]}
+            />
             <tbody>
               {rows.map((b) => (
                 <tr key={b.id}>
@@ -31,32 +49,66 @@ export default async function BanksPage() {
                     <span className="flex items-center gap-2.5">
                       {b.logoKey ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={`/api/admin/images?key=${encodeURIComponent(b.logoKey)}`} alt="" className="h-8 w-20 max-w-none flex-none rounded-md bg-white object-contain ring-1 ring-line" />
+                        <img
+                          src={`/api/admin/images?key=${encodeURIComponent(b.logoKey)}`}
+                          alt=""
+                          className="h-8 w-20 max-w-none flex-none rounded-md bg-white object-contain ring-1 ring-line"
+                        />
                       ) : (
-                        <span aria-hidden className="h-8 w-20 flex-none rounded-md border border-dashed border-line" />
+                        <span
+                          aria-hidden
+                          className="h-8 w-20 flex-none rounded-md border border-dashed border-line"
+                        />
                       )}
                       {b.name}
                     </span>
                   </td>
                   <td className="tabular-nums">{b.sortOrder}</td>
-                  <td>{b.slotCount ? `${b.slotCount} ảnh` : <span className="text-text-3">Chưa cài</span>}</td>
+                  <td>
+                    {b.slotCount ? (
+                      `${b.slotCount} ảnh`
+                    ) : (
+                      <span className="text-text-3">Chưa cài</span>
+                    )}
+                  </td>
                   <td className="tabular-nums">{b.openCodeCount}</td>
-                  <td>{b.managers.length ? b.managers.map((m) => m.fullName).join(", ") : <span className="text-text-3">Chưa giao</span>}</td>
-                  <td>{b.active ? <StatusTag tone="ok">Đang triển khai</StatusTag> : <StatusTag tone="neutral">Đã tắt</StatusTag>}</td>
+                  <td>
+                    {b.managers.length ? (
+                      b.managers.map((m) => m.fullName).join(", ")
+                    ) : (
+                      <span className="text-text-3">Chưa giao</span>
+                    )}
+                  </td>
+                  <td>
+                    {b.active ? (
+                      <StatusTag tone="ok">Đang triển khai</StatusTag>
+                    ) : (
+                      <StatusTag tone="neutral">Đã tắt</StatusTag>
+                    )}
+                  </td>
                   <td>
                     <BankActions
                       active={b.active}
                       canAssign={canAssign}
-                      bank={{ id: b.id, code: b.code, name: b.name, sortOrder: b.sortOrder, logoKey: b.logoKey, hotline: b.hotline, overview: b.overview, website: b.website, appName: b.appName, foundedYear: b.foundedYear, headquarters: b.headquarters, managers: b.managers.map((m) => ({ id: m.id, label: m.fullName })) }}
+                      bank={{
+                        id: b.id,
+                        code: b.code,
+                        name: b.name,
+                        sortOrder: b.sortOrder,
+                        logoKey: b.logoKey,
+                        hotline: b.hotline,
+                        overview: b.overview,
+                        website: b.website,
+                        appName: b.appName,
+                        foundedYear: b.foundedYear,
+                        headquarters: b.headquarters,
+                        managers: b.managers.map((m) => ({ id: m.id, label: m.fullName })),
+                      }}
                     />
                   </td>
                 </tr>
               ))}
-              {!rows.length && (
-                <EmptyRow colSpan={8}>
-                  Chưa có ngân hàng nào.
-                </EmptyRow>
-              )}
+              {!rows.length && <EmptyRow colSpan={8}>Chưa có ngân hàng nào.</EmptyRow>}
             </tbody>
           </DataTable>
         </Card>

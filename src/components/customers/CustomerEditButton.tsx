@@ -9,7 +9,12 @@ import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { CustomerEditForm } from "@/lib/customerForm";
 
-export type CustomerEditDefaults = { id: string; fullName: string; className: string; parentPhone: string };
+export type CustomerEditDefaults = {
+  id: string;
+  fullName: string;
+  className: string;
+  parentPhone: string;
+};
 
 export function CustomerEditButton({ customer }: { customer: CustomerEditDefaults }) {
   const router = useRouter();
@@ -27,9 +32,14 @@ export function CustomerEditButton({ customer }: { customer: CustomerEditDefault
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
-    const raw = Object.fromEntries(["fullName", "className", "parentPhone"].map((k) => [k, String(f.get(k) ?? "")]));
+    const raw = Object.fromEntries(
+      ["fullName", "className", "parentPhone"].map((k) => [k, String(f.get(k) ?? "")]),
+    );
     const parsed = CustomerEditForm.safeParse(raw);
-    if (!parsed.success) return setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    if (!parsed.success)
+      return setErrors(
+        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+      );
     setErrors({});
     setFormError("");
     setPending(true);
@@ -63,12 +73,34 @@ export function CustomerEditButton({ customer }: { customer: CustomerEditDefault
             </>
           }
         >
-          <form id="customer-edit" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+          <form
+            id="customer-edit"
+            onSubmit={submit}
+            noValidate
+            className="flex flex-col gap-3.5 pb-1"
+          >
             <div className="grid grid-cols-[2fr_1fr] items-start gap-3 narrow:grid-cols-1">
-              <TextField name="fullName" label="Họ tên" defaultValue={customer.fullName} error={errors.fullName} data-autofocus />
-              <TextField name="className" label="Lớp" defaultValue={customer.className} error={errors.className} />
+              <TextField
+                name="fullName"
+                label="Họ tên"
+                defaultValue={customer.fullName}
+                error={errors.fullName}
+                data-autofocus
+              />
+              <TextField
+                name="className"
+                label="Lớp"
+                defaultValue={customer.className}
+                error={errors.className}
+              />
             </div>
-            <TextField name="parentPhone" label="SĐT phụ huynh" inputMode="numeric" defaultValue={customer.parentPhone} error={errors.parentPhone} />
+            <TextField
+              name="parentPhone"
+              label="SĐT phụ huynh"
+              inputMode="numeric"
+              defaultValue={customer.parentPhone}
+              error={errors.parentPhone}
+            />
             {formError && (
               <p role="alert" className="text-[12.5px] text-danger">
                 {formError}

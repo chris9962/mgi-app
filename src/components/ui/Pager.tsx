@@ -1,8 +1,19 @@
 import Link from "next/link";
 
-const button = "inline-flex items-center justify-center rounded-[10px] border border-line px-[15.84px] py-[8.8px] text-sm leading-[1.2] font-semibold text-text pointer-coarse:min-h-11";
+const button =
+  "inline-flex items-center justify-center rounded-[10px] border border-line px-[15.84px] py-[8.8px] text-sm leading-[1.2] font-semibold text-text pointer-coarse:min-h-11";
 
-export function Pager({ page, total, pageSize, href }: { page: number; total: number; pageSize: number; href: (page: number) => string }) {
+export function Pager({
+  page,
+  total,
+  pageSize,
+  href,
+}: {
+  page: number;
+  total: number;
+  pageSize: number;
+  href: (page: number) => string;
+}) {
   const pages = Math.ceil(total / pageSize);
   if (pages <= 1) return null;
   const turn = (label: string, target: number) =>

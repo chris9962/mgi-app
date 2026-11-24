@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { apiSend } from "@/lib/api";
 
-export function DeleteCustomerButton({ customerId, fullName }: { customerId: string; fullName: string }) {
+export function DeleteCustomerButton({
+  customerId,
+  fullName,
+}: {
+  customerId: string;
+  fullName: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [leaving, startTransition] = useTransition();
@@ -39,13 +45,26 @@ export function DeleteCustomerButton({ customerId, fullName }: { customerId: str
   );
 }
 
-export function DeleteCustomerBankButton({ customerBankId, bankName, fullName }: { customerBankId: string; bankName: string; fullName: string }) {
+export function DeleteCustomerBankButton({
+  customerBankId,
+  bankName,
+  fullName,
+}: {
+  customerBankId: string;
+  bankName: string;
+  fullName: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [refreshing, startTransition] = useTransition();
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Xoá ${bankName}`} className="grid size-8 place-items-center rounded-lg text-text-2 hover:bg-surface hover:text-danger">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Xoá ${bankName}`}
+        className="grid size-8 place-items-center rounded-lg text-text-2 hover:bg-surface hover:text-danger"
+      >
         <Trash2 size={15} aria-hidden />
       </button>
       {open && (

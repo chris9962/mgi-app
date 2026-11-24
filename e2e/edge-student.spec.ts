@@ -28,7 +28,8 @@ test.use(PHONE);
 withEdgeData();
 
 const UNKNOWN = "e2e0a000-0000-4000-8000-0000000fffff";
-const next = (page: import("@playwright/test").Page) => page.getByRole("button", { name: "Tiếp tục" });
+const next = (page: import("@playwright/test").Page) =>
+  page.getByRole("button", { name: "Tiếp tục" });
 
 test.describe("A. Mở link và chọn trường", () => {
   test("A1 máy mới mở link trường không có thì thấy Chưa có trường, URL về /", async ({ page }) => {
@@ -45,7 +46,9 @@ test.describe("A. Mở link và chọn trường", () => {
     await expect(page).toHaveURL(`${STUDENT}/`);
   });
 
-  test("A3, A5, B13 trường đã đóng và trường tên dài có ký tự đặc biệt: chữ nguyên văn, không alert, không cuộn ngang", async ({ page }) => {
+  test("A3, A5, B13 trường đã đóng và trường tên dài có ký tự đặc biệt: chữ nguyên văn, không alert, không cuộn ngang", async ({
+    page,
+  }) => {
     const dialogs = watchDialogs(page);
     await page.goto(`/t/${SCHOOL.closed}`);
     await expect(page.getByRole("heading", { name: "Trường đã đóng" })).toBeVisible();
@@ -73,13 +76,18 @@ test.describe("A. Mở link và chọn trường", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("A4, A5 máy có hồ sơ ở trường khác: hỏi đổi trường, Giữ trường cũ về hồ sơ cũ, Đổi trường vào B1 trường mới", async ({ page, request }) => {
+  test("A4, A5 máy có hồ sơ ở trường khác: hỏi đổi trường, Giữ trường cũ về hồ sơ cũ, Đổi trường vào B1 trường mới", async ({
+    page,
+    request,
+  }) => {
     const dialogs = watchDialogs(page);
     const s = await apiCreate(request, SCHOOL.long, info("Nguyễn Văn Đổi"));
     await onDevice(page, device(SCHOOL.long, s));
     await page.goto(`/t/${SCHOOL.photo}`);
     const ask = page.getByRole("region", { name: "Đổi trường" });
-    await expect(ask).toContainText(`Máy này đang dùng ${NAME.schoolLong}. Link vừa mở là của ${NAME.schoolPhoto}.`);
+    await expect(ask).toContainText(
+      `Máy này đang dùng ${NAME.schoolLong}. Link vừa mở là của ${NAME.schoolPhoto}.`,
+    );
     await expectNoSideScroll(page);
     await page.getByRole("button", { name: "Giữ trường cũ" }).click();
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
@@ -95,8 +103,14 @@ test.describe("A. Mở link và chọn trường", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("A6 máy giữ token của hồ sơ không còn: quên token, hiện B1 của trường đang lưu", async ({ page }) => {
-    await onDevice(page, { "mgi.schoolId": SCHOOL.photo, "mgi.customerId": UNKNOWN, "mgi.token": "A".repeat(43) });
+  test("A6 máy giữ token của hồ sơ không còn: quên token, hiện B1 của trường đang lưu", async ({
+    page,
+  }) => {
+    await onDevice(page, {
+      "mgi.schoolId": SCHOOL.photo,
+      "mgi.customerId": UNKNOWN,
+      "mgi.token": "A".repeat(43),
+    });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("mgi.token"))).toBeNull();
@@ -108,10 +122,19 @@ test.describe("A. Mở link và chọn trường", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Chưa có trường" })).toBeVisible();
   });
 
-  test("A8 máy chủ trả 502 lúc mở web: báo thử lại sau ít phút, không bảo kiểm tra mạng, không ghi Không lưu được; Thử lại vào đúng bước", async ({ page, request }) => {
+  test("A8 máy chủ trả 502 lúc mở web: báo thử lại sau ít phút, không bảo kiểm tra mạng, không ghi Không lưu được; Thử lại vào đúng bước", async ({
+    page,
+    request,
+  }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Trần Thị Năm Lẻ Hai"));
     await onDevice(page, device(SCHOOL.photo, s));
-    await page.route("**/api/customers/me", (r) => r.fulfill({ status: 502, contentType: "text/html", body: "<html><body>502 Bad Gateway</body></html>" }));
+    await page.route("**/api/customers/me", (r) =>
+      r.fulfill({
+        status: 502,
+        contentType: "text/html",
+        body: "<html><body>502 Bad Gateway</body></html>",
+      }),
+    );
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Không tải được" })).toBeVisible();
     await expect(page.getByText(LATER, { exact: true })).toBeVisible();
@@ -133,7 +156,9 @@ test.describe("A. Mở link và chọn trường", () => {
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
   });
 
-  test("A19 bấm Thử lại khi mạng vẫn lỗi: nút ghi Đang thử lại và không gửi thêm request trong lúc chờ, lỗi thì về Thử lại, tiêu điểm giữ ở nút", async ({ page }) => {
+  test("A19 bấm Thử lại khi mạng vẫn lỗi: nút ghi Đang thử lại và không gửi thêm request trong lúc chờ, lỗi thì về Thử lại, tiêu điểm giữ ở nút", async ({
+    page,
+  }) => {
     await onDevice(page, device(SCHOOL.photo));
     let calls = 0;
     let gate = Promise.resolve();
@@ -160,9 +185,14 @@ test.describe("A. Mở link và chọn trường", () => {
     expect(calls).toBe(2);
   });
 
-  test("A17 mất mạng lần đầu mở link trường: Thử lại vào B1 của trường đó; máy có hồ sơ trường khác thì Thử lại hỏi đổi trường", async ({ page, request }) => {
+  test("A17 mất mạng lần đầu mở link trường: Thử lại vào B1 của trường đó; máy có hồ sơ trường khác thì Thử lại hỏi đổi trường", async ({
+    page,
+    request,
+  }) => {
     let calls = 0;
-    await page.route("**/api/schools/**", (r) => (calls++ === 0 ? r.abort("internetdisconnected") : r.continue()));
+    await page.route("**/api/schools/**", (r) =>
+      calls++ === 0 ? r.abort("internetdisconnected") : r.continue(),
+    );
     await page.goto(`/t/${SCHOOL.photo}`);
     await expect(page.getByRole("heading", { level: 1, name: "Không tải được" })).toBeVisible();
     await page.getByRole("button", { name: "Thử lại" }).click();
@@ -175,7 +205,9 @@ test.describe("A. Mở link và chọn trường", () => {
     await page.goto(`/t/${SCHOOL.photo}`);
     await expect(page.getByRole("heading", { level: 1, name: "Không tải được" })).toBeVisible();
     await page.getByRole("button", { name: "Thử lại" }).click();
-    await expect(page.getByRole("region", { name: "Đổi trường" })).toContainText(`Link vừa mở là của ${NAME.schoolPhoto}.`);
+    await expect(page.getByRole("region", { name: "Đổi trường" })).toContainText(
+      `Link vừa mở là của ${NAME.schoolPhoto}.`,
+    );
   });
 
   test("A10 đường dẫn lạ ở tên miền học sinh trả 404, không 500", async ({ page, request }) => {
@@ -200,7 +232,9 @@ test.describe("A. Mở link và chọn trường", () => {
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
   });
 
-  test("A12 tải lại trang: B1 gõ dở thì trống, B2 chưa chọn, B3 giữ ảnh đã nộp", async ({ page }) => {
+  test("A12 tải lại trang: B1 gõ dở thì trống, B2 chưa chọn, B3 giữ ảnh đã nộp", async ({
+    page,
+  }) => {
     await onDevice(page, device(SCHOOL.photo));
     await page.goto("/");
     await page.getByLabel("Họ và tên", { exact: true }).fill("Đang Gõ Dở");
@@ -220,13 +254,20 @@ test.describe("A. Mở link và chọn trường", () => {
     await next(page).click();
     const panel = page.getByRole("tabpanel");
     await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles("public/brand/photo.jpg");
-    await expect(panel.getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached({ timeout: 30_000 });
+    await expect(panel.getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached({
+      timeout: 30_000,
+    });
     await page.reload();
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
-    await expect(page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
+    await expect(
+      page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại"),
+    ).toBeAttached();
   });
 
-  test("A13 hai tab ở B3: tab kia đã gửi kiểm tra, xác nhận Gửi kiểm tra thì sang màn kết quả", async ({ page, request }) => {
+  test("A13 hai tab ở B3: tab kia đã gửi kiểm tra, xác nhận Gửi kiểm tra thì sang màn kết quả", async ({
+    page,
+    request,
+  }) => {
     const who = info("Hai Tab Gửi");
     const s = await apiCreate(request, SCHOOL.photo, who);
     await apiPick(request, s, [BANK.p1, BANK.p3]);
@@ -236,15 +277,21 @@ test.describe("A. Mở link và chọn trường", () => {
     await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p1}?`);
     await apiSubmit(request, s);
     await confirmSend(page);
-    await expect(page.getByRole("heading", { name: `${who.fullName} - ${who.className}` })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: `${who.fullName} - ${who.className}` }),
+    ).toBeVisible();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   });
 
-  test("A14 máy không có camera: hộp thoại Quét mã QR báo không mở được camera, Đóng thì hết hộp thoại", async ({ page }) => {
+  test("A14 máy không có camera: hộp thoại Quét mã QR báo không mở được camera, Đóng thì hết hộp thoại", async ({
+    page,
+  }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Quét mã QR" }).click();
     const dialog = page.getByRole("dialog", { name: "Quét mã QR" });
-    await expect(dialog.getByRole("alert")).toHaveText("Không mở được camera. Quét mã QR bằng camera của điện thoại.");
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Không mở được camera. Quét mã QR bằng camera của điện thoại.",
+    );
     await dialog.getByRole("button", { name: "Đóng" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1, name: "Chưa có trường" })).toBeVisible();
@@ -258,7 +305,9 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
   });
 
-  test("B1, B2 bỏ trống hoặc chỉ khoảng trắng: nút khoá, lỗi hiện dưới đúng ô khi rời ô", async ({ page }) => {
+  test("B1, B2 bỏ trống hoặc chỉ khoảng trắng: nút khoá, lỗi hiện dưới đúng ô khi rời ô", async ({
+    page,
+  }) => {
     await expect(next(page)).toBeDisabled();
     const fields = [
       ["Họ và tên", "Nhập họ và tên"],
@@ -286,7 +335,9 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(next(page)).toBeDisabled();
   });
 
-  test("B6 tới B8 lớp quá dài, SĐT phụ huynh sai dạng, SĐT phụ huynh có dấu chấm", async ({ page }) => {
+  test("B6 tới B8 lớp quá dài, SĐT phụ huynh sai dạng, SĐT phụ huynh có dấu chấm", async ({
+    page,
+  }) => {
     await fillInfo(page, info("Võ Thị Số Điện Thoại"));
     const cls = page.getByLabel("Lớp");
     await cls.fill("A".repeat(21));
@@ -295,7 +346,14 @@ test.describe("B. B1 khai thông tin", () => {
     await cls.fill("11 a3");
 
     const phone = page.getByLabel("SĐT phụ huynh");
-    for (const bad of ["091234567", "09123456789", "1912345678", "+84912345678", "0912-345-678", "abcdefghij"]) {
+    for (const bad of [
+      "091234567",
+      "09123456789",
+      "1912345678",
+      "+84912345678",
+      "0912-345-678",
+      "abcdefghij",
+    ]) {
       await phone.fill(bad);
       await phone.blur();
       await expect(phone, bad).toHaveAccessibleDescription(PHONE_ERROR);
@@ -326,7 +384,9 @@ test.describe("B. B1 khai thông tin", () => {
     expect(posts).toBe(2);
   });
 
-  test("B11 mất mạng lúc bấm Tiếp tục: báo lỗi mạng, nút bật lại, gửi lại được", async ({ page }) => {
+  test("B11 mất mạng lúc bấm Tiếp tục: báo lỗi mạng, nút bật lại, gửi lại được", async ({
+    page,
+  }) => {
     await fillInfo(page, info("Hồ Mất Mạng"));
     await page.route("**/api/customers", (r) => r.abort("internetdisconnected"));
     await next(page).click();
@@ -337,7 +397,9 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
   });
 
-  test("B12 trường đóng sau khi mở form: bấm Tiếp tục báo Trường đã đóng., không tạo hồ sơ", async ({ page }) => {
+  test("B12 trường đóng sau khi mở form: bấm Tiếp tục báo Trường đã đóng., không tạo hồ sơ", async ({
+    page,
+  }) => {
     await onDevice(page, device(SCHOOL.closing));
     await page.goto("/");
     await expect(page.getByText(NAME.schoolClosing)).toBeVisible();
@@ -352,7 +414,10 @@ test.describe("B. B1 khai thông tin", () => {
     }
   });
 
-  test("B4, B5 họ tên có khoảng trắng thừa và ký tự đặc biệt: màn kết quả hiện nguyên văn đã gọn, không có hộp alert", async ({ page, request }) => {
+  test("B4, B5 họ tên có khoảng trắng thừa và ký tự đặc biệt: màn kết quả hiện nguyên văn đã gọn, không có hộp alert", async ({
+    page,
+    request,
+  }) => {
     const dialogs = watchDialogs(page);
     const raw = `  <img src=x onerror=alert(1)>   '"\\%_  😀 '; DROP TABLE customers;--  `;
     const name = raw.trim().replace(/\s+/g, " ");
@@ -371,36 +436,51 @@ test.describe("B. B1 khai thông tin", () => {
     expect(await page.locator("img[src='x']").count()).toBe(0);
   });
 
-  test("B14 trường chưa có ngân hàng: không có khối ngân hàng đã có, gửi xong thấy hết lượt", async ({ page }) => {
+  test("B14 trường chưa có ngân hàng: không có khối ngân hàng đã có, gửi xong thấy hết lượt", async ({
+    page,
+  }) => {
     await onDevice(page, device(SCHOOL.empty));
     await page.goto("/");
     await expect(page.getByText(NAME.schoolEmpty)).toBeVisible();
     await expect(page.getByRole("group", { name: "Ngân hàng đã có tài khoản" })).toHaveCount(0);
     await fillInfo(page, info("Không Ngân Hàng"));
     await next(page).click();
-    await expect(page.getByRole("heading", { name: "Ngân hàng đã hết lượt trong tháng này" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Ngân hàng đã hết lượt trong tháng này" }),
+    ).toBeVisible();
   });
 
-  test("B16 mọi ngân hàng của trường hết lượt: vẫn có ô tick đủ ngân hàng, tick đủ thì thấy Không có ngân hàng nào phù hợp", async ({ page, request }) => {
+  test("B16 mọi ngân hàng của trường hết lượt: vẫn có ô tick đủ ngân hàng, tick đủ thì thấy Không có ngân hàng nào phù hợp", async ({
+    page,
+    request,
+  }) => {
     dbOp("reset", SCHOOL.quota);
     dbOp("quota", CODE.q2, "1");
     try {
-      await apiPick(request, await apiCreate(request, SCHOOL.quota, info("Lấy Hết Lượt B1")), [BANK.q1, BANK.q2]);
+      await apiPick(request, await apiCreate(request, SCHOOL.quota, info("Lấy Hết Lượt B1")), [
+        BANK.q1,
+        BANK.q2,
+      ]);
       await onDevice(page, device(SCHOOL.quota));
       await page.goto("/");
       await expect(page.getByText(NAME.schoolQuota)).toBeVisible();
       const banks = page.getByRole("group", { name: "Ngân hàng đã có tài khoản" });
       await expect(banks.getByRole("checkbox")).toHaveCount(2);
       await fillInfo(page, info("Có Đủ Ngân Hàng Hết Lượt"));
-      for (const name of [NAME.q1, NAME.q2]) await banks.getByRole("checkbox", { name, exact: true }).check();
+      for (const name of [NAME.q1, NAME.q2])
+        await banks.getByRole("checkbox", { name, exact: true }).check();
       await next(page).click();
-      await expect(page.getByRole("heading", { name: "Không có ngân hàng nào phù hợp" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Không có ngân hàng nào phù hợp" }),
+      ).toBeVisible();
     } finally {
       dbOp("reset", SCHOOL.quota);
     }
   });
 
-  test("B17 ô tick cạnh tên ngân hàng rất dài, có và không có dấu cách, cạnh tên ngắn: ô tick giữ 18 px", async ({ page }) => {
+  test("B17 ô tick cạnh tên ngân hàng rất dài, có và không có dấu cách, cạnh tên ngắn: ô tick giữ 18 px", async ({
+    page,
+  }) => {
     for (const school of [SCHOOL.long, SCHOOL.mixed]) {
       await onDevice(page, device(school));
       await page.goto("/");
@@ -409,15 +489,23 @@ test.describe("B. B1 khai thông tin", () => {
       await expect(group.getByRole("checkbox")).toHaveCount(2);
       await expectInsideScreen(page, group.locator("label"));
       await expectInsideBox(group.locator("label"), ":scope > span");
-      for (const w of await group.locator("label > span:first-of-type").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))) expect(w, "bề ngang logo").toBeCloseTo(72, 0);
+      for (const w of await group
+        .locator("label > span:first-of-type")
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width)))
+        expect(w, "bề ngang logo").toBeCloseTo(72, 0);
       await expectNoSideScroll(page);
     }
   });
 
-  test("B15 tick đủ mọi ngân hàng của trường thì thấy Không có ngân hàng nào phù hợp", async ({ page }) => {
+  test("B15 tick đủ mọi ngân hàng của trường thì thấy Không có ngân hàng nào phù hợp", async ({
+    page,
+  }) => {
     await fillInfo(page, info("Có Đủ Ngân Hàng"));
-    for (const name of [NAME.p1, NAME.p3, NAME.p4]) await page.getByRole("checkbox", { name }).check();
+    for (const name of [NAME.p1, NAME.p3, NAME.p4])
+      await page.getByRole("checkbox", { name }).check();
     await next(page).click();
-    await expect(page.getByRole("heading", { name: "Không có ngân hàng nào phù hợp" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Không có ngân hàng nào phù hợp" }),
+    ).toBeVisible();
   });
 });

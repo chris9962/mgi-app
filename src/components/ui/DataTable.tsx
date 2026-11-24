@@ -36,4 +36,5 @@ export function EmptyRow({ colSpan, children }: { colSpan: number; children: Rea
 }
 
 export const rowActions = "flex items-center gap-[8.8px]";
-export const rowIconButton = "grid size-9 flex-none place-items-center rounded-[10px] border border-line text-text hover:bg-text/7 active:bg-text/14 pointer-coarse:size-11";
+export const rowIconButton =
+  "grid size-9 flex-none place-items-center rounded-[10px] border border-line text-text hover:bg-text/7 active:bg-text/14 pointer-coarse:size-11";

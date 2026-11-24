@@ -6,5 +6,7 @@ export async function GET(request: Request) {
   const auth = await requireApi(request, "vouchers");
   if (!auth.ok) return auth.response;
   const sp = new URL(request.url).searchParams;
-  return Response.json(await listVouchers(auth.user, parseVoucherFilters(sp), Number(sp.get("page")) || 1));
+  return Response.json(
+    await listVouchers(auth.user, parseVoucherFilters(sp), Number(sp.get("page")) || 1),
+  );
 }

@@ -1,4 +1,18 @@
-import { apiReview, apiStudent, bankOf, chapter, expect, logLines, loginAs, note, openMenu, search, smsRefused, smsWorker, test } from "./support";
+import {
+  apiReview,
+  apiStudent,
+  bankOf,
+  chapter,
+  expect,
+  logLines,
+  loginAs,
+  note,
+  openMenu,
+  search,
+  smsRefused,
+  smsWorker,
+  test,
+} from "./support";
 
 const VPB = "ZZE2E HS VPBank";
 const TPB = "ZZE2E HS TPBank";
@@ -6,7 +20,9 @@ const SENT = { fullName: "Vũ Thị Gửi Được", className: "10a2", parentPh
 const REFUSED = { fullName: "Đặng Văn Lỗi Số", className: "10a2", parentPhone: "0977300400" };
 const FIXED_PHONE = "0977300499";
 
-test("Flow 6: worker gửi SMS ghi log; tin lỗi 3 lần hiện ở Tin SMS lỗi, sửa SĐT, Gửi lại", async ({ page }) => {
+test("Flow 6: worker gửi SMS ghi log; tin lỗi 3 lần hiện ở Tin SMS lỗi, sửa SĐT, Gửi lại", async ({
+  page,
+}) => {
   await loginAs(page, "zz_e2e_admin");
   const sent = await apiStudent(page, SENT, [VPB, TPB]);
   const refused = await apiStudent(page, REFUSED, [VPB, TPB]);
@@ -61,7 +77,11 @@ test("Flow 6: worker gửi SMS ghi log; tin lỗi 3 lần hiện ở Tin SMS l�
   await test.step("Worker gửi lại tới số mới: tin sang Đã gửi", async () => {
     const out = smsWorker();
     expect(out).toContain(`tới ${FIXED_PHONE}`);
-    await note(page, ["Log của worker SMS:", ...logLines(out, "[sms]").map((l) => l.slice(0, 160))], 4000);
+    await note(
+      page,
+      ["Log của worker SMS:", ...logLines(out, "[sms]").map((l) => l.slice(0, 160))],
+      4000,
+    );
     await page.getByRole("link", { name: "Bỏ lọc Trạng thái: Lỗi" }).click();
     await page.waitForURL(/status=all/);
     const row = page.getByRole("row", { name: new RegExp(REFUSED.fullName) });

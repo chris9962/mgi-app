@@ -25,7 +25,11 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
       { href: "/vouchers", label: "Mã voucher", allow: (u) => can(u, "vouchers") },
     ],
   },
-  { key: "manage", label: "Quản lý", items: [{ href: "/users", label: "Tài khoản", allow: (u) => can(u, "users") }] },
+  {
+    key: "manage",
+    label: "Quản lý",
+    items: [{ href: "/users", label: "Tài khoản", allow: (u) => can(u, "users") }],
+  },
   {
     key: "system",
     label: "Hệ thống",
@@ -42,5 +46,7 @@ export const menuFor = (user: SessionUser, badges: Record<string, number> = {}):
   MENU.map((g) => ({
     key: g.key,
     label: g.label,
-    items: g.items.filter((i) => i.allow(user)).map(({ href, label, exact }) => ({ href, label, exact, badge: badges[href] || undefined })),
+    items: g.items
+      .filter((i) => i.allow(user))
+      .map(({ href, label, exact }) => ({ href, label, exact, badge: badges[href] || undefined })),
   })).filter((g) => g.items.length);

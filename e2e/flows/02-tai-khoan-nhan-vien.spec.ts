@@ -5,7 +5,9 @@ const NAME = "E2E Trần Thu Ngân";
 const USERNAME = "zz_e2e_thungan";
 const NEW_PASSWORD = "ngan2026moi";
 
-test("Flow 2: Quản trị tạo tài khoản Nhân viên, cấp quyền, đặt lại mật khẩu; Nhân viên đổi mật khẩu", async ({ page }) => {
+test("Flow 2: Quản trị tạo tài khoản Nhân viên, cấp quyền, đặt lại mật khẩu; Nhân viên đổi mật khẩu", async ({
+  page,
+}) => {
   let resetPassword = "";
 
   await test.step("Quản trị tạo tài khoản Nhân viên có quyền Trường và QR, Xuất Excel", async () => {
@@ -31,7 +33,10 @@ test("Flow 2: Quản trị tạo tài khoản Nhân viên, cấp quyền, đặt
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("region", { name: "Quyền" })).toContainText("Xuất Excel");
     await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
-    await page.getByRole("dialog", { name: "Đặt lại mật khẩu" }).getByRole("button", { name: "Đặt lại" }).click();
+    await page
+      .getByRole("dialog", { name: "Đặt lại mật khẩu" })
+      .getByRole("button", { name: "Đặt lại" })
+      .click();
     const dialog = page.getByRole("dialog", { name: "Mật khẩu mới" });
     resetPassword = (await dialog.locator("code").textContent())!.trim();
     expect(resetPassword).toMatch(/^[a-z2-9]{10}$/);
@@ -45,7 +50,9 @@ test("Flow 2: Quản trị tạo tài khoản Nhân viên, cấp quyền, đặt
     await expect(page).toHaveURL(/\/profile$/);
     await openSidebarGroups(page);
     await expect(sidebar(page).getByRole("link", { name: "Trường", exact: true })).toBeVisible();
-    await expect(sidebar(page).getByRole("link", { name: "Tài khoản", exact: true })).toHaveCount(0);
+    await expect(sidebar(page).getByRole("link", { name: "Tài khoản", exact: true })).toHaveCount(
+      0,
+    );
   });
 
   await test.step("Nhân viên đổi mật khẩu ở trang Cá nhân", async () => {

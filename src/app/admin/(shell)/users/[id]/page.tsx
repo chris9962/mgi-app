@@ -25,7 +25,8 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
     ["Ngân hàng quản", bankText(user)],
     ["Trạng thái", statusTag(user)],
   ];
-  const perms = user.role !== "staff" ? ["Toàn quyền"] : user.permissions.map((p) => PERMISSION_LABEL[p]);
+  const perms =
+    user.role !== "staff" ? ["Toàn quyền"] : user.permissions.map((p) => PERMISSION_LABEL[p]);
 
   return (
     <>
@@ -49,7 +50,11 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
             canGrantAdmin={canGrantAdmin}
           />
         </Card>
-        <Card title="Quyền" icon={<KeyRound size={17} aria-hidden />} meta={user.role === "staff" ? `${perms.length} quyền` : undefined}>
+        <Card
+          title="Quyền"
+          icon={<KeyRound size={17} aria-hidden />}
+          meta={user.role === "staff" ? `${perms.length} quyền` : undefined}
+        >
           {perms.length ? (
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
               {perms.map((p) => (

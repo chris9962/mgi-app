@@ -23,13 +23,29 @@ const serialId = () => bigint("id", { mode: "number" }).primaryKey().generatedAl
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => at("created_at").notNull().defaultNow();
 
-export const customerStatus = pgEnum("customer_status", ["new", "banks_selected", "pending_review", "reviewed", "no_bank"]);
-export const customerBankStatus = pgEnum("customer_bank_status", ["selected", "pending", "passed", "failed"]);
+export const customerStatus = pgEnum("customer_status", [
+  "new",
+  "banks_selected",
+  "pending_review",
+  "reviewed",
+  "no_bank",
+]);
+export const customerBankStatus = pgEnum("customer_bank_status", [
+  "selected",
+  "pending",
+  "passed",
+  "failed",
+]);
 export const reviewResult = pgEnum("review_result", ["passed", "failed"]);
 export const photoCheckStatus = pgEnum("photo_check_status", ["pending", "done", "failed"]);
 export const smsStatus = pgEnum("sms_status", ["queued", "sent", "failed"]);
 export const userRole = pgEnum("user_role", ["admin", "manager", "staff"]);
-export const permission = pgEnum("permission", ["manage_banks", "export_excel", "schools", "vouchers"]);
+export const permission = pgEnum("permission", [
+  "manage_banks",
+  "export_excel",
+  "schools",
+  "vouchers",
+]);
 
 /* Danh mục hành chính */
 
@@ -140,7 +156,10 @@ export const userManagedBanks = pgTable(
       .notNull()
       .references(() => banks.id),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.bankId] }), index("user_managed_banks_bank").on(t.bankId)],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.bankId] }),
+    index("user_managed_banks_bank").on(t.bankId),
+  ],
 );
 
 export const bankPhotoSlots = pgTable(
@@ -223,7 +242,10 @@ export const referralCodeSchools = pgTable(
       .notNull()
       .references(() => schools.id),
   },
-  (t) => [primaryKey({ columns: [t.referralCodeId, t.schoolId] }), index("referral_code_schools_school").on(t.schoolId)],
+  (t) => [
+    primaryKey({ columns: [t.referralCodeId, t.schoolId] }),
+    index("referral_code_schools_school").on(t.schoolId),
+  ],
 );
 
 /* Học sinh */

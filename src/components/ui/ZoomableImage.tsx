@@ -18,7 +18,15 @@ const clampAbs = (value: number, limit: number) => Math.min(Math.max(value, -lim
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-export function ZoomableImage({ src, alt, onZoomedChange }: { src: string; alt: string; onZoomedChange?: (zoomed: boolean) => void }) {
+export function ZoomableImage({
+  src,
+  alt,
+  onZoomedChange,
+}: {
+  src: string;
+  alt: string;
+  onZoomedChange?: (zoomed: boolean) => void;
+}) {
   const ref = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const pinch = useRef<{ dist: number; mid: Point; view: View } | null>(null);
@@ -32,17 +40,24 @@ export function ZoomableImage({ src, alt, onZoomedChange }: { src: string; alt: 
     const el = ref.current;
     if (!el) return;
     const scale = Math.min(Math.max(next.scale, 1), MAX_SCALE);
-    const fit = Math.min(el.clientWidth / (el.naturalWidth || 1), el.clientHeight / (el.naturalHeight || 1));
+    const fit = Math.min(
+      el.clientWidth / (el.naturalWidth || 1),
+      el.clientHeight / (el.naturalHeight || 1),
+    );
     const maxX = Math.max(0, (el.naturalWidth * fit * scale - el.clientWidth) / 2);
     const maxY = Math.max(0, (el.naturalHeight * fit * scale - el.clientHeight) / 2);
-    const clamped = scale === 1 ? RESET : { scale, x: clampAbs(next.x, maxX), y: clampAbs(next.y, maxY) };
+    const clamped =
+      scale === 1 ? RESET : { scale, x: clampAbs(next.x, maxX), y: clampAbs(next.y, maxY) };
     if (clamped.scale > 1 !== view.scale > 1) onZoomedChange?.(clamped.scale > 1);
     setView(clamped);
   };
 
   const zoomAround = (from: View, scale: number, focus: Point, shift: Point = { x: 0, y: 0 }) => {
     const rect = ref.current!.getBoundingClientRect();
-    const center = { x: rect.left + rect.width / 2 - view.x, y: rect.top + rect.height / 2 - view.y };
+    const center = {
+      x: rect.left + rect.width / 2 - view.x,
+      y: rect.top + rect.height / 2 - view.y,
+    };
     const k = scale / from.scale;
     commit({
       scale,
@@ -75,11 +90,15 @@ export function ZoomableImage({ src, alt, onZoomedChange }: { src: string; alt: 
       const [a, b] = [...pointers.current.values()];
       const mid = midpoint(a, b);
       const start = pinch.current;
-      const scale = Math.min(Math.max((start.view.scale * distance(a, b)) / start.dist, 1), MAX_SCALE);
+      const scale = Math.min(
+        Math.max((start.view.scale * distance(a, b)) / start.dist, 1),
+        MAX_SCALE,
+      );
       zoomAround(start.view, scale, start.mid, { x: mid.x - start.mid.x, y: mid.y - start.mid.y });
       return;
     }
-    if (view.scale > 1) commit({ ...view, x: view.x + point.x - prev.x, y: view.y + point.y - prev.y });
+    if (view.scale > 1)
+      commit({ ...view, x: view.x + point.x - prev.x, y: view.y + point.y - prev.y });
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLImageElement>) => {
@@ -88,7 +107,11 @@ export function ZoomableImage({ src, alt, onZoomedChange }: { src: string; alt: 
     if (pointers.current.size > 0 || moved.current || e.type === "pointercancel") return;
     const point = { x: e.clientX, y: e.clientY };
     const tap = lastTap.current;
-    if (tap && e.timeStamp - tap.at < DOUBLE_TAP_MS && distance(point, tap.point) < TAP_SLOP_PX * 3) {
+    if (
+      tap &&
+      e.timeStamp - tap.at < DOUBLE_TAP_MS &&
+      distance(point, tap.point) < TAP_SLOP_PX * 3
+    ) {
       lastTap.current = null;
       if (view.scale > 1) commit(RESET);
       else zoomAround(view, DOUBLE_TAP_SCALE, point);
@@ -109,7 +132,10 @@ export function ZoomableImage({ src, alt, onZoomedChange }: { src: string; alt: 
       src={src}
       alt={alt}
       draggable={false}
-      className={clsx("block size-full origin-center touch-none object-contain select-none", view.scale > 1 ? "cursor-grab" : "cursor-zoom-in")}
+      className={clsx(
+        "block size-full origin-center touch-none object-contain select-none",
+        view.scale > 1 ? "cursor-grab" : "cursor-zoom-in",
+      )}
       style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

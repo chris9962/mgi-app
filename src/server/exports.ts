@@ -23,7 +23,11 @@ type Fail = { ok: false; message: string; status: 400 | 403 };
 export type ExportResult = { ok: true; bytes: Uint8Array; fileName: string } | Fail;
 
 const DENIED: Fail = { ok: false, message: "Không có quyền xuất Excel.", status: 403 };
-const tooMany = (n: number): Fail => ({ ok: false, message: `Danh sách có ${n} dòng, quá ${EXPORT_LIMIT} dòng một file. Lọc bớt rồi xuất lại.`, status: 400 });
+const tooMany = (n: number): Fail => ({
+  ok: false,
+  message: `Danh sách có ${n} dòng, quá ${EXPORT_LIMIT} dòng một file. Lọc bớt rồi xuất lại.`,
+  status: 400,
+});
 const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
 const STUDENT = { group: "HỌC SINH", groupColor: EXCEL_GROUP_COLORS.customer };
@@ -48,22 +52,65 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
   const ids = rows.map((r) => r.id);
   const [bankRows, codes, gifts] = await Promise.all([
     banksOf(actor, ids),
-    ids.length ? db.select({ customerId: vouchers.customerId, code: vouchers.code, issuedAt: vouchers.issuedAt }).from(vouchers).where(inArray(vouchers.customerId, ids)) : [],
-    ids.length ? db.select({ customerId: giftClaims.customerId, bankName: banks.name, accountNumber: giftClaims.accountNumber, paidAt: giftClaims.paidAt }).from(giftClaims).innerJoin(banks, eq(banks.id, giftClaims.bankId)).where(inArray(giftClaims.customerId, ids)) : [],
+    ids.length
+      ? db
+          .select({
+            customerId: vouchers.customerId,
+            code: vouchers.code,
+            issuedAt: vouchers.issuedAt,
+          })
+          .from(vouchers)
+          .where(inArray(vouchers.customerId, ids))
+      : [],
+    ids.length
+      ? db
+          .select({
+            customerId: giftClaims.customerId,
+            bankName: banks.name,
+            accountNumber: giftClaims.accountNumber,
+            paidAt: giftClaims.paidAt,
+          })
+          .from(giftClaims)
+          .innerJoin(banks, eq(banks.id, giftClaims.bankId))
+          .where(inArray(giftClaims.customerId, ids))
+      : [],
   ]);
   const giftOf = new Map(gifts.map((g) => [g.customerId, g]));
-  return joinCustomerRows(rows, bankRows, codes).map((r) => ({ ...r, gift: giftOf.get(r.id) ?? null }));
+  return joinCustomerRows(rows, bankRows, codes).map((r) => ({
+    ...r,
+    gift: giftOf.get(r.id) ?? null,
+  }));
 }
 
 const bankColumns = (slot: number): ExcelColumn<CustomerExportRow>[] => {
-  const g = { group: `NGÂN HÀNG ${slot}`, groupColor: slot % 2 ? EXCEL_GROUP_COLORS.account : EXCEL_GROUP_COLORS.app };
+  const g = {
+    group: `NGÂN HÀNG ${slot}`,
+    groupColor: slot % 2 ? EXCEL_GROUP_COLORS.account : EXCEL_GROUP_COLORS.app,
+  };
   const bank = (r: CustomerExportRow) => r.banks.find((b) => b.slot === slot);
   return [
     { ...g, header: "NGÂN HÀNG", width: 16, value: (r) => bank(r)?.name ?? "" },
-    { ...g, header: "MÃ GIỚI THIỆU", width: 16, type: "text", value: (r) => bank(r)?.referralCode ?? "" },
-    { ...g, header: "TRẠNG THÁI", width: 14, value: (r) => (bank(r) ? CUSTOMER_BANK_STATUS_LABEL[bank(r)!.status] : ""), total: (rows) => rows.filter((r) => bank(r)?.status === "passed").length },
+    {
+      ...g,
+      header: "MÃ GIỚI THIỆU",
+      width: 16,
+      type: "text",
+      value: (r) => bank(r)?.referralCode ?? "",
+    },
+    {
+      ...g,
+      header: "TRẠNG THÁI",
+      width: 14,
+      value: (r) => (bank(r) ? CUSTOMER_BANK_STATUS_LABEL[bank(r)!.status] : ""),
+      total: (rows) => rows.filter((r) => bank(r)?.status === "passed").length,
+    },
     { ...g, header: "NGƯỜI KIỂM", width: 20, value: (r) => bank(r)?.reviewer ?? "" },
-    { ...g, header: "KIỂM LÚC", width: 17, value: (r) => (bank(r)?.reviewedAt ? formatDateTime(bank(r)!.reviewedAt!) : "") },
+    {
+      ...g,
+      header: "KIỂM LÚC",
+      width: 17,
+      value: (r) => (bank(r)?.reviewedAt ? formatDateTime(bank(r)!.reviewedAt!) : ""),
+    },
   ];
 };
 
@@ -75,22 +122,70 @@ const customerColumns = (maxSlot: number): ExcelColumn<CustomerExportRow>[] => [
   { ...STUDENT, header: "TRƯỜNG", width: 26, value: (r) => r.schoolName },
   { ...STUDENT, header: "SĐT PHỤ HUYNH", width: 14, type: "text", value: (r) => r.parentPhone },
   { ...STUDENT, header: "TRẠNG THÁI", width: 16, value: (r) => CUSTOMER_STATUS_LABEL[r.status] },
-  { ...STUDENT, header: "GỬI LÚC", width: 17, value: (r) => (r.submittedAt ? formatDateTime(r.submittedAt) : "") },
+  {
+    ...STUDENT,
+    header: "GỬI LÚC",
+    width: 17,
+    value: (r) => (r.submittedAt ? formatDateTime(r.submittedAt) : ""),
+  },
   ...Array.from({ length: Math.max(2, maxSlot) }, (_, i) => bankColumns(i + 1)).flat(),
-  { group: "VOUCHER", groupColor: EXCEL_GROUP_COLORS.gift, header: "MÃ VOUCHER", width: 24, type: "text", value: (r) => r.voucher?.code ?? "", total: (rows) => rows.filter((r) => r.voucher).length },
-  { group: "VOUCHER", groupColor: EXCEL_GROUP_COLORS.gift, header: "NGÀY CẤP", width: 17, value: (r) => (r.voucher ? formatDateTime(r.voucher.issuedAt) : "") },
-  { group: "QUÀ 20K", groupColor: EXCEL_GROUP_COLORS.points, header: "TK NHẬN QUÀ", width: 28, type: "text", value: (r) => (r.gift ? `${r.gift.bankName} ${r.gift.accountNumber}` : "") },
-  { group: "QUÀ 20K", groupColor: EXCEL_GROUP_COLORS.points, header: "CHUYỂN QUÀ", width: 17, value: (r) => (r.gift ? (r.gift.paidAt ? formatDateTime(r.gift.paidAt) : "Chờ chuyển") : ""), total: (rows) => rows.filter((r) => r.gift?.paidAt).length },
+  {
+    group: "VOUCHER",
+    groupColor: EXCEL_GROUP_COLORS.gift,
+    header: "MÃ VOUCHER",
+    width: 24,
+    type: "text",
+    value: (r) => r.voucher?.code ?? "",
+    total: (rows) => rows.filter((r) => r.voucher).length,
+  },
+  {
+    group: "VOUCHER",
+    groupColor: EXCEL_GROUP_COLORS.gift,
+    header: "NGÀY CẤP",
+    width: 17,
+    value: (r) => (r.voucher ? formatDateTime(r.voucher.issuedAt) : ""),
+  },
+  {
+    group: "QUÀ 20K",
+    groupColor: EXCEL_GROUP_COLORS.points,
+    header: "TK NHẬN QUÀ",
+    width: 28,
+    type: "text",
+    value: (r) => (r.gift ? `${r.gift.bankName} ${r.gift.accountNumber}` : ""),
+  },
+  {
+    group: "QUÀ 20K",
+    groupColor: EXCEL_GROUP_COLORS.points,
+    header: "CHUYỂN QUÀ",
+    width: 17,
+    value: (r) => (r.gift ? (r.gift.paidAt ? formatDateTime(r.gift.paidAt) : "Chờ chuyển") : ""),
+    total: (rows) => rows.filter((r) => r.gift?.paidAt).length,
+  },
 ];
 
-export async function exportCustomers(actor: SessionUser, f: CustomerFilters, ip: string | null): Promise<ExportResult> {
+export async function exportCustomers(
+  actor: SessionUser,
+  f: CustomerFilters,
+  ip: string | null,
+): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "customers")) return DENIED;
   const [{ n }] = await db.select({ n: count() }).from(customers).where(customerWhere(actor, f));
   if (n > EXPORT_LIMIT) return tooMany(n);
   const rows = await customerRows(actor, f);
   const maxSlot = Math.max(0, ...rows.flatMap((r) => r.banks.map((b) => b.slot)));
-  const bytes = await buildExcel({ sheetName: "Hồ sơ học sinh", columns: customerColumns(maxSlot), rows });
-  await writeAudit(db, { userId: actor.id, action: "export_excel", targetType: "customers", targetId: "list", detail: { filters: f, rows: rows.length }, ip });
+  const bytes = await buildExcel({
+    sheetName: "Hồ sơ học sinh",
+    columns: customerColumns(maxSlot),
+    rows,
+  });
+  await writeAudit(db, {
+    userId: actor.id,
+    action: "export_excel",
+    targetType: "customers",
+    targetId: "list",
+    detail: { filters: f, rows: rows.length },
+    ip,
+  });
   return { ok: true, bytes, fileName: `ho-so-hoc-sinh-${today()}.xlsx` };
 }
 
@@ -105,19 +200,51 @@ const CUSTOMER_BANK_COLUMNS: ExcelColumn<CustomerBankRow>[] = [
   { ...STUDENT, header: "SĐT PHỤ HUYNH", width: 14, type: "text", value: (r) => r.parentPhone },
   { ...BANK, header: "NGÂN HÀNG", width: 16, value: (r) => r.bankName },
   { ...BANK, header: "MÃ GIỚI THIỆU", width: 16, type: "text", value: (r) => r.referralCode },
-  { ...BANK, header: "TRẠNG THÁI", width: 14, value: (r) => CUSTOMER_BANK_STATUS_LABEL[r.status], total: (rows) => rows.filter((r) => r.status === "passed").length },
-  { ...BANK, header: "XÁC THỰC ẢNH", width: 14, value: (r) => (!r.check ? "" : r.check.status === "done" ? `${r.check.passed}/${r.check.total}` : CHECK_TEXT[r.check.status]) },
+  {
+    ...BANK,
+    header: "TRẠNG THÁI",
+    width: 14,
+    value: (r) => CUSTOMER_BANK_STATUS_LABEL[r.status],
+    total: (rows) => rows.filter((r) => r.status === "passed").length,
+  },
+  {
+    ...BANK,
+    header: "XÁC THỰC ẢNH",
+    width: 14,
+    value: (r) =>
+      !r.check
+        ? ""
+        : r.check.status === "done"
+          ? `${r.check.passed}/${r.check.total}`
+          : CHECK_TEXT[r.check.status],
+  },
   { ...BANK, header: "NGƯỜI KIỂM", width: 20, value: (r) => r.reviewer ?? "" },
-  { ...BANK, header: "KIỂM LÚC", width: 17, value: (r) => (r.reviewedAt ? formatDateTime(r.reviewedAt) : "") },
+  {
+    ...BANK,
+    header: "KIỂM LÚC",
+    width: 17,
+    value: (r) => (r.reviewedAt ? formatDateTime(r.reviewedAt) : ""),
+  },
 ];
 
-export async function exportCustomerBanks(actor: SessionUser, f: CustomerBankFilters, ip: string | null): Promise<ExportResult> {
+export async function exportCustomerBanks(
+  actor: SessionUser,
+  f: CustomerBankFilters,
+  ip: string | null,
+): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "customers")) return DENIED;
   const n = await countCustomerBanks(actor, f);
   if (n > EXPORT_LIMIT) return tooMany(n);
   const rows = await allCustomerBanks(actor, f);
   const bytes = await buildExcel({ sheetName: "Ngân hàng", columns: CUSTOMER_BANK_COLUMNS, rows });
-  await writeAudit(db, { userId: actor.id, action: "export_excel", targetType: "customer_banks", targetId: "list", detail: { filters: f, rows: rows.length }, ip });
+  await writeAudit(db, {
+    userId: actor.id,
+    action: "export_excel",
+    targetType: "customer_banks",
+    targetId: "list",
+    detail: { filters: f, rows: rows.length },
+    ip,
+  });
   return { ok: true, bytes, fileName: `ngan-hang-${today()}.xlsx` };
 }
 
@@ -132,17 +259,46 @@ const SCHOOL_COLUMNS: ExcelColumn<SchoolExportRow>[] = [
   { ...SCHOOL, header: "NGƯỜI LIÊN HỆ", width: 22, value: (r) => r.contactName },
   { ...SCHOOL, header: "SĐT LIÊN HỆ", width: 14, type: "text", value: (r) => r.contactPhone },
   { ...SCHOOL, header: "TRẠNG THÁI", width: 12, value: (r) => (r.active ? "Đang mở" : "Đã đóng") },
-  { ...SCHOOL, header: "LINK QR", width: 40, value: (r) => studentLink(r.id), link: (r) => studentLink(r.id) },
-  { ...COUNTS, header: "HỒ SƠ", width: 10, value: (r) => r.customerCount, total: (rows) => rows.reduce((s, r) => s + r.customerCount, 0) },
-  { ...COUNTS, header: "ĐẠT ≥ 1", width: 10, value: (r) => r.passedCount, total: (rows) => rows.reduce((s, r) => s + r.passedCount, 0) },
+  {
+    ...SCHOOL,
+    header: "LINK QR",
+    width: 40,
+    value: (r) => studentLink(r.id),
+    link: (r) => studentLink(r.id),
+  },
+  {
+    ...COUNTS,
+    header: "HỒ SƠ",
+    width: 10,
+    value: (r) => r.customerCount,
+    total: (rows) => rows.reduce((s, r) => s + r.customerCount, 0),
+  },
+  {
+    ...COUNTS,
+    header: "ĐẠT ≥ 1",
+    width: 10,
+    value: (r) => r.passedCount,
+    total: (rows) => rows.reduce((s, r) => s + r.passedCount, 0),
+  },
 ];
 
-export async function exportSchools(actor: SessionUser, q: string, ip: string | null): Promise<ExportResult> {
+export async function exportSchools(
+  actor: SessionUser,
+  q: string,
+  ip: string | null,
+): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "schools")) return DENIED;
   const rows = await allSchools(q, EXPORT_LIMIT + 1);
   if (rows.length > EXPORT_LIMIT) return tooMany(rows.length);
   const bytes = await buildExcel({ sheetName: "Trường", columns: SCHOOL_COLUMNS, rows });
-  await writeAudit(db, { userId: actor.id, action: "export_excel", targetType: "schools", targetId: "list", detail: { filters: { q }, rows: rows.length }, ip });
+  await writeAudit(db, {
+    userId: actor.id,
+    action: "export_excel",
+    targetType: "schools",
+    targetId: "list",
+    detail: { filters: { q }, rows: rows.length },
+    ip,
+  });
   return { ok: true, bytes, fileName: `truong-${today()}.xlsx` };
 }
 
@@ -157,7 +313,11 @@ const VOUCHER_COLUMNS: ExcelColumn<VoucherExportRow>[] = [
   { ...STUDENT, header: "TRƯỜNG", width: 26, value: (r) => r.schoolName },
 ];
 
-export async function exportVouchers(actor: SessionUser, f: VoucherFilters, ip: string | null): Promise<ExportResult> {
+export async function exportVouchers(
+  actor: SessionUser,
+  f: VoucherFilters,
+  ip: string | null,
+): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "vouchers")) return DENIED;
   const rows = await voucherBase()
     .where(voucherWhere(f))
@@ -165,6 +325,13 @@ export async function exportVouchers(actor: SessionUser, f: VoucherFilters, ip: 
     .limit(EXPORT_LIMIT + 1);
   if (rows.length > EXPORT_LIMIT) return tooMany(rows.length);
   const bytes = await buildExcel({ sheetName: "Mã voucher", columns: VOUCHER_COLUMNS, rows });
-  await writeAudit(db, { userId: actor.id, action: "export_excel", targetType: "vouchers", targetId: "list", detail: { filters: f, rows: rows.length }, ip });
+  await writeAudit(db, {
+    userId: actor.id,
+    action: "export_excel",
+    targetType: "vouchers",
+    targetId: "list",
+    detail: { filters: f, rows: rows.length },
+    ip,
+  });
   return { ok: true, bytes, fileName: `ma-voucher-${today()}.xlsx` };
 }

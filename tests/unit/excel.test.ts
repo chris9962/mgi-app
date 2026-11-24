@@ -4,15 +4,43 @@ import { buildExcel, EXCEL_GROUP_COLORS, type ExcelColumn } from "../../src/lib/
 
 type Row = { name: string; phone: string; passed: number };
 const columns: ExcelColumn<Row>[] = [
-  { header: "STT", group: "HỌC SINH", groupColor: EXCEL_GROUP_COLORS.customer, width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
-  { header: "HỌ TÊN", group: "HỌC SINH", groupColor: EXCEL_GROUP_COLORS.customer, transform: "name", value: (r) => r.name },
-  { header: "SĐT PHỤ HUYNH", group: "HỌC SINH", groupColor: EXCEL_GROUP_COLORS.customer, type: "text", value: (r) => r.phone },
-  { header: "ĐẠT", group: "NGÂN HÀNG", groupColor: EXCEL_GROUP_COLORS.account, align: "center", value: (r) => r.passed, total: (rows) => rows.reduce((n, r) => n + r.passed, 0) },
+  {
+    header: "STT",
+    group: "HỌC SINH",
+    groupColor: EXCEL_GROUP_COLORS.customer,
+    width: 6,
+    value: (_, i) => i + 1,
+    total: (rows) => rows.length,
+  },
+  {
+    header: "HỌ TÊN",
+    group: "HỌC SINH",
+    groupColor: EXCEL_GROUP_COLORS.customer,
+    transform: "name",
+    value: (r) => r.name,
+  },
+  {
+    header: "SĐT PHỤ HUYNH",
+    group: "HỌC SINH",
+    groupColor: EXCEL_GROUP_COLORS.customer,
+    type: "text",
+    value: (r) => r.phone,
+  },
+  {
+    header: "ĐẠT",
+    group: "NGÂN HÀNG",
+    groupColor: EXCEL_GROUP_COLORS.account,
+    align: "center",
+    value: (r) => r.passed,
+    total: (rows) => rows.reduce((n, r) => n + r.passed, 0),
+  },
 ];
 
 async function read(rows: Row[]) {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load((await buildExcel({ sheetName: "Hồ sơ 11/2026", columns, rows })) as unknown as ArrayBuffer);
+  await wb.xlsx.load(
+    (await buildExcel({ sheetName: "Hồ sơ 11/2026", columns, rows })) as unknown as ArrayBuffer,
+  );
   return wb.worksheets[0];
 }
 

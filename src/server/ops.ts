@@ -17,9 +17,19 @@ export type HostSnapshot = {
   s3QuotaBytes: number;
 };
 
-export type BankCheckRow = { bankId: string; name: string; pending: number; passed: number; failed: number; error: number };
+export type BankCheckRow = {
+  bankId: string;
+  name: string;
+  pending: number;
+  passed: number;
+  failed: number;
+  error: number;
+};
 
-export type OpsSummary = { host: HostSnapshot | null; photoCheck: { pending: number; oldestPendingAt: Date | null; banks: BankCheckRow[] } };
+export type OpsSummary = {
+  host: HostSnapshot | null;
+  photoCheck: { pending: number; oldestPendingAt: Date | null; banks: BankCheckRow[] };
+};
 
 // Hạn mức bucket đọc ở app vì ô S3 hiện "đã dùng / tổng"; ops-watch không cần nó khi không gửi cảnh báo.
 const s3QuotaBytes = () => Math.max(0, Number(process.env.S3_QUOTA_GB) || 0) * 1024 ** 3;
@@ -50,7 +60,14 @@ async function hostSnapshot(): Promise<HostSnapshot | null> {
 // Đang đợi không kẹp theo ngày: lượt kẹt từ tuần trước vẫn phải hiện. N ngày là N ngày lịch giờ Việt Nam tính cả hôm nay.
 async function photoCheckStats(days: number): Promise<OpsSummary["photoCheck"]> {
   const since = sql`(date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') - ${`${days - 1} days`}::interval) at time zone 'Asia/Ho_Chi_Minh'`;
-  const rows = await db.execute<{ bank_id: string; name: string; pending: string; passed: string; failed: string; error: string }>(sql`
+  const rows = await db.execute<{
+    bank_id: string;
+    name: string;
+    pending: string;
+    passed: string;
+    failed: string;
+    error: string;
+  }>(sql`
     with latest as (
       select distinct on (c.customer_bank_id) c.customer_bank_id, c.status, c.passed, c.total
       from photo_checks c
@@ -68,21 +85,42 @@ async function photoCheckStats(days: number): Promise<OpsSummary["photoCheck"]> 
     group by b.id, b.name, b.sort_order
     order by b.sort_order, b.name
   `);
-  const [queue] = (await db.execute<{ pending: string; oldest: Date | string | null }>(sql`select count(*) as pending, min(created_at) as oldest from photo_checks where status = 'pending'`)).rows;
+  const [queue] = (
+    await db.execute<{ pending: string; oldest: Date | string | null }>(
+      sql`select count(*) as pending, min(created_at) as oldest from photo_checks where status = 'pending'`,
+    )
+  ).rows;
   return {
     pending: Number(queue?.pending ?? 0),
     oldestPendingAt: queue?.oldest ? new Date(queue.oldest) : null,
-    banks: rows.rows.map((r) => ({ bankId: r.bank_id, name: r.name, pending: Number(r.pending), passed: Number(r.passed), failed: Number(r.failed), error: Number(r.error) })),
+    banks: rows.rows.map((r) => ({
+      bankId: r.bank_id,
+      name: r.name,
+      pending: Number(r.pending),
+      passed: Number(r.passed),
+      failed: Number(r.failed),
+      error: Number(r.error),
+    })),
   };
 }
 
-export async function opsSummary(actor: SessionUser): Promise<({ ok: true } & OpsSummary) | { ok: false; message: string; status: 404 }> {
+export async function opsSummary(
+  actor: SessionUser,
+): Promise<({ ok: true } & OpsSummary) | { ok: false; message: string; status: 404 }> {
   if (!can(actor, "system")) return { ok: false, message: "Không tìm thấy.", status: 404 };
-  const [host, photoCheck] = await Promise.all([hostSnapshot(), photoCheckStats(OPS_PHOTO_CHECK_DAYS)]);
+  const [host, photoCheck] = await Promise.all([
+    hostSnapshot(),
+    photoCheckStats(OPS_PHOTO_CHECK_DAYS),
+  ]);
   return { ok: true, host, photoCheck };
 }
 
-export async function recordHostMetrics(m: { cpuPercent: number; ram: Usage; disk: Usage; s3: { bytes: number; objects: number } | null }): Promise<number> {
+export async function recordHostMetrics(m: {
+  cpuPercent: number;
+  ram: Usage;
+  disk: Usage;
+  s3: { bytes: number; objects: number } | null;
+}): Promise<number> {
   const [row] = await db
     .insert(hostMetrics)
     .values({
@@ -101,7 +139,13 @@ export async function recordHostMetrics(m: { cpuPercent: number; ram: Usage; dis
 
 // Bảng số đo chỉ để nhìn hiện tại; phiên hết hạn không dùng được nữa mà bảng sessions lớn dần nếu không dọn.
 export async function cleanupOps(keepDays = 7): Promise<{ metrics: number; sessions: number }> {
-  const metrics = await db.delete(hostMetrics).where(lt(hostMetrics.at, sql`now() - ${`${keepDays} days`}::interval`)).returning({ id: hostMetrics.id });
-  const expired = await db.delete(sessions).where(lt(sessions.expiresAt, sql`now()`)).returning({ id: sessions.id });
+  const metrics = await db
+    .delete(hostMetrics)
+    .where(lt(hostMetrics.at, sql`now() - ${`${keepDays} days`}::interval`))
+    .returning({ id: hostMetrics.id });
+  const expired = await db
+    .delete(sessions)
+    .where(lt(sessions.expiresAt, sql`now()`))
+    .returning({ id: sessions.id });
   return { metrics: metrics.length, sessions: expired.length };
 }

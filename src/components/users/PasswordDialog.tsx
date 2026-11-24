@@ -5,7 +5,17 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 
-export function PasswordDialog({ open, name, password, onClose }: { open: boolean; name: string; password: string; onClose: () => void }) {
+export function PasswordDialog({
+  open,
+  name,
+  password,
+  onClose,
+}: {
+  open: boolean;
+  name: string;
+  password: string;
+  onClose: () => void;
+}) {
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
   const code = useRef<HTMLElement>(null);
 
@@ -21,10 +31,18 @@ export function PasswordDialog({ open, name, password, onClose }: { open: boolea
   };
 
   return (
-    <Dialog open={open} title="Mật khẩu mới" onClose={onClose} footer={<Button onClick={onClose}>Đóng</Button>}>
+    <Dialog
+      open={open}
+      title="Mật khẩu mới"
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Đóng</Button>}
+    >
       <p className="text-sm text-text-2">Mật khẩu mới của {name} là:</p>
       <div className="flex items-center gap-3">
-        <code ref={code} className="flex-1 rounded-[10px] border border-line bg-surface px-3.5 py-2 text-lg tracking-wider">
+        <code
+          ref={code}
+          className="flex-1 rounded-[10px] border border-line bg-surface px-3.5 py-2 text-lg tracking-wider"
+        >
           {password}
         </code>
         <Button variant="secondary" onClick={copyPassword}>

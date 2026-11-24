@@ -15,8 +15,15 @@ import { PhotoSlot } from "./PhotoSlot";
 const complete = (b: StudentBank) => b.slots.every((s) => s.photo);
 const isOpen = (b: StudentBank) => b.status === "selected";
 
-const SENT: Record<Exclude<CustomerBankStatus, "selected">, { label: string; tone: Tone; hint: string }> = {
-  pending: { label: "Chờ kiểm tra", tone: "progress", hint: "Đã gửi kiểm tra. Nhân viên kiểm tra trong giờ làm việc." },
+const SENT: Record<
+  Exclude<CustomerBankStatus, "selected">,
+  { label: string; tone: Tone; hint: string }
+> = {
+  pending: {
+    label: "Chờ kiểm tra",
+    tone: "progress",
+    hint: "Đã gửi kiểm tra. Nhân viên kiểm tra trong giờ làm việc.",
+  },
   passed: { label: "Đạt", tone: "ok", hint: "Đã kiểm tra xong." },
   failed: { label: "Không đạt", tone: "danger", hint: "Đã kiểm tra xong." },
 };
@@ -34,7 +41,13 @@ function CodeBox({ bank }: { bank: StudentBank }) {
     <div className="flex gap-3 rounded-2xl border border-line bg-card p-3 shadow-sm">
       {bank.qrUrl && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={bank.qrUrl} alt={`QR mã giới thiệu ${bank.name}`} width={96} height={96} className="size-24 flex-none rounded-lg border border-line bg-white object-contain" />
+        <img
+          src={bank.qrUrl}
+          alt={`QR mã giới thiệu ${bank.name}`}
+          width={96}
+          height={96}
+          className="size-24 flex-none rounded-lg border border-line bg-white object-contain"
+        />
       )}
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         {bank.referralCode && (
@@ -56,12 +69,21 @@ function CodeBox({ bank }: { bank: StudentBank }) {
                   }
                 }}
               >
-                {copy === "copied" ? <Check size={14} aria-hidden className="anim-pop text-ok-ink" /> : <Copy size={14} aria-hidden />}
+                {copy === "copied" ? (
+                  <Check size={14} aria-hidden className="anim-pop text-ok-ink" />
+                ) : (
+                  <Copy size={14} aria-hidden />
+                )}
                 Sao chép
               </Button>
-              <span aria-live="polite" className={clsx("text-[13px]", copy === "failed" ? "text-danger" : "text-text-2")}>
+              <span
+                aria-live="polite"
+                className={clsx("text-[13px]", copy === "failed" ? "text-danger" : "text-text-2")}
+              >
                 {copy === "copied" && <span className="anim-fade inline-block">Đã sao chép</span>}
-                {copy === "failed" && <span className="anim-fade inline-block">Không sao chép được</span>}
+                {copy === "failed" && (
+                  <span className="anim-fade inline-block">Không sao chép được</span>
+                )}
               </span>
             </div>
           </>
@@ -82,11 +104,26 @@ function CodeBox({ bank }: { bank: StudentBank }) {
   );
 }
 
-type PanelProps = { bank: StudentBank; onSaved: () => Promise<void>; onBusy: (slotId: string, busy: boolean) => void };
+type PanelProps = {
+  bank: StudentBank;
+  onSaved: () => Promise<void>;
+  onBusy: (slotId: string, busy: boolean) => void;
+};
 
 function BankPanel({ bank, onSaved, onBusy }: PanelProps) {
   const done = bank.slots.filter((s) => s.photo).length;
-  const samples = bank.slots.flatMap((s, i) => (s.sampleUrl ? [{ slotId: s.id, src: s.sampleUrl, alt: `Ảnh mẫu ${s.name}`, caption: `${i + 1}. ${s.name}` }] : []));
+  const samples = bank.slots.flatMap((s, i) =>
+    s.sampleUrl
+      ? [
+          {
+            slotId: s.id,
+            src: s.sampleUrl,
+            alt: `Ảnh mẫu ${s.name}`,
+            caption: `${i + 1}. ${s.name}`,
+          },
+        ]
+      : [],
+  );
   const [sampleAt, setSampleAt] = useState<number | null>(null);
   if (!isOpen(bank)) {
     const sent = SENT[bank.status as Exclude<CustomerBankStatus, "selected">];
@@ -129,13 +166,21 @@ function BankPanel({ bank, onSaved, onBusy }: PanelProps) {
           </ul>
         </section>
       )}
-      {sampleAt !== null && <ImageLightbox photos={samples} startIndex={sampleAt} onClose={() => setSampleAt(null)} />}
+      {sampleAt !== null && (
+        <ImageLightbox photos={samples} startIndex={sampleAt} onClose={() => setSampleAt(null)} />
+      )}
     </div>
   );
 }
 
 // onBackToBanks: đã gửi ít nhất một ngân hàng mà quay lại bước 2 thì chọn thêm trong số ngân hàng còn lại, không rơi về màn Kết quả.
-type Props = { state: StudentState; onChange: () => Promise<void>; onEdit: () => Promise<string | null>; onSubmitted?: (submitted: number) => void; onBackToBanks?: () => Promise<void> };
+type Props = {
+  state: StudentState;
+  onChange: () => Promise<void>;
+  onEdit: () => Promise<string | null>;
+  onSubmitted?: (submitted: number) => void;
+  onBackToBanks?: () => Promise<void>;
+};
 
 export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBanks }: Props) {
   const banks = state.banks;
@@ -156,7 +201,8 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
   const focusError = useRef(false);
   const current = banks.find((b) => b.id === active) ?? banks[0];
   const hasPhoto = open.some((b) => b.slots.some((s) => s.photo));
-  const markBusy = (slotId: string, busy: boolean) => setBusySlots((list) => (busy ? [...list, slotId] : list.filter((id) => id !== slotId)));
+  const markBusy = (slotId: string, busy: boolean) =>
+    setBusySlots((list) => (busy ? [...list, slotId] : list.filter((id) => id !== slotId)));
   // Ảnh vừa nộp có thể lấp đúng khung mà câu lỗi đang nhắc: câu cũ không được ở lại tới lần bấm sau.
   const photoSaved = () => {
     setError("");
@@ -181,7 +227,10 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
     setSending(true);
     setError("");
     setConfirmSubmit(null);
-    const r = await studentApi<{ submitted: number }>("POST", `/api/customers/me/banks/${id}/submit`);
+    const r = await studentApi<{ submitted: number }>(
+      "POST",
+      `/api/customers/me/banks/${id}/submit`,
+    );
     if (r.ok) {
       // Chuyển sang ngân hàng còn đang mở để học sinh làm tiếp; ngân hàng đó đã đủ ảnh thì hỏi gửi luôn, quà hỏi sau khi gửi hết.
       const next = open.find((b) => b.id !== id);
@@ -248,7 +297,11 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
     <>
       <AppHead title="Mở tài khoản" subtitle={state.school.name} />
       {/* Tên đầy đủ dài và có thể nhiều ngân hàng: tab là thẻ logo cuộn ngang, tên hiện ở dòng dưới thanh tab; không có logo thì tab ghi tên. */}
-      <div role="tablist" aria-label="Ngân hàng đã chọn" className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-bg px-4 pt-1 pb-2.5 [scrollbar-width:none]">
+      <div
+        role="tablist"
+        aria-label="Ngân hàng đã chọn"
+        className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-bg px-4 pt-1 pb-2.5 [scrollbar-width:none]"
+      >
         {banks.map((b, i) => (
           <button
             key={b.id}
@@ -265,18 +318,39 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
             onKeyDown={(e) => onTabKey(e, i)}
             className={clsx(
               "relative w-[104px] flex-none rounded-xl border p-1.5 transition-colors duration-200",
-              b.id === current.id ? "border-accent bg-accent-soft/40 ring-1 ring-accent" : "border-field-border bg-card",
+              b.id === current.id
+                ? "border-accent bg-accent-soft/40 ring-1 ring-accent"
+                : "border-field-border bg-card",
               !isOpen(b) && "opacity-80",
             )}
           >
-            {b.logoUrl ? <BankLogo src={b.logoUrl} /> : <span aria-hidden className="line-clamp-2 min-h-9 text-[12px] leading-tight font-semibold">{b.name}</span>}
+            {b.logoUrl ? (
+              <BankLogo src={b.logoUrl} />
+            ) : (
+              <span
+                aria-hidden
+                className="line-clamp-2 min-h-9 text-[12px] leading-tight font-semibold"
+              >
+                {b.name}
+              </span>
+            )}
             <span className="sr-only">
               {b.name}
               {!isOpen(b) ? ", đã gửi" : complete(b) ? ", đủ ảnh" : ", chưa đủ ảnh"}
             </span>
             {(!isOpen(b) || complete(b)) && (
-              <span aria-hidden className={clsx("anim-pop absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-on-accent ring-2 ring-bg", isOpen(b) ? "bg-ok" : "bg-text-2")}>
-                {isOpen(b) ? <Check size={12} strokeWidth={3} /> : <Send size={10} strokeWidth={3} />}
+              <span
+                aria-hidden
+                className={clsx(
+                  "anim-pop absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-on-accent ring-2 ring-bg",
+                  isOpen(b) ? "bg-ok" : "bg-text-2",
+                )}
+              >
+                {isOpen(b) ? (
+                  <Check size={12} strokeWidth={3} />
+                ) : (
+                  <Send size={10} strokeWidth={3} />
+                )}
               </span>
             )}
           </button>
@@ -284,7 +358,14 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
       </div>
       <h2 className="mb-3 text-[15px] leading-snug font-semibold">{current.name}</h2>
       {banks.map((b) => (
-        <div key={b.id} role="tabpanel" id={`panel-${b.id}`} aria-labelledby={`tab-${b.id}`} hidden={b.id !== current.id} className="anim-rise">
+        <div
+          key={b.id}
+          role="tabpanel"
+          id={`panel-${b.id}`}
+          aria-labelledby={`tab-${b.id}`}
+          hidden={b.id !== current.id}
+          className="anim-rise"
+        >
           <BankPanel bank={b} onSaved={photoSaved} onBusy={markBusy} />
         </div>
       ))}
@@ -304,12 +385,24 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
       )}
       <Bottom>
         {state.school.active && open.length > 0 && (
-          <Button variant="secondary" large block disabled={leaving !== null || sending} onClick={() => askBack(2)}>
+          <Button
+            variant="secondary"
+            large
+            block
+            disabled={leaving !== null || sending}
+            onClick={() => askBack(2)}
+          >
             Quay lại chọn ngân hàng
           </Button>
         )}
         {sent.length > 0 && open.length > 0 && (
-          <Button variant="secondary" large block disabled={leaving !== null || sending} onClick={() => setConfirmStop(true)}>
+          <Button
+            variant="secondary"
+            large
+            block
+            disabled={leaving !== null || sending}
+            onClick={() => setConfirmStop(true)}
+          >
             Không mở thêm ngân hàng
           </Button>
         )}
@@ -333,7 +426,11 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
         <ConfirmDialog
           open
           title={confirmBack === 1 ? "Quay lại thông tin" : "Quay lại chọn ngân hàng"}
-          text={confirmBack === 1 ? "Xoá ảnh đã nộp và quay lại sửa thông tin?" : "Xoá ảnh đã nộp của ngân hàng chưa gửi và quay lại chọn ngân hàng?"}
+          text={
+            confirmBack === 1
+              ? "Xoá ảnh đã nộp và quay lại sửa thông tin?"
+              : "Xoá ảnh đã nộp của ngân hàng chưa gửi và quay lại chọn ngân hàng?"
+          }
           confirmLabel="Quay lại"
           danger
           onConfirm={() => dropOpen(confirmBack)}

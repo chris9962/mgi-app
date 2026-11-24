@@ -60,10 +60,25 @@ export function LoginForm() {
   return (
     <>
       <form onSubmit={submit} noValidate className="flex flex-col gap-[13.2px]">
-        <TextField name="username" label="Tài khoản" placeholder="Tên đăng nhập công ty cấp" autoComplete="username" autoCapitalize="none" spellCheck={false} />
-        <PasswordField name="password" label="Mật khẩu" placeholder="Mật khẩu công ty cấp" autoComplete="current-password" />
+        <TextField
+          name="username"
+          label="Tài khoản"
+          placeholder="Tên đăng nhập công ty cấp"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <PasswordField
+          name="password"
+          label="Mật khẩu"
+          placeholder="Mật khẩu công ty cấp"
+          autoComplete="current-password"
+        />
         {error && (
-          <p role="alert" className="rounded-[10px] border border-danger bg-danger-soft px-4 py-3 text-[13px] leading-[1.5] text-danger-ink">
+          <p
+            role="alert"
+            className="rounded-[10px] border border-danger bg-danger-soft px-4 py-3 text-[13px] leading-[1.5] text-danger-ink"
+          >
             {error}
           </p>
         )}
@@ -82,7 +97,8 @@ export function LoginForm() {
         }
       >
         <p>
-          Sai mật khẩu {misses.count} lần rồi, {LOGIN_MAX_ATTEMPTS} lần sẽ bị khoá tài khoản {LOGIN_LOCK_MINUTES} phút.
+          Sai mật khẩu {misses.count} lần rồi, {LOGIN_MAX_ATTEMPTS} lần sẽ bị khoá tài khoản{" "}
+          {LOGIN_LOCK_MINUTES} phút.
         </p>
       </Dialog>
     </>

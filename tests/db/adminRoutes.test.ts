@@ -24,10 +24,18 @@ let photoB: string;
 let rowA: string;
 let customerId: string;
 
-const req = (path: string, who: string | null, init: { method?: string; body?: unknown; origin?: string } = {}) =>
+const req = (
+  path: string,
+  who: string | null,
+  init: { method?: string; body?: unknown; origin?: string } = {},
+) =>
   new Request(`${SITE}${path}`, {
     method: init.method ?? "GET",
-    headers: { "Content-Type": "application/json", Origin: init.origin ?? SITE, ...(who ? { Cookie: `${SESSION_COOKIE}=${cookie[who]}` } : {}) },
+    headers: {
+      "Content-Type": "application/json",
+      Origin: init.origin ?? SITE,
+      ...(who ? { Cookie: `${SESSION_COOKIE}=${cookie[who]}` } : {}),
+    },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -38,46 +46,145 @@ beforeAll(async () => {
   const staff = await makeActor("route_staff", "staff", [], [p.bank.A]);
   const exporter = await makeActor("route_exporter", "staff", ["export_excel"], [p.bank.A]);
   const lonely = await makeActor("route_lonely", "staff", ["export_excel"], []);
-  for (const [k, u] of Object.entries({ staff, exporter, lonely, manager: p.manager })) cookie[k] = (await createSession(u.id)).token;
-  const c = await insertCustomer(p, { fullName: "Routeds Trần Minh Anh", parentPhone: "0987654321", status: "pending_review", submittedAt: new Date(), banks: [{ key: "A", status: "pending" }, { key: "B", status: "pending" }] });
+  for (const [k, u] of Object.entries({ staff, exporter, lonely, manager: p.manager }))
+    cookie[k] = (await createSession(u.id)).token;
+  const c = await insertCustomer(p, {
+    fullName: "Routeds Trần Minh Anh",
+    parentPhone: "0987654321",
+    status: "pending_review",
+    submittedAt: new Date(),
+    banks: [
+      { key: "A", status: "pending" },
+      { key: "B", status: "pending" },
+    ],
+  });
   await db.insert(vouchers).values({ customerId: c.id, code: "ZZROUTE-TMA-11A3-AAAA" });
   rowA = c.rows.A;
   customerId = c.id;
-  const [ph] = await db.insert(proofPhotos).values({ customerBankId: c.rows.B, slotId: p.slot.B, s3Key: `proofs/2026-11-05/${randomUUID()}.webp` }).returning({ id: proofPhotos.id });
+  const [ph] = await db
+    .insert(proofPhotos)
+    .values({
+      customerBankId: c.rows.B,
+      slotId: p.slot.B,
+      s3Key: `proofs/2026-11-05/${randomUUID()}.webp`,
+    })
+    .returning({ id: proofPhotos.id });
   photoB = ph.id;
 });
 afterAll(cleanTestUsers);
 
 describe("route quản lý theo quyền", () => {
   test("Nhân viên gọi route của quyền mình không có thì nhận 403", async () => {
-    expect((await createUserRoute(req("/api/admin/users", "staff", { method: "POST", body: { fullName: "X", username: "zz_test_x", role: "staff", permissions: [] } }))).status).toBe(403);
-    expect((await settingsRoute(req("/api/admin/settings", "staff", { method: "PATCH", body: {} }))).status).toBe(403);
+    expect(
+      (
+        await createUserRoute(
+          req("/api/admin/users", "staff", {
+            method: "POST",
+            body: { fullName: "X", username: "zz_test_x", role: "staff", permissions: [] },
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await settingsRoute(req("/api/admin/settings", "staff", { method: "PATCH", body: {} })))
+        .status,
+    ).toBe(403);
     expect((await vouchersRoute(req("/api/admin/vouchers", "staff"))).status).toBe(403);
-    expect((await customerExportRoute(req("/api/admin/customers/export", "staff"))).status).toBe(403);
+    expect((await customerExportRoute(req("/api/admin/customers/export", "staff"))).status).toBe(
+      403,
+    );
     expect((await customersRoute(req("/api/admin/customers", "lonely"))).status).toBe(403);
-    expect((await customerExportRoute(req("/api/admin/customers/export", "lonely"))).status).toBe(403);
-    expect((await customerBankExportRoute(req("/api/admin/customer-banks/export", "staff"))).status).toBe(403);
-    expect((await customerBankExportRoute(req("/api/admin/customer-banks/export", "lonely"))).status).toBe(403);
-    expect((await deleteCustomerBankRoute(req(`/api/admin/customer-banks/${rowA}`, "staff", { method: "DELETE" }), params(rowA))).status).toBe(403);
-    expect((await deleteCustomerRoute(req(`/api/admin/customers/${customerId}`, "staff", { method: "DELETE" }), params(customerId))).status).toBe(403);
+    expect((await customerExportRoute(req("/api/admin/customers/export", "lonely"))).status).toBe(
+      403,
+    );
+    expect(
+      (await customerBankExportRoute(req("/api/admin/customer-banks/export", "staff"))).status,
+    ).toBe(403);
+    expect(
+      (await customerBankExportRoute(req("/api/admin/customer-banks/export", "lonely"))).status,
+    ).toBe(403);
+    expect(
+      (
+        await deleteCustomerBankRoute(
+          req(`/api/admin/customer-banks/${rowA}`, "staff", { method: "DELETE" }),
+          params(rowA),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await deleteCustomerRoute(
+          req(`/api/admin/customers/${customerId}`, "staff", { method: "DELETE" }),
+          params(customerId),
+        )
+      ).status,
+    ).toBe(403);
   });
 
   test("Quản lý xoá ngân hàng rồi xoá hồ sơ; id sai dạng trả 404", async () => {
-    const c = await insertCustomer(p, { fullName: "Routedel Lê Văn Bình", status: "pending_review", submittedAt: new Date(), banks: [{ key: "A", status: "pending" }] });
-    expect((await deleteCustomerBankRoute(req("/api/admin/customer-banks/abc", "manager", { method: "DELETE" }), params("abc"))).status).toBe(404);
-    expect((await deleteCustomerBankRoute(req(`/api/admin/customer-banks/${c.rows.A}`, "manager", { method: "DELETE" }), params(c.rows.A))).status).toBe(204);
-    expect((await deleteCustomerRoute(req(`/api/admin/customers/${c.id}`, "manager", { method: "DELETE" }), params(c.id))).status).toBe(204);
-    expect((await deleteCustomerRoute(req(`/api/admin/customers/${c.id}`, "manager", { method: "DELETE" }), params(c.id))).status).toBe(404);
+    const c = await insertCustomer(p, {
+      fullName: "Routedel Lê Văn Bình",
+      status: "pending_review",
+      submittedAt: new Date(),
+      banks: [{ key: "A", status: "pending" }],
+    });
+    expect(
+      (
+        await deleteCustomerBankRoute(
+          req("/api/admin/customer-banks/abc", "manager", { method: "DELETE" }),
+          params("abc"),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await deleteCustomerBankRoute(
+          req(`/api/admin/customer-banks/${c.rows.A}`, "manager", { method: "DELETE" }),
+          params(c.rows.A),
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await deleteCustomerRoute(
+          req(`/api/admin/customers/${c.id}`, "manager", { method: "DELETE" }),
+          params(c.id),
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await deleteCustomerRoute(
+          req(`/api/admin/customers/${c.id}`, "manager", { method: "DELETE" }),
+          params(c.id),
+        )
+      ).status,
+    ).toBe(404);
   });
 
   test("chưa đăng nhập 401, Origin của trang khác 403", async () => {
     expect((await customersRoute(req("/api/admin/customers", null))).status).toBe(401);
-    expect((await reviewRoute(req(`/api/admin/customer-banks/${rowA}/review`, "staff", { method: "POST", body: { result: "passed", expected: "pending" }, origin: "http://bank.localhost:3100" }), params(rowA))).status).toBe(403);
+    expect(
+      (
+        await reviewRoute(
+          req(`/api/admin/customer-banks/${rowA}/review`, "staff", {
+            method: "POST",
+            body: { result: "passed", expected: "pending" },
+            origin: "http://bank.localhost:3100",
+          }),
+          params(rowA),
+        )
+      ).status,
+    ).toBe(403);
   });
 
   test("ảnh của ngân hàng khác trả 404 cho Nhân viên, Quản lý xem được", async () => {
-    expect((await photoRoute(req(`/api/admin/photos/${photoB}`, "staff"), params(photoB))).status).toBe(404);
-    expect((await photoRoute(req(`/api/admin/photos/${photoB}`, "manager"), params(photoB))).status).toBe(302);
+    expect(
+      (await photoRoute(req(`/api/admin/photos/${photoB}`, "staff"), params(photoB))).status,
+    ).toBe(404);
+    expect(
+      (await photoRoute(req(`/api/admin/photos/${photoB}`, "manager"), params(photoB))).status,
+    ).toBe(302);
   });
 
   test("danh sách voucher không trả SĐT phụ huynh", async () => {
@@ -85,14 +192,25 @@ describe("route quản lý theo quyền", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.rows.length).toBe(1);
-    expect(Object.keys(body.rows[0]).sort()).toEqual(["className", "code", "customerId", "fullName", "id", "issuedAt", "schoolName", "smsStatus"]);
+    expect(Object.keys(body.rows[0]).sort()).toEqual([
+      "className",
+      "code",
+      "customerId",
+      "fullName",
+      "id",
+      "issuedAt",
+      "schoolName",
+      "smsStatus",
+    ]);
     expect(JSON.stringify(body)).not.toMatch(/phone|0987654321/i);
   });
 
   test("người có quyền Xuất Excel tải được file", async () => {
     const res = await customerExportRoute(req("/api/admin/customers/export?q=routeds", "exporter"));
     expect([res.status, res.headers.get("content-type")]).toEqual([200, XLSX_TYPE]);
-    const banks = await customerBankExportRoute(req("/api/admin/customer-banks/export?q=routeds", "exporter"));
+    const banks = await customerBankExportRoute(
+      req("/api/admin/customer-banks/export?q=routeds", "exporter"),
+    );
     expect([banks.status, banks.headers.get("content-type")]).toEqual([200, XLSX_TYPE]);
     expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="ho-so-hoc-sinh-/);
   });

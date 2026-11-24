@@ -113,7 +113,11 @@ function addSheet<T>(wb: ExcelJS.Workbook, { sheetName, columns, rows }: ExcelSh
     cell.font = { name: FONT, bold: true, size: 10 };
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: stacked };
     if (stacked) {
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: c.groupColor ?? HEADER_GREY } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: c.groupColor ?? HEADER_GREY },
+      };
       cell.border = thinBorder;
     }
   });
@@ -129,7 +133,12 @@ function addSheet<T>(wb: ExcelJS.Workbook, { sheetName, columns, rows }: ExcelSh
 
     // Gắn địa chỉ sau khi ghi dòng: addRow nhận giá trị thường, ô bấm được cần dạng { text, hyperlink }.
     columns.forEach((c, i) => {
-      if (c.highlight?.(row)) added.getCell(i + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: HIGHLIGHT_RED } };
+      if (c.highlight?.(row))
+        added.getCell(i + 1).fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: HIGHLIGHT_RED },
+        };
       const href = c.link?.(row);
       if (!href) return;
       const cell = added.getCell(i + 1);
@@ -141,7 +150,10 @@ function addSheet<T>(wb: ExcelJS.Workbook, { sheetName, columns, rows }: ExcelSh
   if (stacked) {
     // Giữ ba dòng đầu và hai cột đầu khi cuộn: cuộn ngang vẫn thấy tên học sinh, cuộn dọc vẫn thấy tên cột.
     ws.views = [{ state: "frozen", xSplit: 2, ySplit: headerRow }];
-    ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow + rows.length, column: columns.length } };
+    ws.autoFilter = {
+      from: { row: headerRow, column: 1 },
+      to: { row: headerRow + rows.length, column: columns.length },
+    };
   } else {
     ws.getRow(1).font = { name: FONT, bold: true, size: 10 };
   }

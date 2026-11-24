@@ -12,7 +12,11 @@ import { UrlFilters, type FilterDef } from "@/components/ui/UrlFilters";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { can, customerScope } from "@/lib/permissions";
 import { SMS_STATUS_LABEL, type SmsStatus } from "@/lib/smsFilters";
-import { VOUCHER_SMS_STATUSES, voucherFilterQuery, type VoucherFilters } from "@/lib/voucherFilters";
+import {
+  VOUCHER_SMS_STATUSES,
+  voucherFilterQuery,
+  type VoucherFilters,
+} from "@/lib/voucherFilters";
 import { requirePage } from "@/server/auth/current";
 import { listVouchers, PAGE_SIZE, readVoucherFilters } from "@/server/vouchers";
 
@@ -20,27 +24,74 @@ export const metadata = { title: "Mã voucher" };
 
 const SMS_TONE: Record<SmsStatus, Tone> = { failed: "danger", queued: "progress", sent: "ok" };
 
-export default async function VouchersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function VouchersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requirePage("vouchers");
   const sp = await searchParams;
   const { filters: f, banks, schools } = await readVoucherFilters(sp);
   const { rows, total, page } = await listVouchers(user, f, Number(sp.page) || 1);
   const params = Object.fromEntries(new URLSearchParams(voucherFilterQuery({ ...f, q: "" })));
-  const without = (patch: Partial<VoucherFilters>) => `/vouchers?${voucherFilterQuery({ ...f, ...patch })}`;
+  const without = (patch: Partial<VoucherFilters>) =>
+    `/vouchers?${voucherFilterQuery({ ...f, ...patch })}`;
   const day = (v: string) => formatDate(`${v}T00:00:00+07:00`);
-  const dateChip = f.from && f.to ? `Ngày cấp: ${day(f.from)} – ${day(f.to)}` : f.from ? `Cấp từ ${day(f.from)}` : f.to ? `Cấp đến ${day(f.to)}` : "";
+  const dateChip =
+    f.from && f.to
+      ? `Ngày cấp: ${day(f.from)} – ${day(f.to)}`
+      : f.from
+        ? `Cấp từ ${day(f.from)}`
+        : f.to
+          ? `Cấp đến ${day(f.to)}`
+          : "";
   const bankNames = f.bank.flatMap((id) => banks.find((b) => b.id === id)?.name ?? []);
   const chips = [
     ...(dateChip ? [{ label: dateChip, href: without({ from: "", to: "" }) }] : []),
-    ...(schools.length ? [{ label: `Trường: ${schools.map((s) => s.label).join(", ")}`, href: without({ school: [] }) }] : []),
-    ...(bankNames.length ? [{ label: `Ngân hàng đạt: ${bankNames.join(", ")}`, href: without({ bank: [] }) }] : []),
-    ...(f.sms ? [{ label: `Tin SMS: ${SMS_STATUS_LABEL[f.sms]}`, href: without({ sms: "" }) }] : []),
+    ...(schools.length
+      ? [
+          {
+            label: `Trường: ${schools.map((s) => s.label).join(", ")}`,
+            href: without({ school: [] }),
+          },
+        ]
+      : []),
+    ...(bankNames.length
+      ? [{ label: `Ngân hàng đạt: ${bankNames.join(", ")}`, href: without({ bank: [] }) }]
+      : []),
+    ...(f.sms
+      ? [{ label: `Tin SMS: ${SMS_STATUS_LABEL[f.sms]}`, href: without({ sms: "" }) }]
+      : []),
   ];
   const defs: FilterDef[] = [
     { kind: "dates", id: "issued", label: "Ngày cấp", fromKey: "from", toKey: "to" },
-    { kind: "search", id: "school", label: "Trường", key: "school", url: "/api/admin/vouchers/schools", selected: schools, placeholder: "Gõ để tìm trường…" },
-    { kind: "choice", id: "bank", label: "Ngân hàng đạt", key: "bank", multiple: true, options: banks.map((b) => ({ value: b.id, label: b.name })) },
-    { kind: "choice", id: "sms", label: "Tin SMS", key: "sms", options: [{ value: "", label: "Mọi trạng thái" }, ...VOUCHER_SMS_STATUSES.map((v) => ({ value: v, label: SMS_STATUS_LABEL[v] }))] },
+    {
+      kind: "search",
+      id: "school",
+      label: "Trường",
+      key: "school",
+      url: "/api/admin/vouchers/schools",
+      selected: schools,
+      placeholder: "Gõ để tìm trường…",
+    },
+    {
+      kind: "choice",
+      id: "bank",
+      label: "Ngân hàng đạt",
+      key: "bank",
+      multiple: true,
+      options: banks.map((b) => ({ value: b.id, label: b.name })),
+    },
+    {
+      kind: "choice",
+      id: "sms",
+      label: "Tin SMS",
+      key: "sms",
+      options: [
+        { value: "", label: "Mọi trạng thái" },
+        ...VOUCHER_SMS_STATUSES.map((v) => ({ value: v, label: SMS_STATUS_LABEL[v] })),
+      ],
+    },
   ];
   // Hồ sơ chỉ mở được khi người xem thấy mọi hồ sơ; Nhân viên chỉ có quyền voucher thì không có link dẫn tới trang 404.
   const linkNames = customerScope(user).all;
@@ -51,9 +102,20 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
         title="Mã voucher"
         actions={
           <>
-            <SearchBox action="/vouchers" placeholder="Mã voucher, họ tên, SĐT phụ huynh…" defaultValue={f.q} hidden={params} />
-            <UrlFilters path="/vouchers" params={{ ...params, ...(f.q ? { q: f.q } : {}) }} defs={defs} />
-            {can(user, "export_excel") && <ExportButton href={`/api/admin/vouchers/export?${voucherFilterQuery(f)}`} />}
+            <SearchBox
+              action="/vouchers"
+              placeholder="Mã voucher, họ tên, SĐT phụ huynh…"
+              defaultValue={f.q}
+              hidden={params}
+            />
+            <UrlFilters
+              path="/vouchers"
+              params={{ ...params, ...(f.q ? { q: f.q } : {}) }}
+              defs={defs}
+            />
+            {can(user, "export_excel") && (
+              <ExportButton href={`/api/admin/vouchers/export?${voucherFilterQuery(f)}`} />
+            )}
           </>
         }
       />
@@ -68,7 +130,10 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
                   <td className="font-mono">{v.code}</td>
                   <td>
                     {linkNames ? (
-                      <Link href={`/customers/${v.customerId}`} className="text-link hover:underline">
+                      <Link
+                        href={`/customers/${v.customerId}`}
+                        className="text-link hover:underline"
+                      >
                         {v.fullName}
                       </Link>
                     ) : (
@@ -78,7 +143,13 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
                   <td>{v.className}</td>
                   <td>{v.schoolName}</td>
                   <td className="tabular-nums">{formatDateTime(v.issuedAt)}</td>
-                  <td>{v.smsStatus && <StatusTag tone={SMS_TONE[v.smsStatus]}>{SMS_STATUS_LABEL[v.smsStatus]}</StatusTag>}</td>
+                  <td>
+                    {v.smsStatus && (
+                      <StatusTag tone={SMS_TONE[v.smsStatus]}>
+                        {SMS_STATUS_LABEL[v.smsStatus]}
+                      </StatusTag>
+                    )}
+                  </td>
                 </tr>
               ))}
               {!rows.length && (
@@ -88,7 +159,12 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
               )}
             </tbody>
           </DataTable>
-          <Pager page={page} total={total} pageSize={PAGE_SIZE} href={(p) => `/vouchers?${voucherFilterQuery(f, { page: String(p) })}`} />
+          <Pager
+            page={page}
+            total={total}
+            pageSize={PAGE_SIZE}
+            href={(p) => `/vouchers?${voucherFilterQuery(f, { page: String(p) })}`}
+          />
         </Card>
       </main>
     </>

@@ -4,7 +4,16 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 
-export function ConfirmDialog({ open, title, text, confirmLabel, danger, busy, onConfirm, onClose }: {
+export function ConfirmDialog({
+  open,
+  title,
+  text,
+  confirmLabel,
+  danger,
+  busy,
+  onConfirm,
+  onClose,
+}: {
   open: boolean;
   title: string;
   text: string;

@@ -19,18 +19,52 @@ async function hold(page: Page, url: string, reply: { status: number; json?: obj
   return release;
 }
 
-test("Tài khoản, Trường, Cá nhân: hộp đang lưu thì Huỷ bị khoá, không có nút Đóng, nhấn Esc 4 lần không đóng hộp; máy chủ báo lỗi thì câu báo hiện trong hộp, Huỷ đóng được", async ({ browser }) => {
+test("Tài khoản, Trường, Cá nhân: hộp đang lưu thì Huỷ bị khoá, không có nút Đóng, nhấn Esc 4 lần không đóng hộp; máy chủ báo lỗi thì câu báo hiện trong hộp, Huỷ đóng được", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin");
   const password = async (d: Locator) => {
     await d.getByLabel("Mật khẩu hiện tại").fill("e2e-cu");
     await d.getByLabel("Mật khẩu mới", { exact: true }).fill("e2e-moi");
     await d.getByLabel("Nhập lại mật khẩu mới").fill("e2e-moi");
   };
-  const cases: { path: string; button: string; title: string; url: string; submit: string; fill?: (d: Locator) => Promise<void> }[] = [
-    { path: `/users?q=${B.B_USER1}`, button: "Sửa tài khoản E2E Biên Một", title: "Sửa tài khoản", url: "**/api/admin/users/*", submit: "Lưu" },
-    { path: `/schools?q=${encodeURIComponent("Biên Nghiệp Vụ")}`, button: `Sửa trường ${B.B_SCHOOL}`, title: "Sửa trường", url: "**/api/admin/schools/*", submit: "Lưu" },
-    { path: "/profile", button: "Sửa thông tin", title: "Sửa thông tin", url: "**/api/admin/profile", submit: "Lưu" },
-    { path: "/profile", button: "Đổi mật khẩu", title: "Đổi mật khẩu", url: "**/api/admin/profile/password", submit: "Đổi mật khẩu", fill: password },
+  const cases: {
+    path: string;
+    button: string;
+    title: string;
+    url: string;
+    submit: string;
+    fill?: (d: Locator) => Promise<void>;
+  }[] = [
+    {
+      path: `/users?q=${B.B_USER1}`,
+      button: "Sửa tài khoản E2E Biên Một",
+      title: "Sửa tài khoản",
+      url: "**/api/admin/users/*",
+      submit: "Lưu",
+    },
+    {
+      path: `/schools?q=${encodeURIComponent("Biên Nghiệp Vụ")}`,
+      button: `Sửa trường ${B.B_SCHOOL}`,
+      title: "Sửa trường",
+      url: "**/api/admin/schools/*",
+      submit: "Lưu",
+    },
+    {
+      path: "/profile",
+      button: "Sửa thông tin",
+      title: "Sửa thông tin",
+      url: "**/api/admin/profile",
+      submit: "Lưu",
+    },
+    {
+      path: "/profile",
+      button: "Đổi mật khẩu",
+      title: "Đổi mật khẩu",
+      url: "**/api/admin/profile/password",
+      submit: "Đổi mật khẩu",
+      fill: password,
+    },
   ];
   for (const c of cases) {
     await open(page, c.path);
@@ -39,7 +73,10 @@ test("Tài khoản, Trường, Cá nhân: hộp đang lưu thì Huỷ bị khoá
     const dialog = page.getByRole("dialog", { name: c.title });
     await c.fill?.(dialog);
     await dialog.getByRole("button", { name: c.submit, exact: true }).click();
-    await expect(dialog.getByRole("button", { name: c.submit, exact: true }), c.title).toBeDisabled();
+    await expect(
+      dialog.getByRole("button", { name: c.submit, exact: true }),
+      c.title,
+    ).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Huỷ" }), c.title).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Đóng" }), c.title).toHaveCount(0);
     for (let i = 0; i < 4; i++) await page.keyboard.press("Escape");
@@ -53,7 +90,9 @@ test("Tài khoản, Trường, Cá nhân: hộp đang lưu thì Huỷ bị khoá
   }
 });
 
-test("Hộp xác nhận: lệnh xác nhận ném lỗi giữa chừng thì hộp mở khoá lại, Esc đóng được", async ({ browser }) => {
+test("Hộp xác nhận: lệnh xác nhận ném lỗi giữa chừng thì hộp mở khoá lại, Esc đóng được", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin");
   const [user] = await (await page.request.get(`/api/admin/users/options?q=${B.B_USER1}`)).json();
   await open(page, `/users/${user.id}`);
@@ -61,7 +100,10 @@ test("Hộp xác nhận: lệnh xác nhận ném lỗi giữa chừng thì hộp
   await page.route("**/reset-password", (route) => route.fulfill({ status: 204 }));
   await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
   const confirm = page.getByRole("dialog", { name: "Đặt lại mật khẩu" });
-  await Promise.all([page.waitForResponse("**/reset-password"), confirm.getByRole("button", { name: "Đặt lại", exact: true }).click()]);
+  await Promise.all([
+    page.waitForResponse("**/reset-password"),
+    confirm.getByRole("button", { name: "Đặt lại", exact: true }).click(),
+  ]);
   await expect(confirm.getByRole("button", { name: "Huỷ" })).toBeEnabled();
   await expect(confirm.getByRole("button", { name: "Đặt lại", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");

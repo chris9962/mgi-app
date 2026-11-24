@@ -1,8 +1,24 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDatabase, dbTarget, dropDatabase, dumpDatabase, restoreDump, tableCounts } from "../../scripts/lib/backup";
+import {
+  createDatabase,
+  dbTarget,
+  dropDatabase,
+  dumpDatabase,
+  restoreDump,
+  tableCounts,
+} from "../../scripts/lib/backup";
 
 // Dump DB local trong container mgi-bank-db, khôi phục vào database tạm cùng container rồi xoá database đó.
 const CONTAINER = "mgi-bank-db";
@@ -31,7 +47,9 @@ describe("sao lưu và khôi phục", () => {
 
   test("file dump rỗng hoặc hỏng thì báo lỗi, không coi là bản sao lưu", () => {
     const file = join(dir, "hong.dump");
-    expect(() => dumpDatabase(CONTAINER, { user: source.user, database: "zz_test_khong_co" }, file)).toThrow();
+    expect(() =>
+      dumpDatabase(CONTAINER, { user: source.user, database: "zz_test_khong_co" }, file),
+    ).toThrow();
     expect(existsSync(file) ? statSync(file).size : 0).toBe(0);
   });
 
@@ -42,7 +60,22 @@ describe("sao lưu và khôi phục", () => {
 
   test("khôi phục đè (--that) bỏ mọi object tạo sau bản dump: bảng, kiểu của migration mới không còn, bảng migration về đúng bản dump", () => {
     const target = `zz_test_restore_that_${Date.now()}`;
-    const sql = (q: string) => Bun.spawnSync(["docker", "exec", CONTAINER, "psql", "-U", source.user, "-d", target, "-v", "ON_ERROR_STOP=1", "-At", "-c", q]);
+    const sql = (q: string) =>
+      Bun.spawnSync([
+        "docker",
+        "exec",
+        CONTAINER,
+        "psql",
+        "-U",
+        source.user,
+        "-d",
+        target,
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-At",
+        "-c",
+        q,
+      ]);
     createDatabase(CONTAINER, source.user, target);
     try {
       const base = join(dir, "base.dump");
@@ -50,15 +83,36 @@ describe("sao lưu và khôi phục", () => {
       restoreDump(CONTAINER, source.user, base, target);
       const backup = join(dir, "that.dump");
       dumpDatabase(CONTAINER, { user: source.user, database: target }, backup);
-      const migrations = sql("select count(*) from drizzle.__drizzle_migrations").stdout.toString().trim();
-      expect(sql("create type zz_after_type as enum ('a'); create table zz_after_dump (id int); insert into drizzle.__drizzle_migrations (hash, created_at) values ('zz', 0)").exitCode).toBe(0);
+      const migrations = sql("select count(*) from drizzle.__drizzle_migrations")
+        .stdout.toString()
+        .trim();
+      expect(
+        sql(
+          "create type zz_after_type as enum ('a'); create table zz_after_dump (id int); insert into drizzle.__drizzle_migrations (hash, created_at) values ('zz', 0)",
+        ).exitCode,
+      ).toBe(0);
 
       const url = new URL(process.env.DATABASE_URL!);
       url.pathname = `/${target}`;
-      const r = Bun.spawnSync(["bun", "scripts/db-restore.ts", backup, `--that=${target}`], { env: { ...process.env, DATABASE_URL: url.toString(), BACKUP_S3_BUCKET: "zz-test-khong-dung", BACKUP_DB_CONTAINER: CONTAINER } });
+      const r = Bun.spawnSync(["bun", "scripts/db-restore.ts", backup, `--that=${target}`], {
+        env: {
+          ...process.env,
+          DATABASE_URL: url.toString(),
+          BACKUP_S3_BUCKET: "zz-test-khong-dung",
+          BACKUP_DB_CONTAINER: CONTAINER,
+        },
+      });
       expect(r.exitCode, r.stderr.toString()).toBe(0);
-      expect(sql("select to_regclass('public.zz_after_dump') is null, to_regtype('zz_after_type') is null").stdout.toString().trim()).toBe("t|t");
-      expect(sql("select count(*) from drizzle.__drizzle_migrations").stdout.toString().trim()).toBe(migrations);
+      expect(
+        sql(
+          "select to_regclass('public.zz_after_dump') is null, to_regtype('zz_after_type') is null",
+        )
+          .stdout.toString()
+          .trim(),
+      ).toBe("t|t");
+      expect(
+        sql("select count(*) from drizzle.__drizzle_migrations").stdout.toString().trim(),
+      ).toBe(migrations);
     } finally {
       dropDatabase(CONTAINER, source.user, target);
     }
@@ -68,12 +122,35 @@ describe("sao lưu và khôi phục", () => {
 describe("khôi phục đè từ chối trước khi xoá", () => {
   const target = `zz_test_restore_dich_${Date.now()}`;
   const other = `zz_test_restore_khac_${Date.now()}`;
-  const sqlIn = (database: string, q: string) => Bun.spawnSync(["docker", "exec", CONTAINER, "psql", "-U", source.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-At", "-c", q]);
-  const markerLeft = () => sqlIn(target, "select to_regclass('public.zz_marker') is not null").stdout.toString().trim();
+  const sqlIn = (database: string, q: string) =>
+    Bun.spawnSync([
+      "docker",
+      "exec",
+      CONTAINER,
+      "psql",
+      "-U",
+      source.user,
+      "-d",
+      database,
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-At",
+      "-c",
+      q,
+    ]);
+  const markerLeft = () =>
+    sqlIn(target, "select to_regclass('public.zz_marker') is not null").stdout.toString().trim();
   const restore = (file: string, flag: string) => {
     const url = new URL(process.env.DATABASE_URL!);
     url.pathname = `/${target}`;
-    const r = Bun.spawnSync(["bun", "scripts/db-restore.ts", file, flag], { env: { ...process.env, DATABASE_URL: url.toString(), BACKUP_S3_BUCKET: "zz-test-khong-dung", BACKUP_DB_CONTAINER: CONTAINER } });
+    const r = Bun.spawnSync(["bun", "scripts/db-restore.ts", file, flag], {
+      env: {
+        ...process.env,
+        DATABASE_URL: url.toString(),
+        BACKUP_S3_BUCKET: "zz-test-khong-dung",
+        BACKUP_DB_CONTAINER: CONTAINER,
+      },
+    });
     return { code: r.exitCode, err: r.stderr.toString() };
   };
   const good = join(dir, "good.dump");
@@ -90,10 +167,15 @@ describe("khôi phục đè từ chối trước khi xoá", () => {
 
   test("bản dump của hệ khác (gõ tab nhầm sang dump của mgst-app) bị từ chối, database đích còn nguyên", () => {
     createDatabase(CONTAINER, source.user, other);
-    sqlIn(other, "create table customers (id int); create table users (id int); insert into users values (1)");
+    sqlIn(
+      other,
+      "create table customers (id int); create table users (id int); insert into users values (1)",
+    );
     const file = join(dir, "khac.dump");
     const fd = openSync(file, "w");
-    Bun.spawnSync(["docker", "exec", CONTAINER, "pg_dump", "-U", source.user, "-d", other, "-Fc"], { stdout: fd });
+    Bun.spawnSync(["docker", "exec", CONTAINER, "pg_dump", "-U", source.user, "-d", other, "-Fc"], {
+      stdout: fd,
+    });
     closeSync(fd);
     const r = restore(file, `--that=${target}`);
     expect(r.code).toBe(1);
@@ -130,6 +212,10 @@ describe("khôi phục đè từ chối trước khi xoá", () => {
     expect(r.err).toContain(`Database ${target} lúc này RỖNG`);
     expect(r.err).toContain("Không bật app");
     expect(r.err).not.toContain("Bảng ");
-    expect(sqlIn(target, "select count(*) from pg_tables where schemaname in ('public', 'drizzle')").stdout.toString().trim()).toBe("0");
+    expect(
+      sqlIn(target, "select count(*) from pg_tables where schemaname in ('public', 'drizzle')")
+        .stdout.toString()
+        .trim(),
+    ).toBe("0");
   }, 60_000);
 });

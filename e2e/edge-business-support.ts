@@ -1,5 +1,11 @@
 import ExcelJS from "exceljs";
-import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 export const PASSWORD = "e2e23test";
 export const ADMIN = "http://admin.localhost:3100";
@@ -10,7 +16,11 @@ export const DESKTOP = { viewport: { width: 1366, height: 768 } };
 const contexts = new Set<BrowserContext>();
 export const closeContexts = () => Promise.all([...contexts].map((c) => c.close()));
 
-export async function loginAs(browser: Browser, username: string, device: object = DESKTOP): Promise<Page> {
+export async function loginAs(
+  browser: Browser,
+  username: string,
+  device: object = DESKTOP,
+): Promise<Page> {
   const context = await browser.newContext({ baseURL: ADMIN, ...device });
   contexts.add(context);
   context.on("close", () => contexts.delete(context));
@@ -31,7 +41,8 @@ export async function open(page: Page, path: string) {
 }
 
 // Số px cả trang trượt ngang; 0 là không tràn.
-export const pageOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+export const pageOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 // Phần tử nằm trọn bề ngang màn hình: tràn thì nút bị cắt hoặc phải cuộn ngang mới bấm được.
 export async function insideViewport(locator: Locator) {
@@ -43,7 +54,8 @@ export async function insideViewport(locator: Locator) {
 }
 
 // Phần tử không có nội dung tràn ra ngoài khung của nó.
-export const overflowOf = (locator: Locator) => locator.evaluate((el) => el.scrollWidth - el.clientWidth);
+export const overflowOf = (locator: Locator) =>
+  locator.evaluate((el) => el.scrollWidth - el.clientWidth);
 
 export type Sheet = { rows: string[][]; types: ExcelJS.ValueType[][] };
 
@@ -70,4 +82,5 @@ export async function readExport(page: Page, url: string): Promise<Sheet> {
   return { rows, types };
 }
 
-export const column = (sheet: Sheet, header: string, nth = 0) => sheet.rows[2].map((h, i) => (h === header ? i : -1)).filter((i) => i >= 0)[nth];
+export const column = (sheet: Sheet, header: string, nth = 0) =>
+  sheet.rows[2].map((h, i) => (h === header ? i : -1)).filter((i) => i >= 0)[nth];

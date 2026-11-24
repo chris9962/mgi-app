@@ -12,8 +12,19 @@ type Json = Record<string, unknown> | unknown[] | null;
 export type ApiResult = { status: number; body: Json };
 
 // Gọi API như trình duyệt cùng tên miền: page.request dùng chung cookie với trang, Origin phải gắn tay.
-export async function api(page: Page, method: string, url: string, data?: unknown, headers: Record<string, string> = ORIGIN): Promise<ApiResult> {
-  const res = await page.request.fetch(url, { method, data: data === undefined ? undefined : data, headers, maxRedirects: 0 });
+export async function api(
+  page: Page,
+  method: string,
+  url: string,
+  data?: unknown,
+  headers: Record<string, string> = ORIGIN,
+): Promise<ApiResult> {
+  const res = await page.request.fetch(url, {
+    method,
+    data: data === undefined ? undefined : data,
+    headers,
+    maxRedirects: 0,
+  });
   const text = await res.text();
   let body: Json = null;
   try {
@@ -40,43 +51,111 @@ export async function open(page: Page, path: string) {
   return res;
 }
 
-export async function asUser(browser: Browser, username: string, password = PASSWORD, device: object = DESKTOP): Promise<Page> {
+export async function asUser(
+  browser: Browser,
+  username: string,
+  password = PASSWORD,
+  device: object = DESKTOP,
+): Promise<Page> {
   const page = await newPage(browser, device);
   await apiLogin(page, username, password);
   return page;
 }
 
-type UserInput = { fullName: string; username: string; role?: "admin" | "manager" | "staff"; permissions?: string[]; title?: string; staffCode?: string; phone?: string };
+type UserInput = {
+  fullName: string;
+  username: string;
+  role?: "admin" | "manager" | "staff";
+  permissions?: string[];
+  title?: string;
+  staffCode?: string;
+  phone?: string;
+};
 
-export async function createUser(admin: Page, u: UserInput): Promise<{ id: string; password: string }> {
-  const r = await api(admin, "POST", "/api/admin/users", { staffCode: "", phone: "", title: "", role: "staff", permissions: [], ...u });
+export async function createUser(
+  admin: Page,
+  u: UserInput,
+): Promise<{ id: string; password: string }> {
+  const r = await api(admin, "POST", "/api/admin/users", {
+    staffCode: "",
+    phone: "",
+    title: "",
+    role: "staff",
+    permissions: [],
+    ...u,
+  });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   return r.body as { id: string; password: string };
 }
 
-export async function createSchool(admin: Page, name: string, extra: Record<string, string> = {}): Promise<string> {
-  const r = await api(admin, "POST", "/api/admin/schools", { name, ...WARD, contactName: "Người liên hệ", contactPhone: "0903111222", ...extra });
+export async function createSchool(
+  admin: Page,
+  name: string,
+  extra: Record<string, string> = {},
+): Promise<string> {
+  const r = await api(admin, "POST", "/api/admin/schools", {
+    name,
+    ...WARD,
+    contactName: "Người liên hệ",
+    contactPhone: "0903111222",
+    ...extra,
+  });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   return (r.body as { id: string }).id;
 }
 
-export async function createBank(admin: Page, code: string, name: string, managerIds: string[] = [], sortOrder = "50"): Promise<string> {
+export async function createBank(
+  admin: Page,
+  code: string,
+  name: string,
+  managerIds: string[] = [],
+  sortOrder = "50",
+): Promise<string> {
   const r = await api(admin, "POST", "/api/admin/banks", { code, name, sortOrder, managerIds });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   return (r.body as { id: string }).id;
 }
 
-export async function createCode(admin: Page, bankId: string, displayName: string, extra: Record<string, unknown> = {}): Promise<string> {
-  const r = await api(admin, "POST", "/api/admin/referral-codes", { bankId, displayName, code: "ZZE2E-C", qrKey: null, openUrl: "", monthlyQuota: "10", priority: "0", schoolIds: [], ...extra });
+export async function createCode(
+  admin: Page,
+  bankId: string,
+  displayName: string,
+  extra: Record<string, unknown> = {},
+): Promise<string> {
+  const r = await api(admin, "POST", "/api/admin/referral-codes", {
+    bankId,
+    displayName,
+    code: "ZZE2E-C",
+    qrKey: null,
+    openUrl: "",
+    monthlyQuota: "10",
+    priority: "0",
+    schoolIds: [],
+    ...extra,
+  });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   return (r.body as { id: string }).id;
 }
 
 export async function pageScroll(page: Page): Promise<{ scroll: number; client: number }> {
-  return page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  return page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
 }
 
-export const box = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number; top: number; bottom: number; width: number; height: number });
+export const box = (locator: Locator) =>
+  locator.evaluate(
+    (el) =>
+      el.getBoundingClientRect().toJSON() as {
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+        width: number;
+        height: number;
+      },
+  );
 
 // Hộp thoại không được rộng quá màn và nội dung không được tràn ra ngoài khung hộp (nút Đóng bị đẩy ra ngoài là lỗi).
 export async function expectDialogFits(page: Page, dialog: Locator) {

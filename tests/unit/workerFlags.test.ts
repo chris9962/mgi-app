@@ -14,7 +14,13 @@ describe("cờ --truong của worker", () => {
   });
 
   test("cờ bắt đầu bằng --truong mà không đọc được thì dừng, không âm thầm xử lý cả DB", () => {
-    for (const argv of [["--truong", A], ["--truong="], ["--truongs=" + A], ["--truong=abc"], ["--truong=" + A + ",x"]]) {
+    for (const argv of [
+      ["--truong", A],
+      ["--truong="],
+      ["--truongs=" + A],
+      ["--truong=abc"],
+      ["--truong=" + A + ",x"],
+    ]) {
       expect(() => schoolsFlag(argv), argv.join(" ")).toThrow("--truong");
     }
   });

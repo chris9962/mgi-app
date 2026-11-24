@@ -41,7 +41,10 @@ function start(): Promise<Server> {
   const python = process.env.OCR_PYTHON || "python3";
   const script = process.env.OCR_SERVER || path.join(process.cwd(), "scripts", "ocr-server.py");
   // Paddle mặc định hỏi nguồn model qua mạng mỗi lần mở; model đã có sẵn trong máy thì bỏ bước đó.
-  const child = spawn(python, [script], { stdio: ["pipe", "pipe", "inherit"], env: { PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True", ...process.env } });
+  const child = spawn(python, [script], {
+    stdio: ["pipe", "pipe", "inherit"],
+    env: { PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True", ...process.env },
+  });
   const state: Server = { child, waiting: null, died: null };
   current = state;
   // Ghi vào stdin của tiến trình vừa chết là EPIPE; sự kiện exit bên dưới đã lo phần báo lỗi.
@@ -54,8 +57,11 @@ function start(): Promise<Server> {
     waiting?.(reply);
   });
   return new Promise<Server>((resolve, reject) => {
-    state.waiting = (reply) => (reply.ready ? resolve(state) : reject(new Error(reply.error ?? "OCR không sẵn sàng.")));
-    child.once("error", (e) => reject(new Error(`Không mở được OCR (${python} ${script}): ${e.message}`)));
+    state.waiting = (reply) =>
+      reply.ready ? resolve(state) : reject(new Error(reply.error ?? "OCR không sẵn sàng."));
+    child.once("error", (e) =>
+      reject(new Error(`Không mở được OCR (${python} ${script}): ${e.message}`)),
+    );
     child.once("exit", (code, signal) => {
       state.died = new Error(`Tiến trình OCR thoát (${signal ?? code}).`);
       reject(state.died);

@@ -5,7 +5,8 @@ import "./helpers";
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 afterAll(() => pool.end());
 
-const count = async (table: string) => Number((await pool.query(`select count(*) from ${table}`)).rows[0].count);
+const count = async (table: string) =>
+  Number((await pool.query(`select count(*) from ${table}`)).rows[0].count);
 
 describe("seed tỉnh, xã", () => {
   test("34 tỉnh và 3.321 xã", async () => {
@@ -19,7 +20,9 @@ describe("seed tỉnh, xã", () => {
   });
 
   test("không tên xã nào chứa ký tự xuống dòng hay khoảng trắng thừa", async () => {
-    const { rows } = await pool.query("select code from wards where name ~ '\\s{2,}|\\n' or name <> btrim(name)");
+    const { rows } = await pool.query(
+      "select code from wards where name ~ '\\s{2,}|\\n' or name <> btrim(name)",
+    );
     expect(rows).toEqual([]);
   });
 });

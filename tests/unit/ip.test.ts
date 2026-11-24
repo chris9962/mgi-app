@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { ipFrom } from "../../src/server/http/ip";
 
-const req = (xff?: string) => new Request("http://admin.localhost/x", { headers: xff === undefined ? {} : { "x-forwarded-for": xff } });
+const req = (xff?: string) =>
+  new Request("http://admin.localhost/x", {
+    headers: xff === undefined ? {} : { "x-forwarded-for": xff },
+  });
 
 describe("IP của người gửi", () => {
   test("lấy địa chỉ cuối của X-Forwarded-For: Nginx nối địa chỉ thật vào cuối, phần đầu do người gửi tự khai", () => {

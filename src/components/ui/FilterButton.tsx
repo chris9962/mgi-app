@@ -10,7 +10,13 @@ import { Button } from "./Button";
 export type FilterSection = { id: string; label: string; count: number; content: ReactNode };
 
 // Bảng Bộ lọc như mgst-app: cột trái là mục lọc, cột phải là giá trị của mục đang chọn; chỉ một mục thì bỏ cột trái. Số đo chép FilterButton.module.css.
-export function FilterButton({ sections, onClear }: { sections: FilterSection[]; onClear: () => void }) {
+export function FilterButton({
+  sections,
+  onClear,
+}: {
+  sections: FilterSection[];
+  onClear: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState(sections[0]?.id);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -24,7 +30,11 @@ export function FilterButton({ sections, onClear }: { sections: FilterSection[];
   function toggle() {
     if (open) return setOpen(false);
     flushSync(() => setOpen(true));
-    if (matchMedia(MOBILE_QUERY).matches) (panel.current?.querySelector<HTMLElement>('[aria-current="true"]') ?? panel.current?.querySelector<HTMLElement>("input, button"))?.focus();
+    if (matchMedia(MOBILE_QUERY).matches)
+      (
+        panel.current?.querySelector<HTMLElement>('[aria-current="true"]') ??
+        panel.current?.querySelector<HTMLElement>("input, button")
+      )?.focus();
   }
 
   // Nghe Esc và bấm ra ngoài trên document khi bảng mở; bỏ nghe khi bảng đóng.
@@ -59,7 +69,10 @@ export function FilterButton({ sections, onClear }: { sections: FilterSection[];
         aria-controls={open ? paneId : undefined}
         // Đang lọc chỉ đổi sắc viền và chữ như mgst-app, không đeo số: dòng chip đã nói đang lọc gì. Dưới 900 px nút chỉ còn icon.
         // Dấu ! vì Tailwind xếp border-line, text-text của Button sau hai lớp này.
-        className={clsx("mobile:h-9 mobile:w-9 mobile:px-0 pointer-coarse:min-w-11", active > 0 && "border-accent! text-accent-ink!")}
+        className={clsx(
+          "mobile:h-9 mobile:w-9 mobile:px-0 pointer-coarse:min-w-11",
+          active > 0 && "border-accent! text-accent-ink!",
+        )}
         onClick={toggle}
       >
         <SlidersHorizontal size={16} aria-hidden />
@@ -84,7 +97,10 @@ export function FilterButton({ sections, onClear }: { sections: FilterSection[];
             }
           >
             {split && (
-              <nav aria-label="Mục lọc" className="flex flex-col gap-0.5 overflow-y-auto border-r border-line bg-panel p-2 narrow:flex-row narrow:items-center narrow:overflow-x-auto narrow:overflow-y-hidden narrow:border-r-0 narrow:border-b dock:min-h-0">
+              <nav
+                aria-label="Mục lọc"
+                className="flex flex-col gap-0.5 overflow-y-auto border-r border-line bg-panel p-2 narrow:flex-row narrow:items-center narrow:overflow-x-auto narrow:overflow-y-hidden narrow:border-r-0 narrow:border-b dock:min-h-0"
+              >
                 {sections.map((s) => (
                   <button
                     key={s.id}
@@ -95,17 +111,28 @@ export function FilterButton({ sections, onClear }: { sections: FilterSection[];
                     className={clsx(
                       "flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 text-left text-[13px] focus-visible:outline-offset-1 narrow:h-11 narrow:flex-none",
                       // Vạch cam ở mép là dấu hiệu thứ hai ngoài màu nền.
-                      s.id === selected?.id ? "bg-accent-soft text-accent-ink shadow-[inset_3px_0_0_var(--accent)] narrow:shadow-[inset_0_-3px_0_var(--accent)]" : "text-text hover:bg-card",
+                      s.id === selected?.id
+                        ? "bg-accent-soft text-accent-ink shadow-[inset_3px_0_0_var(--accent)] narrow:shadow-[inset_0_-3px_0_var(--accent)]"
+                        : "text-text hover:bg-card",
                     )}
                   >
                     <span className="truncate">{s.label}</span>
-                    {s.count > 0 && <span className="h-[18px] min-w-[18px] flex-none rounded-full bg-accent-soft px-[5px] text-center text-[11px] leading-[18px] font-semibold text-accent-ink">{s.count}</span>}
+                    {s.count > 0 && (
+                      <span className="h-[18px] min-w-[18px] flex-none rounded-full bg-accent-soft px-[5px] text-center text-[11px] leading-[18px] font-semibold text-accent-ink">
+                        {s.count}
+                      </span>
+                    )}
                   </button>
                 ))}
               </nav>
             )}
             {/* Vùng giá trị tự cuộn: danh sách chọn, ô tìm trường và gợi ý của nó đều nằm trong luồng. */}
-            <div id={paneId} role="region" aria-label={selected?.label} className="min-h-0 min-w-0 overflow-y-auto px-[18px] py-4">
+            <div
+              id={paneId}
+              role="region"
+              aria-label={selected?.label}
+              className="min-h-0 min-w-0 overflow-y-auto px-[18px] py-4"
+            >
               {selected?.content}
             </div>
           </div>

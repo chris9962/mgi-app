@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const stages = (dockerfile: string) => [...dockerfile.matchAll(/^FROM \S+ AS (\S+)$/gm)].map((m) => m[1]);
+const stages = (dockerfile: string) =>
+  [...dockerfile.matchAll(/^FROM \S+ AS (\S+)$/gm)].map((m) => m[1]);
 
 describe("Docker", () => {
   test("Next dựng bản standalone để image chạy bun server.js", () => {
@@ -24,7 +25,10 @@ describe("Docker", () => {
   });
 
   test(".dockerignore chặn file env, node_modules, .next, .git", () => {
-    const ignore = read(".dockerignore").split("\n").map((l) => l.trim());
-    for (const entry of [".env", ".env.*", "node_modules", ".next", ".git"]) expect(ignore).toContain(entry);
+    const ignore = read(".dockerignore")
+      .split("\n")
+      .map((l) => l.trim());
+    for (const entry of [".env", ".env.*", "node_modules", ".next", ".git"])
+      expect(ignore).toContain(entry);
   });
 });

@@ -13,13 +13,25 @@ let manager: Awaited<ReturnType<typeof makeActor>>;
 beforeAll(async () => {
   await cleanTestUsers();
   manager = await makeActor("token_manager", "manager");
-  const s = await createSchool(manager, SchoolForm.parse({ name: TEST_NAME + "THPT Token", provinceCode: "80", wardCode: "25585", contactName: "A", contactPhone: "0903111222" }));
+  const s = await createSchool(
+    manager,
+    SchoolForm.parse({
+      name: TEST_NAME + "THPT Token",
+      provinceCode: "80",
+      wardCode: "25585",
+      contactName: "A",
+      contactPhone: "0903111222",
+    }),
+  );
   if (!s.ok) throw new Error(s.message);
   schoolId = s.id;
 });
 afterAll(cleanTestUsers);
 
-const bearer = (token: string | null) => new Request("http://bank.localhost/api/customers/me", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+const bearer = (token: string | null) =>
+  new Request("http://bank.localhost/api/customers/me", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
 
 describe("token của học sinh", () => {
   test("token 32 byte, DB chỉ giữ băm", () => {
@@ -34,30 +46,53 @@ describe("token của học sinh", () => {
     const { token, tokenHash } = newCustomerToken();
     const [row] = await db
       .insert(customers)
-      .values({ schoolId, fullName: "HS", nameSearch: "hs", className: "11A1", parentPhone: "0910000001", tokenHash })
+      .values({
+        schoolId,
+        fullName: "HS",
+        nameSearch: "hs",
+        className: "11A1",
+        parentPhone: "0910000001",
+        tokenHash,
+      })
       .returning({ id: customers.id });
     expect((await customerFromRequest(bearer(token)))?.id).toBe(row.id);
     expect(await customerFromRequest(bearer(token + "x"))).toBeNull();
     expect(await customerFromRequest(bearer(null))).toBeNull();
-    expect(await customerFromRequest(new Request("http://x", { headers: { Authorization: tokenHash } }))).toBeNull();
+    expect(
+      await customerFromRequest(new Request("http://x", { headers: { Authorization: tokenHash } })),
+    ).toBeNull();
   });
 
   test("mở web ghi last_seen_at", async () => {
     const { tokenHash } = newCustomerToken();
     const [row] = await db
       .insert(customers)
-      .values({ schoolId, fullName: "HS", nameSearch: "hs", className: "11A1", parentPhone: "0910000002", tokenHash })
+      .values({
+        schoolId,
+        fullName: "HS",
+        nameSearch: "hs",
+        className: "11A1",
+        parentPhone: "0910000002",
+        tokenHash,
+      })
       .returning({ id: customers.id });
     const before = Date.now();
     await touchCustomer(row.id);
-    const [after] = await db.select({ lastSeenAt: customers.lastSeenAt }).from(customers).where(eq(customers.id, row.id));
+    const [after] = await db
+      .select({ lastSeenAt: customers.lastSeenAt })
+      .from(customers)
+      .where(eq(customers.id, row.id));
     expect(after.lastSeenAt!.getTime()).toBeGreaterThanOrEqual(before - 1000);
   });
 });
 
 describe("trường cho web học sinh", () => {
   test("trả tên và trạng thái mở, trường đã đóng vẫn trả để web báo đóng", async () => {
-    expect(await publicSchool(schoolId)).toMatchObject({ id: schoolId, name: TEST_NAME + "THPT Token", active: true });
+    expect(await publicSchool(schoolId)).toMatchObject({
+      id: schoolId,
+      name: TEST_NAME + "THPT Token",
+      active: true,
+    });
     await setSchoolActive(manager, schoolId, false);
     expect(await publicSchool(schoolId)).toMatchObject({ active: false });
     await setSchoolActive(manager, schoolId, true);

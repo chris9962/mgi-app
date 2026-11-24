@@ -2,7 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { can, customerScope, ACTIONS } from "../../src/lib/permissions";
 import type { SessionUser } from "../../src/lib/types";
 
-const base: SessionUser = { id: "u", username: "u", fullName: "U", role: "staff", title: "", phone: null, permissions: [], managedBankIds: [] };
+const base: SessionUser = {
+  id: "u",
+  username: "u",
+  fullName: "U",
+  role: "staff",
+  title: "",
+  phone: null,
+  permissions: [],
+  managedBankIds: [],
+};
 const admin = { ...base, role: "admin" as const };
 const manager = { ...base, role: "manager" as const };
 const staff = { ...base, permissions: ["schools" as const], managedBankIds: ["b1", "b2"] };

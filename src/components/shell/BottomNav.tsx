@@ -13,15 +13,31 @@ const ICON: Record<string, ReactNode> = {
   "/vouchers": <Ticket size={18} strokeWidth={1.8} aria-hidden />,
 };
 
-const itemClass = "relative flex min-w-0 flex-auto flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[11px] leading-[1.55] font-semibold focus-visible:-outline-offset-2 [&_svg]:opacity-80 [&_svg]:transition-opacity";
+const itemClass =
+  "relative flex min-w-0 flex-auto flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[11px] leading-[1.55] font-semibold focus-visible:-outline-offset-2 [&_svg]:opacity-80 [&_svg]:transition-opacity";
 
-export function BottomNav({ items, menuOpen, onOpenMenu, moreRef }: { items: MenuItem[]; menuOpen: boolean; onOpenMenu: () => void; moreRef: Ref<HTMLButtonElement> }) {
+export function BottomNav({
+  items,
+  menuOpen,
+  onOpenMenu,
+  moreRef,
+}: {
+  items: MenuItem[];
+  menuOpen: boolean;
+  onOpenMenu: () => void;
+  moreRef: Ref<HTMLButtonElement>;
+}) {
   const pathname = (usePathname() ?? "/").replace(/^\/admin(?=\/|$)/, "") || "/";
   // transform-gpu ép lớp GPU riêng: không có thì WebKit vẽ sai chỗ phần tử fixed lúc thanh địa chỉ ẩn hiện.
   return (
-    <nav aria-label="Điều hướng nhanh" inert={menuOpen} className="fixed inset-x-0 bottom-0 z-30 hidden h-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px))] border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom,0px)] text-sidebar-ink-2 transform-gpu will-change-transform mobile:flex">
+    <nav
+      aria-label="Điều hướng nhanh"
+      inert={menuOpen}
+      className="fixed inset-x-0 bottom-0 z-30 hidden h-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px))] border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom,0px)] text-sidebar-ink-2 transform-gpu will-change-transform mobile:flex"
+    >
       {items.map((item) => {
-        const active = pathname === item.href || (!item.exact && pathname.startsWith(item.href + "/"));
+        const active =
+          pathname === item.href || (!item.exact && pathname.startsWith(item.href + "/"));
         return (
           <Link
             key={item.href}
@@ -30,7 +46,8 @@ export function BottomNav({ items, menuOpen, onOpenMenu, moreRef }: { items: Men
             className={clsx(
               itemClass,
               // Vạch trên đầu là dấu hiệu thứ hai ngoài màu chữ.
-              active && "text-accent-ink before:absolute before:top-0 before:left-1/2 before:h-[3px] before:w-7 before:-translate-x-1/2 before:rounded-b-[3px] before:bg-accent [&_svg]:opacity-100",
+              active &&
+                "text-accent-ink before:absolute before:top-0 before:left-1/2 before:h-[3px] before:w-7 before:-translate-x-1/2 before:rounded-b-[3px] before:bg-accent [&_svg]:opacity-100",
             )}
           >
             {ICON[item.href]}
@@ -39,7 +56,14 @@ export function BottomNav({ items, menuOpen, onOpenMenu, moreRef }: { items: Men
           </Link>
         );
       })}
-      <button type="button" ref={moreRef} aria-expanded={menuOpen} aria-controls="main-nav" onClick={onOpenMenu} className={itemClass}>
+      <button
+        type="button"
+        ref={moreRef}
+        aria-expanded={menuOpen}
+        aria-controls="main-nav"
+        onClick={onOpenMenu}
+        className={itemClass}
+      >
         <Menu size={18} strokeWidth={1.8} aria-hidden />
         Thêm
       </button>

@@ -11,5 +11,7 @@ export async function POST(request: Request) {
   const parsed = UserForm.safeParse(await jsonBody(request));
   if (!parsed.success) return zodFail(parsed.error);
   const r = await createUser(auth.user, parsed.data, ipFrom(request));
-  return r.ok ? Response.json({ id: r.id, password: r.password }, { status: 201 }) : failResponse(r);
+  return r.ok
+    ? Response.json({ id: r.id, password: r.password }, { status: 201 })
+    : failResponse(r);
 }

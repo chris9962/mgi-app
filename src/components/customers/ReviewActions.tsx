@@ -14,7 +14,14 @@ import type { CustomerBankStatus } from "@/lib/studentState";
 
 const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
 
-type Bank = { id: string; name: string; status: CustomerBankStatus; note: string; slots: { id: string; name: string }[]; photos: string[] };
+type Bank = {
+  id: string;
+  name: string;
+  status: CustomerBankStatus;
+  note: string;
+  slots: { id: string; name: string }[];
+  photos: string[];
+};
 
 function ReplaceDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
   const router = useRouter();
@@ -34,11 +41,17 @@ function ReplaceDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
     setErrors({});
     setUploading(true);
     try {
-      const res = await fetch(`/api/admin/customer-banks/${bank.id}/photos`, { method: "POST", body: form });
+      const res = await fetch(`/api/admin/customer-banks/${bank.id}/photos`, {
+        method: "POST",
+        body: form,
+      });
       // Nginx chặn request quá client_max_body_size trước khi vào app, trả trang HTML chứ không phải JSON.
       if (res.status === 413) return setErrors({ file: TOO_LARGE });
       const data = res.ok ? null : await res.json().catch(() => null);
-      if (!res.ok) return setErrors({ [data?.field ?? "form"]: data?.message ?? "Không tải được ảnh lên. Thử lại." });
+      if (!res.ok)
+        return setErrors({
+          [data?.field ?? "form"]: data?.message ?? "Không tải được ảnh lên. Thử lại.",
+        });
       // Hộp đóng cùng lúc ảnh mới hiện: đóng trước thì mạng chậm, người kiểm bấm Đạt trên danh sách ảnh cũ và nhận 409 cho chính ảnh mình tải.
       startTransition(() => {
         onClose();
@@ -69,9 +82,23 @@ function ReplaceDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
       }
     >
       <form id="replace-photo" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-        <Select label="Khung ảnh" name="slotId" options={bank.slots.map((s) => ({ value: s.id, label: s.name }))} error={errors.slotId} data-autofocus />
+        <Select
+          label="Khung ảnh"
+          name="slotId"
+          options={bank.slots.map((s) => ({ value: s.id, label: s.name }))}
+          error={errors.slotId}
+          data-autofocus
+        />
         <Field id={fileId} label="Ảnh" error={errors.file}>
-          <input id={fileId} name="file" type="file" accept="image/jpeg,image/png,image/webp,image/heic" aria-invalid={errors.file ? true : undefined} aria-describedby={errors.file ? `${fileId}-error` : undefined} className={inputClass} />
+          <input
+            id={fileId}
+            name="file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic"
+            aria-invalid={errors.file ? true : undefined}
+            aria-describedby={errors.file ? `${fileId}-error` : undefined}
+            className={inputClass}
+          />
         </Field>
         {errors.form && (
           <p role="alert" className="text-[12.5px] text-danger">
@@ -92,7 +119,9 @@ function NoteDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
-    const r = await apiSend("PUT", `/api/admin/customer-banks/${bank.id}/note`, { note: String(new FormData(event.currentTarget).get("note") ?? "") });
+    const r = await apiSend("PUT", `/api/admin/customer-banks/${bank.id}/note`, {
+      note: String(new FormData(event.currentTarget).get("note") ?? ""),
+    });
     setPending(false);
     // Mất mạng hay ngân hàng vừa bị bỏ giao không phải lỗi của ghi chú: báo ở dòng chung, không đánh dấu ô sai.
     if (!r.ok) return setErrors(r.field === "note" ? { note: r.message } : { form: r.message });
@@ -119,7 +148,17 @@ function NoteDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
     >
       <form id="review-note" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
         <Field id={id} label={`Ghi chú cho ${bank.name}`} error={errors.note}>
-          <textarea id={id} name="note" rows={5} maxLength={1000} defaultValue={bank.note} data-autofocus aria-invalid={errors.note ? true : undefined} aria-describedby={errors.note ? `${id}-error` : undefined} className={inputClass} />
+          <textarea
+            id={id}
+            name="note"
+            rows={5}
+            maxLength={1000}
+            defaultValue={bank.note}
+            data-autofocus
+            aria-invalid={errors.note ? true : undefined}
+            aria-describedby={errors.note ? `${id}-error` : undefined}
+            className={inputClass}
+          />
         </Field>
         {errors.form && (
           <p role="alert" className="text-[12.5px] text-danger">
@@ -135,7 +174,12 @@ export function NoteButton({ bank }: { bank: Bank }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Sửa ghi chú ${bank.name}`} className="grid size-8 place-items-center rounded-lg text-text-2 hover:bg-surface hover:text-text">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Sửa ghi chú ${bank.name}`}
+        className="grid size-8 place-items-center rounded-lg text-text-2 hover:bg-surface hover:text-text"
+      >
         <Pencil size={15} aria-hidden />
       </button>
       {open && <NoteDialog bank={bank} onClose={() => setOpen(false)} />}
@@ -151,7 +195,11 @@ export function ReviewActions({ bank }: { bank: Bank }) {
   if (!open) return null;
 
   const mark = async (result: "passed" | "failed") => {
-    const r = await apiSend("POST", `/api/admin/customer-banks/${bank.id}/review`, { result, expected: bank.status, photos: bank.photos });
+    const r = await apiSend("POST", `/api/admin/customer-banks/${bank.id}/review`, {
+      result,
+      expected: bank.status,
+      photos: bank.photos,
+    });
     if (!r.ok) return r.message;
     // Như hộp Tải ảnh thay thế: đóng trước khi trạng thái mới hiện thì mạng chậm, bấm Đạt trên trạng thái cũ nhận 409.
     startTransition(() => {
@@ -175,9 +223,28 @@ export function ReviewActions({ bank }: { bank: Bank }) {
           Tải ảnh thay thế
         </Button>
       )}
-      {dialog === "passed" && <ConfirmDialog open title="Đánh dấu Đạt" text={`Đánh dấu Đạt cho ${bank.name}?`} confirmLabel="Đạt" busy={refreshing} onClose={() => setDialog(null)} onConfirm={() => mark("passed")} />}
+      {dialog === "passed" && (
+        <ConfirmDialog
+          open
+          title="Đánh dấu Đạt"
+          text={`Đánh dấu Đạt cho ${bank.name}?`}
+          confirmLabel="Đạt"
+          busy={refreshing}
+          onClose={() => setDialog(null)}
+          onConfirm={() => mark("passed")}
+        />
+      )}
       {dialog === "failed" && (
-        <ConfirmDialog open title="Đánh dấu Không đạt" text={`Đánh dấu Không đạt cho ${bank.name}?`} confirmLabel="Không đạt" danger busy={refreshing} onClose={() => setDialog(null)} onConfirm={() => mark("failed")} />
+        <ConfirmDialog
+          open
+          title="Đánh dấu Không đạt"
+          text={`Đánh dấu Không đạt cho ${bank.name}?`}
+          confirmLabel="Không đạt"
+          danger
+          busy={refreshing}
+          onClose={() => setDialog(null)}
+          onConfirm={() => mark("failed")}
+        />
       )}
       {dialog === "replace" && <ReplaceDialog bank={bank} onClose={() => setDialog(null)} />}
     </div>

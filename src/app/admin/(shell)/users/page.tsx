@@ -19,8 +19,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const actor = await requirePage("users");
   const sp = await searchParams;
   const q = readParam(sp, "q");
-  const { rows, total, page: current } = await listUsers({ q, page: Number(readParam(sp, "page")) || 1 });
-  const href = (p: number) => `/users?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}`;
+  const {
+    rows,
+    total,
+    page: current,
+  } = await listUsers({ q, page: Number(readParam(sp, "page")) || 1 });
+  const href = (p: number) =>
+    `/users?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}`;
   const canGrantAdmin = actor.role === "admin";
 
   return (
@@ -29,15 +34,34 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         title="Tài khoản"
         actions={
           <>
-            <SearchBox action="/users" label="Tìm tài khoản" placeholder="Tìm tên, tên đăng nhập…" defaultValue={q} />
+            <SearchBox
+              action="/users"
+              label="Tìm tài khoản"
+              placeholder="Tìm tên, tên đăng nhập…"
+              defaultValue={q}
+            />
             <AddUserButton canGrantAdmin={canGrantAdmin} />
           </>
         }
       />
       <main className="p-6">
-        <Card title="Tài khoản" icon={<UserRoundCheck size={17} aria-hidden />} meta={`${total} tài khoản`}>
+        <Card
+          title="Tài khoản"
+          icon={<UserRoundCheck size={17} aria-hidden />}
+          meta={`${total} tài khoản`}
+        >
           <DataTable caption="Tài khoản, vai, quyền, ngân hàng quản và trạng thái">
-            <TableHead columns={["Tài khoản", "Vai", "Chức danh", "Quyền", "Ngân hàng quản", "Trạng thái", "Thao tác"]} />
+            <TableHead
+              columns={[
+                "Tài khoản",
+                "Vai",
+                "Chức danh",
+                "Quyền",
+                "Ngân hàng quản",
+                "Trạng thái",
+                "Thao tác",
+              ]}
+            />
             <tbody>
               {rows.map((u) => (
                 <tr key={u.id}>
@@ -50,7 +74,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   <td>{ROLE_LABEL[u.role]}</td>
                   <td>{u.title}</td>
                   <td>{permissionText(u)}</td>
-<td>{bankText(u)}</td>
+                  <td>{bankText(u)}</td>
                   <td>{statusTag(u)}</td>
                   <td>
                     <UserActions
@@ -63,11 +87,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   </td>
                 </tr>
               ))}
-              {!rows.length && (
-                <EmptyRow colSpan={7}>
-                  Không có tài khoản khớp từ khoá.
-                </EmptyRow>
-              )}
+              {!rows.length && <EmptyRow colSpan={7}>Không có tài khoản khớp từ khoá.</EmptyRow>}
             </tbody>
           </DataTable>
           <Pager page={current} total={total} pageSize={PAGE_SIZE} href={href} />

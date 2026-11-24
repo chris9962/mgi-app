@@ -8,10 +8,19 @@ import { SEARCH_MAX_LENGTH } from "@/lib/search";
 type Filters = { q: string; bankId: string; hideStopped: boolean };
 type Shown = Filters & { month: string; page: string };
 
-const same = (a: Shown, b: Shown) => a.q === b.q && a.bankId === b.bankId && a.hideStopped === b.hideStopped && a.month === b.month && a.page === b.page;
+const same = (a: Shown, b: Shown) =>
+  a.q === b.q &&
+  a.bankId === b.bankId &&
+  a.hideStopped === b.hideStopped &&
+  a.month === b.month &&
+  a.page === b.page;
 
 // Lọc ngay khi đổi như mgst-app, không có nút Lọc: ô tìm chờ gõ xong 300 ms rồi mới tải lại.
-export function CodeFilters({ month, banks, ...initial }: Filters & { month: string; banks: { id: string; name: string }[] }) {
+export function CodeFilters({
+  month,
+  banks,
+  ...initial
+}: Filters & { month: string; banks: { id: string; name: string }[] }) {
   const router = useRouter();
   const [q, setQ] = useState(initial.q);
   const [bankId, setBankId] = useState(initial.bankId);
@@ -45,7 +54,12 @@ export function CodeFilters({ month, banks, ...initial }: Filters & { month: str
     timer.current = null;
     const target = { ...next, q: next.q.trim(), month, page: "" };
     if (!same(target, synced)) setSent(target);
-    const p = new URLSearchParams({ month, ...(target.q ? { q: target.q } : {}), ...(next.bankId ? { bank: next.bankId } : {}), ...(next.hideStopped ? { hide: "1" } : {}) });
+    const p = new URLSearchParams({
+      month,
+      ...(target.q ? { q: target.q } : {}),
+      ...(next.bankId ? { bank: next.bankId } : {}),
+      ...(next.hideStopped ? { hide: "1" } : {}),
+    });
     router.replace(`/banks/codes?${p}`);
   };
   const current = { q, bankId, hideStopped };

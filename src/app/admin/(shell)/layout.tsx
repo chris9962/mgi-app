@@ -7,7 +7,10 @@ import { AppShell } from "@/components/shell/AppShell";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePage();
-  const groups = menuFor(user, can(user, "customers") ? { "/sms": await failedSmsCount(user) } : {});
+  const groups = menuFor(
+    user,
+    can(user, "customers") ? { "/sms": await failedSmsCount(user) } : {},
+  );
   return (
     <AppShell groups={groups} fullName={user.fullName} title={user.title || ROLE_LABEL[user.role]}>
       {children}

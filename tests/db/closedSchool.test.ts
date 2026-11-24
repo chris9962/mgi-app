@@ -6,7 +6,13 @@ import { bankPhotoSlots, customerBanks, customers } from "../../src/server/db/sc
 import { createBank } from "../../src/server/banks";
 import { createSchool, setSchoolActive } from "../../src/server/schools";
 import { createCode } from "../../src/server/referralCodes";
-import { createCustomer, reserveBanks, studentState, submitForReview, type Customer } from "../../src/server/customers";
+import {
+  createCustomer,
+  reserveBanks,
+  studentState,
+  submitForReview,
+  type Customer,
+} from "../../src/server/customers";
 import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
 import { BankForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
@@ -24,27 +30,62 @@ let phoneSeq = 500;
 async function student(): Promise<Customer> {
   phoneSeq += 1;
   const r = await createCustomer(
-    CustomerForm.parse({ schoolId, fullName: "Học Sinh Đóng", className: "10A1", parentPhone: `0910000${phoneSeq}`, consent: true, existingBankIds: [] }),
+    CustomerForm.parse({
+      schoolId,
+      fullName: "Học Sinh Đóng",
+      className: "10A1",
+      parentPhone: `0910000${phoneSeq}`,
+      consent: true,
+      existingBankIds: [],
+    }),
     null,
     MONTH,
   );
   if (!r.ok) throw new Error(r.message);
   return (await db.select().from(customers).where(eq(customers.id, r.id)))[0];
 }
-const fresh = async (c: Customer) => (await db.select().from(customers).where(eq(customers.id, c.id)))[0];
+const fresh = async (c: Customer) =>
+  (await db.select().from(customers).where(eq(customers.id, c.id)))[0];
 
 beforeAll(async () => {
   await cleanTestUsers();
   manager = await makeActor("closed_manager", "manager");
-  const s = await createSchool(manager, SchoolForm.parse({ name: TEST_NAME + "THPT Đóng", provinceCode: "80", wardCode: "25585", contactName: "A", contactPhone: "0903111222" }));
+  const s = await createSchool(
+    manager,
+    SchoolForm.parse({
+      name: TEST_NAME + "THPT Đóng",
+      provinceCode: "80",
+      wardCode: "25585",
+      contactName: "A",
+      contactPhone: "0903111222",
+    }),
+  );
   if (!s.ok) throw new Error(s.message);
   schoolId = s.id;
-  const b = await createBank(manager, BankForm.parse({ code: "ZZCLOSE", name: TEST_NAME + "Đóng", sortOrder: "1", managerIds: [] }));
+  const b = await createBank(
+    manager,
+    BankForm.parse({ code: "ZZCLOSE", name: TEST_NAME + "Đóng", sortOrder: "1", managerIds: [] }),
+  );
   if (!b.ok) throw new Error(b.message);
   bankId = b.id;
-  const c = await createCode(manager, CodeForm.parse({ bankId, displayName: TEST_NAME + "Đóng", code: "CL-1", qrKey: null, openUrl: "", monthlyQuota: "100", priority: "0", schoolIds: [schoolId] }));
+  const c = await createCode(
+    manager,
+    CodeForm.parse({
+      bankId,
+      displayName: TEST_NAME + "Đóng",
+      code: "CL-1",
+      qrKey: null,
+      openUrl: "",
+      monthlyQuota: "100",
+      priority: "0",
+      schoolIds: [schoolId],
+    }),
+  );
   if (!c.ok) throw new Error(c.message);
-  [{ id: slotId }] = await db.insert(bankPhotoSlots).values({ bankId, name: "Ảnh", checkName: true }).returning({ id: bankPhotoSlots.id });
+  [{ id: slotId }] = await db
+    .insert(bankPhotoSlots)
+    .values({ bankId, name: "Ảnh", checkName: true })
+    .returning({ id: bankPhotoSlots.id });
 });
 afterAll(cleanTestUsers);
 beforeEach(async () => {
@@ -57,7 +98,9 @@ describe("trường đã đóng", () => {
     await setSchoolActive(manager, schoolId, false);
     expect(await reserveBanks(c, [bankId], MONTH)).toMatchObject({ ok: false, status: 409 });
     expect((await fresh(c)).status).toBe("new");
-    expect(await db.select().from(customerBanks).where(eq(customerBanks.customerId, c.id))).toEqual([]);
+    expect(await db.select().from(customerBanks).where(eq(customerBanks.customerId, c.id))).toEqual(
+      [],
+    );
     expect((await studentState(c, MONTH, fakeStore().store)).school.active).toBe(false);
   });
 
@@ -67,9 +110,14 @@ describe("trường đã đóng", () => {
     await setSchoolActive(manager, schoolId, false);
     const held = await fresh(c);
     const fake = fakeStore();
-    const [cb] = await db.select().from(customerBanks).where(and(eq(customerBanks.customerId, c.id), eq(customerBanks.bankId, bankId)));
+    const [cb] = await db
+      .select()
+      .from(customerBanks)
+      .where(and(eq(customerBanks.customerId, c.id), eq(customerBanks.bankId, bankId)));
     expect(await cancelBanks(held, fake.store)).toMatchObject({ ok: false, status: 409 });
-    expect(await uploadPhoto(held, { customerBankId: cb.id, slotId }, FAKE_WEBP, fake.store)).toEqual({ ok: true });
+    expect(
+      await uploadPhoto(held, { customerBankId: cb.id, slotId }, FAKE_WEBP, fake.store),
+    ).toEqual({ ok: true });
     expect(await submitForReview(held)).toEqual({ ok: true });
     expect((await fresh(c)).status).toBe("pending_review");
   });

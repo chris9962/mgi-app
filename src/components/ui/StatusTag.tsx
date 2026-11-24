@@ -20,12 +20,22 @@ const MARK: Record<Tone, React.ReactNode> = {
 };
 
 // Web học sinh đọc trên điện thoại nên giữ cỡ md; trang quản lý dùng cỡ sm của mgst-app.
-export function StatusTag({ tone, size = "sm", children }: { tone: Tone; size?: "sm" | "md"; children: React.ReactNode }) {
+export function StatusTag({
+  tone,
+  size = "sm",
+  children,
+}: {
+  tone: Tone;
+  size?: "sm" | "md";
+  children: React.ReactNode;
+}) {
   return (
     <span
       className={clsx(
         "inline-flex items-center whitespace-nowrap rounded-full border",
-        size === "sm" ? "px-2.5 py-[3px] text-[11px] leading-[1.55] tracking-[0.02em]" : "px-2.5 py-0.5 text-xs font-semibold",
+        size === "sm"
+          ? "px-2.5 py-[3px] text-[11px] leading-[1.55] tracking-[0.02em]"
+          : "px-2.5 py-0.5 text-xs font-semibold",
         TONE[tone],
       )}
     >

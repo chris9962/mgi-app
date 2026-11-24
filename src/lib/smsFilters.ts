@@ -8,7 +8,9 @@ export type SmsFilters = { q: string; status: SmsStatus | "all" };
 
 export const parseSmsFilters = (sp: Params): SmsFilters => ({
   q: readParam(sp, "q").trim(),
-  status: pickParam(readParam(sp, "status"), ["failed", "queued", "sent", "all"] as const) || "failed",
+  status:
+    pickParam(readParam(sp, "status"), ["failed", "queued", "sent", "all"] as const) || "failed",
 });
 
-export const smsFilterQuery = (f: SmsFilters, extra: Record<string, string> = {}) => queryOf({ q: f.q, status: f.status === "failed" ? "" : f.status, ...extra });
+export const smsFilterQuery = (f: SmsFilters, extra: Record<string, string> = {}) =>
+  queryOf({ q: f.q, status: f.status === "failed" ? "" : f.status, ...extra });

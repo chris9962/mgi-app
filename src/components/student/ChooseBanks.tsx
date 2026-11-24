@@ -38,7 +38,17 @@ function EditHead({ onEdit, school }: { onEdit: Edit; school: string }) {
   );
 }
 
-export function ChooseBanks({ state, notice, onDone, onEdit }: { state: StudentState; notice?: string; onDone: (notice?: string) => void; onEdit: Edit }) {
+export function ChooseBanks({
+  state,
+  notice,
+  onDone,
+  onEdit,
+}: {
+  state: StudentState;
+  notice?: string;
+  onDone: (notice?: string) => void;
+  onEdit: Edit;
+}) {
   const banks = state.eligibleBanks;
   // Còn đúng 1 ngân hàng thì chọn sẵn; còn nhiều thì chọn từ 1 tới hết.
   const single = banks.length === 1;
@@ -55,7 +65,8 @@ export function ChooseBanks({ state, notice, onDone, onEdit }: { state: StudentS
   });
   const chosen = single ? [banks[0].id] : picked;
 
-  const toggle = (id: string) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+  const toggle = (id: string) =>
+    setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
 
   async function submit() {
     setPending(true);
@@ -63,7 +74,8 @@ export function ChooseBanks({ state, notice, onDone, onEdit }: { state: StudentS
     if (r.ok) return onDone();
     setPending(false);
     // Số ngân hàng còn lượt đổi giữa chừng (hết lượt, hay được trả lượt): tải lại danh sách để chọn lại; câu 400 đã có ở dòng gợi ý nên không nhắc lại.
-    if (r.status === 409 || r.field === "bankIds") return onDone(r.status === 409 ? r.message : undefined);
+    if (r.status === 409 || r.field === "bankIds")
+      return onDone(r.status === 409 ? r.message : undefined);
     setError(r.message);
   }
 
@@ -72,12 +84,19 @@ export function ChooseBanks({ state, notice, onDone, onEdit }: { state: StudentS
     <>
       <AppHead title="Chọn ngân hàng" subtitle={state.school.name} />
       <p className="text-sm text-text-2" aria-live="polite">
-        {single ? "Chỉ còn 1 ngân hàng chưa có tài khoản." : `Chọn một hay nhiều ngân hàng. Đã chọn ${chosen.length}.`}
+        {single
+          ? "Chỉ còn 1 ngân hàng chưa có tài khoản."
+          : `Chọn một hay nhiều ngân hàng. Đã chọn ${chosen.length}.`}
       </p>
       <ul className="anim-stagger mt-3 grid grid-cols-2 gap-3">
         {banks.map((b) => {
           const slot = chosen.indexOf(b.id) + 1;
-          const box = clsx("relative flex h-full w-full flex-col items-center gap-2 rounded-2xl border p-2.5 pb-4 text-center text-[15px] leading-tight font-semibold", slot ? "border-accent bg-accent-soft/40 shadow-md ring-1 ring-accent" : "border-field-border bg-card shadow-sm");
+          const box = clsx(
+            "relative flex h-full w-full flex-col items-center gap-2 rounded-2xl border p-2.5 pb-4 text-center text-[15px] leading-tight font-semibold",
+            slot
+              ? "border-accent bg-accent-soft/40 shadow-md ring-1 ring-accent"
+              : "border-field-border bg-card shadow-sm",
+          );
           const nameId = `bank-name-${b.id}`;
           return (
             <li key={b.id} className="relative">
@@ -88,27 +107,50 @@ export function ChooseBanks({ state, notice, onDone, onEdit }: { state: StudentS
                   {pickedMark}
                 </div>
               ) : (
-                <button type="button" aria-pressed={slot > 0} onClick={() => toggle(b.id)} className={clsx(box, "text-text")}>
+                <button
+                  type="button"
+                  aria-pressed={slot > 0}
+                  onClick={() => toggle(b.id)}
+                  className={clsx(box, "text-text")}
+                >
                   <BankLogo src={b.logoUrl} />
                   <span id={nameId}>{b.name}</span>
                   {slot > 0 && pickedMark}
                 </button>
               )}
               {/* Tên nút không chứa tên ngân hàng để không lẫn với nút chọn; tên ngân hàng đi theo aria-describedby. */}
-              <button type="button" aria-label="Thông tin" aria-describedby={nameId} onClick={() => setInfo(b)} className="absolute -right-2.5 -bottom-2.5 z-10 grid size-7 place-items-center rounded-full bg-card text-accent-ink shadow-md ring-1 ring-line transition-transform duration-200 hover:scale-110 active:scale-95">
+              <button
+                type="button"
+                aria-label="Thông tin"
+                aria-describedby={nameId}
+                onClick={() => setInfo(b)}
+                className="absolute -right-2.5 -bottom-2.5 z-10 grid size-7 place-items-center rounded-full bg-card text-accent-ink shadow-md ring-1 ring-line transition-transform duration-200 hover:scale-110 active:scale-95"
+              >
                 <Info size={15} aria-hidden />
               </button>
             </li>
           );
         })}
       </ul>
-      {single && state.existingBanks.length > 0 && <p className="mt-3 text-sm text-text-2">Đã có: {state.existingBanks.join(", ")}.</p>}
+      {single && state.existingBanks.length > 0 && (
+        <p className="mt-3 text-sm text-text-2">Đã có: {state.existingBanks.join(", ")}.</p>
+      )}
       {message && (
         <p role="alert" className="mt-3 text-sm text-danger">
           {message}
         </p>
       )}
-      {info && <BankInfoDialog bank={info} pick={single ? undefined : { picked: chosen.includes(info.id), onToggle: () => toggle(info.id) }} onClose={() => setInfo(null)} />}
+      {info && (
+        <BankInfoDialog
+          bank={info}
+          pick={
+            single
+              ? undefined
+              : { picked: chosen.includes(info.id), onToggle: () => toggle(info.id) }
+          }
+          onClose={() => setInfo(null)}
+        />
+      )}
       <Bottom sticky>
         <Button large block disabled={!chosen.length || pending || editing} onClick={submit}>
           Tiếp tục
@@ -122,9 +164,16 @@ export function NoBank({ state, onEdit }: { state: StudentState; onEdit: Edit })
   return (
     <>
       <EditHead onEdit={onEdit} school={state.school.name} />
-      <EndBlock mark title="Không có ngân hàng nào phù hợp" hint="Đã có tài khoản ở tất cả ngân hàng trong chương trình." />
+      <EndBlock
+        mark
+        title="Không có ngân hàng nào phù hợp"
+        hint="Đã có tài khoản ở tất cả ngân hàng trong chương trình."
+      />
       <Bottom>
-        <ZaloBox url={state.zaloUrl} text="Khai nhầm ngân hàng đã có: kết bạn Zalo để nhân viên sửa." />
+        <ZaloBox
+          url={state.zaloUrl}
+          text="Khai nhầm ngân hàng đã có: kết bạn Zalo để nhân viên sửa."
+        />
       </Bottom>
     </>
   );

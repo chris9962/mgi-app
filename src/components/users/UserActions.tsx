@@ -10,8 +10,13 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { PasswordDialog } from "./PasswordDialog";
 import { UserFormDialog, type UserFormDefaults } from "./UserFormDialog";
 
-type Props = { user: UserFormDefaults & { id: string; active: boolean; loginLocked: boolean }; canManage: boolean; isSelf: boolean; canGrantAdmin: boolean; variant: "row" | "detail" };
-
+type Props = {
+  user: UserFormDefaults & { id: string; active: boolean; loginLocked: boolean };
+  canManage: boolean;
+  isSelf: boolean;
+  canGrantAdmin: boolean;
+  variant: "row" | "detail";
+};
 
 export function UserActions({ user, canManage, isSelf, canGrantAdmin, variant }: Props) {
   const router = useRouter();
@@ -27,11 +32,23 @@ export function UserActions({ user, canManage, isSelf, canGrantAdmin, variant }:
     <>
       {variant === "row" ? (
         <span className={rowActions}>
-          <button type="button" className={rowIconButton} aria-label={`Sửa tài khoản ${user.fullName}`} title="Sửa tài khoản" onClick={() => setDialog("edit")}>
+          <button
+            type="button"
+            className={rowIconButton}
+            aria-label={`Sửa tài khoản ${user.fullName}`}
+            title="Sửa tài khoản"
+            onClick={() => setDialog("edit")}
+          >
             <Pencil size={16} aria-hidden />
           </button>
           {!isSelf && (
-            <button type="button" className={rowIconButton} aria-label={`${lockLabel} ${user.fullName}`} title={lockLabel} onClick={() => setDialog("lock")}>
+            <button
+              type="button"
+              className={rowIconButton}
+              aria-label={`${lockLabel} ${user.fullName}`}
+              title={lockLabel}
+              onClick={() => setDialog("lock")}
+            >
               {unlock ? <LockOpen size={16} aria-hidden /> : <Lock size={16} aria-hidden />}
             </button>
           )}
@@ -56,7 +73,9 @@ export function UserActions({ user, canManage, isSelf, canGrantAdmin, variant }:
           )}
         </div>
       )}
-      {dialog === "edit" && <UserFormDialog open onClose={close} initial={user} canGrantAdmin={canGrantAdmin} />}
+      {dialog === "edit" && (
+        <UserFormDialog open onClose={close} initial={user} canGrantAdmin={canGrantAdmin} />
+      )}
       {dialog === "lock" && (
         <ConfirmDialog
           open
@@ -82,7 +101,10 @@ export function UserActions({ user, canManage, isSelf, canGrantAdmin, variant }:
           confirmLabel="Đặt lại"
           onClose={close}
           onConfirm={async () => {
-            const r = await apiSend<{ password: string }>("POST", `/api/admin/users/${user.id}/reset-password`);
+            const r = await apiSend<{ password: string }>(
+              "POST",
+              `/api/admin/users/${user.id}/reset-password`,
+            );
             if (!r.ok) return r.message;
             setPassword(r.data.password);
             setDialog(null);
@@ -90,7 +112,14 @@ export function UserActions({ user, canManage, isSelf, canGrantAdmin, variant }:
           }}
         />
       )}
-      {password && <PasswordDialog open name={user.fullName} password={password} onClose={() => setPassword("")} />}
+      {password && (
+        <PasswordDialog
+          open
+          name={user.fullName}
+          password={password}
+          onClose={() => setPassword("")}
+        />
+      )}
     </>
   );
 }

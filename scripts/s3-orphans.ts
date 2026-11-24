@@ -6,10 +6,16 @@ import { sweepOrphanProofs } from "../src/server/orphans";
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
   const hours = Number(process.env.ORPHAN_MIN_AGE_HOURS) || 24;
-  const r = await sweepOrphanProofs({ olderThan: new Date(Date.now() - hours * 3_600_000), dryRun, force: process.argv.includes("--bo-chan") });
+  const r = await sweepOrphanProofs({
+    olderThan: new Date(Date.now() - hours * 3_600_000),
+    dryRun,
+    force: process.argv.includes("--bo-chan"),
+  });
   for (const key of r.orphans) console.log(`[s3-orphans] ${dryRun ? "sẽ xoá" : "đã xoá"} ${key}`);
   if (r.blocked) console.error(`[s3-orphans] CẢNH BÁO: lượt chạy thật sẽ dừng. ${r.blocked}`);
-  console.log(`[s3-orphans] quét ${r.scanned} object, ${r.orphans.length} mồ côi cũ hơn ${hours} giờ, xoá ${r.removed.length}.`);
+  console.log(
+    `[s3-orphans] quét ${r.scanned} object, ${r.orphans.length} mồ côi cũ hơn ${hours} giờ, xoá ${r.removed.length}.`,
+  );
 }
 
 main()

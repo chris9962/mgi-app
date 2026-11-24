@@ -9,10 +9,19 @@ import QRCode from "qrcode";
 export const STUDENT = "http://bank.localhost:3100";
 export const ORIGIN = { Origin: STUDENT };
 export const PHOTO = "public/brand/photo.jpg";
-export const PHONE = { baseURL: STUDENT, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+export const PHONE = {
+  baseURL: STUDENT,
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+};
 
 // Trạng thái học sinh không tự tạo được qua API (giờ gửi, voucher, kết quả hậu kiểm, đóng trường) ghi bằng script của nhóm A.
-export const dbOp = (...args: string[]) => execFileSync("bun", ["--env-file=.env.local", "scripts/e2e-seed-student.ts", ...args], { encoding: "utf8", timeout: 60_000 });
+export const dbOp = (...args: string[]) =>
+  execFileSync("bun", ["--env-file=.env.local", "scripts/e2e-seed-student.ts", ...args], {
+    encoding: "utf8",
+    timeout: 60_000,
+  });
 
 // Dữ liệu tên rất dài chỉ sống trong lúc file chạy: trang quản lý của nhóm khác không thấy nó khi đo cuộn ngang.
 export function withEdgeData() {
@@ -26,40 +35,72 @@ let phoneSeq = 0;
 // Mỗi hồ sơ một SĐT phụ huynh riêng để tìm lại được.
 export function info(fullName: string, extra: Partial<Info> = {}): Info {
   phoneSeq += 1;
-  const n = String((Date.now() % 100000) * 10 + (phoneSeq % 10)).padStart(6, "0").slice(-6);
+  const n = String((Date.now() % 100000) * 10 + (phoneSeq % 10))
+    .padStart(6, "0")
+    .slice(-6);
   return { fullName, className: "10A1", parentPhone: `0922${n}`, ...extra };
 }
 
-export type ApiStudent = { id: string; token: string; auth: Record<string, string>; me: () => Promise<StudentMe> };
+export type ApiStudent = {
+  id: string;
+  token: string;
+  auth: Record<string, string>;
+  me: () => Promise<StudentMe>;
+};
 type StudentMe = {
   customer: { status: string; fullName: string; className: string };
   eligibleBanks: { id: string; name: string }[];
-  banks: { id: string; bankId: string; name: string; status: string; slots: { id: string; name: string; photo: { url: string; sizeBytes: number } | null }[] }[];
+  banks: {
+    id: string;
+    bankId: string;
+    name: string;
+    status: string;
+    slots: { id: string; name: string; photo: { url: string; sizeBytes: number } | null }[];
+  }[];
   pviAppUrl: string;
   zaloUrl: string;
 };
 
-export async function apiCreate(request: APIRequestContext, schoolId: string, who: Info, existingBankIds: string[] = []): Promise<ApiStudent> {
-  const res = await request.post(`${STUDENT}/api/customers`, { headers: ORIGIN, data: { schoolId, ...who, consent: true, existingBankIds } });
+export async function apiCreate(
+  request: APIRequestContext,
+  schoolId: string,
+  who: Info,
+  existingBankIds: string[] = [],
+): Promise<ApiStudent> {
+  const res = await request.post(`${STUDENT}/api/customers`, {
+    headers: ORIGIN,
+    data: { schoolId, ...who, consent: true, existingBankIds },
+  });
   expect(res.status(), await res.text()).toBe(201);
   const { id, token } = await res.json();
   const auth = { ...ORIGIN, Authorization: `Bearer ${token}` };
-  const me = async () => (await request.get(`${STUDENT}/api/customers/me`, { headers: auth })).json();
+  const me = async () =>
+    (await request.get(`${STUDENT}/api/customers/me`, { headers: auth })).json();
   return { id, token, auth, me };
 }
 
 export async function apiPick(request: APIRequestContext, s: ApiStudent, bankIds: string[]) {
-  const res = await request.post(`${STUDENT}/api/customers/me/banks`, { headers: s.auth, data: { bankIds } });
+  const res = await request.post(`${STUDENT}/api/customers/me/banks`, {
+    headers: s.auth,
+    data: { bankIds },
+  });
   expect(res.status(), await res.text()).toBe(204);
 }
 
-export const photoFile = () => ({ name: "anh.jpg", mimeType: "image/jpeg", buffer: readFileSync(PHOTO) });
+export const photoFile = () => ({
+  name: "anh.jpg",
+  mimeType: "image/jpeg",
+  buffer: readFileSync(PHOTO),
+});
 
 export async function apiPhotos(request: APIRequestContext, s: ApiStudent, skip: string[] = []) {
   for (const bank of (await s.me()).banks)
     for (const slot of bank.slots) {
       if (skip.includes(slot.id)) continue;
-      const res = await request.post(`${STUDENT}/api/customers/me/photos`, { headers: s.auth, multipart: { customerBankId: bank.id, slotId: slot.id, file: photoFile() } });
+      const res = await request.post(`${STUDENT}/api/customers/me/photos`, {
+        headers: s.auth,
+        multipart: { customerBankId: bank.id, slotId: slot.id, file: photoFile() },
+      });
       expect(res.status(), await res.text()).toBe(201);
     }
 }
@@ -84,7 +125,10 @@ export async function onDevice(page: Page, store: Record<string, string>) {
   );
 }
 
-export const device = (schoolId: string, s?: ApiStudent) => ({ "mgi.schoolId": schoolId, ...(s ? { "mgi.customerId": s.id, "mgi.token": s.token } : {}) });
+export const device = (schoolId: string, s?: ApiStudent) => ({
+  "mgi.schoolId": schoolId,
+  ...(s ? { "mgi.customerId": s.id, "mgi.token": s.token } : {}),
+});
 
 export async function fillInfo(page: Page, who: Info) {
   await page.getByLabel("Họ và tên", { exact: true }).fill(who.fullName);
@@ -94,11 +138,19 @@ export async function fillInfo(page: Page, who: Info) {
 }
 
 // Màn mới trượt vào từ mép (anim-step, anim-rise): đo hình học lúc đang chuyển động thì phần tử còn lệch vài px.
-export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(() => undefined));
+export const settled = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(
+      () => undefined,
+    ),
+  );
 
 export async function expectNoSideScroll(page: Page) {
   await settled(page);
-  const { scroll, client } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  const { scroll, client } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
   expect(scroll, "trang cuộn ngang").toBeLessThanOrEqual(client);
 }
 
@@ -106,7 +158,9 @@ export async function expectNoSideScroll(page: Page) {
 export async function expectInsideScreen(page: Page, selector: ReturnType<Page["locator"]>) {
   await settled(page);
   const width = page.viewportSize()!.width;
-  for (const box of await selector.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number })))
+  for (const box of await selector.evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number }),
+  ))
     expect(box.right, "phần tử tràn mép phải").toBeLessThanOrEqual(width);
 }
 
@@ -119,19 +173,28 @@ export async function expectInsideBox(boxes: Locator, childSelector: string) {
         const outer = el.getBoundingClientRect();
         return [...el.querySelectorAll(selector)].map((child) => {
           const inner = child.getBoundingClientRect();
-          return { left: inner.left - outer.left, right: outer.right - inner.right, top: inner.top - outer.top, bottom: outer.bottom - inner.bottom };
+          return {
+            left: inner.left - outer.left,
+            right: outer.right - inner.right,
+            top: inner.top - outer.top,
+            bottom: outer.bottom - inner.bottom,
+          };
         });
       }),
     childSelector,
   );
   expect(gaps.length, "không thấy phần tử con").toBeGreaterThan(0);
-  for (const gap of gaps) for (const [side, value] of Object.entries(gap)) expect(value, `tràn cạnh ${side} của khung`).toBeGreaterThanOrEqual(-0.5);
+  for (const gap of gaps)
+    for (const [side, value] of Object.entries(gap))
+      expect(value, `tràn cạnh ${side} của khung`).toBeGreaterThanOrEqual(-0.5);
 }
 
 // Ô tick, vòng tròn đánh dấu phải giữ kích thước khi chữ bên cạnh dài: phần tử flex thiếu flex-none bị bóp hẹp.
 export async function expectBoxSize(items: Locator, width: number, height: number) {
   await settled(items.page());
-  const boxes = await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { width: number; height: number }));
+  const boxes = await items.evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().toJSON() as { width: number; height: number }),
+  );
   expect(boxes.length, "không thấy phần tử nào").toBeGreaterThan(0);
   for (const box of boxes) {
     expect(box.width, "bề ngang").toBeCloseTo(width, 0);
@@ -172,9 +235,18 @@ export function watchDialogs(page: Page): string[] {
 }
 
 export async function fromDevice(page: Page): Promise<ApiStudent> {
-  const { id, token } = await page.evaluate(() => ({ id: localStorage.getItem("mgi.customerId")!, token: localStorage.getItem("mgi.token")! }));
+  const { id, token } = await page.evaluate(() => ({
+    id: localStorage.getItem("mgi.customerId")!,
+    token: localStorage.getItem("mgi.token")!,
+  }));
   const auth = { ...ORIGIN, Authorization: `Bearer ${token}` };
-  return { id, token, auth, me: async () => (await page.request.get(`${STUDENT}/api/customers/me`, { headers: auth })).json() };
+  return {
+    id,
+    token,
+    auth,
+    me: async () =>
+      (await page.request.get(`${STUDENT}/api/customers/me`, { headers: auth })).json(),
+  };
 }
 
 // Camera giả của Chromium phát file y4m: một khung xám 640x480 có QR ở giữa, phát lặp lại.
@@ -187,26 +259,45 @@ export function qrCamera(text: string): string {
   for (let y = 0; y < modules.size; y++)
     for (let x = 0; x < modules.size; x++) {
       if (!modules.get(y, x)) continue;
-      for (let dy = 0; dy < cell; dy++) luma.fill(0, (y0 + (y + 4) * cell + dy) * w + x0 + (x + 4) * cell, (y0 + (y + 4) * cell + dy) * w + x0 + (x + 5) * cell);
+      for (let dy = 0; dy < cell; dy++)
+        luma.fill(
+          0,
+          (y0 + (y + 4) * cell + dy) * w + x0 + (x + 4) * cell,
+          (y0 + (y + 4) * cell + dy) * w + x0 + (x + 5) * cell,
+        );
     }
-  const frame = Buffer.concat([Buffer.from("FRAME\n"), luma, Buffer.alloc(w * h / 2, 128)]);
-  const file = join(tmpdir(), `zz-e2e-qr-${createHash("sha1").update(text).digest("hex").slice(0, 10)}.y4m`);
-  writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F5:1 Ip A1:1 C420jpeg\n`), frame, frame]));
+  const frame = Buffer.concat([Buffer.from("FRAME\n"), luma, Buffer.alloc((w * h) / 2, 128)]);
+  const file = join(
+    tmpdir(),
+    `zz-e2e-qr-${createHash("sha1").update(text).digest("hex").slice(0, 10)}.y4m`,
+  );
+  writeFileSync(
+    file,
+    Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F5:1 Ip A1:1 C420jpeg\n`), frame, frame]),
+  );
   return file;
 }
 
 export const cameraOptions = (file: string) => ({
-  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${file}`] },
+  launchOptions: {
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+      `--use-file-for-fake-video-capture=${file}`,
+    ],
+  },
   permissions: ["camera"],
 });
-
 
 // Gửi kiểm tra từng ngân hàng (2026-11-17): hộp "Đã hoàn thành ...?" tự mở khi ngân hàng vừa đủ ảnh, khi vào màn còn ngân hàng đủ ảnh chưa gửi, và sau khi gửi một ngân hàng mà ngân hàng kế đã đủ ảnh.
 export const sendDialog = (page: Page) => page.getByRole("dialog", { name: "Gửi kiểm tra" });
 // Hồ sơ dựng qua API đã đủ ảnh một ngân hàng thì vào màn là hộp hỏi gửi mở: test không kiểm việc gửi thì đóng để bấm tiếp được.
 export async function dismissSend(page: Page) {
-  await sendDialog(page).waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});
-  if (await sendDialog(page).count()) await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
+  await sendDialog(page)
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .catch(() => {});
+  if (await sendDialog(page).count())
+    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
   await expect(sendDialog(page)).toHaveCount(0);
 }
 export async function confirmSend(page: Page) {

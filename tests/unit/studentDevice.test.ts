@@ -1,29 +1,51 @@
 import { describe, expect, test } from "bun:test";
-import { decideLink, readDevice, saveProfile, saveSchool, clearProfile, schoolIdInLink } from "../../src/lib/studentDevice";
+import {
+  decideLink,
+  readDevice,
+  saveProfile,
+  saveSchool,
+  clearProfile,
+  schoolIdInLink,
+} from "../../src/lib/studentDevice";
 
 const A = "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
 const B = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 
 describe("xử lý id trường trong link", () => {
   test("id không có trên máy chủ thì giữ trường đang lưu", () => {
-    expect(decideLink({ linkId: B, linkFound: false, storedId: A, hasProfile: true })).toEqual({ kind: "keep" });
-    expect(decideLink({ linkId: "abc", linkFound: false, storedId: null, hasProfile: false })).toEqual({ kind: "keep" });
+    expect(decideLink({ linkId: B, linkFound: false, storedId: A, hasProfile: true })).toEqual({
+      kind: "keep",
+    });
+    expect(
+      decideLink({ linkId: "abc", linkFound: false, storedId: null, hasProfile: false }),
+    ).toEqual({ kind: "keep" });
   });
 
   test("cùng trường đang lưu thì giữ", () => {
-    expect(decideLink({ linkId: A, linkFound: true, storedId: A, hasProfile: true })).toEqual({ kind: "keep" });
+    expect(decideLink({ linkId: A, linkFound: true, storedId: A, hasProfile: true })).toEqual({
+      kind: "keep",
+    });
   });
 
   test("máy chưa có trường thì lưu trường trong link", () => {
-    expect(decideLink({ linkId: B, linkFound: true, storedId: null, hasProfile: false })).toEqual({ kind: "switch", schoolId: B });
+    expect(decideLink({ linkId: B, linkFound: true, storedId: null, hasProfile: false })).toEqual({
+      kind: "switch",
+      schoolId: B,
+    });
   });
 
   test("trường khác, máy chưa có hồ sơ thì đổi luôn", () => {
-    expect(decideLink({ linkId: B, linkFound: true, storedId: A, hasProfile: false })).toEqual({ kind: "switch", schoolId: B });
+    expect(decideLink({ linkId: B, linkFound: true, storedId: A, hasProfile: false })).toEqual({
+      kind: "switch",
+      schoolId: B,
+    });
   });
 
   test("trường khác, máy đã có hồ sơ thì hỏi", () => {
-    expect(decideLink({ linkId: B, linkFound: true, storedId: A, hasProfile: true })).toEqual({ kind: "ask", schoolId: B });
+    expect(decideLink({ linkId: B, linkFound: true, storedId: A, hasProfile: true })).toEqual({
+      kind: "ask",
+      schoolId: B,
+    });
   });
 });
 
@@ -42,7 +64,11 @@ describe("đọc id trường từ chữ trong QR", () => {
 
 const memory = () => {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  };
 };
 
 describe("dữ liệu trên máy", () => {

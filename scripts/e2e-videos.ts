@@ -2,11 +2,18 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 type Attachment = { name: string; path?: string };
-type Spec = { file: string; title: string; tests: { projectName: string; results: { status: string; attachments: Attachment[] }[] }[] };
+type Spec = {
+  file: string;
+  title: string;
+  tests: { projectName: string; results: { status: string; attachments: Attachment[] }[] }[];
+};
 type Suite = { specs?: Spec[]; suites?: Suite[] };
 export type VideoCopy = { from: string; to: string; title: string; status: string };
 
-const specsOf = (suite: Suite): Spec[] => [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(specsOf)];
+const specsOf = (suite: Suite): Spec[] => [
+  ...(suite.specs ?? []),
+  ...(suite.suites ?? []).flatMap(specsOf),
+];
 
 // Trang chính của flow mở đầu tiên nên video là video.webm; tab bật thêm (link mở tab mới) là video-1.webm, chỉ vài giây.
 export function videoCopies(report: Suite, outDir: string): VideoCopy[] {
@@ -18,7 +25,19 @@ export function videoCopies(report: Suite, outDir: string): VideoCopy[] {
           const last = t.results.at(-1);
           const videos = (last?.attachments ?? []).filter((a) => a.name === "video" && a.path);
           const path = (videos.find((a) => basename(a.path!) === "video.webm") ?? videos[0])?.path;
-          return path ? [{ from: path, to: join(outDir, spec.file.replace(/^flows\//, "").replace(/\.spec\.ts$/, ".webm")), title: spec.title, status: last!.status }] : [];
+          return path
+            ? [
+                {
+                  from: path,
+                  to: join(
+                    outDir,
+                    spec.file.replace(/^flows\//, "").replace(/\.spec\.ts$/, ".webm"),
+                  ),
+                  title: spec.title,
+                  status: last!.status,
+                },
+              ]
+            : [];
         }),
     )
     .sort((a, b) => a.to.localeCompare(b.to));

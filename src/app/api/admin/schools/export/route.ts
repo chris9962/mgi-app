@@ -7,5 +7,11 @@ import { readParam } from "@/lib/urlParams";
 export async function GET(request: Request) {
   const auth = await requireApi(request, "export_excel");
   if (!auth.ok) return auth.response;
-  return excelResponse(await exportSchools(auth.user, readParam(new URL(request.url).searchParams, "q"), ipFrom(request)));
+  return excelResponse(
+    await exportSchools(
+      auth.user,
+      readParam(new URL(request.url).searchParams, "q"),
+      ipFrom(request),
+    ),
+  );
 }

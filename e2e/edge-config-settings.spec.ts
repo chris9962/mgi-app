@@ -11,7 +11,11 @@ const zaloCard = (page: Page) => page.getByRole("region", { name: "QR kết bạ
 // Cài đặt là cấu hình dùng chung của DB local: đọc giá trị đang lưu trên trang trước khi sửa, test xong ghi lại đúng giá trị đó.
 async function current(page: Page): Promise<Settings> {
   await open(page, "/settings");
-  return { smsTemplate: await template(page).inputValue(), zaloUrl: await zalo(page).inputValue(), pviAppUrl: await page.getByLabel("Link app PVI").inputValue() };
+  return {
+    smsTemplate: await template(page).inputValue(),
+    zaloUrl: await zalo(page).inputValue(),
+    pviAppUrl: await page.getByLabel("Link app PVI").inputValue(),
+  };
 }
 
 async function restore(page: Page, before: Settings) {
@@ -19,7 +23,9 @@ async function restore(page: Page, before: Settings) {
   expect(r.status, JSON.stringify(r.body)).toBe(204);
 }
 
-test("Cài đặt: mẫu SMS 400 ký tự đếm 3 tin; mẫu có dấu, emoji, xuống dòng, tab, ký tự điều khiển, trống, biến lạ, ngoặc lẻ, thiếu MA_VOUCHER đều báo lỗi đúng nghĩa, lỗi gắn vào ô; lưu được rồi gõ sai thì không còn câu Đã lưu", async ({ page }) => {
+test("Cài đặt: mẫu SMS 400 ký tự đếm 3 tin; mẫu có dấu, emoji, xuống dòng, tab, ký tự điều khiển, trống, biến lạ, ngoặc lẻ, thiếu MA_VOUCHER đều báo lỗi đúng nghĩa, lỗi gắn vào ô; lưu được rồi gõ sai thì không còn câu Đã lưu", async ({
+  page,
+}) => {
   await apiLogin(page, "zz_e2e_admin");
   const before = await current(page);
   try {
@@ -46,7 +52,9 @@ test("Cài đặt: mẫu SMS 400 ký tự đếm 3 tin; mẫu có dấu, emoji, 
       await save(page);
       await expect(page.getByText(msg, { exact: true }), JSON.stringify(bad)).toBeVisible();
       await expect(page.getByRole("status")).toHaveCount(0);
-      await expect(template(page), JSON.stringify(bad)).toHaveAccessibleDescription(new RegExp(`${msg.replace(/[{}]/g, "\\$&")}$`));
+      await expect(template(page), JSON.stringify(bad)).toHaveAccessibleDescription(
+        new RegExp(`${msg.replace(/[{}]/g, "\\$&")}$`),
+      );
       const r = await api(page, "PATCH", "/api/admin/settings", { ...before, smsTemplate: bad });
       expect([bad, r.status, (r.body as { message?: string }).message]).toEqual([bad, 400, msg]);
     }
@@ -55,7 +63,9 @@ test("Cài đặt: mẫu SMS 400 ký tự đếm 3 tin; mẫu có dấu, emoji, 
   }
 });
 
-test("Cài đặt: link Zalo javascript:, thiếu https://, có dấu cách, data: báo lỗi ô và ô QR ghi Chưa có link; link 3.000 ký tự không làm vỡ trang và bị từ chối; link trống lưu được; HTTPS viết hoa lưu được", async ({ page }) => {
+test("Cài đặt: link Zalo javascript:, thiếu https://, có dấu cách, data: báo lỗi ô và ô QR ghi Chưa có link; link 3.000 ký tự không làm vỡ trang và bị từ chối; link trống lưu được; HTTPS viết hoa lưu được", async ({
+  page,
+}) => {
   await apiLogin(page, "zz_e2e_admin");
   const before = await current(page);
   try {
@@ -78,7 +88,10 @@ test("Cài đặt: link Zalo javascript:, thiếu https://, có dấu cách, dat
     await save(page);
     await expect(zalo(page)).toHaveAccessibleDescription("Link tối đa 500 ký tự");
     const r = await api(page, "PATCH", "/api/admin/settings", { ...before, zaloUrl: long });
-    expect(r).toEqual({ status: 400, body: { message: "Link tối đa 500 ký tự", field: "zaloUrl" } });
+    expect(r).toEqual({
+      status: 400,
+      body: { message: "Link tối đa 500 ký tự", field: "zaloUrl" },
+    });
     await page.setViewportSize(PHONE.viewport);
     expect(await pageScroll(page).then((s) => s.scroll - s.client)).toBe(0);
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -98,7 +111,9 @@ test("Cài đặt: link Zalo javascript:, thiếu https://, có dấu cách, dat
   }
 });
 
-test("Cài đặt: link 501 ký tự thì ô QR ghi Link quá dài như máy chủ, link 500 ký tự vẫn vẽ QR", async ({ page }) => {
+test("Cài đặt: link 501 ký tự thì ô QR ghi Link quá dài như máy chủ, link 500 ký tự vẫn vẽ QR", async ({
+  page,
+}) => {
   await apiLogin(page, "zz_e2e_admin");
   await open(page, "/settings");
   const base = "https://zalo.me/";
@@ -109,13 +124,23 @@ test("Cài đặt: link 501 ký tự thì ô QR ghi Link quá dài như máy ch�
   await expect(zaloCard(page).getByRole("img", { name: "QR kết bạn Zalo" })).toHaveCount(0);
 });
 
-test("Cài đặt: Quản lý và Nhân viên mở Cài đặt, Vận hành nhận 404, gọi API lưu cài đặt nhận 403", async ({ browser }) => {
+test("Cài đặt: Quản lý và Nhân viên mở Cài đặt, Vận hành nhận 404, gọi API lưu cài đặt nhận 403", async ({
+  browser,
+}) => {
   const admin = await asUser(browser, "zz_e2e_admin");
-  const m = await createUser(admin, { fullName: "E2E C Quản lý cài đặt", username: "zz_e2e_c_cdql", role: "manager" });
+  const m = await createUser(admin, {
+    fullName: "E2E C Quản lý cài đặt",
+    username: "zz_e2e_c_cdql",
+    role: "manager",
+  });
   const body = { smsTemplate: "x {MA_VOUCHER}", zaloUrl: "", pviAppUrl: "" };
-  for (const [username, password] of [["zz_e2e_c_cdql", m.password], ["zz_e2e_noperm", undefined]] as const) {
+  for (const [username, password] of [
+    ["zz_e2e_c_cdql", m.password],
+    ["zz_e2e_noperm", undefined],
+  ] as const) {
     const page = await asUser(browser, username, password);
-    for (const path of ["/settings", "/ops"]) expect([username, path, (await page.goto(path))?.status()]).toEqual([username, path, 404]);
+    for (const path of ["/settings", "/ops"])
+      expect([username, path, (await page.goto(path))?.status()]).toEqual([username, path, 404]);
     expect((await api(page, "PATCH", "/api/admin/settings", body)).status).toBe(403);
   }
 });

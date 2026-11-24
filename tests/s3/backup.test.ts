@@ -3,10 +3,19 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { backupKey, downloadBackup, listBackups, newestBackup, pruneBackups, uploadBackup, type BackupS3 } from "../../scripts/lib/backup";
+import {
+  backupKey,
+  downloadBackup,
+  listBackups,
+  newestBackup,
+  pruneBackups,
+  uploadBackup,
+  type BackupS3,
+} from "../../scripts/lib/backup";
 
 // Chạy trên bucket dev, chỉ trong thư mục zz-test-backup/; afterAll xoá mọi thứ test ghi.
-if (process.env.S3_BUCKET === "mgst-images") throw new Error("Không chạy test trên bucket production của mgst-app.");
+if (process.env.S3_BUCKET === "mgst-images")
+  throw new Error("Không chạy test trên bucket production của mgst-app.");
 const PREFIX = "zz-test-backup/";
 const s3: BackupS3 = {
   bucket: process.env.S3_BUCKET!,
@@ -14,13 +23,17 @@ const s3: BackupS3 = {
     endpoint: process.env.S3_ENDPOINT,
     region: process.env.S3_REGION,
     forcePathStyle: true,
-    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+    credentials: {
+      accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
+    },
   }),
 };
 const dir = mkdtempSync(join(tmpdir(), "mgi-backup-s3-"));
 
 afterAll(async () => {
-  for (const o of await listBackups(s3, PREFIX)) await s3.client.send(new DeleteObjectCommand({ Bucket: s3.bucket, Key: o.key }));
+  for (const o of await listBackups(s3, PREFIX))
+    await s3.client.send(new DeleteObjectCommand({ Bucket: s3.bucket, Key: o.key }));
   rmSync(dir, { recursive: true, force: true });
 });
 

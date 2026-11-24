@@ -22,7 +22,9 @@ export async function requirePage(action?: Action): Promise<SessionUser> {
 }
 
 // Trang mở theo điều kiện riêng, ví dụ người có quyền Quản lý ngân hàng hoặc được giao ít nhất một ngân hàng.
-export async function requirePageWhere(allow: (user: SessionUser) => boolean): Promise<SessionUser> {
+export async function requirePageWhere(
+  allow: (user: SessionUser) => boolean,
+): Promise<SessionUser> {
   const user = await requirePage();
   if (!allow(user)) {
     const { notFound } = await import("next/navigation");

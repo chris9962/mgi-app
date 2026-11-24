@@ -11,7 +11,13 @@ import { inputClass } from "./Field";
 
 export type { DateRange };
 
-type Props = { value: DateRange | undefined; onChange: (range: DateRange | undefined) => void; label: string; hideLabel?: boolean; maxDate?: Date };
+type Props = {
+  value: DateRange | undefined;
+  onChange: (range: DateRange | undefined) => void;
+  label: string;
+  hideLabel?: boolean;
+  maxDate?: Date;
+};
 
 const show = (r: DateRange | undefined) => {
   if (!r?.from) return "Chọn khoảng ngày";
@@ -54,7 +60,13 @@ const CALENDAR = {
 } as CSSProperties;
 
 // Chép DateRangePicker của mgst-app: một lịch, bấm ngày đầu rồi ngày cuối. Không chép luật khoá trong một tháng: luật đó của KPI theo tháng, mgi-bank lọc theo ngày tạo.
-export function DateRangePicker({ value, onChange, label, hideLabel = false, maxDate = new Date() }: Props) {
+export function DateRangePicker({
+  value,
+  onChange,
+  label,
+  hideLabel = false,
+  maxDate = new Date(),
+}: Props) {
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const narrow = useNarrowViewport();
@@ -82,7 +94,11 @@ export function DateRangePicker({ value, onChange, label, hideLabel = false, max
         >
           {label}
         </label>
-        <Popover.Trigger ref={triggerRef} id={id} className={clsx(inputClass, "cursor-pointer text-left whitespace-nowrap")}>
+        <Popover.Trigger
+          ref={triggerRef}
+          id={id}
+          className={clsx(inputClass, "cursor-pointer text-left whitespace-nowrap")}
+        >
           {show(value)}
         </Popover.Trigger>
       </span>

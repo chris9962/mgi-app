@@ -6,7 +6,10 @@ export function BankTabs({ current }: { current: "banks" | "codes" }) {
     <Link
       href={href}
       aria-current={on ? "page" : undefined}
-      className={clsx("border-b-2 px-1 pb-2.5 text-sm font-semibold", on ? "border-accent text-accent-ink" : "border-transparent text-text-2 hover:text-text")}
+      className={clsx(
+        "border-b-2 px-1 pb-2.5 text-sm font-semibold",
+        on ? "border-accent text-accent-ink" : "border-transparent text-text-2 hover:text-text",
+      )}
     >
       {label}
     </Link>

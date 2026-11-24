@@ -9,7 +9,11 @@ export type LoginResult =
   | { ok: true; userId: string; code?: undefined; message?: undefined }
   | { ok: false; code: "bad_credentials" | "locked"; message: string };
 
-const BAD: LoginResult = { ok: false, code: "bad_credentials", message: "Tên đăng nhập hoặc mật khẩu không đúng." };
+const BAD: LoginResult = {
+  ok: false,
+  code: "bad_credentials",
+  message: "Tên đăng nhập hoặc mật khẩu không đúng.",
+};
 export const LOCKED_MESSAGE = `Sai ${LOGIN_MAX_ATTEMPTS} lần liên tiếp, tài khoản bị khoá ${LOGIN_LOCK_MINUTES} phút. Liên hệ quản trị để mở lại.`;
 const LOCKED: LoginResult = { ok: false, code: "locked", message: LOCKED_MESSAGE };
 
@@ -27,7 +31,9 @@ async function phantomAttempt(username: string, password: string): Promise<Login
   if (entry && entry.lockedUntil > now) return LOCKED;
   await verifyPassword(password, DUMMY_HASH);
   const attempts = (entry && entry.lockedUntil === 0 ? entry.attempts : 0) + 1;
-  if (phantom.size > 10_000) for (const [k, v] of phantom) if (v.lockedUntil !== 0 && v.lockedUntil <= now) phantom.delete(k);
+  if (phantom.size > 10_000)
+    for (const [k, v] of phantom)
+      if (v.lockedUntil !== 0 && v.lockedUntil <= now) phantom.delete(k);
   if (attempts >= LOGIN_MAX_ATTEMPTS) {
     phantom.set(username, { attempts: 0, lockedUntil: now + LOCK_MS });
     return LOCKED;
@@ -37,7 +43,10 @@ async function phantomAttempt(username: string, password: string): Promise<Login
 }
 
 // Đăng nhập và Đổi mật khẩu dùng chung bộ đếm sai: có phiên bị lộ cũng không dò được mật khẩu ở hộp thoại Đổi mật khẩu.
-export async function checkPasswordWithLock(account: { id: string; passwordHash: string }, password: string): Promise<"ok" | "bad" | "locked"> {
+export async function checkPasswordWithLock(
+  account: { id: string; passwordHash: string },
+  password: string,
+): Promise<"ok" | "bad" | "locked"> {
   // Nhận lượt thử bằng một câu update nguyên tử trước khi băm. Gửi nhiều request cùng lúc thì mỗi request nhận một số thứ tự riêng.
   const stillOpen = or(isNull(users.lockedUntil), lte(users.lockedUntil, sql`now()`));
   const [slot] = await db
@@ -50,7 +59,10 @@ export async function checkPasswordWithLock(account: { id: string; passwordHash:
   const lockNow = async () => {
     await db
       .update(users)
-      .set({ failedAttempts: 0, lockedUntil: sql`now() + make_interval(mins => ${LOGIN_LOCK_MINUTES})` })
+      .set({
+        failedAttempts: 0,
+        lockedUntil: sql`now() + make_interval(mins => ${LOGIN_LOCK_MINUTES})`,
+      })
       .where(eq(users.id, account.id));
     return "locked" as const;
   };

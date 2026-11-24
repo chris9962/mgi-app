@@ -4,7 +4,10 @@ import { Eye, EyeOff } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes } from "react";
 import { Field, inputClass } from "./Field";
 
-type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string; error?: string };
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  label: string;
+  error?: string;
+};
 
 export function PasswordField({ label, error, id, ...rest }: Props) {
   const auto = useId();

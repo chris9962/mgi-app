@@ -1,5 +1,12 @@
 import { pool } from "../src/server/db/client";
-import { cpuPercentBetween, measureS3, readCpuSample, readDisk, readMemory, type CpuSample } from "../src/server/hostProbe";
+import {
+  cpuPercentBetween,
+  measureS3,
+  readCpuSample,
+  readDisk,
+  readMemory,
+  type CpuSample,
+} from "../src/server/hostProbe";
 import { cleanupOps, recordHostMetrics } from "../src/server/ops";
 
 // Đo máy chủ cho Trang 18, chép từ mgst-app scripts/ops-watch.ts, bỏ phần cảnh báo đẩy.
@@ -37,7 +44,9 @@ async function runOnce() {
   if (s3) lastS3At = Date.now();
   await recordHostMetrics({ cpuPercent: cpuPercentBetween(before, after), ram: memory, disk, s3 });
   const removed = await cleanupOps(KEEP_DAYS);
-  log(`ghi số đo${s3 ? ", có S3" : ""}; xoá ${removed.metrics} số đo cũ, ${removed.sessions} phiên hết hạn`);
+  log(
+    `ghi số đo${s3 ? ", có S3" : ""}; xoá ${removed.metrics} số đo cũ, ${removed.sessions} phiên hết hạn`,
+  );
 }
 
 async function main() {

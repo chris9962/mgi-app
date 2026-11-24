@@ -1,6 +1,18 @@
 import { readFileSync } from "node:fs";
 import { bankScreen } from "../../tests/support/bankScreen";
-import { apiStudent, chapter, expect, logLines, loginAs, note, openMenu, photoCheckWorker, search, test, type Screen } from "./support";
+import {
+  apiStudent,
+  chapter,
+  expect,
+  logLines,
+  loginAs,
+  note,
+  openMenu,
+  photoCheckWorker,
+  search,
+  test,
+  type Screen,
+} from "./support";
 
 const VPB = "ZZE2E HS VPBank";
 const TPB = "ZZE2E HS TPBank";
@@ -9,18 +21,40 @@ const RIGHT = "Lâm Văn Kiểm Ảnh";
 // Worker đọc OCR_PYTHON từ .env.local; máy chưa cài OCR thì bỏ qua flow này.
 const ocrReady = /^OCR_PYTHON=.+$/m.test(readFileSync(".env.local", "utf8"));
 
-const screen = async (name: string, code: string): Promise<Screen> => ({ name: "man-hinh.png", mimeType: "image/png", buffer: Buffer.from(await bankScreen({ name, code }, "png")) });
+const screen = async (name: string, code: string): Promise<Screen> => ({
+  name: "man-hinh.png",
+  mimeType: "image/png",
+  buffer: Buffer.from(await bankScreen({ name, code }, "png")),
+});
 
-test("Flow 7: ảnh lưu WebP, worker kiểm ảnh một vòng, Trang 4 hiện kết quả từng khung, Trang 3 lọc theo kết quả", async ({ page }) => {
+test("Flow 7: ảnh lưu WebP, worker kiểm ảnh một vòng, Trang 4 hiện kết quả từng khung, Trang 3 lọc theo kết quả", async ({
+  page,
+}) => {
   test.skip(!ocrReady, "Thiếu OCR_PYTHON trong .env.local");
   await loginAs(page, "zz_e2e_admin");
   // Ảnh TPBank của học sinh thứ nhất có mã dư một số (HS-TPBANK-010) nên phải không đạt.
-  await apiStudent(page, { fullName: WRONG, className: "10a4", parentPhone: "0977000222" }, [VPB, TPB], {
-    screens: { [VPB]: await screen("LÝ THỊ KIỂM ẢNH", "HS-VPBANK-01"), [TPB]: await screen("LÝ THỊ KIỂM ẢNH", "HS-TPBANK-010") },
-  });
-  await apiStudent(page, { fullName: RIGHT, className: "10a4", parentPhone: "0977000444" }, [VPB, TPB], {
-    screens: { [VPB]: await screen("LÂM VĂN KIỂM ẢNH", "HS-VPBANK-01"), [TPB]: await screen("LÂM VĂN KIỂM ẢNH", "HS-TPBANK-01") },
-  });
+  await apiStudent(
+    page,
+    { fullName: WRONG, className: "10a4", parentPhone: "0977000222" },
+    [VPB, TPB],
+    {
+      screens: {
+        [VPB]: await screen("LÝ THỊ KIỂM ẢNH", "HS-VPBANK-01"),
+        [TPB]: await screen("LÝ THỊ KIỂM ẢNH", "HS-TPBANK-010"),
+      },
+    },
+  );
+  await apiStudent(
+    page,
+    { fullName: RIGHT, className: "10a4", parentPhone: "0977000444" },
+    [VPB, TPB],
+    {
+      screens: {
+        [VPB]: await screen("LÂM VĂN KIỂM ẢNH", "HS-VPBANK-01"),
+        [TPB]: await screen("LÂM VĂN KIỂM ẢNH", "HS-TPBANK-01"),
+      },
+    },
+  );
 
   const vpb = page.getByRole("region", { name: VPB });
   const tpb = page.getByRole("region", { name: TPB });
@@ -31,15 +65,27 @@ test("Flow 7: ảnh lưu WebP, worker kiểm ảnh một vòng, Trang 4 hiện k
     await page.getByRole("link", { name: WRONG }).click();
     await expect(page.getByRole("heading", { level: 1, name: WRONG })).toBeVisible();
     await expect(vpb.getByRole("region", { name: "Xác thực ảnh" })).toContainText("Đang kiểm");
-    const src = (await vpb.getByRole("img", { name: `Ảnh màn hình chính của ${WRONG}` }).getAttribute("src"))!;
+    const src = (await vpb
+      .getByRole("img", { name: `Ảnh màn hình chính của ${WRONG}` })
+      .getAttribute("src"))!;
     const redirect = await page.request.get(src, { maxRedirects: 0 });
     expect(redirect.status()).toBe(302);
     const location = redirect.headers().location;
-    const key = /proofs\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.webp$/.exec(new URL(location).pathname)?.[0];
+    const key = /proofs\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.webp$/.exec(
+      new URL(location).pathname,
+    )?.[0];
     expect(key).toBeTruthy();
     const image = await page.request.get(location);
     expect(image.headers()["content-type"]).toBe("image/webp");
-    await note(page, ["Ảnh màn hình chính trên S3:", key!, `${image.headers()["content-type"]}, ${Math.round((await image.body()).length / 1024)} KB`], 4000);
+    await note(
+      page,
+      [
+        "Ảnh màn hình chính trên S3:",
+        key!,
+        `${image.headers()["content-type"]}, ${Math.round((await image.body()).length / 1024)} KB`,
+      ],
+      4000,
+    );
   });
 
   await test.step("Worker kiểm ảnh chạy một vòng", async () => {
@@ -68,13 +114,18 @@ test("Flow 7: ảnh lưu WebP, worker kiểm ảnh một vòng, Trang 4 hiện k
     const wrong = page.getByRole("row", { name: new RegExp(WRONG) });
     await expect(wrong).toContainText("Xác thực ảnh 1/1");
     await expect(wrong).toContainText("Xác thực ảnh 0/1");
-    await expect(page.getByRole("row", { name: new RegExp(RIGHT) }).getByText("Xác thực ảnh 1/1")).toHaveCount(2);
+    await expect(
+      page.getByRole("row", { name: new RegExp(RIGHT) }).getByText("Xác thực ảnh 1/1"),
+    ).toHaveCount(2);
   });
 
   await test.step("Trang 3 lọc theo kết quả xác thực ảnh", async () => {
     const rows = page.getByRole("region", { name: "Hồ sơ học sinh" }).getByRole("row");
     await page.getByRole("button", { name: "Bộ lọc" }).click();
-    await page.getByRole("navigation", { name: "Mục lọc" }).getByRole("button", { name: "Xác thực ảnh" }).click();
+    await page
+      .getByRole("navigation", { name: "Mục lọc" })
+      .getByRole("button", { name: "Xác thực ảnh" })
+      .click();
     await page.getByRole("radio", { name: "Đủ khung đạt" }).check();
     await expect(page).toHaveURL(/check=full/);
     await expect(rows).toHaveCount(3);

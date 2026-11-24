@@ -11,7 +11,8 @@ function CameraView({ onSchool }: { onSchool: (schoolId: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
   const [hint, setHint] = useState("");
-  const supported = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+  const supported =
+    typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 
   const accept = useEffectEvent((text: string) => {
     const id = schoolIdInLink(text);
@@ -36,7 +37,9 @@ function CameraView({ onSchool }: { onSchool: (schoolId: string) => void }) {
         canvas.width = Math.round(el.videoWidth * scale);
         canvas.height = Math.round(el.videoHeight * scale);
         ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
-        const text = await readQrPixels(ctx.getImageData(0, 0, canvas.width, canvas.height)).catch(() => "");
+        const text = await readQrPixels(ctx.getImageData(0, 0, canvas.width, canvas.height)).catch(
+          () => "",
+        );
         if (stopped || (text && accept(text))) return;
       }
       timer = setTimeout(scan, 300);
@@ -67,7 +70,13 @@ function CameraView({ onSchool }: { onSchool: (schoolId: string) => void }) {
           {message}
         </p>
       ) : (
-        <video ref={video} aria-label="Camera" muted playsInline className="aspect-square w-full rounded-xl bg-black object-cover" />
+        <video
+          ref={video}
+          aria-label="Camera"
+          muted
+          playsInline
+          className="aspect-square w-full rounded-xl bg-black object-cover"
+        />
       )}
       {hint && !message && (
         <p role="status" className="text-sm text-text-2">
@@ -78,7 +87,13 @@ function CameraView({ onSchool }: { onSchool: (schoolId: string) => void }) {
   );
 }
 
-export function QrScanner({ onSchool, onClose }: { onSchool: (schoolId: string) => void; onClose: () => void }) {
+export function QrScanner({
+  onSchool,
+  onClose,
+}: {
+  onSchool: (schoolId: string) => void;
+  onClose: () => void;
+}) {
   return (
     <Dialog open title="Quét mã QR" onClose={onClose} width={420}>
       <CameraView onSchool={onSchool} />

@@ -10,9 +10,14 @@ const table = (page: Page) => page.getByRole("region", { name: "Ngân hàng", ex
 const rowsOf = (page: Page) => table(page).getByRole("row", { name: new RegExp(NAME) });
 const sections = (page: Page) => page.getByRole("navigation", { name: "Mục lọc" });
 
-test("Flow 10: trang Ngân hàng nhóm Nghiệp vụ: 2 ngân hàng ra 2 dòng, tìm, lọc, Nhân viên chỉ thấy ngân hàng mình quản", async ({ page }) => {
+test("Flow 10: trang Ngân hàng nhóm Nghiệp vụ: 2 ngân hàng ra 2 dòng, tìm, lọc, Nhân viên chỉ thấy ngân hàng mình quản", async ({
+  page,
+}) => {
   await loginAs(page, "zz_e2e_admin");
-  await apiStudent(page, { fullName: NAME, className: "10a1", parentPhone: "0977555777" }, [VPB, TPB]);
+  await apiStudent(page, { fullName: NAME, className: "10a1", parentPhone: "0977555777" }, [
+    VPB,
+    TPB,
+  ]);
 
   await test.step("Quản trị mở trang Ngân hàng trong nhóm Nghiệp vụ", async () => {
     await openMenu(page, "Ngân hàng", "Nghiệp vụ");
@@ -24,7 +29,9 @@ test("Flow 10: trang Ngân hàng nhóm Nghiệp vụ: 2 ngân hàng ra 2 dòng, 
   await test.step("Lọc theo trường", async () => {
     await page.getByRole("button", { name: "Bộ lọc" }).click();
     await sections(page).getByRole("button", { name: "Trường" }).click();
-    await page.getByRole("combobox", { name: "Trường" }).pressSequentially("hoc sinh", { delay: 60 });
+    await page
+      .getByRole("combobox", { name: "Trường" })
+      .pressSequentially("hoc sinh", { delay: 60 });
     await page.getByRole("option", { name: new RegExp(E2E_STUDENT_SCHOOL) }).click();
     await expect(page).toHaveURL(/school=/);
     await page.getByRole("button", { name: "Xong" }).click();

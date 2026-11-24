@@ -7,5 +7,11 @@ import { parseCustomerFilters } from "@/lib/customerFilters";
 export async function GET(request: Request) {
   const auth = await requireApi(request, "export_excel");
   if (!auth.ok) return auth.response;
-  return excelResponse(await exportCustomers(auth.user, parseCustomerFilters(new URL(request.url).searchParams), ipFrom(request)));
+  return excelResponse(
+    await exportCustomers(
+      auth.user,
+      parseCustomerFilters(new URL(request.url).searchParams),
+      ipFrom(request),
+    ),
+  );
 }

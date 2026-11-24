@@ -10,7 +10,8 @@ import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { InfoForm, PasswordForm } from "@/lib/profileForm";
 
-const rowClass = "flex min-h-12 w-full items-center justify-between px-4 text-left text-sm hover:bg-surface";
+const rowClass =
+  "flex min-h-12 w-full items-center justify-between px-4 text-left text-sm hover:bg-surface";
 
 function useFormState() {
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -34,7 +35,10 @@ export function EditInfoRow({ fullName, phone }: { fullName: string; phone: stri
     const f = new FormData(event.currentTarget);
     const raw = { fullName: f.get("fullName"), phone: f.get("phone") };
     const parsed = InfoForm.safeParse(raw);
-    if (!parsed.success) return s.setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    if (!parsed.success)
+      return s.setErrors(
+        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+      );
     s.reset();
     s.setPending(true);
     const r = await apiSend("PATCH", "/api/admin/profile", raw);
@@ -75,8 +79,20 @@ export function EditInfoRow({ fullName, phone }: { fullName: string; phone: stri
           }
         >
           <form id="info-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-            <TextField name="fullName" label="Họ tên" defaultValue={fullName} error={s.errors.fullName} data-autofocus />
-            <TextField name="phone" label="Số điện thoại" inputMode="numeric" defaultValue={phone} error={s.errors.phone} />
+            <TextField
+              name="fullName"
+              label="Họ tên"
+              defaultValue={fullName}
+              error={s.errors.fullName}
+              data-autofocus
+            />
+            <TextField
+              name="phone"
+              label="Số điện thoại"
+              inputMode="numeric"
+              defaultValue={phone}
+              error={s.errors.phone}
+            />
             {s.formError && (
               <p role="alert" className="text-[12.5px] text-danger">
                 {s.formError}
@@ -102,7 +118,10 @@ export function ChangePasswordRow() {
       newPassword: f.get("newPassword"),
       confirmPassword: f.get("confirmPassword"),
     });
-    if (!parsed.success) return s.setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    if (!parsed.success)
+      return s.setErrors(
+        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+      );
     s.setErrors({});
     s.setFormError("");
     s.setPending(true);
@@ -146,10 +165,33 @@ export function ChangePasswordRow() {
             </>
           }
         >
-          <form id="password-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-            <PasswordField name="currentPassword" label="Mật khẩu hiện tại" placeholder="Mật khẩu đang dùng" autoComplete="current-password" error={s.errors.currentPassword} />
-            <PasswordField name="newPassword" label="Mật khẩu mới" placeholder="Mật khẩu muốn đổi sang" autoComplete="new-password" error={s.errors.newPassword} />
-            <PasswordField name="confirmPassword" label="Nhập lại mật khẩu mới" placeholder="Gõ lại mật khẩu mới" autoComplete="new-password" error={s.errors.confirmPassword} />
+          <form
+            id="password-form"
+            onSubmit={submit}
+            noValidate
+            className="flex flex-col gap-3.5 pb-1"
+          >
+            <PasswordField
+              name="currentPassword"
+              label="Mật khẩu hiện tại"
+              placeholder="Mật khẩu đang dùng"
+              autoComplete="current-password"
+              error={s.errors.currentPassword}
+            />
+            <PasswordField
+              name="newPassword"
+              label="Mật khẩu mới"
+              placeholder="Mật khẩu muốn đổi sang"
+              autoComplete="new-password"
+              error={s.errors.newPassword}
+            />
+            <PasswordField
+              name="confirmPassword"
+              label="Nhập lại mật khẩu mới"
+              placeholder="Gõ lại mật khẩu mới"
+              autoComplete="new-password"
+              error={s.errors.confirmPassword}
+            />
             {s.formError && (
               <p role="alert" className="text-[12.5px] text-danger">
                 {s.formError}

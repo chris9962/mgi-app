@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronDown, ClipboardCheck, Clock, ExternalLink, Gift, HeartHandshake, ShieldCheck } from "lucide-react";
+import {
+  ChevronDown,
+  ClipboardCheck,
+  Clock,
+  ExternalLink,
+  Gift,
+  HeartHandshake,
+  ShieldCheck,
+} from "lucide-react";
 import { QrPreview } from "@/components/settings/QrPreview";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
@@ -19,7 +27,10 @@ const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
 function PviQr({ state }: { state: StudentState }) {
   if (!state.voucher || !state.pviAppUrl) return null;
   return (
-    <section aria-label="App PVI" className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm">
+    <section
+      aria-label="App PVI"
+      className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm"
+    >
       <QrPreview value={state.pviAppUrl} label="QR mở app PVI" />
       <a
         href={state.pviAppUrl}
@@ -45,18 +56,30 @@ function Insurance({ list }: { list: StudentState["insurance"] }) {
       </h2>
       <ul className="anim-stagger flex flex-col gap-3">
         {list.map((p) => (
-          <li key={p.key} className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm">
+          <li
+            key={p.key}
+            className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm"
+          >
             <h3 className="text-[15px] font-semibold">{p.name}</h3>
             {p.guide && (
               <details className="group rounded-xl bg-surface px-3.5 py-2.5 text-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-accent-ink [&::-webkit-details-marker]:hidden">
                   Hướng dẫn mua
-                  <ChevronDown size={16} aria-hidden className="transition-transform duration-200 group-open:rotate-180" />
+                  <ChevronDown
+                    size={16}
+                    aria-hidden
+                    className="transition-transform duration-200 group-open:rotate-180"
+                  />
                 </summary>
                 <p className="mt-2 leading-relaxed whitespace-pre-line text-text-2">{p.guide}</p>
               </details>
             )}
-            <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 self-start rounded-[10px] border border-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-soft/40">
+            <a
+              href={p.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-2 self-start rounded-[10px] border border-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-soft/40"
+            >
               <ExternalLink size={16} aria-hidden />
               Mua trên MyPVI
             </a>
@@ -71,8 +94,14 @@ function Insurance({ list }: { list: StudentState["insurance"] }) {
 function GiftCard({ gift, onGift }: { gift: StudentState["gift"]; onGift: () => void }) {
   if (!gift.eligible) return null;
   return (
-    <section aria-label={`Quà ${GIFT_LABEL}`} className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm">
-      <span aria-hidden className="grid size-10 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink">
+    <section
+      aria-label={`Quà ${GIFT_LABEL}`}
+      className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm"
+    >
+      <span
+        aria-hidden
+        className="grid size-10 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink"
+      >
         <Gift size={20} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
@@ -80,9 +109,12 @@ function GiftCard({ gift, onGift }: { gift: StudentState["gift"]; onGift: () => 
         {gift.claim ? (
           <>
             <span className="text-text-2 wrap-anywhere">
-              {gift.claim.bankName} <span className="font-mono text-text">{gift.claim.accountNumber}</span>
+              {gift.claim.bankName}{" "}
+              <span className="font-mono text-text">{gift.claim.accountNumber}</span>
             </span>
-            <span className="text-text-2">{gift.claim.paidAt ? `Đã chuyển ${formatDateTime(gift.claim.paidAt)}` : "Chờ chuyển"}</span>
+            <span className="text-text-2">
+              {gift.claim.paidAt ? `Đã chuyển ${formatDateTime(gift.claim.paidAt)}` : "Chờ chuyển"}
+            </span>
           </>
         ) : (
           <span className="text-text-2">Mở từ ngân hàng thứ hai.</span>
@@ -97,13 +129,24 @@ function GiftCard({ gift, onGift }: { gift: StudentState["gift"]; onGift: () => 
   );
 }
 
-export function Result({ state, onAddMore, onGift }: { state: StudentState; onAddMore?: () => void; onGift: () => void }) {
+export function Result({
+  state,
+  onAddMore,
+  onGift,
+}: {
+  state: StudentState;
+  onAddMore?: () => void;
+  onGift: () => void;
+}) {
   return (
     <>
       <AppHead title={`${state.customer.fullName} - ${state.customer.className}`} />
       <p className="flex items-center gap-2 text-sm text-text-2">
         {(state.reviewedAt || state.submittedAt) && (
-          <span aria-hidden className="anim-pop grid size-9 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink">
+          <span
+            aria-hidden
+            className="anim-pop grid size-9 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink"
+          >
             {state.reviewedAt ? <ClipboardCheck size={18} /> : <Clock size={18} />}
           </span>
         )}
@@ -113,11 +156,16 @@ export function Result({ state, onAddMore, onGift }: { state: StudentState; onAd
             ? `Đã gửi ${formatDateTime(state.submittedAt)}. Nhân viên kiểm tra trong giờ làm việc.`
             : ""}
       </p>
-      <ul aria-label="Ngân hàng đã gửi" className="anim-stagger my-4 flex flex-col divide-y divide-line rounded-2xl border border-line bg-card shadow-sm">
+      <ul
+        aria-label="Ngân hàng đã gửi"
+        className="anim-stagger my-4 flex flex-col divide-y divide-line rounded-2xl border border-line bg-card shadow-sm"
+      >
         {state.banks.map((b) => (
           <li key={b.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <strong className="text-[15px]">{b.name}</strong>
-            <StatusTag size="md" tone={STATUS[b.status].tone}>{STATUS[b.status].label}</StatusTag>
+            <StatusTag size="md" tone={STATUS[b.status].tone}>
+              {STATUS[b.status].label}
+            </StatusTag>
           </li>
         ))}
       </ul>

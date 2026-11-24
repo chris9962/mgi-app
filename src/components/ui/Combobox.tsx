@@ -9,7 +9,16 @@ import { useFloatingList } from "./useFloatingList";
 type Option = { value: string; label: string };
 
 // Ô chọn có tìm theo chữ gõ, không phân biệt dấu. Dùng cho danh sách vài trăm dòng như xã/phường của một tỉnh.
-export function Combobox({ label, name, options, value, onChange, placeholder, error, disabled }: {
+export function Combobox({
+  label,
+  name,
+  options,
+  value,
+  onChange,
+  placeholder,
+  error,
+  disabled,
+}: {
   label: string;
   name: string;
   options: Option[];
@@ -26,7 +35,9 @@ export function Combobox({ label, name, options, value, onChange, placeholder, e
   const [active, setActive] = useState(0);
   const open = query !== null;
   const [anchorRef, listRef] = useFloatingList<HTMLDivElement, HTMLUListElement>(open, 240);
-  const shown = open ? options.filter((o) => plain(o.label).includes(plain(query))).slice(0, 50) : [];
+  const shown = open
+    ? options.filter((o) => plain(o.label).includes(plain(query))).slice(0, 50)
+    : [];
 
   function choose(o: Option) {
     onChange(o.value);
@@ -76,7 +87,12 @@ export function Combobox({ label, name, options, value, onChange, placeholder, e
           className={inputClass}
         />
         {open && (
-          <ul ref={listRef} id={listId} role="listbox" className="fixed z-20 overflow-y-auto rounded-[10px] border border-line-strong bg-surface p-1.5 shadow-(--elev-lg)">
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            className="fixed z-20 overflow-y-auto rounded-[10px] border border-line-strong bg-surface p-1.5 shadow-(--elev-lg)"
+          >
             {shown.map((o, i) => (
               <li
                 key={o.value}
@@ -88,12 +104,17 @@ export function Combobox({ label, name, options, value, onChange, placeholder, e
                   choose(o);
                 }}
                 onMouseEnter={() => setActive(i)}
-                className={clsx("cursor-pointer rounded-md px-2.5 py-2 text-[13.5px]", i === active && "bg-accent-soft")}
+                className={clsx(
+                  "cursor-pointer rounded-md px-2.5 py-2 text-[13.5px]",
+                  i === active && "bg-accent-soft",
+                )}
               >
                 {o.label}
               </li>
             ))}
-            {!shown.length && <li className="px-2.5 py-2 text-[13px] text-text-2">Không tìm thấy</li>}
+            {!shown.length && (
+              <li className="px-2.5 py-2 text-[13px] text-text-2">Không tìm thấy</li>
+            )}
           </ul>
         )}
       </div>

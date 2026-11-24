@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { cpuPercentBetween, parseCpuSample, parseDf, parseMeminfo } from "../../src/server/hostProbe";
+import {
+  cpuPercentBetween,
+  parseCpuSample,
+  parseDf,
+  parseMeminfo,
+} from "../../src/server/hostProbe";
 import { formatBytes, resourcePercent } from "../../src/lib/ops";
 
 const STAT = (user: number, idle: number, iowait: number) =>
@@ -7,7 +12,10 @@ const STAT = (user: number, idle: number, iowait: number) =>
 
 describe("đọc /proc/stat", () => {
   test("lấy dòng cpu tổng, rảnh gồm idle cộng iowait", () => {
-    expect(parseCpuSample(STAT(500, 3000, 200))).toEqual({ idle: 3200, total: 500 + 100 + 3000 + 200 + 20 });
+    expect(parseCpuSample(STAT(500, 3000, 200))).toEqual({
+      idle: 3200,
+      total: 500 + 100 + 3000 + 200 + 20,
+    });
   });
 
   test("phần trăm là hiệu của hai mẫu", () => {
@@ -26,7 +34,8 @@ describe("đọc /proc/stat", () => {
 
 describe("đọc /proc/meminfo", () => {
   test("RAM đã dùng là MemTotal trừ MemAvailable, không trừ MemFree", () => {
-    const text = "MemTotal:        8000000 kB\nMemFree:          100000 kB\nMemAvailable:    5000000 kB\nBuffers: 1 kB\n";
+    const text =
+      "MemTotal:        8000000 kB\nMemFree:          100000 kB\nMemAvailable:    5000000 kB\nBuffers: 1 kB\n";
     expect(parseMeminfo(text)).toEqual({ used: 3000000 * 1024, total: 8000000 * 1024 });
   });
 
@@ -37,7 +46,8 @@ describe("đọc /proc/meminfo", () => {
 
 describe("đọc df -kP", () => {
   test("lấy cột tổng và đã dùng của dòng thứ hai, đổi KB sang byte", () => {
-    const out = "Filesystem     1024-blocks     Used Available Capacity Mounted on\n/dev/vda1       83886080 31038464  52847616      38% /\n";
+    const out =
+      "Filesystem     1024-blocks     Used Available Capacity Mounted on\n/dev/vda1       83886080 31038464  52847616      38% /\n";
     expect(parseDf(out)).toEqual({ used: 31038464 * 1024, total: 83886080 * 1024 });
   });
 

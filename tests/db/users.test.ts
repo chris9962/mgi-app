@@ -5,20 +5,51 @@ import { db } from "../../src/server/db/client";
 import { auditLog, users } from "../../src/server/db/schema";
 import { attemptLogin } from "../../src/server/auth/login";
 import { createSession, loadSessionUser, userFromToken } from "../../src/server/auth/session";
-import { createUser, listUsers, resetPassword, setActive, updateUser } from "../../src/server/users";
+import {
+  createUser,
+  listUsers,
+  resetPassword,
+  setActive,
+  updateUser,
+} from "../../src/server/users";
 import { UserForm, type UserFormInput } from "../../src/lib/userForm";
 import type { SessionUser } from "../../src/lib/types";
 
 const form = (name: string, extra: Partial<UserFormInput> = {}) =>
-  UserForm.parse({ fullName: "Test " + name, staffCode: "", phone: "", username: TEST_PREFIX + name, role: "staff", title: "", permissions: [], ...extra });
+  UserForm.parse({
+    fullName: "Test " + name,
+    staffCode: "",
+    phone: "",
+    username: TEST_PREFIX + name,
+    role: "staff",
+    title: "",
+    permissions: [],
+    ...extra,
+  });
 
 let admin: SessionUser;
 let manager: SessionUser;
 
 beforeAll(async () => {
   await cleanTestUsers();
-  const [a] = await db.insert(users).values({ username: TEST_PREFIX + "admin", fullName: "Admin", passwordHash: "x", role: "admin" }).returning({ id: users.id });
-  const [m] = await db.insert(users).values({ username: TEST_PREFIX + "manager", fullName: "Manager", passwordHash: "x", role: "manager" }).returning({ id: users.id });
+  const [a] = await db
+    .insert(users)
+    .values({
+      username: TEST_PREFIX + "admin",
+      fullName: "Admin",
+      passwordHash: "x",
+      role: "admin",
+    })
+    .returning({ id: users.id });
+  const [m] = await db
+    .insert(users)
+    .values({
+      username: TEST_PREFIX + "manager",
+      fullName: "Manager",
+      passwordHash: "x",
+      role: "manager",
+    })
+    .returning({ id: users.id });
   admin = (await loadSessionUser(a.id))!;
   manager = (await loadSessionUser(m.id))!;
 });
@@ -61,7 +92,11 @@ describe("tài khoản", () => {
     const r = await createUser(admin, form("edit", { permissions: ["schools"] }));
     if (!r.ok) throw new Error(r.message);
     const [before] = await db.select({ t: users.updatedAt }).from(users).where(eq(users.id, r.id));
-    const u = await updateUser(admin, r.id, form("edit", { fullName: "Đã sửa", permissions: ["vouchers", "export_excel"] }));
+    const u = await updateUser(
+      admin,
+      r.id,
+      form("edit", { fullName: "Đã sửa", permissions: ["vouchers", "export_excel"] }),
+    );
     expect(u.ok).toBe(true);
     const after = await loadSessionUser(r.id);
     expect(after?.fullName).toBe("Đã sửa");
@@ -92,9 +127,13 @@ describe("tài khoản", () => {
   });
 
   test("mỗi thao tác ghi audit_log", async () => {
-    const rows = await db.select({ action: auditLog.action }).from(auditLog).where(and(eq(auditLog.userId, admin.id)));
+    const rows = await db
+      .select({ action: auditLog.action })
+      .from(auditLog)
+      .where(and(eq(auditLog.userId, admin.id)));
     const actions = new Set(rows.map((r) => r.action));
-    for (const a of ["create_user", "update_user", "reset_password", "lock_user", "unlock_user"]) expect(actions.has(a)).toBe(true);
+    for (const a of ["create_user", "update_user", "reset_password", "lock_user", "unlock_user"])
+      expect(actions.has(a)).toBe(true);
   });
 
   test("danh sách tìm theo tên đăng nhập và phân trang 15 dòng", async () => {

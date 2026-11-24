@@ -1,6 +1,13 @@
 import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "./db/client";
-import { banks, referralCodeMonths, referralCodeSchools, referralCodes, schools, users } from "./db/schema";
+import {
+  banks,
+  referralCodeMonths,
+  referralCodeSchools,
+  referralCodes,
+  schools,
+  users,
+} from "./db/schema";
 import { writeAudit } from "./audit";
 import { isUniqueViolation } from "./db/errors";
 import { matchesEachTerm } from "./search";
@@ -36,7 +43,12 @@ export type CodeRow = {
 };
 
 type Fail = { ok: false; message: string; field?: string; status: 400 | 404 | 409 };
-const fail = (message: string, status: Fail["status"], field?: string): Fail => ({ ok: false, message, status, field });
+const fail = (message: string, status: Fail["status"], field?: string): Fail => ({
+  ok: false,
+  message,
+  status,
+  field,
+});
 const NAME_TAKEN = fail("Tên hiển thị đã có trong ngân hàng này.", 409, "displayName");
 const nameRace = (e: unknown): Fail => {
   if (isUniqueViolation(e, "referral_codes_bank_display_name")) return NAME_TAKEN;
@@ -47,7 +59,10 @@ const nameRace = (e: unknown): Fail => {
 async function schoolsOk(ids: string[], kept: string[] = []): Promise<boolean> {
   const added = [...new Set(ids)].filter((id) => !kept.includes(id));
   if (!added.length) return true;
-  const rows = await db.select({ id: schools.id }).from(schools).where(and(inArray(schools.id, added), eq(schools.active, true)));
+  const rows = await db
+    .select({ id: schools.id })
+    .from(schools)
+    .where(and(inArray(schools.id, added), eq(schools.active, true)));
   return rows.length === added.length;
 }
 const SCHOOLS_BAD = fail("Có trường đã đóng hoặc không còn.", 400, "schoolIds");
@@ -60,11 +75,25 @@ const countWhere = (month: string, statuses: string[]) =>
     sql`, `,
   )}))`;
 
-const scopeOf = (actor: SessionUser) => (can(actor, "manage_banks") ? undefined : inArray(referralCodes.bankId, actor.managedBankIds.length ? actor.managedBankIds : ["00000000-0000-0000-0000-000000000000"]));
+const scopeOf = (actor: SessionUser) =>
+  can(actor, "manage_banks")
+    ? undefined
+    : inArray(
+        referralCodes.bankId,
+        actor.managedBankIds.length
+          ? actor.managedBankIds
+          : ["00000000-0000-0000-0000-000000000000"],
+      );
 
 export async function listCodes(
   actor: SessionUser,
-  { month, q, bankId, hideStopped, page }: { month: string; q: string; bankId: string; hideStopped: boolean; page: number },
+  {
+    month,
+    q,
+    bankId,
+    hideStopped,
+    page,
+  }: { month: string; q: string; bankId: string; hideStopped: boolean; page: number },
 ): Promise<{ rows: CodeRow[]; total: number; page: number }> {
   const where = and(
     scopeOf(actor),
@@ -73,7 +102,10 @@ export async function listCodes(
     matchesEachTerm([referralCodes.displayName, referralCodes.code], q),
   );
   const [{ total }] = await db.select({ total: count() }).from(referralCodes).where(where);
-  const safePage = Math.min(Math.max(1, Math.trunc(page) || 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const safePage = Math.min(
+    Math.max(1, Math.trunc(page) || 1),
+    Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  );
   const rows = await db
     .select({
       id: referralCodes.id,
@@ -97,11 +129,29 @@ export async function listCodes(
     .innerJoin(banks, eq(banks.id, referralCodes.bankId))
     .leftJoin(users, eq(users.id, referralCodes.createdBy))
     .where(where)
-    .orderBy(desc(referralCodes.active), asc(banks.sortOrder), desc(referralCodes.priority), asc(referralCodes.displayName), asc(referralCodes.id))
+    .orderBy(
+      desc(referralCodes.active),
+      asc(banks.sortOrder),
+      desc(referralCodes.priority),
+      asc(referralCodes.displayName),
+      asc(referralCodes.id),
+    )
     .limit(PAGE_SIZE)
     .offset((safePage - 1) * PAGE_SIZE);
-  const links = rows.length ? await db.select().from(referralCodeSchools).where(inArray(referralCodeSchools.referralCodeId, rows.map((r) => r.id))) : [];
-  const labels = new Map((await schoolLabels([...new Set(links.map((l) => l.schoolId))])).map((s) => [s.id, s]));
+  const links = rows.length
+    ? await db
+        .select()
+        .from(referralCodeSchools)
+        .where(
+          inArray(
+            referralCodeSchools.referralCodeId,
+            rows.map((r) => r.id),
+          ),
+        )
+    : [];
+  const labels = new Map(
+    (await schoolLabels([...new Set(links.map((l) => l.schoolId))])).map((s) => [s.id, s]),
+  );
   return {
     total,
     page: safePage,
@@ -109,7 +159,14 @@ export async function listCodes(
       const used = r.passed + r.holding + r.failed;
       // Lượt đang giữ và lượt không đạt đều chiếm chỗ của tháng.
       const status: CodeStatus = !r.active ? "stopped" : used >= r.quota ? "full" : "open";
-      return { ...r, used, status, schools: links.filter((l) => l.referralCodeId === r.id).flatMap((l) => labels.get(l.schoolId) ?? []) };
+      return {
+        ...r,
+        used,
+        status,
+        schools: links
+          .filter((l) => l.referralCodeId === r.id)
+          .flatMap((l) => labels.get(l.schoolId) ?? []),
+      };
     }),
   };
 }
@@ -118,55 +175,131 @@ async function nameTaken(bankId: string, displayName: string, exceptId?: string)
   const [row] = await db
     .select({ id: referralCodes.id })
     .from(referralCodes)
-    .where(and(eq(referralCodes.bankId, bankId), eq(referralCodes.displayName, displayName), exceptId ? ne(referralCodes.id, exceptId) : undefined));
+    .where(
+      and(
+        eq(referralCodes.bankId, bankId),
+        eq(referralCodes.displayName, displayName),
+        exceptId ? ne(referralCodes.id, exceptId) : undefined,
+      ),
+    );
   return Boolean(row);
 }
 
-const record = (v: CodeFormValues) => ({ displayName: v.displayName, code: v.code, qrKey: v.qrKey, openUrl: v.openUrl, monthlyQuota: v.monthlyQuota, priority: v.priority });
+const record = (v: CodeFormValues) => ({
+  displayName: v.displayName,
+  code: v.code,
+  qrKey: v.qrKey,
+  openUrl: v.openUrl,
+  monthlyQuota: v.monthlyQuota,
+  priority: v.priority,
+});
 
-export async function createCode(actor: SessionUser, values: CodeFormValues, ip?: string | null): Promise<{ ok: true; id: string } | Fail> {
-  const [bank] = await db.select({ id: banks.id, active: banks.active }).from(banks).where(eq(banks.id, values.bankId));
-  if (!bank || !canManageBank(actor, values.bankId)) return fail("Không tìm thấy ngân hàng.", 404, "bankId");
+export async function createCode(
+  actor: SessionUser,
+  values: CodeFormValues,
+  ip?: string | null,
+): Promise<{ ok: true; id: string } | Fail> {
+  const [bank] = await db
+    .select({ id: banks.id, active: banks.active })
+    .from(banks)
+    .where(eq(banks.id, values.bankId));
+  if (!bank || !canManageBank(actor, values.bankId))
+    return fail("Không tìm thấy ngân hàng.", 404, "bankId");
   // Hộp Thêm mã chỉ liệt kê ngân hàng đang bật; ngân hàng vừa tắt ở tab khác thì máy chủ chặn theo cùng luật.
   if (!bank.active) return fail("Ngân hàng đã tắt.", 400, "bankId");
   if (await nameTaken(values.bankId, values.displayName)) return NAME_TAKEN;
   if (!(await schoolsOk(values.schoolIds))) return SCHOOLS_BAD;
   return db
     .transaction(async (tx) => {
-      const [row] = await tx.insert(referralCodes).values({ ...record(values), bankId: values.bankId, createdBy: actor.id }).returning({ id: referralCodes.id });
+      const [row] = await tx
+        .insert(referralCodes)
+        .values({ ...record(values), bankId: values.bankId, createdBy: actor.id })
+        .returning({ id: referralCodes.id });
       const schoolIds = [...new Set(values.schoolIds)];
-      if (schoolIds.length) await tx.insert(referralCodeSchools).values(schoolIds.map((schoolId) => ({ referralCodeId: row.id, schoolId })));
-      await writeAudit(tx, { userId: actor.id, action: "create_referral_code", targetType: "referral_codes", targetId: row.id, detail: values, ip });
+      if (schoolIds.length)
+        await tx
+          .insert(referralCodeSchools)
+          .values(schoolIds.map((schoolId) => ({ referralCodeId: row.id, schoolId })));
+      await writeAudit(tx, {
+        userId: actor.id,
+        action: "create_referral_code",
+        targetType: "referral_codes",
+        targetId: row.id,
+        detail: values,
+        ip,
+      });
       return { ok: true as const, id: row.id };
     })
     .catch(nameRace);
 }
 
 // Ngân hàng của mã không đổi khi sửa: lượt đã giữ chỗ gắn với ngân hàng cũ.
-export async function updateCode(actor: SessionUser, id: string, values: CodeFormValues, ip?: string | null, month = currentYearMonth()): Promise<{ ok: true } | Fail> {
+export async function updateCode(
+  actor: SessionUser,
+  id: string,
+  values: CodeFormValues,
+  ip?: string | null,
+  month = currentYearMonth(),
+): Promise<{ ok: true } | Fail> {
   const [before] = await db.select().from(referralCodes).where(eq(referralCodes.id, id));
   if (!before || !canManageBank(actor, before.bankId)) return fail("Không tìm thấy mã.", 404);
   if (await nameTaken(before.bankId, values.displayName, id)) return NAME_TAKEN;
-  const linked = (await db.select({ schoolId: referralCodeSchools.schoolId }).from(referralCodeSchools).where(eq(referralCodeSchools.referralCodeId, id))).map((r) => r.schoolId);
+  const linked = (
+    await db
+      .select({ schoolId: referralCodeSchools.schoolId })
+      .from(referralCodeSchools)
+      .where(eq(referralCodeSchools.referralCodeId, id))
+  ).map((r) => r.schoolId);
   if (!(await schoolsOk(values.schoolIds, linked))) return SCHOOLS_BAD;
-  return db.transaction(async (tx) => {
-    await tx.update(referralCodes).set(record(values)).where(eq(referralCodes.id, id));
-    // Sửa số lượt chỉ đổi tháng đang chạy; tháng đã qua giữ số đã chốt.
-    if (values.monthlyQuota !== before.monthlyQuota) {
-      await tx.update(referralCodeMonths).set({ quota: values.monthlyQuota }).where(and(eq(referralCodeMonths.referralCodeId, id), eq(referralCodeMonths.yearMonth, month)));
-    }
-    await tx.delete(referralCodeSchools).where(eq(referralCodeSchools.referralCodeId, id));
-    const schoolIds = [...new Set(values.schoolIds)];
-    if (schoolIds.length) await tx.insert(referralCodeSchools).values(schoolIds.map((schoolId) => ({ referralCodeId: id, schoolId })));
-    await writeAudit(tx, { userId: actor.id, action: "update_referral_code", targetType: "referral_codes", targetId: id, detail: { before, after: values }, ip });
-    return { ok: true as const };
-  }).catch(nameRace);
+  return db
+    .transaction(async (tx) => {
+      await tx.update(referralCodes).set(record(values)).where(eq(referralCodes.id, id));
+      // Sửa số lượt chỉ đổi tháng đang chạy; tháng đã qua giữ số đã chốt.
+      if (values.monthlyQuota !== before.monthlyQuota) {
+        await tx
+          .update(referralCodeMonths)
+          .set({ quota: values.monthlyQuota })
+          .where(
+            and(eq(referralCodeMonths.referralCodeId, id), eq(referralCodeMonths.yearMonth, month)),
+          );
+      }
+      await tx.delete(referralCodeSchools).where(eq(referralCodeSchools.referralCodeId, id));
+      const schoolIds = [...new Set(values.schoolIds)];
+      if (schoolIds.length)
+        await tx
+          .insert(referralCodeSchools)
+          .values(schoolIds.map((schoolId) => ({ referralCodeId: id, schoolId })));
+      await writeAudit(tx, {
+        userId: actor.id,
+        action: "update_referral_code",
+        targetType: "referral_codes",
+        targetId: id,
+        detail: { before, after: values },
+        ip,
+      });
+      return { ok: true as const };
+    })
+    .catch(nameRace);
 }
 
-export async function setCodeActive(actor: SessionUser, id: string, active: boolean, ip?: string | null): Promise<{ ok: true } | Fail> {
-  const [before] = await db.select({ bankId: referralCodes.bankId }).from(referralCodes).where(eq(referralCodes.id, id));
+export async function setCodeActive(
+  actor: SessionUser,
+  id: string,
+  active: boolean,
+  ip?: string | null,
+): Promise<{ ok: true } | Fail> {
+  const [before] = await db
+    .select({ bankId: referralCodes.bankId })
+    .from(referralCodes)
+    .where(eq(referralCodes.id, id));
   if (!before || !canManageBank(actor, before.bankId)) return fail("Không tìm thấy mã.", 404);
   await db.update(referralCodes).set({ active }).where(eq(referralCodes.id, id));
-  await writeAudit(db, { userId: actor.id, action: active ? "resume_referral_code" : "stop_referral_code", targetType: "referral_codes", targetId: id, ip });
+  await writeAudit(db, {
+    userId: actor.id,
+    action: active ? "resume_referral_code" : "stop_referral_code",
+    targetType: "referral_codes",
+    targetId: id,
+    ip,
+  });
   return { ok: true };
 }

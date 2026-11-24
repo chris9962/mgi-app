@@ -14,8 +14,13 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
     for (const name of names) await page.getByRole("button", { name: new RegExp(name) }).click();
     for (const name of names) {
-      await expect(page.getByRole("button", { name: new RegExp(name) })).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByRole("button", { name: new RegExp(name) }).locator("svg")).toBeVisible();
+      await expect(page.getByRole("button", { name: new RegExp(name) })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(
+        page.getByRole("button", { name: new RegExp(name) }).locator("svg"),
+      ).toBeVisible();
     }
     await expect(page.getByText("Đã chọn 2.")).toBeVisible();
     await expect(page.getByText(/Ngân hàng \d/)).toHaveCount(0);
@@ -62,8 +67,16 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
   });
 
   await test.step("Bấm Quét QR code mở trang mở tài khoản của ngân hàng", async () => {
-    await page.context().route("https://example.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Trang mở tài khoản của ngân hàng</h1>" }));
-    const [popup] = await Promise.all([page.context().waitForEvent("page"), panel.getByRole("link", { name: "Quét QR code" }).click()]);
+    await page.context().route("https://example.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Trang mở tài khoản của ngân hàng</h1>",
+      }),
+    );
+    const [popup] = await Promise.all([
+      page.context().waitForEvent("page"),
+      panel.getByRole("link", { name: "Quét QR code" }).click(),
+    ]);
     await popup.waitForLoadState();
     expect(popup.url()).toBe("https://example.com/mo-tai-khoan");
     await popup.close();
@@ -102,7 +115,9 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
   await test.step("Cuộn xuống: thanh tab ngân hàng dính đầu màn hình", async () => {
     const tabs = page.getByRole("tablist", { name: "Ngân hàng đã chọn" });
     expect((await tabs.boundingBox())!.y).toBeGreaterThan(50);
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" }));
+    await page.evaluate(() =>
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" }),
+    );
     await expect.poll(async () => Math.round((await tabs.boundingBox())!.y)).toBe(0);
     await expect(tabs).toBeInViewport();
   });

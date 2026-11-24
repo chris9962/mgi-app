@@ -1,6 +1,10 @@
 // Tháng tính theo giờ Việt Nam: máy chủ chạy UTC, nửa đêm đầu tháng ở Việt Nam vẫn là tháng trước theo UTC.
 export function currentYearMonth(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit" }).formatToParts(now);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(now);
   return `${parts.find((p) => p.type === "year")!.value}-${parts.find((p) => p.type === "month")!.value}`;
 }
 

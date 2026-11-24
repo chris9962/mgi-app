@@ -24,7 +24,15 @@ export function AddCodeButton({ banks }: { banks: Banks }) {
   );
 }
 
-export function CodeActions({ code, active, banks }: { code: Required<CodeDefaults>; active: boolean; banks: Banks }) {
+export function CodeActions({
+  code,
+  active,
+  banks,
+}: {
+  code: Required<CodeDefaults>;
+  active: boolean;
+  banks: Banks;
+}) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"edit" | "toggle" | null>(null);
   return (
@@ -38,10 +46,16 @@ export function CodeActions({ code, active, banks }: { code: Required<CodeDefaul
       >
         <Pencil size={16} aria-hidden />
       </button>
-      <button type="button" className="h-9 rounded-[10px] px-2.5 text-sm font-semibold whitespace-nowrap text-accent-ink hover:bg-surface" onClick={() => setDialog("toggle")}>
+      <button
+        type="button"
+        className="h-9 rounded-[10px] px-2.5 text-sm font-semibold whitespace-nowrap text-accent-ink hover:bg-surface"
+        onClick={() => setDialog("toggle")}
+      >
         {active ? "Ngừng" : "Dùng lại"}
       </button>
-      {dialog === "edit" && <CodeFormDialog banks={banks} initial={code} onClose={() => setDialog(null)} />}
+      {dialog === "edit" && (
+        <CodeFormDialog banks={banks} initial={code} onClose={() => setDialog(null)} />
+      )}
       {dialog === "toggle" && (
         <ConfirmDialog
           open
@@ -51,7 +65,9 @@ export function CodeActions({ code, active, banks }: { code: Required<CodeDefaul
           danger={active}
           onClose={() => setDialog(null)}
           onConfirm={async () => {
-            const r = await apiSend("POST", `/api/admin/referral-codes/${code.id}/active`, { active: !active });
+            const r = await apiSend("POST", `/api/admin/referral-codes/${code.id}/active`, {
+              active: !active,
+            });
             if (!r.ok) return r.message;
             setDialog(null);
             router.refresh();

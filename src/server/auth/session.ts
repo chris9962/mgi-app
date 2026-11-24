@@ -10,9 +10,12 @@ export const SESSION_COOKIE = COOKIE.name;
 export const SESSION_MAX_AGE_S = 365 * 24 * 60 * 60;
 
 // DB chỉ giữ băm của token: lộ bản sao DB không lấy được phiên đang sống.
-export const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string): string =>
+  createHash("sha256").update(token).digest("hex");
 
-export async function createSession(userId: string): Promise<{ token: string; cookie: string; expiresAt: Date }> {
+export async function createSession(
+  userId: string,
+): Promise<{ token: string; cookie: string; expiresAt: Date }> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_S * 1000);
   await db.insert(sessions).values({ tokenHash: hashToken(token), userId, expiresAt });
@@ -35,11 +38,20 @@ export function tokenFromRequest(request: Request): string | null {
 }
 
 export async function loadSessionUser(userId: string): Promise<SessionUser | null> {
-  const [row] = await db.select().from(users).where(and(eq(users.id, userId), eq(users.active, true)));
+  const [row] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.active, true)));
   if (!row) return null;
   const [perms, banks] = await Promise.all([
-    db.select({ p: userPermissions.permission }).from(userPermissions).where(eq(userPermissions.userId, userId)),
-    db.select({ b: userManagedBanks.bankId }).from(userManagedBanks).where(eq(userManagedBanks.userId, userId)),
+    db
+      .select({ p: userPermissions.permission })
+      .from(userPermissions)
+      .where(eq(userPermissions.userId, userId)),
+    db
+      .select({ b: userManagedBanks.bankId })
+      .from(userManagedBanks)
+      .where(eq(userManagedBanks.userId, userId)),
   ]);
   return {
     id: row.id,

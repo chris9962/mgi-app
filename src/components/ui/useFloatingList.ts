@@ -2,7 +2,10 @@ import { useLayoutEffect, useRef } from "react";
 
 // Danh sách thả đặt position fixed theo ô nhập: nằm trong thân hộp thoại hay bảng Bộ lọc có overflow thì danh sách absolute bị cắt, phải cuộn mới thấy.
 // Ghi thẳng style lên phần tử: vị trí là số đo DOM, đổi theo từng lần cuộn, không phải state của React.
-export function useFloatingList<A extends HTMLElement, L extends HTMLElement>(open: boolean, maxHeight: number) {
+export function useFloatingList<A extends HTMLElement, L extends HTMLElement>(
+  open: boolean,
+  maxHeight: number,
+) {
   const anchor = useRef<A>(null);
   const list = useRef<L>(null);
   useLayoutEffect(() => {

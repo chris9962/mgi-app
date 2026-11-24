@@ -7,7 +7,9 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const DESKTOP = { viewport: { width: 1366, height: 768 } };
 
 async function loginAs(browser: Browser, username: string, device: object): Promise<Page> {
-  const page = await (await browser.newContext({ baseURL: "http://admin.localhost:3100", ...device })).newPage();
+  const page = await (
+    await browser.newContext({ baseURL: "http://admin.localhost:3100", ...device })
+  ).newPage();
   await page.goto("/login");
   await page.getByLabel("Tài khoản").fill(username);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(PASSWORD);
@@ -20,10 +22,16 @@ async function loginAs(browser: Browser, username: string, device: object): Prom
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Điều hướng chính" });
 const bottomNav = (page: Page) => page.getByRole("navigation", { name: "Điều hướng nhanh" });
 
-test("điện thoại: thanh đáy có 3 trang nghiệp vụ và nút Thêm, Thêm mở sidebar, chọn mục thì sidebar đóng và chuyển trang", async ({ browser }) => {
+test("điện thoại: thanh đáy có 3 trang nghiệp vụ và nút Thêm, Thêm mở sidebar, chọn mục thì sidebar đóng và chuyển trang", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await expect(sidebar(page)).toBeHidden();
-  await expect(bottomNav(page).getByRole("link")).toHaveText(["Hồ sơ học sinh", "Ngân hàng", "Mã voucher"]);
+  await expect(bottomNav(page).getByRole("link")).toHaveText([
+    "Hồ sơ học sinh",
+    "Ngân hàng",
+    "Mã voucher",
+  ]);
   const more = bottomNav(page).getByRole("button", { name: "Thêm" });
   await expect(more).toBeVisible();
 
@@ -38,11 +46,19 @@ test("điện thoại: thanh đáy có 3 trang nghiệp vụ và nút Thêm, Th�
 
   await bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" }).click();
   await expect(page).toHaveURL(/\/customers$/);
-  await expect(bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" })).toHaveAttribute("aria-current", "page");
-  await expect(bottomNav(page).getByRole("link", { name: "Ngân hàng" })).not.toHaveAttribute("aria-current", "page");
+  await expect(bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(bottomNav(page).getByRole("link", { name: "Ngân hàng" })).not.toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
-test("điện thoại: Esc và bấm lớp phủ đóng sidebar, Esc trả focus về nút Thêm", async ({ browser }) => {
+test("điện thoại: Esc và bấm lớp phủ đóng sidebar, Esc trả focus về nút Thêm", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   const more = bottomNav(page).getByRole("button", { name: "Thêm" });
   await more.click();
@@ -57,7 +73,9 @@ test("điện thoại: Esc và bấm lớp phủ đóng sidebar, Esc trả focus
   await expect(sidebar(page)).toBeHidden();
 });
 
-test("điện thoại: Nhân viên không có quyền trang nghiệp vụ nào thì thanh đáy chỉ có nút Thêm", async ({ browser }) => {
+test("điện thoại: Nhân viên không có quyền trang nghiệp vụ nào thì thanh đáy chỉ có nút Thêm", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_noperm", PHONE);
   await expect(bottomNav(page).getByRole("link")).toHaveCount(0);
   await expect(bottomNav(page).getByRole("button", { name: "Thêm" })).toBeVisible();
@@ -72,23 +90,42 @@ test("điện thoại: ngăn đóng thì phím Tab không vào link của ngăn"
   const inDrawer: string[] = [];
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press("Tab");
-    const hit = await page.evaluate(() => (document.activeElement?.closest("#main-nav") ? document.activeElement.textContent : null));
+    const hit = await page.evaluate(() =>
+      document.activeElement?.closest("#main-nav") ? document.activeElement.textContent : null,
+    );
     if (hit !== null) inDrawer.push(hit);
   }
   expect(inDrawer).toEqual([]);
 });
 
-test("điện thoại: ngăn mở thì Tab và Shift+Tab không ra nội dung bị ngăn che, nội dung rời cây trợ năng", async ({ browser }) => {
+test("điện thoại: ngăn mở thì Tab và Shift+Tab không ra nội dung bị ngăn che, nội dung rời cây trợ năng", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await page.goto("/customers");
   await page.waitForLoadState("networkidle");
   await bottomNav(page).getByRole("button", { name: "Thêm" }).click();
   await expect(sidebar(page)).toBeVisible();
   // Bộ chọn role của Playwright không xét inert; hỏi thẳng cây trợ năng của Chromium.
-  const { nodes } = await (await page.context().newCDPSession(page)).send("Accessibility.getFullAXTree");
-  expect(nodes.filter((n) => !n.ignored && ["main", "banner"].includes(String(n.role?.value)))).toEqual([]);
-  expect(nodes.some((n) => !n.ignored && n.role?.value === "navigation" && n.name?.value === "Điều hướng chính")).toBe(true);
-  const outside = () => page.evaluate(() => (document.activeElement && document.activeElement !== document.body && !document.activeElement.closest("#main-nav") ? document.activeElement.outerHTML.slice(0, 80) : null));
+  const { nodes } = await (
+    await page.context().newCDPSession(page)
+  ).send("Accessibility.getFullAXTree");
+  expect(
+    nodes.filter((n) => !n.ignored && ["main", "banner"].includes(String(n.role?.value))),
+  ).toEqual([]);
+  expect(
+    nodes.some(
+      (n) => !n.ignored && n.role?.value === "navigation" && n.name?.value === "Điều hướng chính",
+    ),
+  ).toBe(true);
+  const outside = () =>
+    page.evaluate(() =>
+      document.activeElement &&
+      document.activeElement !== document.body &&
+      !document.activeElement.closest("#main-nav")
+        ? document.activeElement.outerHTML.slice(0, 80)
+        : null,
+    );
 
   await page.locator('#main-nav button[aria-controls="account-menu"]').focus();
   await page.keyboard.press("Tab");
@@ -98,7 +135,9 @@ test("điện thoại: ngăn mở thì Tab và Shift+Tab không ra nội dung b�
   expect(await outside()).toBeNull();
 });
 
-test("điện thoại: menu tài khoản mở trong ngăn thì Esc đầu chỉ đóng menu, Esc sau mới đóng ngăn", async ({ browser }) => {
+test("điện thoại: menu tài khoản mở trong ngăn thì Esc đầu chỉ đóng menu, Esc sau mới đóng ngăn", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   const more = bottomNav(page).getByRole("button", { name: "Thêm" });
   await more.click();
@@ -114,7 +153,9 @@ test("điện thoại: menu tài khoản mở trong ngăn thì Esc đầu chỉ 
   await expect(more).toBeFocused();
 });
 
-test("điện thoại: bấm Quay lại của trình duyệt khi ngăn đang mở thì ngăn đóng, trang hết khoá cuộn", async ({ browser }) => {
+test("điện thoại: bấm Quay lại của trình duyệt khi ngăn đang mở thì ngăn đóng, trang hết khoá cuộn", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" }).click();
   await expect(page).toHaveURL(/\/customers$/);
@@ -128,7 +169,9 @@ test("điện thoại: bấm Quay lại của trình duyệt khi ngăn đang m�
 
 const inertCount = (page: Page) => page.locator("[inert]").count();
 
-test("điện thoại: ngăn đã đóng vì Quay lại thì không tự mở lại khi về đúng trang cũ, kể cả bằng nút Tới", async ({ browser }) => {
+test("điện thoại: ngăn đã đóng vì Quay lại thì không tự mở lại khi về đúng trang cũ, kể cả bằng nút Tới", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   const customers = bottomNav(page).getByRole("link", { name: "Hồ sơ học sinh" });
   const more = bottomNav(page).getByRole("button", { name: "Thêm" });
@@ -154,7 +197,9 @@ test("điện thoại: ngăn đã đóng vì Quay lại thì không tự mở l�
   expect([await inertCount(page), await bodyOverflow(page)]).toEqual([0, "visible"]);
 });
 
-test("điện thoại: Quay lại chỉ đổi chuỗi lọc trên URL cũng đóng ngăn, trang hết khoá cuộn", async ({ browser }) => {
+test("điện thoại: Quay lại chỉ đổi chuỗi lọc trên URL cũng đóng ngăn, trang hết khoá cuộn", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await page.goto("/customers");
   await page.waitForLoadState("networkidle");
@@ -170,7 +215,9 @@ test("điện thoại: Quay lại chỉ đổi chuỗi lọc trên URL cũng đ�
   expect([await inertCount(page), await bodyOverflow(page)]).toEqual([0, "visible"]);
 });
 
-test("ngăn đang mở mà màn rộng quá 900 px thì ngăn đóng, trang hết khoá cuộn, Esc không cướp focus", async ({ browser }) => {
+test("ngăn đang mở mà màn rộng quá 900 px thì ngăn đóng, trang hết khoá cuộn, Esc không cướp focus", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await page.goto("/customers");
   await page.waitForLoadState("networkidle");
@@ -210,7 +257,9 @@ test("điện thoại: không trang quản lý nào cuộn ngang cả trang", as
   await bottomNav(page).getByRole("button", { name: "Thêm" }).click();
   await expect(sidebar(page)).toBeVisible();
   await openSidebarGroups(page);
-  const menu = await page.locator("#main-nav a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
+  const menu = await page
+    .locator("#main-nav a")
+    .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
   await page.goto("/users?q=zz_e2e_staff");
   const user = await page.getByRole("link", { name: "E2E Nhân viên" }).getAttribute("href");
   await page.goto(`/customers?q=${encodeURIComponent(E2E_MOBILE_CUSTOMER)}`);
@@ -222,15 +271,31 @@ test("điện thoại: không trang quản lý nào cuộn ngang cả trang", as
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    const { scroll, client } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+    const { scroll, client } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
     if (scroll !== client) wide.push(`${path}: ${scroll} > ${client}`);
   }
   expect(wide).toEqual([]);
 });
 
-const box = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number; top: number; bottom: number; width: number; height: number });
+const box = (locator: Locator) =>
+  locator.evaluate(
+    (el) =>
+      el.getBoundingClientRect().toJSON() as {
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+        width: number;
+        height: number;
+      },
+  );
 
-test("điện thoại: ô tìm rộng hết thanh tiêu đề, bảng Bộ lọc nằm trọn trong màn hình, mục lọc thành một hàng ở trên", async ({ browser }) => {
+test("điện thoại: ô tìm rộng hết thanh tiêu đề, bảng Bộ lọc nằm trọn trong màn hình, mục lọc thành một hàng ở trên", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await page.goto("/customers");
   await page.waitForLoadState("networkidle");
@@ -242,13 +307,18 @@ test("điện thoại: ô tìm rộng hết thanh tiêu đề, bảng Bộ lọc
   const panel = await box(nav.locator("xpath=../.."));
   expect(panel.left).toBeGreaterThanOrEqual(16);
   expect(panel.right).toBeLessThanOrEqual(374);
-  const [first, second] = [await box(nav.getByRole("button").nth(0)), await box(nav.getByRole("button").nth(1))];
+  const [first, second] = [
+    await box(nav.getByRole("button").nth(0)),
+    await box(nav.getByRole("button").nth(1)),
+  ];
   expect(second.top).toBe(first.top);
   expect(second.left).toBeGreaterThan(first.left);
   await expect(page.getByRole("button", { name: "Xong" })).toBeInViewport();
 });
 
-test("điện thoại: nội dung lề 16 px như thanh tiêu đề, bảng rỗng hiện trọn câu báo trong khung", async ({ browser }) => {
+test("điện thoại: nội dung lề 16 px như thanh tiêu đề, bảng rỗng hiện trọn câu báo trong khung", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await page.goto("/users?q=zz-e2e-khong-co-ai");
   await page.waitForLoadState("networkidle");
@@ -264,7 +334,9 @@ test("điện thoại: nội dung lề 16 px như thanh tiêu đề, bảng rỗ
   expect(text.right).toBeLessThanOrEqual(card.right);
 });
 
-test("điện thoại: hộp thoại nằm trọn bề ngang màn hình, nút gửi cuộn tới được", async ({ browser }) => {
+test("điện thoại: hộp thoại nằm trọn bề ngang màn hình, nút gửi cuộn tới được", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await page.goto("/schools");
   await page.waitForLoadState("networkidle");
@@ -278,7 +350,9 @@ test("điện thoại: hộp thoại nằm trọn bề ngang màn hình, nút g�
   await expect(submit).toBeInViewport();
 });
 
-test("điện thoại 320 và 390 px: thanh đáy một hàng chữ, nội dung chừa đúng bằng thanh, cuộn hết trang thì khung cuối không bị che", async ({ browser }) => {
+test("điện thoại 320 và 390 px: thanh đáy một hàng chữ, nội dung chừa đúng bằng thanh, cuộn hết trang thì khung cuối không bị che", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   for (const viewport of [
     { width: 320, height: 568 },
@@ -288,7 +362,10 @@ test("điện thoại 320 và 390 px: thanh đáy một hàng chữ, nội dung 
     await page.goto("/customers");
     await page.waitForLoadState("networkidle");
     const nav = await box(bottomNav(page));
-    const padding = await page.locator("main").locator("xpath=..").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+    const padding = await page
+      .locator("main")
+      .locator("xpath=..")
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
     expect([viewport.width, nav.height]).toEqual([viewport.width, 57]);
     expect([viewport.width, padding]).toEqual([viewport.width, nav.height]);
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -297,7 +374,9 @@ test("điện thoại 320 và 390 px: thanh đáy một hàng chữ, nội dung 
   }
 });
 
-test("điện thoại thấp 375x548 và nằm ngang 844x390: hàng nút của bảng Bộ lọc nằm trên thanh đáy, mục cuối cuộn tới được", async ({ browser }) => {
+test("điện thoại thấp 375x548 và nằm ngang 844x390: hàng nút của bảng Bộ lọc nằm trên thanh đáy, mục cuối cuộn tới được", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   for (const viewport of [
     { width: 375, height: 548 },
@@ -310,7 +389,12 @@ test("điện thoại thấp 375x548 và nằm ngang 844x390: hàng nút của b
     const navTop = (await box(bottomNav(page))).top;
     for (const name of ["Xong", "Bỏ hết bộ lọc"]) {
       const button = await box(page.getByRole("button", { name }));
-      expect([viewport.width, name, button.top >= 0, button.bottom <= navTop]).toEqual([viewport.width, name, true, true]);
+      expect([viewport.width, name, button.top >= 0, button.bottom <= navTop]).toEqual([
+        viewport.width,
+        name,
+        true,
+        true,
+      ]);
     }
     const last = page.getByRole("radio", { name: "Không có ngân hàng" });
     await last.scrollIntoViewIfNeeded();
@@ -318,7 +402,9 @@ test("điện thoại thấp 375x548 và nằm ngang 844x390: hàng nút của b
   }
 });
 
-test("điện thoại thấp 375x548, 320x568 và nằm ngang 844x390: mở Bộ lọc thì focus vào bảng, không nằm ở nút bị bảng che; Xong trả focus về nút", async ({ browser }) => {
+test("điện thoại thấp 375x548, 320x568 và nằm ngang 844x390: mở Bộ lọc thì focus vào bảng, không nằm ở nút bị bảng che; Xong trả focus về nút", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   for (const viewport of [
     { width: 375, height: 548 },
@@ -330,15 +416,24 @@ test("điện thoại thấp 375x548, 320x568 và nằm ngang 844x390: mở Bộ
     await page.waitForLoadState("networkidle");
     const trigger = page.getByRole("button", { name: "Bộ lọc" });
     await trigger.click();
-    const current = page.getByRole("navigation", { name: "Mục lọc" }).getByRole("button", { name: "Trạng thái" });
+    const current = page
+      .getByRole("navigation", { name: "Mục lọc" })
+      .getByRole("button", { name: "Trạng thái" });
     await expect(current).toBeFocused();
-    expect(await current.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
+    expect(
+      await current.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }),
+    ).toBe(true);
     await page.getByRole("button", { name: "Xong" }).click();
     await expect(trigger).toBeFocused();
   }
 });
 
-test("Bộ lọc dưới 900 px: màn cao thì bảng treo ngay dưới nút, màn thấp thì đứng trên thanh đáy, bảng trọn trong màn, nút Xong luôn trên thanh đáy", async ({ browser }) => {
+test("Bộ lọc dưới 900 px: màn cao thì bảng treo ngay dưới nút, màn thấp thì đứng trên thanh đáy, bảng trọn trong màn, nút Xong luôn trên thanh đáy", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   for (const [width, height, docked] of [
     [375, 548, true],
@@ -354,18 +449,34 @@ test("Bộ lọc dưới 900 px: màn cao thì bảng treo ngay dưới nút, m�
     const trigger = page.getByRole("button", { name: "Bộ lọc" });
     const button = await box(trigger);
     await trigger.click();
-    const panel = await box(page.getByRole("navigation", { name: "Mục lọc" }).locator("xpath=../.."));
+    const panel = await box(
+      page.getByRole("navigation", { name: "Mục lọc" }).locator("xpath=../.."),
+    );
     const navTop = (await box(bottomNav(page))).top;
     const done = await box(page.getByRole("button", { name: "Xong" }));
     const near = panel.top > button.bottom && panel.top - button.bottom <= 32;
     const inside = panel.left >= 16 && panel.right <= width - 16;
-    expect({ width, height, docked: navTop - panel.bottom === 8, near, inside, doneAboveNav: done.bottom <= navTop }).toEqual({ width, height, docked, near: !docked, inside: true, doneAboveNav: true });
+    expect({
+      width,
+      height,
+      docked: navTop - panel.bottom === 8,
+      near,
+      inside,
+      doneAboveNav: done.bottom <= navTop,
+    }).toEqual({ width, height, docked, near: !docked, inside: true, doneAboveNav: true });
   }
 });
 
-test("điện thoại 360 và 390 px: báo lỗi xuất Excel nằm trọn trong màn hình", async ({ browser }) => {
+test("điện thoại 360 và 390 px: báo lỗi xuất Excel nằm trọn trong màn hình", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
-  await page.route("**/api/admin/*/export**", (route) => route.fulfill({ status: 400, json: { message: "Quá số dòng xuất được một lần, lọc bớt rồi xuất lại." } }));
+  await page.route("**/api/admin/*/export**", (route) =>
+    route.fulfill({
+      status: 400,
+      json: { message: "Quá số dòng xuất được một lần, lọc bớt rồi xuất lại." },
+    }),
+  );
   for (const [width, path] of [
     [360, "/customers"],
     [390, "/schools"],

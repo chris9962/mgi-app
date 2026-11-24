@@ -11,7 +11,11 @@ export async function POST(request: Request) {
   const parsed = Body.safeParse(await jsonBody(request));
   if (!parsed.success) return badRequest("Nhập tên đăng nhập và mật khẩu.");
   const result = await attemptLogin(parsed.data.username, parsed.data.password);
-  if (!result.ok) return Response.json({ code: result.code, message: result.message }, { status: result.code === "locked" ? 423 : 401 });
+  if (!result.ok)
+    return Response.json(
+      { code: result.code, message: result.message },
+      { status: result.code === "locked" ? 423 : 401 },
+    );
   const { cookie } = await createSession(result.userId);
   return new Response(null, { status: 204, headers: { "Set-Cookie": cookie } });
 }

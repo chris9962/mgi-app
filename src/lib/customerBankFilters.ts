@@ -5,9 +5,19 @@ import { pickParam, queryOf, readDay, readParam, type Params } from "./urlParams
 
 export { CHECK_LABEL };
 
-export const CUSTOMER_BANK_STATUSES = ["selected", "pending", "passed", "failed"] as const satisfies readonly CustomerBankStatus[];
+export const CUSTOMER_BANK_STATUSES = [
+  "selected",
+  "pending",
+  "passed",
+  "failed",
+] as const satisfies readonly CustomerBankStatus[];
 
-export const CUSTOMER_BANK_STATUS_LABEL: Record<CustomerBankStatus, string> = { selected: "Đang tạo", pending: "Chờ kiểm tra", passed: "Đạt", failed: "Không đạt" };
+export const CUSTOMER_BANK_STATUS_LABEL: Record<CustomerBankStatus, string> = {
+  selected: "Đang tạo",
+  pending: "Chờ kiểm tra",
+  passed: "Đạt",
+  failed: "Không đạt",
+};
 
 export type CustomerBankFilters = {
   q: string;
@@ -20,7 +30,8 @@ export type CustomerBankFilters = {
   dir: "desc" | "asc";
 };
 
-export const readIds = (v: string): string[] => [...new Set(v.split(",").filter((id) => z.uuid().safeParse(id).success))].slice(0, 50);
+export const readIds = (v: string): string[] =>
+  [...new Set(v.split(",").filter((id) => z.uuid().safeParse(id).success))].slice(0, 50);
 
 // Ngân hàng và trường chọn được nhiều giá trị như ô Ngân hàng của mgst-app: id ghép bằng dấu phẩy trên URL.
 export function parseCustomerBankFilters(sp: Params): CustomerBankFilters {
@@ -36,5 +47,14 @@ export function parseCustomerBankFilters(sp: Params): CustomerBankFilters {
   };
 }
 
-export const customerBankFilterQuery = (f: CustomerBankFilters, extra: Record<string, string> = {}): string =>
-  queryOf({ ...f, bank: f.bank.join(","), school: f.school.join(","), dir: f.dir === "asc" ? "asc" : "", ...extra });
+export const customerBankFilterQuery = (
+  f: CustomerBankFilters,
+  extra: Record<string, string> = {},
+): string =>
+  queryOf({
+    ...f,
+    bank: f.bank.join(","),
+    school: f.school.join(","),
+    dir: f.dir === "asc" ? "asc" : "",
+    ...extra,
+  });

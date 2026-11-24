@@ -12,7 +12,20 @@ import { apiSend } from "@/lib/api";
 import { BankForm } from "@/lib/bankForm";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
 
-export type BankDefaults = { id?: string; code: string; name: string; sortOrder: number; logoKey: string | null; hotline: string | null; overview: string | null; website: string | null; appName: string | null; foundedYear: number | null; headquarters: string | null; managers: Option[] };
+export type BankDefaults = {
+  id?: string;
+  code: string;
+  name: string;
+  sortOrder: number;
+  logoKey: string | null;
+  hotline: string | null;
+  overview: string | null;
+  website: string | null;
+  appName: string | null;
+  foundedYear: number | null;
+  headquarters: string | null;
+  managers: Option[];
+};
 
 const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
 
@@ -21,9 +34,29 @@ const searchManagers = async (q: string): Promise<Option[]> => {
   return res.ok ? res.json() : [];
 };
 
-export function BankFormDialog({ initial, canAssign, onClose }: { initial?: BankDefaults; canAssign: boolean; onClose: () => void }) {
+export function BankFormDialog({
+  initial,
+  canAssign,
+  onClose,
+}: {
+  initial?: BankDefaults;
+  canAssign: boolean;
+  onClose: () => void;
+}) {
   const router = useRouter();
-  const start = initial ?? { code: "", name: "", sortOrder: 0, logoKey: null, hotline: null, overview: null, website: null, appName: null, foundedYear: null, headquarters: null, managers: [] };
+  const start = initial ?? {
+    code: "",
+    name: "",
+    sortOrder: 0,
+    logoKey: null,
+    hotline: null,
+    overview: null,
+    website: null,
+    appName: null,
+    foundedYear: null,
+    headquarters: null,
+    managers: [],
+  };
   const [managers, setManagers] = useState<Option[]>(start.managers);
   const [logoKey, setLogoKey] = useState(start.logoKey);
   const [uploading, setUploading] = useState(false);
@@ -42,23 +75,45 @@ export function BankFormDialog({ initial, canAssign, onClose }: { initial?: Bank
     setUploading(true);
     const body = new FormData();
     body.set("file", file);
-    const res = await fetch("/api/admin/uploads?folder=logos", { method: "POST", body }).catch(() => null);
+    const res = await fetch("/api/admin/uploads?folder=logos", { method: "POST", body }).catch(
+      () => null,
+    );
     const data = await res?.json().catch(() => null);
     setUploading(false);
-    if (!res?.ok) return setLogoError(res?.status === 413 ? TOO_LARGE : (data?.message ?? "Không tải được logo."));
+    if (!res?.ok)
+      return setLogoError(
+        res?.status === 413 ? TOO_LARGE : (data?.message ?? "Không tải được logo."),
+      );
     setLogoKey(data.key);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
-    const raw = { code: f.get("code"), name: f.get("name"), sortOrder: f.get("sortOrder"), hotline: f.get("hotline"), overview: f.get("overview"), website: f.get("website"), appName: f.get("appName"), foundedYear: f.get("foundedYear"), headquarters: f.get("headquarters"), managerIds: managers.map((m) => m.id), logoKey };
+    const raw = {
+      code: f.get("code"),
+      name: f.get("name"),
+      sortOrder: f.get("sortOrder"),
+      hotline: f.get("hotline"),
+      overview: f.get("overview"),
+      website: f.get("website"),
+      appName: f.get("appName"),
+      foundedYear: f.get("foundedYear"),
+      headquarters: f.get("headquarters"),
+      managerIds: managers.map((m) => m.id),
+      logoKey,
+    };
     const parsed = BankForm.safeParse(raw);
-    if (!parsed.success) return setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    if (!parsed.success)
+      return setErrors(
+        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+      );
     setErrors({});
     setFormError("");
     setPending(true);
-    const r = start.id ? await apiSend("PATCH", `/api/admin/banks/${start.id}`, raw) : await apiSend("POST", "/api/admin/banks", raw);
+    const r = start.id
+      ? await apiSend("PATCH", `/api/admin/banks/${start.id}`, raw)
+      : await apiSend("POST", "/api/admin/banks", raw);
     setPending(false);
     if (!r.ok) return r.field ? setErrors({ [r.field]: r.message }) : setFormError(r.message);
     onClose();
@@ -84,19 +139,79 @@ export function BankFormDialog({ initial, canAssign, onClose }: { initial?: Bank
     >
       <form id="bank-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
-          <TextField name="code" label="Mã ngân hàng" defaultValue={start.code} error={errors.code} autoCapitalize="characters" data-autofocus />
-          <TextField name="sortOrder" label="Độ ưu tiên" inputMode="numeric" defaultValue={String(start.sortOrder)} error={errors.sortOrder} />
+          <TextField
+            name="code"
+            label="Mã ngân hàng"
+            defaultValue={start.code}
+            error={errors.code}
+            autoCapitalize="characters"
+            data-autofocus
+          />
+          <TextField
+            name="sortOrder"
+            label="Độ ưu tiên"
+            inputMode="numeric"
+            defaultValue={String(start.sortOrder)}
+            error={errors.sortOrder}
+          />
         </div>
-        <TextField name="name" label="Tên ngân hàng" defaultValue={start.name} error={errors.name} />
+        <TextField
+          name="name"
+          label="Tên ngân hàng"
+          defaultValue={start.name}
+          error={errors.name}
+        />
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
-          <TextField name="hotline" label="Số tổng đài" inputMode="tel" defaultValue={start.hotline ?? ""} error={errors.hotline} />
-          <TextField name="website" label="Website" inputMode="url" placeholder="https://" defaultValue={start.website ?? ""} error={errors.website} />
-          <TextField name="appName" label="Tên app" defaultValue={start.appName ?? ""} error={errors.appName} />
-          <TextField name="foundedYear" label="Năm thành lập" inputMode="numeric" defaultValue={start.foundedYear ? String(start.foundedYear) : ""} error={errors.foundedYear} />
+          <TextField
+            name="hotline"
+            label="Số tổng đài"
+            inputMode="tel"
+            defaultValue={start.hotline ?? ""}
+            error={errors.hotline}
+          />
+          <TextField
+            name="website"
+            label="Website"
+            inputMode="url"
+            placeholder="https://"
+            defaultValue={start.website ?? ""}
+            error={errors.website}
+          />
+          <TextField
+            name="appName"
+            label="Tên app"
+            defaultValue={start.appName ?? ""}
+            error={errors.appName}
+          />
+          <TextField
+            name="foundedYear"
+            label="Năm thành lập"
+            inputMode="numeric"
+            defaultValue={start.foundedYear ? String(start.foundedYear) : ""}
+            error={errors.foundedYear}
+          />
         </div>
-        <TextField name="headquarters" label="Trụ sở" defaultValue={start.headquarters ?? ""} error={errors.headquarters} />
-        <Field id={overviewId} label="Giới thiệu" error={errors.overview} hint="Học sinh xem ở bước Chọn ngân hàng. Dòng bắt đầu bằng gạch đầu dòng thành danh sách">
-          <textarea id={overviewId} name="overview" rows={4} defaultValue={start.overview ?? ""} aria-invalid={errors.overview ? true : undefined} aria-describedby={errors.overview ? `${overviewId}-error` : undefined} className={`${inputClass} leading-6`} />
+        <TextField
+          name="headquarters"
+          label="Trụ sở"
+          defaultValue={start.headquarters ?? ""}
+          error={errors.headquarters}
+        />
+        <Field
+          id={overviewId}
+          label="Giới thiệu"
+          error={errors.overview}
+          hint="Học sinh xem ở bước Chọn ngân hàng. Dòng bắt đầu bằng gạch đầu dòng thành danh sách"
+        >
+          <textarea
+            id={overviewId}
+            name="overview"
+            rows={4}
+            defaultValue={start.overview ?? ""}
+            aria-invalid={errors.overview ? true : undefined}
+            aria-describedby={errors.overview ? `${overviewId}-error` : undefined}
+            className={`${inputClass} leading-6`}
+          />
         </Field>
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] text-text-2">Logo</span>
@@ -123,7 +238,11 @@ export function BankFormDialog({ initial, canAssign, onClose }: { initial?: Bank
               "Đang tải ảnh…"
             ) : logoKey ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/admin/images?key=${encodeURIComponent(logoKey)}`} alt="" className="size-full bg-white object-contain" />
+              <img
+                src={`/api/admin/images?key=${encodeURIComponent(logoKey)}`}
+                alt=""
+                className="size-full bg-white object-contain"
+              />
             ) : (
               <>
                 <ImagePlus size={20} aria-hidden />
@@ -137,7 +256,16 @@ export function BankFormDialog({ initial, canAssign, onClose }: { initial?: Bank
             </span>
           )}
         </div>
-        {canAssign && <MultiSelect label="Người quản ngân hàng này" value={managers} onChange={setManagers} search={searchManagers} placeholder="Gõ tên, tên đăng nhập hoặc mã tài khoản…" error={errors.managerIds} />}
+        {canAssign && (
+          <MultiSelect
+            label="Người quản ngân hàng này"
+            value={managers}
+            onChange={setManagers}
+            search={searchManagers}
+            placeholder="Gõ tên, tên đăng nhập hoặc mã tài khoản…"
+            error={errors.managerIds}
+          />
+        )}
         {formError && (
           <p role="alert" className="text-[12.5px] text-danger">
             {formError}

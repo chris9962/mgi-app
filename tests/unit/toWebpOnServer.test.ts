@@ -25,12 +25,16 @@ describe("đổi WebP lúc nhận", () => {
   });
 
   test("HEIC thành WebP", async () => {
-    const meta = await sharp((await toWebpOnServer(heicFixture("heic-320x240.heic"), "heic"))!).metadata();
+    const meta = await sharp(
+      (await toWebpOnServer(heicFixture("heic-320x240.heic"), "heic"))!,
+    ).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["webp", 320, 240]);
   });
 
   test("HEIC lưới như ảnh iPhone (ô 512x512 ghép thành 1200x1600) thành WebP 1200x1600", async () => {
-    const meta = await sharp((await toWebpOnServer(heicFixture("heic-1200x1600-luoi.heic"), "heic"))!).metadata();
+    const meta = await sharp(
+      (await toWebpOnServer(heicFixture("heic-1200x1600-luoi.heic"), "heic"))!,
+    ).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["webp", 1200, 1600]);
   });
 
@@ -56,7 +60,12 @@ function pngClaiming(width: number, height: number): Uint8Array {
   new DataView(ihdr.buffer).setUint32(0, width);
   new DataView(ihdr.buffer).setUint32(4, height);
   ihdr.set([8, 2, 0, 0, 0], 8);
-  return new Uint8Array([...PNG_HEAD, ...chunk("IHDR", ihdr), ...chunk("IDAT", new Uint8Array(deflateSync(new Uint8Array(1000)))), ...chunk("IEND", new Uint8Array())]);
+  return new Uint8Array([
+    ...PNG_HEAD,
+    ...chunk("IHDR", ihdr),
+    ...chunk("IDAT", new Uint8Array(deflateSync(new Uint8Array(1000)))),
+    ...chunk("IEND", new Uint8Array()),
+  ]);
 }
 
 // Ghi kích thước khác vào mọi hộp ispe: thử ngưỡng của trần mà không phải dựng ảnh thật cỡ đó.
@@ -64,7 +73,8 @@ function withSize(heic: Uint8Array, width: number, height: number): Uint8Array {
   const out = new Uint8Array(heic);
   const view = new DataView(out.buffer);
   for (let i = 4; i + 16 <= out.length; i += 1) {
-    if (String.fromCharCode(...out.subarray(i, i + 4)) !== "ispe" || view.getUint32(i - 4) !== 20) continue;
+    if (String.fromCharCode(...out.subarray(i, i + 4)) !== "ispe" || view.getUint32(i - 4) !== 20)
+      continue;
     view.setUint32(i + 8, width);
     view.setUint32(i + 12, height);
   }
@@ -108,7 +118,11 @@ describe("trần điểm ảnh: route nộp ảnh mở cho học sinh không đ�
         return new ArrayBuffer(1);
       }) as unknown as Parameters<typeof heicToJpeg>[1];
     const bytes = heicFixture("heic-320x240.heic");
-    const results = await Promise.allSettled([heicToJpeg(bytes, decoder("A", true)), heicToJpeg(bytes, decoder("B")), heicToJpeg(bytes, decoder("C"))]);
+    const results = await Promise.allSettled([
+      heicToJpeg(bytes, decoder("A", true)),
+      heicToJpeg(bytes, decoder("B")),
+      heicToJpeg(bytes, decoder("C")),
+    ]);
     expect(results.map((r) => r.status)).toEqual(["rejected", "fulfilled", "fulfilled"]);
     expect(events).toEqual(["A bắt đầu", "A xong", "B bắt đầu", "B xong", "C bắt đầu", "C xong"]);
   });
@@ -123,7 +137,9 @@ describe("putImage từ chối trước khi ghi S3", () => {
   });
 
   test("file không phải ảnh", async () => {
-    expect(await putImage(new TextEncoder().encode("<html>not an image</html>"), "proofs")).toMatchObject({ ok: false });
+    expect(
+      await putImage(new TextEncoder().encode("<html>not an image</html>"), "proofs"),
+    ).toMatchObject({ ok: false });
   });
 
   test("ảnh mẫu HEIC không đổi được thì từ chối: Chrome và Android không hiện được HEIC", async () => {

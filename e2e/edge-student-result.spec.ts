@@ -1,6 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BANK, NAME, SCHOOL } from "../scripts/e2e-data-student";
-import { PHONE, apiCreate, apiPhotos, apiPick, apiSubmit, dbOp, device, expectInsideBox, expectInsideScreen, expectNoSideScroll, info, onDevice, withEdgeData, withZalo, type ApiStudent } from "./edge-student-support";
+import {
+  PHONE,
+  apiCreate,
+  apiPhotos,
+  apiPick,
+  apiSubmit,
+  dbOp,
+  device,
+  expectInsideBox,
+  expectInsideScreen,
+  expectNoSideScroll,
+  info,
+  onDevice,
+  withEdgeData,
+  withZalo,
+  type ApiStudent,
+} from "./edge-student-support";
 
 // Máy đặt múi giờ khác Việt Nam: màn kết quả vẫn phải hiện giờ Việt Nam.
 test.use({ ...PHONE, timezoneId: "America/New_York" });
@@ -9,7 +25,10 @@ withEdgeData();
 const LONG_NAME = "NguyễnThịMinhKhai".repeat(6).slice(0, 100);
 const LONG_CLASS = "12A1CHUYENTOANTINHOC";
 
-async function submitted(request: import("@playwright/test").APIRequestContext, fullName = LONG_NAME): Promise<ApiStudent> {
+async function submitted(
+  request: import("@playwright/test").APIRequestContext,
+  fullName = LONG_NAME,
+): Promise<ApiStudent> {
   const s = await apiCreate(request, SCHOOL.long, info(fullName, { className: LONG_CLASS }));
   await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
   await apiPhotos(request, s);
@@ -19,14 +38,19 @@ async function submitted(request: import("@playwright/test").APIRequestContext, 
 
 const banks = (page: Page) => page.getByRole("list", { name: "Ngân hàng đã gửi" });
 
-test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng dài, gửi lúc 23:30 giờ Việt Nam: chữ xuống dòng, giờ Việt Nam, chưa có khối App PVI", async ({ page, request }) => {
+test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng dài, gửi lúc 23:30 giờ Việt Nam: chữ xuống dòng, giờ Việt Nam, chưa có khối App PVI", async ({
+  page,
+  request,
+}) => {
   expect(LONG_NAME.length).toBe(100);
   const s = await submitted(request);
   dbOp("submitted", s.id, "2026-11-05T16:30:00Z");
   await onDevice(page, device(SCHOOL.long, s));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${LONG_NAME} - ${LONG_CLASS}`);
-  await expect(page.getByText("Đã gửi 05/11/2026 23:30. Nhân viên kiểm tra trong giờ làm việc.")).toBeVisible();
+  await expect(
+    page.getByText("Đã gửi 05/11/2026 23:30. Nhân viên kiểm tra trong giờ làm việc."),
+  ).toBeVisible();
   await expect(banks(page).getByRole("listitem")).toHaveCount(2);
   await expect(banks(page).getByText("Chờ kiểm tra")).toHaveCount(2);
   await expect(page.getByRole("region", { name: "App PVI" })).toHaveCount(0);
@@ -36,10 +60,15 @@ test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng
 
   dbOp("submitted", s.id, "2026-11-05T17:30:00Z");
   await page.reload();
-  await expect(page.getByText("Đã gửi 06/11/2026 00:30. Nhân viên kiểm tra trong giờ làm việc.")).toBeVisible();
+  await expect(
+    page.getByText("Đã gửi 06/11/2026 00:30. Nhân viên kiểm tra trong giờ làm việc."),
+  ).toBeVisible();
 });
 
-test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối App PVI có QR và nút Mở app PVI, không có chữ voucher, không có câu nhân viên gọi cho phụ huynh", async ({ page, request }) => {
+test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối App PVI có QR và nút Mở app PVI, không có chữ voucher, không có câu nhân viên gọi cho phụ huynh", async ({
+  page,
+  request,
+}) => {
   const s = await submitted(request, "Phạm Có Quà");
   dbOp("voucher", s.id);
   dbOp("review", s.id, "passed,failed");
@@ -67,12 +96,31 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await expect(page.getByRole("button", { name: "Gửi kiểm tra" })).toHaveCount(0);
 });
 
-test("F8 khối Zalo ở màn hết lượt, màn không có ngân hàng phù hợp và màn kết quả: nằm gọn trong khổ 390 px", async ({ page, request }) => {
+test("F8 khối Zalo ở màn hết lượt, màn không có ngân hàng phù hợp và màn kết quả: nằm gọn trong khổ 390 px", async ({
+  page,
+  request,
+}) => {
   await withZalo(page, `https://zalo.me/g/${"zzhsbnhomzalohotrohocsinh".repeat(4)}`);
   const screens: [string, ApiStudent, string][] = [
-    [SCHOOL.empty, await apiCreate(request, SCHOOL.empty, info("Zalo Hết Lượt")), "Ngân hàng đã hết lượt trong tháng này"],
-    [SCHOOL.photo, await apiCreate(request, SCHOOL.photo, info("Zalo Đủ Ngân Hàng"), [BANK.p1, BANK.p3, BANK.p4]), "Không có ngân hàng nào phù hợp"],
-    [SCHOOL.long, await submitted(request, "Zalo Màn Kết Quả"), "Zalo Màn Kết Quả - 12A1CHUYENTOANTINHOC"],
+    [
+      SCHOOL.empty,
+      await apiCreate(request, SCHOOL.empty, info("Zalo Hết Lượt")),
+      "Ngân hàng đã hết lượt trong tháng này",
+    ],
+    [
+      SCHOOL.photo,
+      await apiCreate(request, SCHOOL.photo, info("Zalo Đủ Ngân Hàng"), [
+        BANK.p1,
+        BANK.p3,
+        BANK.p4,
+      ]),
+      "Không có ngân hàng nào phù hợp",
+    ],
+    [
+      SCHOOL.long,
+      await submitted(request, "Zalo Màn Kết Quả"),
+      "Zalo Màn Kết Quả - 12A1CHUYENTOANTINHOC",
+    ],
   ];
   for (const [school, s, heading] of screens) {
     await onDevice(page, device(school, s));

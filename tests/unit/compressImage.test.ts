@@ -6,7 +6,8 @@ describe("cỡ ảnh sau khi nén", () => {
     expect(fitWithin(4032, 3024)).toEqual({ width: 1600, height: 1200 });
     expect(fitWithin(1170, 2532)).toEqual({ width: 739, height: 1600 });
   });
-  test("ảnh nhỏ giữ nguyên cỡ", () => expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 }));
+  test("ảnh nhỏ giữ nguyên cỡ", () =>
+    expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 }));
 });
 
 describe("nén tới dưới 300 KB", () => {
@@ -21,13 +22,21 @@ describe("nén tới dưới 300 KB", () => {
   });
 
   test("hạ chất lượng không đủ thì thu nhỏ ảnh", async () => {
-    const out = await shrink(async (scale, quality) => ({ size: scale >= 1 ? 900_000 : 200_000, scale, quality }));
+    const out = await shrink(async (scale, quality) => ({
+      size: scale >= 1 ? 900_000 : 200_000,
+      scale,
+      quality,
+    }));
     expect(out).toMatchObject({ size: 200_000, scale: 0.75, quality: 0.82 });
   });
 
   test("không bao giờ đạt thì trả bản nhỏ nhất đã thử", async () => {
     let calls = 0;
-    const out = await shrink(async (scale, quality) => ({ size: 1_000_000 - ++calls, scale, quality }));
+    const out = await shrink(async (scale, quality) => ({
+      size: 1_000_000 - ++calls,
+      scale,
+      quality,
+    }));
     expect(out.size).toBe(1_000_000 - calls);
     expect(calls).toBeLessThanOrEqual(16);
   });

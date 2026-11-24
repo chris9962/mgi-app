@@ -6,8 +6,14 @@ import { broken, JPEG_HEAD, screenshot } from "../support/screenshot";
 import { deleteImage, newKey, presignGet, putImage, readImage } from "../../src/server/storage";
 
 // Chạy trên bucket dev mgi-bank-dev: mọi object test ghi đều xoá ở afterAll.
-if (process.env.S3_BUCKET === "mgst-images") throw new Error("Không chạy test trên bucket production của mgst-app.");
-const PNG_1X1 = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+if (process.env.S3_BUCKET === "mgst-images")
+  throw new Error("Không chạy test trên bucket production của mgst-app.");
+const PNG_1X1 = Uint8Array.from(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+);
 const written: string[] = [];
 afterAll(async () => {
   for (const key of written) await deleteImage(key).catch(() => undefined);
@@ -81,17 +87,33 @@ test("bucket không nhận PUT không ký: chỉ máy chủ ghi được ảnh",
   const key = newKey("proofs", "png");
   const url = new URL(await presignGet(key));
   url.search = "";
-  const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "image/png" }, body: new Blob([PNG_1X1]) });
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "image/png" },
+    body: new Blob([PNG_1X1]),
+  });
   expect(res.status).toBe(403);
   expect(await readImage(key)).toBeNull();
 });
 
 test("link xem ảnh trả Content-Type theo đuôi khoá, không theo loại lúc ghi", async () => {
   const { S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = process.env;
-  const s3 = new S3Client({ region: S3_REGION, endpoint: S3_ENDPOINT, forcePathStyle: true, credentials: { accessKeyId: S3_ACCESS_KEY_ID!, secretAccessKey: S3_SECRET_ACCESS_KEY! } });
+  const s3 = new S3Client({
+    region: S3_REGION,
+    endpoint: S3_ENDPOINT,
+    forcePathStyle: true,
+    credentials: { accessKeyId: S3_ACCESS_KEY_ID!, secretAccessKey: S3_SECRET_ACCESS_KEY! },
+  });
   const key = newKey("proofs", "webp");
   written.push(key);
-  await s3.send(new PutObjectCommand({ Bucket: S3_BUCKET, Key: key, Body: new TextEncoder().encode("<script>alert(1)</script>"), ContentType: "text/html" }));
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      Body: new TextEncoder().encode("<script>alert(1)</script>"),
+      ContentType: "text/html",
+    }),
+  );
   const res = await fetch(await presignGet(key));
   expect(res.headers.get("content-type")).toBe("image/webp");
   await res.arrayBuffer();

@@ -12,14 +12,29 @@ const MAX_INPUT_PIXELS = 100_000_000;
 // Trả null khi ảnh đã là WebP trong trần hoặc không giải mã được: nơi gọi giữ file gốc, ảnh xem không được vẫn hơn mất ảnh.
 export async function toWebpOnServer(bytes: Uint8Array, ext: string): Promise<Uint8Array | null> {
   try {
-    if (ext === "heic" && !heicFits(bytes)) throw new Error(`HEIC ${heicPixels(bytes) ?? "không rõ"} điểm ảnh, vượt trần ${MAX_HEIC_PIXELS}.`);
+    if (ext === "heic" && !heicFits(bytes))
+      throw new Error(
+        `HEIC ${heicPixels(bytes) ?? "không rõ"} điểm ảnh, vượt trần ${MAX_HEIC_PIXELS}.`,
+      );
     const src = Buffer.from(ext === "heic" ? await heicToJpeg(bytes) : bytes);
     // failOn none: JPEG thiếu vài byte cuối vẫn dựng được phần đã có thay vì mất cả ảnh.
-    const meta = await sharp(src, { failOn: "none", limitInputPixels: MAX_INPUT_PIXELS }).metadata();
-    if (ext === "webp" && Math.max(meta.width ?? 0, meta.height ?? 0) <= MAX_EDGE && bytes.length <= MAX_BYTES) return null;
+    const meta = await sharp(src, {
+      failOn: "none",
+      limitInputPixels: MAX_INPUT_PIXELS,
+    }).metadata();
+    if (
+      ext === "webp" &&
+      Math.max(meta.width ?? 0, meta.height ?? 0) <= MAX_EDGE &&
+      bytes.length <= MAX_BYTES
+    )
+      return null;
     let out: Buffer | null = null;
     for (const quality of QUALITY_STEPS) {
-      out = await sharp(src, { failOn: "none", limitInputPixels: MAX_INPUT_PIXELS }).rotate().resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true }).webp({ quality }).toBuffer();
+      out = await sharp(src, { failOn: "none", limitInputPixels: MAX_INPUT_PIXELS })
+        .rotate()
+        .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true })
+        .webp({ quality })
+        .toBuffer();
       if (out.length <= MAX_BYTES) break;
     }
     return out ? new Uint8Array(out) : null;

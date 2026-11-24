@@ -15,12 +15,23 @@ describe("tham số URL của trang nghiệp vụ", () => {
   });
 
   test("ngày trước năm 1900 bị bỏ: 0001-01-01 lùi 7 giờ thành năm 0 mà Postgres không nhận", () => {
-    for (const day of ["0001-01-01", "0000-01-01", "1899-12-31"]) expect([day, parseCustomerFilters({ from: day, to: day })]).toMatchObject([day, { from: "", to: "" }]);
-    expect(parseVoucherFilters({ from: "1900-01-01", to: "9999-12-31" })).toMatchObject({ from: "1900-01-01", to: "9999-12-31" });
+    for (const day of ["0001-01-01", "0000-01-01", "1899-12-31"])
+      expect([day, parseCustomerFilters({ from: day, to: day })]).toMatchObject([
+        day,
+        { from: "", to: "" },
+      ]);
+    expect(parseVoucherFilters({ from: "1900-01-01", to: "9999-12-31" })).toMatchObject({
+      from: "1900-01-01",
+      to: "9999-12-31",
+    });
   });
 
   test("tháng 13, tháng 00, ngày 32 bị bỏ, không ném lỗi", () => {
-    for (const day of ["2026-13-01", "2026-00-10", "2026-01-32", "2026-02-30"]) expect([day, parseCustomerFilters({ from: day, to: day })]).toMatchObject([day, { from: "", to: "" }]);
+    for (const day of ["2026-13-01", "2026-00-10", "2026-01-32", "2026-02-30"])
+      expect([day, parseCustomerFilters({ from: day, to: day })]).toMatchObject([
+        day,
+        { from: "", to: "" },
+      ]);
   });
 });
 
@@ -32,6 +43,8 @@ describe("tách từ khoá như mgst-app", () => {
 
   test("cắt ở 100 ký tự rồi mới tách, tối đa 8 từ", () => {
     expect(searchTerms("a b c d e f g h i j")).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
-    expect(searchTerms(`${"x".repeat(SEARCH_MAX_LENGTH)}yyy`)).toEqual(["x".repeat(SEARCH_MAX_LENGTH)]);
+    expect(searchTerms(`${"x".repeat(SEARCH_MAX_LENGTH)}yyy`)).toEqual([
+      "x".repeat(SEARCH_MAX_LENGTH),
+    ]);
   });
 });

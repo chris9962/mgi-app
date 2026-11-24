@@ -13,7 +13,14 @@ describe("ghép dòng ngân hàng và voucher vào hồ sơ khi xuất Excel", (
       [{ customerId: "a", code: "X" }],
     );
     expect(rows).toEqual([
-      { id: "a", banks: [{ customerId: "a", slot: 2 }, { customerId: "a", slot: 1 }], voucher: { customerId: "a", code: "X" } },
+      {
+        id: "a",
+        banks: [
+          { customerId: "a", slot: 2 },
+          { customerId: "a", slot: 1 },
+        ],
+        voucher: { customerId: "a", code: "X" },
+      },
       { id: "b", banks: [{ customerId: "b", slot: 1 }], voucher: null },
     ]);
   });

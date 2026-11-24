@@ -3,7 +3,16 @@ import { bottomNavItems } from "../../src/components/shell/bottomNavItems";
 import { menuFor } from "../../src/components/shell/menu";
 import type { SessionUser } from "../../src/lib/types";
 
-const staff: SessionUser = { id: "u", username: "u", fullName: "U", role: "staff", title: "", phone: null, permissions: [], managedBankIds: [] };
+const staff: SessionUser = {
+  id: "u",
+  username: "u",
+  fullName: "U",
+  role: "staff",
+  title: "",
+  phone: null,
+  permissions: [],
+  managedBankIds: [],
+};
 const items = (user: SessionUser) => bottomNavItems(menuFor(user)).map((i) => [i.href, i.label]);
 
 test("thanh đáy có đủ 3 trang nghiệp vụ theo thứ tự cố định khi có quyền", () => {

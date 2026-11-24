@@ -5,12 +5,18 @@ const hosts = { admin: "admin.localhost", student: "bank.localhost" };
 
 describe("routeFor", () => {
   test("tên miền quản lý vào thư mục admin", () => {
-    expect(routeFor("admin.localhost:3100", "/users", hosts)).toEqual({ kind: "rewrite", path: "/admin/users" });
+    expect(routeFor("admin.localhost:3100", "/users", hosts)).toEqual({
+      kind: "rewrite",
+      path: "/admin/users",
+    });
     expect(routeFor("ADMIN.localhost", "/", hosts)).toEqual({ kind: "rewrite", path: "/admin" });
   });
 
   test("tên miền học sinh vào thư mục student", () => {
-    expect(routeFor("bank.localhost:3100", "/t/abc", hosts)).toEqual({ kind: "rewrite", path: "/student/t/abc" });
+    expect(routeFor("bank.localhost:3100", "/t/abc", hosts)).toEqual({
+      kind: "rewrite",
+      path: "/student/t/abc",
+    });
     expect(routeFor("bank.localhost", "/", hosts)).toEqual({ kind: "rewrite", path: "/student" });
   });
 
@@ -46,7 +52,10 @@ describe("matcher của proxy", () => {
     const { readdirSync, statSync } = await import("node:fs");
     const { join, relative } = await import("node:path");
     const root = join(import.meta.dir, "../../public");
-    const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
+    const walk = (dir: string): string[] =>
+      readdirSync(dir).flatMap((f) =>
+        statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)],
+      );
     const re = await matcher();
     for (const f of walk(root)) expect(re.test("/" + relative(root, f))).toBe(false);
     expect(re.test("/_next/static/chunk.js")).toBe(false);
@@ -54,6 +63,15 @@ describe("matcher của proxy", () => {
 
   test("đường dẫn khác đều qua proxy để kiểm tên miền, kể cả có đuôi ảnh", async () => {
     const re = await matcher();
-    for (const p of ["/users", "/api/admin/images", "/admin/users", "/admin/users/x.png", "/student/t/a.png", "/photo.png", "/t/abc.webp"]) expect(re.test(p)).toBe(true);
+    for (const p of [
+      "/users",
+      "/api/admin/images",
+      "/admin/users",
+      "/admin/users/x.png",
+      "/student/t/a.png",
+      "/photo.png",
+      "/t/abc.webp",
+    ])
+      expect(re.test(p)).toBe(true);
   });
 });

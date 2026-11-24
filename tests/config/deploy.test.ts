@@ -3,7 +3,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const scripts = readdirSync(new URL("../../deploy/", import.meta.url)).filter((f) => f.endsWith(".sh"));
+const scripts = readdirSync(new URL("../../deploy/", import.meta.url)).filter((f) =>
+  f.endsWith(".sh"),
+);
 
 describe("Nginx", () => {
   test("chuyển đúng Host, ghi đè X-Forwarded-For bằng địa chỉ thật của kết nối, báo https cho app", () => {
@@ -16,29 +18,42 @@ describe("Nginx", () => {
 
   test("giới hạn request theo IP ngưỡng cao; đường gửi ảnh và đường tạo hồ sơ có vùng riêng; trả 429", () => {
     const zones = read("deploy/nginx/limits.conf");
-    const rate = (zone: string) => Number(zones.match(new RegExp(`zone=${zone}:\\S+ rate=(\\d+)r/s`))?.[1]);
+    const rate = (zone: string) =>
+      Number(zones.match(new RegExp(`zone=${zone}:\\S+ rate=(\\d+)r/s`))?.[1]);
     expect(rate("mgi_bank_ip")).toBeGreaterThanOrEqual(20);
     expect(zones).toContain("limit_req_status 429;");
     const app = read("deploy/nginx/app.conf");
-    const burst = (location: string, zone: string) => Number(app.match(new RegExp(`location ${location} \\{[^}]*?limit_req zone=${zone} burst=(\\d+) nodelay;`))?.[1]);
+    const burst = (location: string, zone: string) =>
+      Number(
+        app.match(
+          new RegExp(`location ${location} \\{[^}]*?limit_req zone=${zone} burst=(\\d+) nodelay;`),
+        )?.[1],
+      );
     expect(burst("/", "mgi_bank_ip")).toBeGreaterThanOrEqual(100);
     // Mỗi ảnh một request: 300 học sinh chung một IP Wi-Fi, mỗi em 3 tới 6 ảnh trong 10 phút là tới 1.800 request, một lớp 40 em gửi cùng lúc là 240.
-    expect(rate("mgi_bank_photo") * 600 + burst("\\^~ /api/customers/me/photos", "mgi_bank_photo")).toBeGreaterThanOrEqual(1800 * 2);
+    expect(
+      rate("mgi_bank_photo") * 600 + burst("\\^~ /api/customers/me/photos", "mgi_bank_photo"),
+    ).toBeGreaterThanOrEqual(1800 * 2);
     expect(burst("\\^~ /api/customers/me/photos", "mgi_bank_photo")).toBeGreaterThanOrEqual(240);
     // B1 tạo hồ sơ: 300 em trong 10 phút, một lớp cùng lúc; vùng riêng chặt hơn vùng chung để một máy không đổ hồ sơ rác.
     expect(rate("mgi_bank_create")).toBeGreaterThanOrEqual(1);
     expect(rate("mgi_bank_create")).toBeLessThan(rate("mgi_bank_ip"));
-    expect(rate("mgi_bank_create") * 600 + burst("= /api/customers", "mgi_bank_create")).toBeGreaterThanOrEqual(300 * 2);
+    expect(
+      rate("mgi_bank_create") * 600 + burst("= /api/customers", "mgi_bank_create"),
+    ).toBeGreaterThanOrEqual(300 * 2);
     expect(burst("= /api/customers", "mgi_bank_create")).toBeGreaterThanOrEqual(40);
   });
 
   test("HSTS: trả Strict-Transport-Security khi chạy https, kể cả ở location tự đặt add_header (Nginx không kế thừa add_header khi location có add_header riêng)", () => {
-    expect(read("deploy/nginx/limits.conf")).toMatch(/map \$scheme \$mgi_bank_hsts \{\s*https "max-age=31536000";\s*default "";\s*\}/);
+    expect(read("deploy/nginx/limits.conf")).toMatch(
+      /map \$scheme \$mgi_bank_hsts \{\s*https "max-age=31536000";\s*default "";\s*\}/,
+    );
     const app = read("deploy/nginx/app.conf");
-    const line = 'add_header Strict-Transport-Security $mgi_bank_hsts always;';
+    const line = "add_header Strict-Transport-Security $mgi_bank_hsts always;";
     const serverLevel = app.slice(0, app.search(/^location /m));
     expect(serverLevel).toContain(line);
-    for (const block of app.split(/^location /m).slice(1)) if (block.includes("add_header")) expect(block).toContain(line);
+    for (const block of app.split(/^location /m).slice(1))
+      if (block.includes("add_header")) expect(block).toContain(line);
     expect(read("docs/deploy.md")).toContain("Strict-Transport-Security");
   });
 
@@ -46,14 +61,26 @@ describe("Nginx", () => {
     const size = Number(read("deploy/nginx/app.conf").match(/client_max_body_size (\d+)m;/)?.[1]);
     expect(size).toBeGreaterThanOrEqual(20);
     const site = read("deploy/nginx/site.conf.example");
-    for (const host of ["admin.mgst.com.vn", "bank.mgst.com.vn"]) expect(site).toContain(`server_name ${host};`);
+    for (const host of ["admin.mgst.com.vn", "bank.mgst.com.vn"])
+      expect(site).toContain(`server_name ${host};`);
     expect(site.match(/include \/opt\/mgi-bank\/deploy\/nginx\/app\.conf;/g)?.length).toBe(2);
   });
 });
 
 describe("script deploy", () => {
   test("mỗi script dừng ở lỗi đầu tiên và đúng cú pháp bash", () => {
-    expect(scripts).toEqual(expect.arrayContaining(["deploy.sh", "worker-sms.sh", "worker-photo.sh", "jobs.sh", "db.sh", "test-env.sh", "maintenance-on.sh", "maintenance-off.sh"]));
+    expect(scripts).toEqual(
+      expect.arrayContaining([
+        "deploy.sh",
+        "worker-sms.sh",
+        "worker-photo.sh",
+        "jobs.sh",
+        "db.sh",
+        "test-env.sh",
+        "maintenance-on.sh",
+        "maintenance-off.sh",
+      ]),
+    );
     expect(scripts.some((s) => s.includes("compress"))).toBe(false);
     for (const s of scripts) {
       expect(read(`deploy/${s}`), s).toContain("set -euo pipefail");
@@ -99,7 +126,9 @@ describe("script deploy", () => {
     const gb = (text: string) => Number(text.match(/doc_env APP_MEMORY (\d+)g/)?.[1]);
     const deploy = read("deploy/deploy.sh");
     expect(gb(deploy)).toBeGreaterThanOrEqual(3);
-    const runs = [...deploy.matchAll(/docker run -d --name "\$(?:APP|TEN-app-thu)"[^\n]*/g)].map((m) => m[0]);
+    const runs = [...deploy.matchAll(/docker run -d --name "\$(?:APP|TEN-app-thu)"[^\n]*/g)].map(
+      (m) => m[0],
+    );
     expect(runs.length).toBe(2);
     for (const r of runs) expect(r).toContain('--memory "$RAM_APP" --memory-swap "$RAM_APP"');
     const testEnv = read("deploy/test-env.sh");
@@ -126,15 +155,27 @@ describe("script deploy", () => {
 
 describe("tải ảnh chép mgst-app", () => {
   test("không còn worker nén, script CORS, presigned PUT", () => {
-    for (const f of ["scripts/compress-worker.ts", "src/server/compress.ts", "scripts/s3-cors.ts", "src/app/api/customers/me/photos/upload-url/route.ts"]) expect(existsSync(new URL(`../../${f}`, import.meta.url)), f).toBe(false);
-    expect(Object.keys(JSON.parse(read("package.json")).scripts).filter((k) => /compress|cors/.test(k))).toEqual([]);
-    expect(read("src/server/storage.ts")).not.toMatch(/presignPut|CopyObjectCommand|HeadObjectCommand/);
+    for (const f of [
+      "scripts/compress-worker.ts",
+      "src/server/compress.ts",
+      "scripts/s3-cors.ts",
+      "src/app/api/customers/me/photos/upload-url/route.ts",
+    ])
+      expect(existsSync(new URL(`../../${f}`, import.meta.url)), f).toBe(false);
+    expect(
+      Object.keys(JSON.parse(read("package.json")).scripts).filter((k) => /compress|cors/.test(k)),
+    ).toEqual([]);
+    expect(read("src/server/storage.ts")).not.toMatch(
+      /presignPut|CopyObjectCommand|HeadObjectCommand/,
+    );
     expect(read(".env.example")).not.toMatch(/COMPRESS|CORS/);
   });
 
   test("code và tên test không còn nói tới worker nén", () => {
     const root = fileURLToPath(new URL("../../", import.meta.url));
-    const files = ["src", "e2e", "tests/db", "tests/s3", "tests/unit"].flatMap((dir) => [...new Bun.Glob("**/*.{ts,tsx}").scanSync(`${root}${dir}`)].map((f) => `${dir}/${f}`));
+    const files = ["src", "e2e", "tests/db", "tests/s3", "tests/unit"].flatMap((dir) =>
+      [...new Bun.Glob("**/*.{ts,tsx}").scanSync(`${root}${dir}`)].map((f) => `${dir}/${f}`),
+    );
     expect(files.length).toBeGreaterThan(50);
     expect(files.filter((f) => read(f).includes("worker nén"))).toEqual([]);
   });
@@ -144,7 +185,20 @@ describe("docs/deploy.md", () => {
   const doc = read("docs/deploy.md");
 
   test("có đủ bước chủ dự án phải làm", () => {
-    for (const s of ["DNS", "bucket", ".env.local", "db:migrate", "db:create-admin", "db:seed", "VOUCHER_SECRET", "unaccent", "certbot", "db:restore", "test-env.sh"]) expect(doc, s).toContain(s);
+    for (const s of [
+      "DNS",
+      "bucket",
+      ".env.local",
+      "db:migrate",
+      "db:create-admin",
+      "db:seed",
+      "VOUCHER_SECRET",
+      "unaccent",
+      "certbot",
+      "db:restore",
+      "test-env.sh",
+    ])
+      expect(doc, s).toContain(s);
     for (const s of scripts) expect(doc, s).toContain(`deploy/${s}`);
   });
 
@@ -165,6 +219,9 @@ describe("docs/deploy.md", () => {
   });
 
   test("mọi script và unit được nhắc tới đều có thật", () => {
-    for (const m of doc.matchAll(/(deploy\/[\w./@-]+\.(?:sh|conf|example|service|timer)|scripts\/[\w.-]+\.ts)/g)) expect(existsSync(new URL(`../../${m[1]}`, import.meta.url)), m[1]).toBe(true);
+    for (const m of doc.matchAll(
+      /(deploy\/[\w./@-]+\.(?:sh|conf|example|service|timer)|scripts\/[\w.-]+\.ts)/g,
+    ))
+      expect(existsSync(new URL(`../../${m[1]}`, import.meta.url)), m[1]).toBe(true);
   });
 });

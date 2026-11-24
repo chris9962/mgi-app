@@ -28,10 +28,14 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
   await school.getByRole("button", { name: "Tạo trường" }).click();
   await expect(page.getByRole("cell", { name: "ZZE2E THPT Nguyễn Du", exact: true })).toBeVisible();
 
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://admin.localhost:3100" });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: "http://admin.localhost:3100",
+  });
   await page.getByRole("button", { name: "Chép link của ZZE2E THPT Nguyễn Du" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã chép link" })).toHaveCount(1);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^http:\/\/bank\.localhost:3100\/t\/[0-9a-f-]{36}$/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^http:\/\/bank\.localhost:3100\/t\/[0-9a-f-]{36}$/,
+  );
 
   await page.goto("/banks");
   await page.waitForLoadState("networkidle");
@@ -71,8 +75,21 @@ test("Nhân viên được giao một ngân hàng chỉ thấy ngân hàng đó"
   await loginAs(page, "zz_e2e_admin");
   const status = await page.evaluate(async () => {
     const staff = (await (await fetch("/api/admin/users/options?q=zz_e2e_staff")).json())[0];
-    const post = (body: object) => fetch("/api/admin/banks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.status);
-    return [await post({ code: "ZZE2EA", name: "ZZE2E Ngân hàng giao", sortOrder: "1", managerIds: [staff.id] }), await post({ code: "ZZE2EB", name: "ZZE2E Ngân hàng khác", sortOrder: "2", managerIds: [] })];
+    const post = (body: object) =>
+      fetch("/api/admin/banks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then((r) => r.status);
+    return [
+      await post({
+        code: "ZZE2EA",
+        name: "ZZE2E Ngân hàng giao",
+        sortOrder: "1",
+        managerIds: [staff.id],
+      }),
+      await post({ code: "ZZE2EB", name: "ZZE2E Ngân hàng khác", sortOrder: "2", managerIds: [] }),
+    ];
   });
   expect(status).toEqual([201, 201]);
   await page.context().clearCookies();
@@ -80,7 +97,9 @@ test("Nhân viên được giao một ngân hàng chỉ thấy ngân hàng đó"
   await loginAs(page, "zz_e2e_staff");
   await page.goto("/banks");
   await expect(page.getByRole("cell", { name: "ZZE2E Ngân hàng giao", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "ZZE2E Ngân hàng khác", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "ZZE2E Ngân hàng khác", exact: true })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole("button", { name: "Thêm ngân hàng" })).toHaveCount(0);
   await openSidebarGroups(page);
   await expect(page.getByRole("link", { name: "Trường" })).toHaveCount(0);
@@ -89,7 +108,16 @@ test("Nhân viên được giao một ngân hàng chỉ thấy ngân hàng đó"
 test("bấm Enter trong ô tìm trường lúc chưa có kết quả thì không gửi form", async ({ page }) => {
   await loginAs(page, "zz_e2e_admin");
   await page.evaluate(() =>
-    fetch("/api/admin/banks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "ZZE2EC", name: "ZZE2E Ngân hàng Enter", sortOrder: "1", managerIds: [] }) }),
+    fetch("/api/admin/banks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: "ZZE2EC",
+        name: "ZZE2E Ngân hàng Enter",
+        sortOrder: "1",
+        managerIds: [],
+      }),
+    }),
   );
   await page.goto("/banks/codes");
   await page.waitForLoadState("networkidle");

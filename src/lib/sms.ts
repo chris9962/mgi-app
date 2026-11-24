@@ -9,12 +9,20 @@ export const SMS_KIND_VOUCHER = "voucher";
 export const SMS_FIELDS = ["HO_TEN", "LOP", "TRUONG", "NGAN_HANG", "MA_VOUCHER"] as const;
 export type SmsField = (typeof SMS_FIELDS)[number];
 
-export const DEFAULT_SMS_TEMPLATE = "{HO_TEN} ({LOP}, {TRUONG}) da mo tai khoan {NGAN_HANG}. Ma voucher bao hiem: {MA_VOUCHER}. Phu huynh nhap ma nay khi mua tren app PVI.";
+export const DEFAULT_SMS_TEMPLATE =
+  "{HO_TEN} ({LOP}, {TRUONG}) da mo tai khoan {NGAN_HANG}. Ma voucher bao hiem: {MA_VOUCHER}. Phu huynh nhap ma nay khi mua tren app PVI.";
 export const DEFAULT_PVI_APP_URL = "https://www.pvi.com.vn";
 
-export const SMS_SAMPLE: Record<SmsField, string> = { HO_TEN: "TRAN MINH ANH", LOP: "11A3", TRUONG: "THPT Nguyen Du", NGAN_HANG: "VPBank", MA_VOUCHER: "THPTND-TMA-11A3-K7Q2" };
+export const SMS_SAMPLE: Record<SmsField, string> = {
+  HO_TEN: "TRAN MINH ANH",
+  LOP: "11A3",
+  TRUONG: "THPT Nguyen Du",
+  NGAN_HANG: "VPBank",
+  MA_VOUCHER: "THPTND-TMA-11A3-K7Q2",
+};
 
-export const renderSms = (template: string, values: Record<SmsField, string>) => template.replace(/\{([A-Z_]+)\}/g, (all, key: string) => values[key as SmsField] ?? all);
+export const renderSms = (template: string, values: Record<SmsField, string>) =>
+  template.replace(/\{([A-Z_]+)\}/g, (all, key: string) => values[key as SmsField] ?? all);
 
 // Một ký tự ngoài ASCII làm nhà mạng gửi tin dạng UCS-2, 70 ký tự một tin: bỏ dấu, đổi gạch ngang và ngoặc kiểu chữ, bỏ ký tự còn lại.
 export const asciiSms = (s: string): string =>
@@ -28,7 +36,13 @@ export const asciiSms = (s: string): string =>
     .replace(/ {2,}/g, " ")
     .trim();
 
-export const smsValues = (v: { fullName: string; className: string; schoolName: string; bankName: string; code: string }): Record<SmsField, string> => ({
+export const smsValues = (v: {
+  fullName: string;
+  className: string;
+  schoolName: string;
+  bankName: string;
+  code: string;
+}): Record<SmsField, string> => ({
   HO_TEN: asciiSms(v.fullName).toUpperCase(),
   LOP: asciiSms(v.className),
   TRUONG: asciiSms(v.schoolName),
@@ -45,14 +59,19 @@ export const URL_MAX = 500;
 const url = z
   .string()
   .trim()
-  .refine((v) => v === "" || /^https?:\/\/\S/i.test(v), { message: "Link phải bắt đầu bằng http:// hoặc https://", abort: true })
+  .refine((v) => v === "" || /^https?:\/\/\S/i.test(v), {
+    message: "Link phải bắt đầu bằng http:// hoặc https://",
+    abort: true,
+  })
   .refine((v) => !/\s/.test(v), { message: "Link không được có dấu cách", abort: true })
   .refine(noControlChar, { message: CONTROL_CHAR_MESSAGE, abort: true })
   .max(URL_MAX, `Link tối đa ${URL_MAX} ký tự`);
 
 // Biến gõ sai như {HOTEN} không được thay, phụ huynh nhận nguyên chữ {HOTEN}: chặn từ lúc lưu mẫu.
 const unknownField = (template: string): string | null => {
-  const rest = template.replace(/\{([A-Z_]+)\}/g, (all, key: string) => ((SMS_FIELDS as readonly string[]).includes(key) ? "" : all));
+  const rest = template.replace(/\{([A-Z_]+)\}/g, (all, key: string) =>
+    (SMS_FIELDS as readonly string[]).includes(key) ? "" : all,
+  );
   return /[{}]/.test(rest) ? (/\{[^{}]*\}/.exec(rest)?.[0] ?? "{") : null;
 };
 
@@ -60,7 +79,15 @@ const unknownField = (template: string): string | null => {
 const guide = z
   .string()
   .transform((v) => v.replace(/\r\n?/g, "\n").trim())
-  .pipe(z.string().max(2000, "Hướng dẫn tối đa 2000 ký tự").refine((v) => !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(v) && wellFormed(v), CONTROL_CHAR_MESSAGE))
+  .pipe(
+    z
+      .string()
+      .max(2000, "Hướng dẫn tối đa 2000 ký tự")
+      .refine(
+        (v) => !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(v) && wellFormed(v),
+        CONTROL_CHAR_MESSAGE,
+      ),
+  )
   .default("");
 
 export const SettingsForm = z.object({
@@ -74,9 +101,17 @@ export const SettingsForm = z.object({
     .regex(/^[\x20-\x7E]+$/, "Mẫu SMS viết không dấu")
     .superRefine((v, ctx) => {
       const bad = unknownField(v);
-      if (bad) ctx.addIssue({ code: "custom", message: bad.length > 1 ? `Mẫu SMS có biến không có thật: ${bad}` : "Mẫu SMS có dấu ngoặc { } lẻ" });
+      if (bad)
+        ctx.addIssue({
+          code: "custom",
+          message:
+            bad.length > 1
+              ? `Mẫu SMS có biến không có thật: ${bad}`
+              : "Mẫu SMS có dấu ngoặc { } lẻ",
+        });
       // Tin SMS chỉ để gửi mã voucher cho phụ huynh: mẫu thiếu biến mã thì tin gửi đi vô dụng.
-      else if (!v.includes("{MA_VOUCHER}")) ctx.addIssue({ code: "custom", message: "Mẫu SMS phải có {MA_VOUCHER}" });
+      else if (!v.includes("{MA_VOUCHER}"))
+        ctx.addIssue({ code: "custom", message: "Mẫu SMS phải có {MA_VOUCHER}" });
     }),
   zaloUrl: url,
   pviAppUrl: url,

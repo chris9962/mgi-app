@@ -5,13 +5,19 @@ export const TARGET_BYTES = 300 * 1024;
 const QUALITIES = [0.82, 0.7, 0.58, 0.46];
 const SCALES = [1, 0.75, 0.56, 0.42];
 
-export function fitWithin(width: number, height: number, max = MAX_EDGE): { width: number; height: number } {
+export function fitWithin(
+  width: number,
+  height: number,
+  max = MAX_EDGE,
+): { width: number; height: number } {
   const scale = Math.min(1, max / Math.max(width, height));
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
 // Hạ chất lượng trước, chưa đủ thì thu nhỏ: chữ trên ảnh chụp màn hình vẫn phải đọc được khi hậu kiểm.
-export async function shrink<T extends { size: number }>(encode: (scale: number, quality: number) => Promise<T>): Promise<T> {
+export async function shrink<T extends { size: number }>(
+  encode: (scale: number, quality: number) => Promise<T>,
+): Promise<T> {
   let best: T | null = null;
   for (const scale of SCALES) {
     for (const quality of QUALITIES) {
@@ -28,7 +34,8 @@ export function contentTypeOf(file: { type: string; name: string }): string | nu
   return /\.(heic|heif)$/i.test(file.name) ? "image/heic" : null;
 }
 
-const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
+  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 
 // Trình duyệt mở được ảnh thì vẽ lại lên canvas (xoay theo EXIF, bỏ thông tin vị trí). Không mở được (HEIC trên Android) thì trả null.
 export async function compressImage(file: File): Promise<Blob | null> {

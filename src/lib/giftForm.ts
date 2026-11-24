@@ -18,7 +18,13 @@ export const GiftForm = z.object(
     accountName: z
       .string({ error: "Nhập tên chủ tài khoản" })
       .transform((v) => v.trim().replace(/\s+/g, " "))
-      .pipe(z.string().min(1, "Nhập tên chủ tài khoản").max(100, "Tối đa 100 ký tự").refine(noControlChar, CONTROL_CHAR_MESSAGE)),
+      .pipe(
+        z
+          .string()
+          .min(1, "Nhập tên chủ tài khoản")
+          .max(100, "Tối đa 100 ký tự")
+          .refine(noControlChar, CONTROL_CHAR_MESSAGE),
+      ),
   },
   { error: BAD },
 );

@@ -4,11 +4,20 @@ import { TEST_NAME, cleanTestUsers, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
 import { bankPhotoSlots } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
-import { createBank, getGuide, listBanks, managerOptions, saveGuide, setBankActive, updateBank } from "../../src/server/banks";
+import {
+  createBank,
+  getGuide,
+  listBanks,
+  managerOptions,
+  saveGuide,
+  setBankActive,
+  updateBank,
+} from "../../src/server/banks";
 import { BankForm, GuideForm } from "../../src/lib/bankForm";
 import type { SessionUser } from "../../src/lib/types";
 
-const form = (code: string, name: string, managerIds: string[] = []) => BankForm.parse({ code, name: TEST_NAME + name, sortOrder: "1", managerIds });
+const form = (code: string, name: string, managerIds: string[] = []) =>
+  BankForm.parse({ code, name: TEST_NAME + name, sortOrder: "1", managerIds });
 
 let manager: SessionUser;
 let holder: SessionUser;
@@ -32,7 +41,10 @@ describe("ngân hàng", () => {
   });
 
   test("mã ngân hàng trùng bị từ chối ở ô mã", async () => {
-    expect(await createBank(manager, form("ZZTA", "A2"))).toMatchObject({ ok: false, field: "code" });
+    expect(await createBank(manager, form("ZZTA", "A2"))).toMatchObject({
+      ok: false,
+      field: "code",
+    });
   });
 
   test("nhân viên được giao sửa được ngân hàng mình, không giao lại người quản, không sửa ngân hàng khác", async () => {
@@ -53,7 +65,14 @@ describe("ngân hàng", () => {
   test("logo ngân hàng: tạo kèm logo, sửa đổi logo, không gửi logo thì giữ, gửi null thì bỏ; danh sách trả khoá logo", async () => {
     const LOGO_1 = "logos/2026-11-09/3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f.webp";
     const LOGO_2 = "logos/2026-11-09/6c7d8e9f-1a2b-4c3d-8e4f-5a6b7c8d9e0f.webp";
-    const withLogo = (logoKey: string | null) => BankForm.parse({ code: "ZZTL", name: TEST_NAME + "L", sortOrder: "1", managerIds: [], logoKey });
+    const withLogo = (logoKey: string | null) =>
+      BankForm.parse({
+        code: "ZZTL",
+        name: TEST_NAME + "L",
+        sortOrder: "1",
+        managerIds: [],
+        logoKey,
+      });
     const bank = await createBank(manager, withLogo(LOGO_1));
     if (!bank.ok) throw new Error(bank.message);
     const logoOf = async () => (await listBanks(manager)).find((b) => b.id === bank.id)?.logoKey;
@@ -67,8 +86,25 @@ describe("ngân hàng", () => {
   });
 
   test("số tổng đài và thông tin tổng quan: lưu, không gửi thì giữ, gửi trống thì bỏ; danh sách trả về", async () => {
-    const withInfo = (extra: object) => BankForm.parse({ code: "ZZTK", name: TEST_NAME + "K", sortOrder: "1", managerIds: [], ...extra });
-    const bank = await createBank(manager, withInfo({ hotline: "1900 1234", overview: "Tổng quan", website: "https://a.vn", appName: "App A", foundedYear: "1994", headquarters: "Hà Nội" }));
+    const withInfo = (extra: object) =>
+      BankForm.parse({
+        code: "ZZTK",
+        name: TEST_NAME + "K",
+        sortOrder: "1",
+        managerIds: [],
+        ...extra,
+      });
+    const bank = await createBank(
+      manager,
+      withInfo({
+        hotline: "1900 1234",
+        overview: "Tổng quan",
+        website: "https://a.vn",
+        appName: "App A",
+        foundedYear: "1994",
+        headquarters: "Hà Nội",
+      }),
+    );
     if (!bank.ok) throw new Error(bank.message);
     const infoOf = async () => {
       const b = (await listBanks(manager)).find((x) => x.id === bank.id)!;
@@ -78,19 +114,57 @@ describe("ngân hàng", () => {
     expect(await infoOf()).toEqual(full);
     expect((await updateBank(manager, bank.id, withInfo({}))).ok).toBe(true);
     expect(await infoOf()).toEqual(full);
-    expect((await updateBank(manager, bank.id, withInfo({ hotline: "", overview: "", website: "", appName: "", foundedYear: "", headquarters: "" }))).ok).toBe(true);
+    expect(
+      (
+        await updateBank(
+          manager,
+          bank.id,
+          withInfo({
+            hotline: "",
+            overview: "",
+            website: "",
+            appName: "",
+            foundedYear: "",
+            headquarters: "",
+          }),
+        )
+      ).ok,
+    ).toBe(true);
     expect(await infoOf()).toEqual([null, null, null, null, null, null]);
   });
 
   test("bỏ khung ảnh thì ghi removed_at, không xoá dòng", async () => {
     const bank = await createBank(manager, form("ZZTG", "G"));
     if (!bank.ok) throw new Error(bank.message);
-    const g = (slots: object[], seenSlotIds: string[] = []) => GuideForm.parse({ steps: ["Tải app", "Mở tài khoản"], slots, seenSlotIds });
-    expect((await saveGuide(manager, bank.id, g([{ name: "Ảnh màn hình chính", sampleKey: null, checkName: true, checkCode: true }, { name: "Ảnh chuyển khoản", sampleKey: null, checkName: true, checkCode: false }]))).ok).toBe(true);
+    const g = (slots: object[], seenSlotIds: string[] = []) =>
+      GuideForm.parse({ steps: ["Tải app", "Mở tài khoản"], slots, seenSlotIds });
+    expect(
+      (
+        await saveGuide(
+          manager,
+          bank.id,
+          g([
+            { name: "Ảnh màn hình chính", sampleKey: null, checkName: true, checkCode: true },
+            { name: "Ảnh chuyển khoản", sampleKey: null, checkName: true, checkCode: false },
+          ]),
+        )
+      ).ok,
+    ).toBe(true);
     const first = (await getGuide(bank.id))!;
     expect(first.steps).toEqual(["Tải app", "Mở tài khoản"]);
     expect(first.slots.map((s) => s.name)).toEqual(["Ảnh màn hình chính", "Ảnh chuyển khoản"]);
-    expect((await saveGuide(manager, bank.id, g([{ ...first.slots[0], name: "Màn hình chính" }], first.slots.map((s) => s.id)))).ok).toBe(true);
+    expect(
+      (
+        await saveGuide(
+          manager,
+          bank.id,
+          g(
+            [{ ...first.slots[0], name: "Màn hình chính" }],
+            first.slots.map((s) => s.id),
+          ),
+        )
+      ).ok,
+    ).toBe(true);
     const after = (await getGuide(bank.id))!;
     expect(after.slots.map((s) => s.name)).toEqual(["Màn hình chính"]);
     const rows = await db.select().from(bankPhotoSlots).where(eq(bankPhotoSlots.bankId, bank.id));
@@ -103,9 +177,21 @@ describe("ngân hàng", () => {
     const a = await createBank(manager, form("ZZTH", "H"));
     const b = await createBank(manager, form("ZZTI", "I"));
     if (!a.ok || !b.ok) throw new Error("tạo ngân hàng lỗi");
-    await saveGuide(manager, a.id, GuideForm.parse({ steps: [], slots: [{ name: "A1", sampleKey: null, checkName: false, checkCode: false }], seenSlotIds: [] }));
+    await saveGuide(
+      manager,
+      a.id,
+      GuideForm.parse({
+        steps: [],
+        slots: [{ name: "A1", sampleKey: null, checkName: false, checkCode: false }],
+        seenSlotIds: [],
+      }),
+    );
     const slotOfA = (await getGuide(a.id))!.slots[0];
-    const r = await saveGuide(manager, b.id, GuideForm.parse({ steps: [], slots: [{ ...slotOfA }], seenSlotIds: [] }));
+    const r = await saveGuide(
+      manager,
+      b.id,
+      GuideForm.parse({ steps: [], slots: [{ ...slotOfA }], seenSlotIds: [] }),
+    );
     expect(r.ok).toBe(false);
   });
 

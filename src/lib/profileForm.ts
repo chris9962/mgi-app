@@ -8,7 +8,10 @@ export const PasswordForm = z
     newPassword: z.string().min(1, "Nhập mật khẩu mới"),
     confirmPassword: z.string().min(1, "Nhập lại mật khẩu mới"),
   })
-  .refine((f) => f.newPassword === f.confirmPassword, { path: ["confirmPassword"], message: "Hai lần nhập không giống nhau" });
+  .refine((f) => f.newPassword === f.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Hai lần nhập không giống nhau",
+  });
 export type PasswordFormValues = z.output<typeof PasswordForm>;
 
 export const InfoForm = z.object({

@@ -39,7 +39,13 @@ function CopyLinkButton({ link, name }: { link: string; name: string }) {
   const Icon = copy === "done" ? Check : copy === "failed" ? X : Link2;
   return (
     <>
-      <button type="button" className={rowIconButton} aria-label={`Chép link của ${name}`} title={copy === "done" ? "Đã chép" : copy === "failed" ? "Không chép được" : "Chép link"} onClick={copyLink}>
+      <button
+        type="button"
+        className={rowIconButton}
+        aria-label={`Chép link của ${name}`}
+        title={copy === "done" ? "Đã chép" : copy === "failed" ? "Không chép được" : "Chép link"}
+        onClick={copyLink}
+      >
         <Icon size={16} aria-hidden />
       </button>
       <span role="status" className="sr-only">
@@ -49,22 +55,49 @@ function CopyLinkButton({ link, name }: { link: string; name: string }) {
   );
 }
 
-export function SchoolActions({ school, link, active, provinces }: { school: Required<SchoolDefaults>; link: string; active: boolean; provinces: Provinces }) {
+export function SchoolActions({
+  school,
+  link,
+  active,
+  provinces,
+}: {
+  school: Required<SchoolDefaults>;
+  link: string;
+  active: boolean;
+  provinces: Provinces;
+}) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"edit" | "toggle" | null>(null);
   return (
     <span className={rowActions}>
       <CopyLinkButton link={link} name={school.name} />
-      <a href={`/api/admin/schools/${school.id}/qr`} className={rowIconButton} aria-label={`Tải ảnh QR của ${school.name}`} title="Tải ảnh QR">
+      <a
+        href={`/api/admin/schools/${school.id}/qr`}
+        className={rowIconButton}
+        aria-label={`Tải ảnh QR của ${school.name}`}
+        title="Tải ảnh QR"
+      >
         <QrCode size={16} aria-hidden />
       </a>
-      <button type="button" className={rowIconButton} aria-label={`Sửa trường ${school.name}`} title="Sửa trường" onClick={() => setDialog("edit")}>
+      <button
+        type="button"
+        className={rowIconButton}
+        aria-label={`Sửa trường ${school.name}`}
+        title="Sửa trường"
+        onClick={() => setDialog("edit")}
+      >
         <Pencil size={16} aria-hidden />
       </button>
-      <button type="button" className="h-9 rounded-[10px] px-2.5 text-sm font-semibold text-accent-ink hover:bg-surface" onClick={() => setDialog("toggle")}>
+      <button
+        type="button"
+        className="h-9 rounded-[10px] px-2.5 text-sm font-semibold text-accent-ink hover:bg-surface"
+        onClick={() => setDialog("toggle")}
+      >
         {active ? "Đóng" : "Mở lại"}
       </button>
-      {dialog === "edit" && <SchoolFormDialog provinces={provinces} initial={school} onClose={() => setDialog(null)} />}
+      {dialog === "edit" && (
+        <SchoolFormDialog provinces={provinces} initial={school} onClose={() => setDialog(null)} />
+      )}
       {dialog === "toggle" && (
         <ConfirmDialog
           open
@@ -74,7 +107,9 @@ export function SchoolActions({ school, link, active, provinces }: { school: Req
           danger={active}
           onClose={() => setDialog(null)}
           onConfirm={async () => {
-            const r = await apiSend("POST", `/api/admin/schools/${school.id}/active`, { active: !active });
+            const r = await apiSend("POST", `/api/admin/schools/${school.id}/active`, {
+              active: !active,
+            });
             if (!r.ok) return r.message;
             setDialog(null);
             router.refresh();

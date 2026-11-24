@@ -41,7 +41,10 @@ test("Flow 1: đăng nhập, khoá sau 5 lần sai, Quản trị mở khoá", as
 
   await test.step("Quản trị bấm Mở khoá", async () => {
     await page.getByRole("button", { name: "Mở khoá tài khoản E2E Khoá" }).click();
-    await page.getByRole("dialog", { name: "Mở khoá tài khoản" }).getByRole("button", { name: "Mở khoá" }).click();
+    await page
+      .getByRole("dialog", { name: "Mở khoá tài khoản" })
+      .getByRole("button", { name: "Mở khoá" })
+      .click();
     await expect(page.getByText("Khoá tạm")).toHaveCount(0);
     await logout(page);
   });

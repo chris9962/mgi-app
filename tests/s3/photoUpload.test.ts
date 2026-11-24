@@ -6,14 +6,20 @@ import { setupProgram, type Program } from "../db/fixtures";
 import { screenshot } from "../support/screenshot";
 import { db } from "../../src/server/db/client";
 import { customerBanks, customers, proofPhotos } from "../../src/server/db/schema";
-import { createCustomer, reserveBanks, submitForReview, type Customer } from "../../src/server/customers";
+import {
+  createCustomer,
+  reserveBanks,
+  submitForReview,
+  type Customer,
+} from "../../src/server/customers";
 import { s3PhotoStore, uploadPhoto } from "../../src/server/customerPhotos";
 import { deleteImage, readImage } from "../../src/server/storage";
 import { CustomerForm } from "../../src/lib/customerForm";
 import { POST as photosRoute } from "../../src/app/api/customers/me/photos/route";
 
 // Chạy trên bucket dev mgi-bank-dev và DB local; mọi object test ghi đều xoá ở afterAll.
-if (process.env.S3_BUCKET === "mgst-images") throw new Error("Không chạy test trên bucket production của mgst-app.");
+if (process.env.S3_BUCKET === "mgst-images")
+  throw new Error("Không chạy test trên bucket production của mgst-app.");
 
 const SITE = `http://${process.env.STUDENT_HOST ?? "bank.localhost"}:3100`;
 let p: Program;
@@ -23,7 +29,14 @@ const keys = new Set<string>();
 async function student(): Promise<{ customer: Customer; token: string; customerBankId: string }> {
   phoneSeq += 1;
   const r = await createCustomer(
-    CustomerForm.parse({ schoolId: p.schoolId, fullName: "Học Sinh Tải", className: "10A1", parentPhone: `0910000${phoneSeq}`, consent: true, existingBankIds: [] }),
+    CustomerForm.parse({
+      schoolId: p.schoolId,
+      fullName: "Học Sinh Tải",
+      className: "10A1",
+      parentPhone: `0910000${phoneSeq}`,
+      consent: true,
+      existingBankIds: [],
+    }),
     null,
     "2026-11",
   );
@@ -40,11 +53,20 @@ const send = (token: string, customerBankId: string, bytes: Uint8Array) => {
   form.append("customerBankId", customerBankId);
   form.append("slotId", p.slot.A);
   form.append("file", new File([new Uint8Array(bytes)], "IMG_0001.png"));
-  return photosRoute(new Request(`${SITE}/api/customers/me/photos`, { method: "POST", headers: { Origin: SITE, Authorization: `Bearer ${token}` }, body: form }));
+  return photosRoute(
+    new Request(`${SITE}/api/customers/me/photos`, {
+      method: "POST",
+      headers: { Origin: SITE, Authorization: `Bearer ${token}` },
+      body: form,
+    }),
+  );
 };
 
 async function activeRows(customerBankId: string) {
-  const rows = await db.select().from(proofPhotos).where(and(eq(proofPhotos.customerBankId, customerBankId), isNull(proofPhotos.replacedAt)));
+  const rows = await db
+    .select()
+    .from(proofPhotos)
+    .where(and(eq(proofPhotos.customerBankId, customerBankId), isNull(proofPhotos.replacedAt)));
   for (const r of rows) keys.add(r.s3Key);
   return rows;
 }
@@ -73,9 +95,13 @@ describe("B3 gửi ảnh qua API", () => {
 
   test("chụp lại thì object cũ bị xoá trên S3", async () => {
     const s = await student();
-    expect((await send(s.token, s.customerBankId, await screenshot(600, 800, "png"))).status).toBe(201);
+    expect((await send(s.token, s.customerBankId, await screenshot(600, 800, "png"))).status).toBe(
+      201,
+    );
     const [first] = await activeRows(s.customerBankId);
-    expect((await send(s.token, s.customerBankId, await screenshot(600, 900, "png"))).status).toBe(201);
+    expect((await send(s.token, s.customerBankId, await screenshot(600, 900, "png"))).status).toBe(
+      201,
+    );
     const [second] = await activeRows(s.customerBankId);
     expect(second.s3Key).not.toBe(first.s3Key);
     expect(await readImage(first.s3Key)).toBeNull();
@@ -97,7 +123,11 @@ describe("B3 gửi ảnh qua API", () => {
       },
     };
     const target = { customerBankId: s.customerBankId, slotId: p.slot.A };
-    const results = await Promise.all([600, 700].map(async (h) => uploadPhoto(s.customer, target, await screenshot(500, h, "png"), store)));
+    const results = await Promise.all(
+      [600, 700].map(async (h) =>
+        uploadPhoto(s.customer, target, await screenshot(500, h, "png"), store),
+      ),
+    );
     expect(results).toEqual([{ ok: true }, { ok: true }]);
     const rows = await activeRows(s.customerBankId);
     expect(rows.length).toBe(1);
@@ -109,7 +139,9 @@ describe("B3 gửi ảnh qua API", () => {
 
   test("hồ sơ bị gửi kiểm tra trong lúc ảnh đang ghi S3: từ chối và object vừa ghi bị xoá trên S3", async () => {
     const s = await student();
-    expect((await send(s.token, s.customerBankId, await screenshot(400, 600, "png"))).status).toBe(201);
+    expect((await send(s.token, s.customerBankId, await screenshot(400, 600, "png"))).status).toBe(
+      201,
+    );
     await activeRows(s.customerBankId);
     let written = "";
     const store = {
@@ -124,7 +156,14 @@ describe("B3 gửi ảnh qua API", () => {
         return r;
       },
     };
-    expect(await uploadPhoto(s.customer, { customerBankId: s.customerBankId, slotId: p.slot.A }, await screenshot(400, 700, "png"), store)).toMatchObject({ ok: false, status: 409 });
+    expect(
+      await uploadPhoto(
+        s.customer,
+        { customerBankId: s.customerBankId, slotId: p.slot.A },
+        await screenshot(400, 700, "png"),
+        store,
+      ),
+    ).toMatchObject({ ok: false, status: 409 });
     expect(written).not.toBe("");
     expect(await readImage(written)).toBeNull();
   }, 30_000);

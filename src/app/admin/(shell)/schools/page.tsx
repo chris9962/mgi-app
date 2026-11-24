@@ -21,8 +21,12 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
   const user = await requirePage("schools");
   const sp = await searchParams;
   const q = readParam(sp, "q");
-  const [{ rows, total, page: current }, provinces] = await Promise.all([listSchools({ q, page: Number(readParam(sp, "page")) || 1 }), listProvinces()]);
-  const href = (p: number) => `/schools?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}`;
+  const [{ rows, total, page: current }, provinces] = await Promise.all([
+    listSchools({ q, page: Number(readParam(sp, "page")) || 1 }),
+    listProvinces(),
+  ]);
+  const href = (p: number) =>
+    `/schools?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}`;
 
   return (
     <>
@@ -31,7 +35,11 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
         actions={
           <>
             <SearchBox action="/schools" placeholder="Tên trường, xã…" defaultValue={q} />
-            {can(user, "export_excel") && <ExportButton href={`/api/admin/schools/export?${new URLSearchParams(q ? { q } : {})}`} />}
+            {can(user, "export_excel") && (
+              <ExportButton
+                href={`/api/admin/schools/export?${new URLSearchParams(q ? { q } : {})}`}
+              />
+            )}
             <AddSchoolButton provinces={provinces} />
           </>
         }
@@ -39,7 +47,17 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
       <main className="p-6">
         <Card title="Trường" icon={<School size={17} aria-hidden />} meta={`${total} trường`}>
           <DataTable caption="Trường, địa chỉ, người liên hệ, số hồ sơ và trạng thái">
-            <TableHead columns={["Trường", "Địa chỉ", "Người liên hệ", "Hồ sơ", "Đạt ≥ 1", "Trạng thái", "Thao tác"]} />
+            <TableHead
+              columns={[
+                "Trường",
+                "Địa chỉ",
+                "Người liên hệ",
+                "Hồ sơ",
+                "Đạt ≥ 1",
+                "Trạng thái",
+                "Thao tác",
+              ]}
+            />
             <tbody>
               {rows.map((s) => (
                 <tr key={s.id}>
@@ -53,13 +71,26 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                   </td>
                   <td className="tabular-nums">{s.customerCount}</td>
                   <td className="tabular-nums">{s.passedCount}</td>
-                  <td>{s.active ? <StatusTag tone="ok">Đang mở</StatusTag> : <StatusTag tone="neutral">Đã đóng</StatusTag>}</td>
+                  <td>
+                    {s.active ? (
+                      <StatusTag tone="ok">Đang mở</StatusTag>
+                    ) : (
+                      <StatusTag tone="neutral">Đã đóng</StatusTag>
+                    )}
+                  </td>
                   <td>
                     <SchoolActions
                       link={studentLink(s.id)}
                       active={s.active}
                       provinces={provinces}
-                      school={{ id: s.id, name: s.name, provinceCode: s.provinceCode, wardCode: s.wardCode, contactName: s.contactName, contactPhone: s.contactPhone }}
+                      school={{
+                        id: s.id,
+                        name: s.name,
+                        provinceCode: s.provinceCode,
+                        wardCode: s.wardCode,
+                        contactName: s.contactName,
+                        contactPhone: s.contactPhone,
+                      }}
                     />
                   </td>
                 </tr>

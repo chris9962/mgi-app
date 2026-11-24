@@ -14,7 +14,8 @@ const schoolIds = schoolsFlag(process.argv);
 async function round(): Promise<boolean> {
   try {
     const t = await runPhotoCheckRound(undefined, () => stopping, schoolIds);
-    if (t.done || t.failed || t.dropped) console.log(`[photo-check-worker] xong ${t.done}, lỗi ${t.failed}, bỏ ${t.dropped}`);
+    if (t.done || t.failed || t.dropped)
+      console.log(`[photo-check-worker] xong ${t.done}, lỗi ${t.failed}, bỏ ${t.dropped}`);
     return t.done + t.failed + t.dropped + t.skipped >= BATCH;
   } catch (e) {
     console.error("[photo-check-worker] vòng kiểm lỗi:", e);

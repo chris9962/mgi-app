@@ -6,10 +6,30 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 afterAll(() => pool.end());
 
 const TABLES = [
-  "audit_log", "bank_photo_slots", "banks", "customer_banks", "customer_existing_banks", "customers",
-  "gift_claims", "host_metrics", "photo_checks", "proof_photos", "provinces", "referral_code_months", "referral_code_schools",
-  "referral_codes", "review_events", "schools", "sessions", "settings", "sms_messages", "user_managed_banks",
-  "user_permissions", "users", "vouchers", "wards",
+  "audit_log",
+  "bank_photo_slots",
+  "banks",
+  "customer_banks",
+  "customer_existing_banks",
+  "customers",
+  "gift_claims",
+  "host_metrics",
+  "photo_checks",
+  "proof_photos",
+  "provinces",
+  "referral_code_months",
+  "referral_code_schools",
+  "referral_codes",
+  "review_events",
+  "schools",
+  "sessions",
+  "settings",
+  "sms_messages",
+  "user_managed_banks",
+  "user_permissions",
+  "users",
+  "vouchers",
+  "wards",
 ];
 
 describe("schema", () => {
@@ -34,9 +54,13 @@ describe("schema", () => {
   });
 
   test("proof_photos không còn cột và chỉ mục hàng chờ nén: máy chủ đổi WebP lúc nhận", async () => {
-    const cols = await pool.query("select column_name from information_schema.columns where table_name = 'proof_photos' and column_name like 'compress%'");
+    const cols = await pool.query(
+      "select column_name from information_schema.columns where table_name = 'proof_photos' and column_name like 'compress%'",
+    );
     expect(cols.rows).toEqual([]);
-    const idx = await pool.query("select indexname from pg_indexes where tablename = 'proof_photos' and indexname like '%compress%'");
+    const idx = await pool.query(
+      "select indexname from pg_indexes where tablename = 'proof_photos' and indexname like '%compress%'",
+    );
     expect(idx.rows).toEqual([]);
   });
 
@@ -63,7 +87,9 @@ describe("schema", () => {
   });
 
   test("loại tin SMS chỉ nhận voucher", async () => {
-    const { rows } = await pool.query("select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'sms_messages'::regclass and contype = 'c'");
+    const { rows } = await pool.query(
+      "select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'sms_messages'::regclass and contype = 'c'",
+    );
     expect(rows.map((r) => r.def).join(" ")).toContain("'voucher'");
   });
 

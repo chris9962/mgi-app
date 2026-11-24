@@ -22,7 +22,8 @@ async function tick() {
     do {
       again = false;
       const t = await runSmsQueue(sendSms, schoolIds);
-      if (t.sent || t.retry || t.failed) console.log(`[sms-worker] gửi ${t.sent}, chờ thử lại ${t.retry}, lỗi ${t.failed}`);
+      if (t.sent || t.retry || t.failed)
+        console.log(`[sms-worker] gửi ${t.sent}, chờ thử lại ${t.retry}, lỗi ${t.failed}`);
     } while (again);
   } catch (e) {
     console.error("[sms-worker] vòng gửi lỗi:", e);

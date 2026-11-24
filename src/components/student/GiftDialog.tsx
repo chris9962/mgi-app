@@ -13,7 +13,17 @@ import type { StudentGift } from "@/lib/studentState";
 export const GIFT_LABEL = `${GIFT_AMOUNT.toLocaleString("vi-VN")} đồng`;
 
 // Mở từ ngân hàng thứ hai được tặng 20.000 đồng: học sinh khai tài khoản nhận, chuyển vào một ngân hàng đã gửi kiểm tra.
-export function GiftDialog({ gift, fullName, onClose, onSaved }: { gift: StudentGift; fullName: string; onClose: () => void; onSaved: () => Promise<void> }) {
+export function GiftDialog({
+  gift,
+  fullName,
+  onClose,
+  onSaved,
+}: {
+  gift: StudentGift;
+  fullName: string;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
@@ -21,9 +31,16 @@ export function GiftDialog({ gift, fullName, onClose, onSaved }: { gift: Student
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
-    const raw = { bankId: f.get("bankId"), accountNumber: f.get("accountNumber"), accountName: f.get("accountName") };
+    const raw = {
+      bankId: f.get("bankId"),
+      accountNumber: f.get("accountNumber"),
+      accountName: f.get("accountName"),
+    };
     const parsed = GiftForm.safeParse(raw);
-    if (!parsed.success) return setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    if (!parsed.success)
+      return setErrors(
+        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+      );
     setErrors({});
     setFormError("");
     setPending(true);
@@ -63,9 +80,27 @@ export function GiftDialog({ gift, fullName, onClose, onSaved }: { gift: Student
         Mở từ ngân hàng thứ hai được tặng {GIFT_LABEL}.
       </p>
       <form id="gift-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-        <Select label="Chuyển vào tài khoản ngân hàng" name="bankId" options={gift.banks.map((b) => ({ value: b.id, label: b.name }))} error={errors.bankId} data-autofocus />
-        <TextField name="accountNumber" label="Số tài khoản" inputMode="numeric" autoComplete="off" error={errors.accountNumber} />
-        <TextField name="accountName" label="Tên chủ tài khoản" defaultValue={fullName} autoComplete="off" error={errors.accountName} />
+        <Select
+          label="Chuyển vào tài khoản ngân hàng"
+          name="bankId"
+          options={gift.banks.map((b) => ({ value: b.id, label: b.name }))}
+          error={errors.bankId}
+          data-autofocus
+        />
+        <TextField
+          name="accountNumber"
+          label="Số tài khoản"
+          inputMode="numeric"
+          autoComplete="off"
+          error={errors.accountNumber}
+        />
+        <TextField
+          name="accountName"
+          label="Tên chủ tài khoản"
+          defaultValue={fullName}
+          autoComplete="off"
+          error={errors.accountName}
+        />
         {formError && (
           <p role="alert" className="text-sm text-danger">
             {formError}

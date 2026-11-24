@@ -9,7 +9,17 @@ import { bottomNavItems } from "./bottomNavItems";
 import type { MenuGroup } from "./menu";
 import { Sidebar } from "./Sidebar";
 
-export function AppShell({ groups, fullName, title, children }: { groups: MenuGroup[]; fullName: string; title: string; children: ReactNode }) {
+export function AppShell({
+  groups,
+  fullName,
+  title,
+  children,
+}: {
+  groups: MenuGroup[];
+  fullName: string;
+  title: string;
+  children: ReactNode;
+}) {
   // So cả chuỗi lọc: Quay lại từ ?status=new về trang không lọc cũng là chuyển trang.
   const location = `${usePathname()}?${useSearchParams()}`;
   // Ngăn chỉ mở trên trang lúc bấm Thêm: chuyển trang kiểu nào (cả nút Quay lại) cũng đóng, không cần effect.
@@ -42,7 +52,13 @@ export function AppShell({ groups, fullName, title, children }: { groups: MenuGr
   return (
     // Chép khung của mgst-app: ở máy tính sidebar và vùng nội dung cuộn độc lập, thanh tiêu đề dính đầu vùng nội dung; điện thoại thì cả trang cuộn. Chữ nền 15 px, dòng 1,55 như body của mgst-app; web học sinh giữ 16 px. Viền ô nhập dùng --line như mgst-app (chủ dự án chốt 2026-11-12); web học sinh giữ viền đậm.
     <div className="flex h-dvh overflow-hidden [--field-border:var(--line)] text-[15px] leading-[1.55] mobile:h-auto mobile:min-h-[100svh] mobile:flex-col mobile:overflow-visible">
-      <Sidebar groups={groups} fullName={fullName} title={title} mobileOpen={menuOpen} onMobileClose={closeMenu} />
+      <Sidebar
+        groups={groups}
+        fullName={fullName}
+        title={title}
+        mobileOpen={menuOpen}
+        onMobileClose={closeMenu}
+      />
       {/* relative: phần tử absolute như sr-only neo vào vùng cuộn này, không neo vào tài liệu rồi kéo tài liệu dài ra. */}
       <div
         className="relative flex min-w-0 flex-1 flex-col overflow-y-auto min-[900.02px]:has-[dialog[open]]:overflow-hidden mobile:overflow-visible mobile:pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px))] [&>main]:px-7 [&>main]:pt-[22px] [&>main]:pb-10 mobile:[&>main]:px-4 mobile:[&>main]:pt-4 mobile:[&>main]:pb-8"
@@ -50,7 +66,12 @@ export function AppShell({ groups, fullName, title, children }: { groups: MenuGr
       >
         {children}
       </div>
-      <BottomNav items={bottomNavItems(groups)} menuOpen={menuOpen} onOpenMenu={() => setOpenedAt(location)} moreRef={more} />
+      <BottomNav
+        items={bottomNavItems(groups)}
+        menuOpen={menuOpen}
+        onOpenMenu={() => setOpenedAt(location)}
+        moreRef={more}
+      />
     </div>
   );
 }

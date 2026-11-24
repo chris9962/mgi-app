@@ -20,7 +20,10 @@ export const UserForm = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^[a-z0-9._]{3,32}$/, "Tên đăng nhập 3 tới 32 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới"),
+    .regex(
+      /^[a-z0-9._]{3,32}$/,
+      "Tên đăng nhập 3 tới 32 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới",
+    ),
   role: z.enum(ROLES),
   title: z.string().trim().refine(noControlChar, CONTROL_CHAR_MESSAGE),
   permissions: z.array(z.enum(PERMISSIONS)),

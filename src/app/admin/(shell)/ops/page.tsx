@@ -19,13 +19,30 @@ function HostCells({ host }: { host: HostSnapshot }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <ResourceCell label="CPU" percent={cpu} details={[`${cpu}% trong một phút`]} />
-      <ResourceCell label="RAM" percent={resourcePercent(host.ramUsed, host.ramTotal)} details={[`${formatBytes(host.ramUsed)} / ${formatBytes(host.ramTotal)}`]} />
-      <ResourceCell label="Ổ đĩa" percent={resourcePercent(host.diskUsed, host.diskTotal)} details={[`${formatBytes(host.diskUsed)} / ${formatBytes(host.diskTotal)}`]} />
+      <ResourceCell
+        label="RAM"
+        percent={resourcePercent(host.ramUsed, host.ramTotal)}
+        details={[`${formatBytes(host.ramUsed)} / ${formatBytes(host.ramTotal)}`]}
+      />
+      <ResourceCell
+        label="Ổ đĩa"
+        percent={resourcePercent(host.diskUsed, host.diskTotal)}
+        details={[`${formatBytes(host.diskUsed)} / ${formatBytes(host.diskTotal)}`]}
+      />
       <ResourceCell
         label="S3"
         percent={s3Percent}
         value={s3 ? formatBytes(s3.bytes) : "Chưa đo"}
-        details={s3 ? [...(host.s3QuotaBytes > 0 ? [`${formatBytes(s3.bytes)} / ${formatBytes(host.s3QuotaBytes)}`] : []), `${formatCount(s3.objects)} tệp - đo lúc ${formatDateTime(s3.at)}`] : []}
+        details={
+          s3
+            ? [
+                ...(host.s3QuotaBytes > 0
+                  ? [`${formatBytes(s3.bytes)} / ${formatBytes(host.s3QuotaBytes)}`]
+                  : []),
+                `${formatCount(s3.objects)} tệp - đo lúc ${formatDateTime(s3.at)}`,
+              ]
+            : []
+        }
       />
     </div>
   );
@@ -42,18 +59,32 @@ export default async function OpsPage() {
       <AutoRefresh seconds={60} />
       <TopBar title="Vận hành hệ thống" />
       <main className="grid grid-cols-1 gap-5 p-6">
-        <Card title="Máy chủ" icon={<Cpu size={17} aria-hidden />} meta={host ? `Đo lúc ${formatDateTime(host.at)}` : "Chưa có số đo"}>
+        <Card
+          title="Máy chủ"
+          icon={<Cpu size={17} aria-hidden />}
+          meta={host ? `Đo lúc ${formatDateTime(host.at)}` : "Chưa có số đo"}
+        >
           {host ? <HostCells host={host} /> : <p className="text-sm text-text-3">Chưa có số đo.</p>}
         </Card>
 
-        <Card title="Kiểm ảnh" icon={<Images size={17} aria-hidden />} meta={`${formatCount(photoCheck.pending)} lượt đang đợi`}>
+        <Card
+          title="Kiểm ảnh"
+          icon={<Images size={17} aria-hidden />}
+          meta={`${formatCount(photoCheck.pending)} lượt đang đợi`}
+        >
           <div className="mb-3.5 grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5 rounded-xl border border-line bg-card px-3.5 py-3">
-              <b className="text-xl font-semibold tabular-nums">{formatCount(photoCheck.pending)}</b>
+              <b className="text-xl font-semibold tabular-nums">
+                {formatCount(photoCheck.pending)}
+              </b>
               <span className="text-[13px] text-text-2">Đang đợi kiểm</span>
             </div>
             <div className="grid gap-1.5 rounded-xl border border-line bg-card px-3.5 py-3">
-              <b className="text-xl font-semibold tabular-nums">{photoCheck.oldestPendingAt ? formatDateTime(photoCheck.oldestPendingAt) : "Không có"}</b>
+              <b className="text-xl font-semibold tabular-nums">
+                {photoCheck.oldestPendingAt
+                  ? formatDateTime(photoCheck.oldestPendingAt)
+                  : "Không có"}
+              </b>
               <span className="text-[13px] text-text-2">Lượt đợi lâu nhất</span>
             </div>
           </div>

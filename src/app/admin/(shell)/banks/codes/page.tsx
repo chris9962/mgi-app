@@ -43,9 +43,21 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
   const hideStopped = readParam(sp, "hide") === "1";
   const banks = await listBanks(user);
   const bankId = banks.some((b) => b.id === readParam(sp, "bank")) ? readParam(sp, "bank") : "";
-  const { rows, total, page } = await listCodes(user, { month, q, bankId, hideStopped, page: Number(readParam(sp, "page")) || 1 });
+  const { rows, total, page } = await listCodes(user, {
+    month,
+    q,
+    bankId,
+    hideStopped,
+    page: Number(readParam(sp, "page")) || 1,
+  });
   const query = (extra: Record<string, string>) => {
-    const p = new URLSearchParams({ month, ...(q ? { q } : {}), ...(bankId ? { bank: bankId } : {}), ...(hideStopped ? { hide: "1" } : {}), ...extra });
+    const p = new URLSearchParams({
+      month,
+      ...(q ? { q } : {}),
+      ...(bankId ? { bank: bankId } : {}),
+      ...(hideStopped ? { hide: "1" } : {}),
+      ...extra,
+    });
     return `/banks/codes?${p}`;
   };
   const activeBanks = banks.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }));
@@ -65,10 +77,34 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
       />
       <main className="p-6">
         <BankTabs current="codes" />
-        <Card title="Kho mã giới thiệu" icon={<Ticket size={17} aria-hidden />} meta={`${total} mã`}>
-          <CodeFilters month={month} q={q} bankId={bankId} hideStopped={hideStopped} banks={allBanks} />
+        <Card
+          title="Kho mã giới thiệu"
+          icon={<Ticket size={17} aria-hidden />}
+          meta={`${total} mã`}
+        >
+          <CodeFilters
+            month={month}
+            q={q}
+            bankId={bankId}
+            hideStopped={hideStopped}
+            banks={allBanks}
+          />
           <DataTable caption="Mã giới thiệu, lượt dùng, trường áp dụng và trạng thái">
-            <TableHead columns={["Ngân hàng", "Tên hiển thị", "Ưu tiên", "Đã dùng", "Hoàn thành", "Đang giữ", "Không đạt", "Trường áp dụng", "Trạng thái", "Người tạo", "Thao tác"]} />
+            <TableHead
+              columns={[
+                "Ngân hàng",
+                "Tên hiển thị",
+                "Ưu tiên",
+                "Đã dùng",
+                "Hoàn thành",
+                "Đang giữ",
+                "Không đạt",
+                "Trường áp dụng",
+                "Trạng thái",
+                "Người tạo",
+                "Thao tác",
+              ]}
+            />
             <tbody>
               {rows.map((c) => (
                 <tr key={c.id}>
@@ -84,7 +120,13 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
                   <td className="tabular-nums">{c.passed}</td>
                   <td className="tabular-nums">{c.holding}</td>
                   <td className="tabular-nums">{c.failed}</td>
-                  <td>{c.schools.length ? c.schools.map((s) => s.label).join(", ") : <span className="text-text-3">Chưa gắn</span>}</td>
+                  <td>
+                    {c.schools.length ? (
+                      c.schools.map((s) => s.label).join(", ")
+                    ) : (
+                      <span className="text-text-3">Chưa gắn</span>
+                    )}
+                  </td>
                   <td>{STATUS[c.status]}</td>
                   <td>{c.createdByName ?? ""}</td>
                   <td>
@@ -108,12 +150,19 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
               ))}
               {!rows.length && (
                 <EmptyRow colSpan={11}>
-                  {q || bankId || hideStopped ? "Không có mã khớp bộ lọc." : "Chưa có mã giới thiệu nào."}
+                  {q || bankId || hideStopped
+                    ? "Không có mã khớp bộ lọc."
+                    : "Chưa có mã giới thiệu nào."}
                 </EmptyRow>
               )}
             </tbody>
           </DataTable>
-          <Pager page={page} total={total} pageSize={PAGE_SIZE} href={(p) => query({ page: String(p) })} />
+          <Pager
+            page={page}
+            total={total}
+            pageSize={PAGE_SIZE}
+            href={(p) => query({ page: String(p) })}
+          />
         </Card>
       </main>
     </>

@@ -2,7 +2,12 @@ import type { StudentInsurance } from "./insurance";
 
 export type CustomerStatus = "new" | "banks_selected" | "pending_review" | "reviewed" | "no_bank";
 
-export type StudentSchool = { id: string; name: string; active: boolean; banks: { id: string; name: string; logoUrl: string | null }[] };
+export type StudentSchool = {
+  id: string;
+  name: string;
+  active: boolean;
+  banks: { id: string; name: string; logoUrl: string | null }[];
+};
 
 // Ngân hàng ở bước 2: thông tin và hướng dẫn hiện trong hộp xem trước khi chọn.
 export type StudentBankInfo = {
@@ -20,7 +25,12 @@ export type StudentBankInfo = {
 
 export type CustomerBankStatus = "selected" | "pending" | "passed" | "failed";
 
-export type StudentPhotoSlot = { id: string; name: string; sampleUrl: string | null; photo: { url: string; sizeBytes: number } | null };
+export type StudentPhotoSlot = {
+  id: string;
+  name: string;
+  sampleUrl: string | null;
+  photo: { url: string; sizeBytes: number } | null;
+};
 
 export type StudentBank = {
   id: string;
@@ -57,5 +67,10 @@ export type StudentState = {
 export type StudentGift = {
   eligible: boolean;
   banks: { id: string; name: string }[];
-  claim: { bankName: string; accountNumber: string; accountName: string; paidAt: string | null } | null;
+  claim: {
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+    paidAt: string | null;
+  } | null;
 };

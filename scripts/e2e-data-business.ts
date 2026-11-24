@@ -8,12 +8,14 @@ const exactly = (text: string, length: number) => {
 };
 
 export const B_SCHOOL_ID = id(1);
-export const B_SCHOOL = "ZZE2E THPT Biên Nghiệp Vụ Có Tên Trường Rất Dài Để Thử Bảng Hộp Thoại Và Chip Lọc Trên Điện Thoại";
+export const B_SCHOOL =
+  "ZZE2E THPT Biên Nghiệp Vụ Có Tên Trường Rất Dài Để Thử Bảng Hộp Thoại Và Chip Lọc Trên Điện Thoại";
 export const B_SCHOOL2_ID = id(2);
 export const B_SCHOOL2 = "ZZE2E THPT Biên Hai";
 
 export const B_BANK1_ID = id(101);
-export const B_BANK1 = "ZZE2E Biên Ngân hàng Thương mại Cổ phần Có Tên Rất Dài Chi Nhánh Thành Phố Hồ Chí Minh";
+export const B_BANK1 =
+  "ZZE2E Biên Ngân hàng Thương mại Cổ phần Có Tên Rất Dài Chi Nhánh Thành Phố Hồ Chí Minh";
 export const B_BANK2_ID = id(102);
 export const B_BANK2 = "ZZE2E Biên Ngân hàng Hai";
 export const B_BANK3_ID = id(103);
@@ -36,7 +38,10 @@ export const B_WAIT_COUNT = 17;
 export const bWaitName = (i: number) => `Biên Chờ Kiểm ${String.fromCharCode(65 + i)}`;
 export const bWaitId = (i: number) => id(400 + i);
 
-export const B_LONG_NAME = exactly("Biên Nguyễn Hoàng Bảo Ngọc Phương Thảo Minh Châu Khánh Linh Thùy Dương ", 100);
+export const B_LONG_NAME = exactly(
+  "Biên Nguyễn Hoàng Bảo Ngọc Phương Thảo Minh Châu Khánh Linh Thùy Dương ",
+  100,
+);
 export const B_LONG_CLASS = "12CHUYENTOANTINHOCAB";
 export const B_UNBROKEN_NAME = exactly("BiênTênLiềnKhôngDấuCách", 100);
 export const B_UNBROKEN_NOTE = exactly("GhiChúLiềnKhôngCóDấuCách", 1000);

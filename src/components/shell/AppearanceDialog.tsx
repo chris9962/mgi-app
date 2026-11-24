@@ -31,7 +31,8 @@ const previewVars = (theme: Theme) =>
 
 const LEGEND = "mb-3 p-0 text-[13px] font-semibold text-text-2";
 // Vòng màu quanh ảnh đã báo mục đang chọn, nên tiêu điểm bàn phím vẽ ở nhãn chữ.
-const LABEL = "rounded-md px-1.5 py-px text-[13.5px] text-text-2 peer-checked:font-semibold peer-checked:text-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent";
+const LABEL =
+  "rounded-md px-1.5 py-px text-[13.5px] text-text-2 peer-checked:font-semibold peer-checked:text-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent";
 
 // Thẻ html và localStorage là hệ ngoài React: ghi ở hàm ngoài component, gọi từ event handler.
 function apply(key: "theme" | "accent", value: string) {
@@ -42,8 +43,12 @@ function apply(key: "theme" | "accent", value: string) {
 // mb-2 ở mỗi nhóm cộng khoảng 14 px của Dialog thành 22 px như .group của mgst-app.
 // Chép hộp Giao diện của mgst-app: đổi là áp ngay, không có nút Lưu. Chỉ dựng khi mở nên đọc được thẻ html ngay lúc khởi tạo.
 export function AppearanceDialog({ onClose }: { onClose: () => void }) {
-  const [theme, setThemeState] = useState<Theme>(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
-  const [accent, setAccentState] = useState<Accent>(() => (document.documentElement.dataset.accent as Accent | undefined) ?? "orange");
+  const [theme, setThemeState] = useState<Theme>(() =>
+    document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+  );
+  const [accent, setAccentState] = useState<Accent>(
+    () => (document.documentElement.dataset.accent as Accent | undefined) ?? "orange",
+  );
 
   function setTheme(value: Theme) {
     apply("theme", value);
@@ -56,13 +61,24 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog open title="Giao diện" onClose={onClose} footer={<Button onClick={onClose}>Xong</Button>}>
+    <Dialog
+      open
+      title="Giao diện"
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Xong</Button>}
+    >
       <fieldset className="m-0 mb-2 min-w-0 border-0 p-0">
         <legend className={LEGEND}>Chế độ</legend>
         <div className="grid grid-cols-2 gap-[18px]">
           {THEMES.map((t) => (
             <label key={t.value} className="group flex cursor-pointer flex-col items-center gap-2">
-              <input type="radio" name="appearance-theme" className="peer sr-only" checked={theme === t.value} onChange={() => setTheme(t.value)} />
+              <input
+                type="radio"
+                name="appearance-theme"
+                className="peer sr-only"
+                checked={theme === t.value}
+                onChange={() => setTheme(t.value)}
+              />
               <span
                 aria-hidden
                 style={previewVars(t.value)}
@@ -93,8 +109,17 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
         <legend className={LEGEND}>Màu chủ đạo</legend>
         <div className="flex flex-wrap gap-[22px]">
           {ACCENTS.map((a) => (
-            <label key={a.value} className="group flex min-w-11 cursor-pointer flex-col items-center gap-2 pt-1">
-              <input type="radio" name="appearance-accent" className="peer sr-only" checked={accent === a.value} onChange={() => setAccent(a.value)} />
+            <label
+              key={a.value}
+              className="group flex min-w-11 cursor-pointer flex-col items-center gap-2 pt-1"
+            >
+              <input
+                type="radio"
+                name="appearance-accent"
+                className="peer sr-only"
+                checked={accent === a.value}
+                onChange={() => setAccent(a.value)}
+              />
               <span
                 aria-hidden
                 style={{ background: `var(--swatch-${a.value})` }}
