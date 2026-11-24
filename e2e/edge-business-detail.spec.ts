@@ -685,6 +685,30 @@ test("Trang 4 hai tab: tab A tải ảnh thay thế, tab B đang mở trang cũ 
   expect(await voucherCount(b, B.B_NAMES.oldPhoto)).toBe(1);
 });
 
+test("Trang 4: bấm ảnh chứng minh thì mở ảnh toàn màn hình ngay trên trang, không mở tab mới; nút Đóng và hai lần Esc đều đóng", async ({
+  browser,
+}) => {
+  const page = await loginAs(browser, "zz_e2e_admin");
+  await open(page, detail(B.B_IDS.both));
+  const thumb = bank1(page).getByRole("button", { name: /^Xem .+ cỡ lớn$/ });
+  await expect(thumb).toHaveCount(1);
+  const src = await thumb.getByRole("img").getAttribute("src");
+  const viewer = page.getByRole("dialog", { name: new RegExp(`của ${B.B_NAMES.both}$`) });
+  for (const close of [
+    () => viewer.getByRole("button", { name: "Đóng" }).click(),
+    async () => {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    },
+  ]) {
+    await thumb.click();
+    await expect(viewer.getByRole("img")).toHaveAttribute("src", src!);
+    expect(page.context().pages()).toHaveLength(1);
+    await close();
+    await expect(viewer).toHaveCount(0);
+  }
+});
+
 test("Trang 4 mạng chậm: tự tải ảnh thay thế rồi bấm Đạt ngay thì Đạt được, không báo ảnh vừa được thay; cấp đúng 1 voucher", async ({
   browser,
 }) => {

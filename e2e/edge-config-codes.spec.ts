@@ -756,7 +756,47 @@ test("Mã: đang tải ảnh QR thì nút chọn ảnh QR bị khoá, không ch�
     "src",
     `/api/admin/images?key=${encodeURIComponent(key)}`,
   );
-  await expect(d.getByRole("button", { name: "Ảnh QR đã chọn" })).toBeEnabled();
+  await expect(d.getByRole("button", { name: "Xem ảnh QR cỡ lớn" })).toBeEnabled();
+  await expect(d.getByRole("button", { name: "Đổi ảnh QR" })).toBeEnabled();
+  await d.getByRole("button", { name: "Huỷ" }).click();
+});
+
+test("Mã: bấm ảnh QR đã chọn thì mở ảnh toàn màn hình; đóng bằng nút Đóng hay hai lần Esc thì hộp Thêm mã vẫn mở, chữ đang gõ còn", async ({
+  page,
+}) => {
+  await apiLogin(page, "zz_e2e_admin");
+  await createBank(page, "ZZCQRXEM", "ZZE2E Xem ảnh QR", [], "0");
+  await open(page, "/banks/codes");
+  const d = await openAdd(page);
+  await d.getByLabel("Tên hiển thị").fill("ZZE2E Tên đang gõ");
+  const key = "qr/2026-11-24/0b7c2f4e-6a1d-4c3b-9e8f-1a2b3c4d5e6f.webp";
+  await page.route(
+    (url) => url.pathname === "/api/admin/uploads",
+    (route) => route.fulfill({ json: { key } }),
+  );
+  await pickFile(page, d.getByRole("button", { name: "Chọn ảnh QR" }), {
+    name: "qr.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("ảnh một"),
+  });
+  const viewer = page.getByRole("dialog", { name: "Ảnh QR", exact: true });
+  for (const close of [
+    () => viewer.getByRole("button", { name: "Đóng" }).click(),
+    async () => {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    },
+  ]) {
+    await d.getByRole("button", { name: "Xem ảnh QR cỡ lớn" }).click();
+    await expect(viewer.getByRole("img", { name: "Ảnh QR" })).toHaveAttribute(
+      "src",
+      `/api/admin/images?key=${encodeURIComponent(key)}`,
+    );
+    await close();
+    await expect(viewer).toHaveCount(0);
+    await expect(d).toBeVisible();
+    await expect(d.getByLabel("Tên hiển thị")).toHaveValue("ZZE2E Tên đang gõ");
+  }
   await d.getByRole("button", { name: "Huỷ" }).click();
 });
 

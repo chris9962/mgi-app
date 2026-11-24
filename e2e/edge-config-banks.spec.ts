@@ -493,13 +493,72 @@ test("Hướng dẫn: đang tải ảnh mẫu của một khung thì nút đổi
   await expect(one).toBeDisabled();
   await expect(g.getByRole("button", { name: "Lưu" })).toBeDisabled();
   release();
-  await expect(one.locator("img")).toHaveAttribute(
-    "src",
-    `/api/admin/images?key=${encodeURIComponent(key)}`,
-  );
+  await expect(
+    g.getByRole("button", { name: "Xem ảnh mẫu của Ảnh một cỡ lớn", exact: true }).locator("img"),
+  ).toHaveAttribute("src", `/api/admin/images?key=${encodeURIComponent(key)}`);
+  await expect(one).toBeEnabled();
   await expect(two).toBeEnabled();
   await expect(two.locator("img")).toHaveCount(0);
   await expect(g.getByRole("button", { name: "Lưu" })).toBeEnabled();
+  await g.getByRole("button", { name: "Huỷ" }).click();
+});
+
+test("Hướng dẫn: bấm ảnh mẫu thì mở toàn màn hình, chuyển được sang ảnh mẫu kế bên; đóng bằng nút Đóng hay hai lần Esc thì hộp Hướng dẫn vẫn mở; nút Đổi ảnh mẫu vẫn mở hộp chọn file", async ({
+  page,
+}) => {
+  await apiLogin(page, "zz_e2e_admin");
+  await createBank(page, "ZZCXEMMAU", "ZZE2E Xem ảnh mẫu");
+  await open(page, "/banks");
+  await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E Xem ảnh mẫu" }).click();
+  const g = guideDialog(page);
+  await g.getByLabel("Các bước").fill("Bước đang gõ");
+  await g.getByLabel("Tên ảnh 1").fill("Ảnh một");
+  await g.getByRole("button", { name: "Thêm ảnh" }).click();
+  await g.getByLabel("Tên ảnh 2").fill("Ảnh hai");
+  const keys = [
+    "samples/2026-11-24/0b7c2f4e-6a1d-4c3b-9e8f-1a2b3c4d5e61.webp",
+    "samples/2026-11-24/0b7c2f4e-6a1d-4c3b-9e8f-1a2b3c4d5e62.webp",
+  ];
+  const src = (key: string) => `/api/admin/images?key=${encodeURIComponent(key)}`;
+  let next = 0;
+  await page.route(
+    (url) => url.pathname === "/api/admin/uploads",
+    (route) => route.fulfill({ json: { key: keys[next++] } }),
+  );
+  for (const name of ["Ảnh một", "Ảnh hai"]) {
+    await pickFile(page, g.getByRole("button", { name: `Đổi ảnh mẫu của ${name}`, exact: true }), {
+      name: "mau.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from(name),
+    });
+    await expect(
+      g.getByRole("button", { name: `Xem ảnh mẫu của ${name} cỡ lớn`, exact: true }).locator("img"),
+    ).toBeVisible();
+  }
+
+  const viewer = page.getByRole("dialog", { name: /^Ảnh mẫu / });
+  for (const close of [
+    () => viewer.getByRole("button", { name: "Đóng" }).click(),
+    async () => {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    },
+  ]) {
+    await g.getByRole("button", { name: "Xem ảnh mẫu của Ảnh một cỡ lớn", exact: true }).click();
+    await expect(viewer).toHaveAccessibleName("Ảnh mẫu Ảnh một");
+    await expect(viewer.getByText("1 / 2")).toBeVisible();
+    await expect(viewer.getByRole("img")).toHaveAttribute("src", src(keys[0]));
+    await viewer.getByRole("button", { name: "Ảnh sau" }).click();
+    await expect(viewer.getByRole("img")).toHaveAttribute("src", src(keys[1]));
+    await close();
+    await expect(viewer).toHaveCount(0);
+    await expect(g).toBeVisible();
+    await expect(g.getByLabel("Các bước")).toHaveValue("Bước đang gõ");
+  }
+
+  const chooser = page.waitForEvent("filechooser");
+  await g.getByRole("button", { name: "Đổi ảnh mẫu của Ảnh một", exact: true }).click();
+  await chooser;
   await g.getByRole("button", { name: "Huỷ" }).click();
 });
 

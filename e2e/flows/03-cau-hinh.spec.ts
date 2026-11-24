@@ -80,7 +80,7 @@ test("Flow 3: cấu hình trường, ngân hàng, hướng dẫn, mã giới thi
       ]);
       await chooser.setFiles(file);
       await expect(
-        guide.getByRole("button", { name: `Đổi ảnh mẫu của ${slot}` }).locator("img"),
+        guide.getByRole("button", { name: `Xem ảnh mẫu của ${slot} cỡ lớn` }).locator("img"),
       ).toBeVisible({ timeout: 30_000 });
     };
     await sample("Ảnh màn hình chính", PHOTO);

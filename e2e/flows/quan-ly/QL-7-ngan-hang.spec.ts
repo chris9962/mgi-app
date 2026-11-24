@@ -119,7 +119,7 @@ test("Ngân hàng: thêm ngân hàng có logo, giao người quản, cài hướ
         buffer: Buffer.from(await bankScreen({ name: "NGUYEN VAN AN", code: "LQD-VCB-01" }, "png")),
       });
       await expect(
-        guide.getByRole("button", { name: `Đổi ảnh mẫu của ${name}` }).locator("img"),
+        guide.getByRole("button", { name: `Xem ảnh mẫu của ${name} cỡ lớn` }).locator("img"),
       ).toBeVisible({ timeout: 30_000 });
     };
     await fillSlot(1, "Ảnh nhập mã giới thiệu");

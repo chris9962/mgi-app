@@ -1,6 +1,7 @@
 import { Gift, Landmark, MessageSquareText, ScanText, UserRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BankPhotoGrid } from "@/components/customers/BankPhotoGrid";
 import { CustomerEditButton } from "@/components/customers/CustomerEditButton";
 import {
   DeleteCustomerBankButton,
@@ -123,39 +124,14 @@ function BankCard({
     <Card title={bank.name} icon={<Landmark size={17} aria-hidden />} meta={meta} action={action}>
       {bank.managed && (
         <div className="flex flex-col gap-5">
-          <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
-            {bank.slots.map((s) => (
-              <li key={s.id}>
-                <figure className="flex flex-col gap-1.5">
-                  <figcaption className="text-[13px] text-text-2">{s.name}</figcaption>
-                  {s.photo ? (
-                    <a
-                      href={`/api/admin/photos/${s.photo.id}`}
-                      target="_blank"
-                      rel="noopener"
-                      className="block overflow-hidden rounded-xl border border-line bg-surface"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- ảnh đi qua route kiểm quyền và ghi audit rồi chuyển sang link S3 có hạn, next/image không tải được */}
-                      <img
-                        src={`/api/admin/photos/${s.photo.id}`}
-                        alt={`${s.name} của ${customer.fullName}`}
-                        className="h-48 w-full object-contain"
-                      />
-                    </a>
-                  ) : (
-                    <span className="grid h-48 place-items-center rounded-xl border border-dashed border-line text-sm text-text-3">
-                      Chưa có ảnh
-                    </span>
-                  )}
-                  {s.photo?.uploadedBy && (
-                    <span className="text-xs text-text-3">
-                      Ảnh thay thế của {s.photo.uploadedBy}
-                    </span>
-                  )}
-                </figure>
-              </li>
-            ))}
-          </ul>
+          <BankPhotoGrid
+            slots={bank.slots.map((s) => ({
+              id: s.id,
+              name: s.name,
+              photo: s.photo && { id: s.photo.id, uploadedBy: s.photo.uploadedBy },
+            }))}
+            fullName={customer.fullName}
+          />
           {bank.check && <PhotoCheck check={bank.check} />}
           <section aria-label="Ghi chú nội bộ" className="flex flex-col gap-1.5">
             <h3 className="flex items-center gap-1 text-sm font-semibold">

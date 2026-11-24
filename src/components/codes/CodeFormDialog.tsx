@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { MultiSelect, type Option } from "@/components/ui/MultiSelect";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
@@ -57,6 +58,7 @@ export function CodeFormDialog({
   const [openUrl, setOpenUrl] = useState(start.openUrl);
   const [qrNote, setQrNote] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [zoomedQr, setZoomedQr] = useState(false);
   const [qrError, setQrError] = useState("");
   const qrErrorId = `${useId()}-qr-error`;
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -122,127 +124,155 @@ export function CodeFormDialog({
     router.refresh();
   }
 
+  const qrSrc = qrKey && `/api/admin/images?key=${encodeURIComponent(qrKey)}`;
+
   return (
-    <Dialog
-      open
-      title={start.id ? "Sửa mã giới thiệu" : "Thêm mã giới thiệu"}
-      onClose={onClose}
-      dismissible={!pending}
-      footer={
-        <>
-          <Button variant="secondary" disabled={pending} onClick={onClose}>
-            Huỷ
-          </Button>
-          <Button type="submit" form="code-form" disabled={pending || uploading}>
-            {start.id ? "Lưu" : "Tạo mã"}
-          </Button>
-        </>
-      }
-    >
-      <form id="code-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-        <Select
-          name="bankId"
-          label="Ngân hàng"
-          defaultValue={start.bankId}
-          disabled={Boolean(start.id)}
-          options={banks.map((b) => ({ value: b.id, label: b.name }))}
-          error={errors.bankId}
-        />
-        <TextField
-          name="displayName"
-          label="Tên hiển thị"
-          defaultValue={start.displayName}
-          error={errors.displayName}
-          data-autofocus
-        />
-        <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] text-text-2">Ảnh QR</span>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void pickQr(file);
-              }}
-            />
-            {/* Khoá lúc đang tải: ảnh chọn trước tải xong sau thì ảnh QR là ảnh trước mà link là link của ảnh sau. */}
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              disabled={uploading}
-              aria-describedby={qrError ? qrErrorId : undefined}
-              className="flex min-h-[72px] items-center justify-center gap-2 overflow-hidden rounded-[10px] border border-dashed border-field-border bg-surface text-sm text-text-2 hover:border-accent disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {uploading ? (
-                "Đang tải ảnh…"
-              ) : qrKey ? (
-                <img
-                  src={`/api/admin/images?key=${encodeURIComponent(qrKey)}`}
-                  alt="Ảnh QR đã chọn"
-                  className="h-[68px] w-auto"
-                />
+    <>
+      <Dialog
+        open
+        title={start.id ? "Sửa mã giới thiệu" : "Thêm mã giới thiệu"}
+        onClose={onClose}
+        dismissible={!pending}
+        footer={
+          <>
+            <Button variant="secondary" disabled={pending} onClick={onClose}>
+              Huỷ
+            </Button>
+            <Button type="submit" form="code-form" disabled={pending || uploading}>
+              {start.id ? "Lưu" : "Tạo mã"}
+            </Button>
+          </>
+        }
+      >
+        <form id="code-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+          <Select
+            name="bankId"
+            label="Ngân hàng"
+            defaultValue={start.bankId}
+            disabled={Boolean(start.id)}
+            options={banks.map((b) => ({ value: b.id, label: b.name }))}
+            error={errors.bankId}
+          />
+          <TextField
+            name="displayName"
+            label="Tên hiển thị"
+            defaultValue={start.displayName}
+            error={errors.displayName}
+            data-autofocus
+          />
+          <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] text-text-2">Ảnh QR</span>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void pickQr(file);
+                }}
+              />
+              {qrSrc && !uploading ? (
+                <div className="flex items-start gap-2">
+                  <button
+                    type="button"
+                    aria-label="Xem ảnh QR cỡ lớn"
+                    onClick={() => setZoomedQr(true)}
+                    className="flex min-h-[72px] min-w-0 flex-1 cursor-zoom-in items-center justify-center overflow-hidden rounded-[10px] border border-line bg-surface hover:border-accent"
+                  >
+                    <img src={qrSrc} alt="Ảnh QR đã chọn" className="h-[68px] w-auto" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Đổi ảnh QR"
+                    title="Đổi ảnh QR"
+                    aria-describedby={qrError ? qrErrorId : undefined}
+                    onClick={() => fileInput.current?.click()}
+                    className="grid size-9 flex-none place-items-center rounded-lg border border-line text-text-2 hover:bg-surface"
+                  >
+                    <ImagePlus size={16} aria-hidden />
+                  </button>
+                </div>
               ) : (
-                <>
-                  <ImagePlus size={20} aria-hidden />
-                  Chọn ảnh QR
-                </>
+                // Khoá lúc đang tải: ảnh chọn trước tải xong sau thì ảnh QR là ảnh trước mà link là link của ảnh sau.
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={uploading}
+                  aria-describedby={qrError ? qrErrorId : undefined}
+                  className="flex min-h-[72px] items-center justify-center gap-2 overflow-hidden rounded-[10px] border border-dashed border-field-border bg-surface text-sm text-text-2 hover:border-accent disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {uploading ? (
+                    "Đang tải ảnh…"
+                  ) : (
+                    <>
+                      <ImagePlus size={20} aria-hidden />
+                      Chọn ảnh QR
+                    </>
+                  )}
+                </button>
               )}
-            </button>
-            {qrError && (
-              <span id={qrErrorId} role="alert" className="text-[12.5px] text-danger">
-                {qrError}
-              </span>
-            )}
+              {qrError && (
+                <span id={qrErrorId} role="alert" className="text-[12.5px] text-danger">
+                  {qrError}
+                </span>
+              )}
+            </div>
+            <TextField
+              name="code"
+              label="Mã text (Mã giới thiệu)"
+              defaultValue={start.code}
+              error={errors.code}
+            />
           </div>
           <TextField
-            name="code"
-            label="Mã text (Mã giới thiệu)"
-            defaultValue={start.code}
-            error={errors.code}
+            name="openUrl"
+            label="Link mở tài khoản trong QR"
+            value={openUrl}
+            onChange={(e) => setOpenUrl(e.target.value)}
+            error={errors.openUrl}
+            hint={qrNote || undefined}
           />
-        </div>
-        <TextField
-          name="openUrl"
-          label="Link mở tài khoản trong QR"
-          value={openUrl}
-          onChange={(e) => setOpenUrl(e.target.value)}
-          error={errors.openUrl}
-          hint={qrNote || undefined}
+          <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
+            <TextField
+              name="monthlyQuota"
+              label="Số lượt mỗi tháng"
+              inputMode="numeric"
+              defaultValue={String(start.monthlyQuota)}
+              error={errors.monthlyQuota}
+            />
+            <TextField
+              name="priority"
+              label="Độ ưu tiên"
+              inputMode="numeric"
+              defaultValue={String(start.priority)}
+              error={errors.priority}
+            />
+          </div>
+          <MultiSelect
+            label="Trường dùng mã này"
+            value={schools}
+            onChange={setSchools}
+            search={searchSchools}
+            placeholder="Gõ để tìm trường…"
+            error={errors.schoolIds}
+          />
+          {formError && (
+            <p role="alert" className="text-[12.5px] text-danger">
+              {formError}
+            </p>
+          )}
+        </form>
+      </Dialog>
+      {/* Đặt ngoài Dialog: sự kiện close của trình xem ảnh nổi theo cây React lên tới Dialog và đóng luôn hộp mã. */}
+      {zoomedQr && qrSrc && (
+        <ImageLightbox
+          photos={[{ src: qrSrc, alt: "Ảnh QR" }]}
+          onClose={() => setZoomedQr(false)}
         />
-        <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
-          <TextField
-            name="monthlyQuota"
-            label="Số lượt mỗi tháng"
-            inputMode="numeric"
-            defaultValue={String(start.monthlyQuota)}
-            error={errors.monthlyQuota}
-          />
-          <TextField
-            name="priority"
-            label="Độ ưu tiên"
-            inputMode="numeric"
-            defaultValue={String(start.priority)}
-            error={errors.priority}
-          />
-        </div>
-        <MultiSelect
-          label="Trường dùng mã này"
-          value={schools}
-          onChange={setSchools}
-          search={searchSchools}
-          placeholder="Gõ để tìm trường…"
-          error={errors.schoolIds}
-        />
-        {formError && (
-          <p role="alert" className="text-[12.5px] text-danger">
-            {formError}
-          </p>
-        )}
-      </form>
-    </Dialog>
+      )}
+    </>
   );
 }
