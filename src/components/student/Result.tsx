@@ -180,7 +180,7 @@ export function Result({
       )}
       <Bottom>
         {onAddMore && (
-          <Button variant="secondary" large block onClick={onAddMore}>
+          <Button large block onClick={onAddMore}>
             Mở thêm ngân hàng
           </Button>
         )}
