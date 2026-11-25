@@ -2,6 +2,7 @@
 
 import { clsx } from "clsx";
 import { useId, useState, type ReactNode } from "react";
+import { GuideView } from "@/components/guide/GuideView";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import type { StudentBankInfo } from "@/lib/studentState";
@@ -103,7 +104,7 @@ export function BankInfoDialog({
         aria-labelledby={`${id}-tab-${tab}`}
         className="anim-fade flex flex-col gap-4"
       >
-        {tab === "about" ? <AboutTab bank={bank} /> : <GuideTab steps={bank.steps} />}
+        {tab === "about" ? <AboutTab bank={bank} /> : <GuideTab html={bank.guide} />}
       </div>
     </Dialog>
   );
@@ -190,21 +191,7 @@ function Overview({ text }: { text: string | null }) {
   );
 }
 
-function GuideTab({ steps }: { steps: string[] }) {
-  if (!steps.length) return <p className="text-sm text-text-3">Chưa có hướng dẫn.</p>;
-  return (
-    <ol className="flex flex-col gap-3">
-      {steps.map((step, i) => (
-        <li key={i} className="flex gap-3">
-          <span
-            aria-hidden
-            className="grid size-7 flex-none place-items-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent-ink"
-          >
-            {i + 1}
-          </span>
-          <span className="min-w-0 pt-0.5 text-[15px] leading-relaxed">{step}</span>
-        </li>
-      ))}
-    </ol>
-  );
+function GuideTab({ html }: { html: string }) {
+  if (!html) return <p className="text-sm text-text-3">Chưa có hướng dẫn.</p>;
+  return <GuideView html={html} />;
 }

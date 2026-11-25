@@ -8,6 +8,7 @@ import { currentYearMonth } from "../src/lib/month";
 import {
   BANK,
   CODE,
+  GUIDE_HTML,
   GUIDE_LONG,
   HSB,
   LONG_CODE,
@@ -157,7 +158,7 @@ export async function seedStudentEdge() {
   const plainGuide = ["Tải app.", "Mở tài khoản.", "Nhập mã giới thiệu."];
   const banks = [
     { id: BANK.longSpace, name: NAME.bankLongSpace, guide: GUIDE_LONG },
-    { id: BANK.longWord, name: NAME.bankLongWord, guide: plainGuide },
+    { id: BANK.longWord, name: NAME.bankLongWord, guide: GUIDE_HTML },
     { id: BANK.q1, name: NAME.q1, guide: plainGuide },
     { id: BANK.q2, name: NAME.q2, guide: plainGuide },
     { id: BANK.p1, name: NAME.p1, guide: plainGuide },

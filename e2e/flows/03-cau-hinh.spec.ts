@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { bankScreen } from "../../tests/support/bankScreen";
+import { typeSteps } from "../guide-support";
 import { PHOTO, expect, loginAs, note, openMenu, test } from "./support";
 
 const SCHOOL = "ZZE2E THPT Lê Quý Đôn";
@@ -64,11 +65,11 @@ test("Flow 3: cấu hình trường, ngân hàng, hướng dẫn, mã giới thi
   await test.step("Cài hướng dẫn và 2 khung ảnh có ảnh mẫu", async () => {
     await page.getByRole("button", { name: `Hướng dẫn mở tài khoản ${BANK}` }).click();
     const guide = page.getByRole("dialog", { name: /Hướng dẫn mở tài khoản/ });
-    await guide
-      .getByLabel("Các bước")
-      .fill(
-        "Tải app VPBank NEO.\nChọn Mở tài khoản, chụp CCCD và khuôn mặt.\nNhập mã giới thiệu bên dưới.",
-      );
+    await typeSteps(guide, [
+      "Tải app VPBank NEO.",
+      "Chọn Mở tài khoản, chụp CCCD và khuôn mặt.",
+      "Nhập mã giới thiệu bên dưới.",
+    ]);
     await guide.getByLabel("Tên ảnh 1").fill("Ảnh màn hình chính");
     const sample = async (
       slot: string,

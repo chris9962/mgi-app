@@ -139,7 +139,7 @@ describe("ngân hàng mở ở trường", () => {
     expect((await programBanksAtSchool(schoolId, MONTH))[0]).toMatchObject({
       hotline: null,
       overview: null,
-      steps: [],
+      guide: "",
     });
     expect(await programBanksAtSchool(emptySchoolId, MONTH)).toEqual([]);
   });

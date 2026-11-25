@@ -39,11 +39,11 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
     "Hướng dẫn",
     GuideForm,
     {
-      steps: ["Tải app"],
+      guide: "<p>Tải app</p>",
       slots: [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }],
       seenSlotIds: [],
     },
-    ["steps.0", "slots.0.name"],
+    ["guide", "slots.0.name"],
   ],
   [
     "Kho mã",

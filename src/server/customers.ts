@@ -30,6 +30,7 @@ import { getSettings } from "./settings";
 import { giftState } from "./gift";
 import { certificateNo, PRODUCT_ISSUING, PRODUCT_LABEL } from "@/lib/insurance";
 import { CONSENT_VERSION } from "@/lib/consent";
+import { guideHtml } from "@/lib/guide";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
 import { plain } from "@/lib/text";
 import type {
@@ -163,7 +164,7 @@ function banksOf(candidates: Candidate[]): ProgramBank[] {
       appName: c.bankAppName,
       foundedYear: c.bankFoundedYear,
       headquarters: c.bankHeadquarters,
-      steps: Array.isArray(c.bankGuide) ? (c.bankGuide as string[]) : [],
+      guide: guideHtml(c.bankGuide),
     }));
 }
 
@@ -671,7 +672,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       referralCode: r.status === "selected" ? r.referralCode : "",
       qrUrl: r.status === "selected" ? await sign(r.qrKey) : null,
       openUrl: r.status === "selected" ? r.openUrl : null,
-      steps: r.status === "selected" && Array.isArray(r.guide) ? (r.guide as string[]) : [],
+      guide: r.status === "selected" ? guideHtml(r.guide) : "",
       slots: await Promise.all(
         slots
           .filter((s) => r.status === "selected" && s.bankId === r.bankId)

@@ -12,16 +12,17 @@ import {
   pageScroll,
   PHONE,
 } from "./edge-config-support";
+import { dropMedia, guideEditor, setGuide, typeSteps } from "./guide-support";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const rowOf = (page: Page, name: string) =>
   page.getByRole("row", { name: new RegExp(escape(name)) });
 const guideBody = (
-  steps: string[],
+  guide: string,
   slots: { id?: string; name: string }[],
   seenSlotIds: string[] = [],
 ) => ({
-  steps,
+  guide,
   slots: slots.map((s) => ({ ...s, sampleKey: null, checkName: false, checkCode: false })),
   seenSlotIds,
 });
@@ -65,7 +66,7 @@ test("Ngân hàng: tên liền 120 ký tự và tên có thẻ HTML: trang khôn
     expect(scroll).toBe(client);
     await page.getByRole("button", { name: `Hướng dẫn mở tài khoản ${LONG_WORD}` }).click();
     const guide = guideDialog(page);
-    await expect(guide.getByLabel("Các bước")).toBeVisible();
+    await expect(guideEditor(guide)).toBeVisible();
     await expectDialogFits(page, guide);
     await guide.getByRole("button", { name: "Huỷ" }).click();
     await rowOf(page, LONG_WORD).getByRole("button", { name: "Tắt" }).click();
@@ -261,7 +262,7 @@ test("Ngân hàng: Nhân viên được giao chỉ sửa ngân hàng mình, khô
   await open(admin, "/banks");
   await expect(rowOf(admin, "ZZE2E Của mình sửa")).toContainText("E2E C Nhân viên ngân hàng");
 
-  const guide = guideBody(["Bước"], [{ name: "Ảnh" }]);
+  const guide = guideBody("<p>Bước</p>", [{ name: "Ảnh" }]);
   for (const id of [other, MISSING]) {
     expect(
       (await api(staff, "PATCH", `/api/admin/banks/${id}`, { ...edit, code: "ZZCOTHER" })).status,
@@ -300,7 +301,7 @@ test("Hướng dẫn: hai tab cùng mở, tab 1 bỏ một khung rồi lưu, tab
         one,
         "PUT",
         `/api/admin/banks/${id}/guide`,
-        guideBody(["Tải app"], [{ name: "Ảnh một" }, { name: "Ảnh hai" }]),
+        guideBody("<p>Tải app</p>", [{ name: "Ảnh một" }, { name: "Ảnh hai" }]),
       )
     ).status,
   ).toBe(204);
@@ -337,7 +338,7 @@ test("Hướng dẫn: hai tab cùng mở, tab 1 thêm khung rồi lưu, tab 2 l�
         one,
         "PUT",
         `/api/admin/banks/${id}/guide`,
-        guideBody(["Tải app"], [{ name: "Ảnh một" }, { name: "Ảnh hai" }]),
+        guideBody("<p>Tải app</p>", [{ name: "Ảnh một" }, { name: "Ảnh hai" }]),
       )
     ).status,
   ).toBe(204);
@@ -369,7 +370,7 @@ test("Hướng dẫn: hai tab cùng mở, tab 1 thêm khung rồi lưu, tab 2 l�
   await expect(guideDialog(one).getByLabel("Tên ảnh 3")).toHaveValue("Ảnh ba");
 });
 
-test("Hướng dẫn: ngân hàng mới ghi Chưa cài, Chưa giao; tên ảnh trống, 21 bước, bỏ hết khung, 11 khung đều báo lỗi; dòng trống và số thứ tự bị bỏ; tab dán từ Word thành dấu cách; file không phải ảnh bị từ chối", async ({
+test("Hướng dẫn: ngân hàng mới ghi Chưa cài, Chưa giao; tên ảnh trống, hướng dẫn quá 20.000 ký tự, bỏ hết khung, 11 khung đều báo lỗi; file không phải ảnh bị từ chối; mở lại còn đủ các bước", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -387,15 +388,12 @@ test("Hướng dẫn: ngân hàng mới ghi Chưa cài, Chưa giao; tên ảnh t
   await g.getByRole("button", { name: "Lưu" }).click();
   await expect(g.getByRole("alert")).toHaveText("Nhập tên ảnh");
   await g.getByLabel("Tên ảnh 1").fill("Ảnh màn hình chính");
-  await g
-    .getByLabel("Các bước")
-    .fill(Array.from({ length: 21 }, (_, i) => `Bước ${i + 1}`).join("\n"));
+  await setGuide(g, `<p>${"a".repeat(20_001)}</p>`);
   await g.getByRole("button", { name: "Lưu" }).click();
-  await expect(g.getByRole("alert")).toHaveText("Tối đa 20 bước");
+  await expect(g.getByRole("alert")).toHaveText("Hướng dẫn tối đa 20.000 ký tự");
 
-  await g
-    .getByLabel("Các bước")
-    .fill("1. Tải app\n\n   \n2) Mở tài khoản\n  3.Nhập mã  \n•\tChụp\tảnh\n\t");
+  await setGuide(g, "");
+  await typeSteps(g, ["Tải app", "Mở tài khoản", "Nhập mã"]);
   await g.getByRole("button", { name: "Bỏ Ảnh màn hình chính", exact: true }).click();
   await g.getByRole("button", { name: "Lưu" }).click();
   await expect(g.getByRole("alert")).toHaveText("Cần ít nhất 1 ảnh cần nộp");
@@ -420,8 +418,57 @@ test("Hướng dẫn: ngân hàng mới ghi Chưa cài, Chưa giao; tên ảnh t
   await expect(g).toBeHidden();
   await expect(row).toContainText("10 ảnh");
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E Hướng dẫn mới" }).click();
-  await expect(g.getByLabel("Các bước")).toHaveValue("Tải app\nMở tài khoản\nNhập mã\n• Chụp ảnh");
+  await expect(guideEditor(g).locator("ol > li")).toHaveText([
+    "Tải app",
+    "Mở tài khoản",
+    "Nhập mã",
+  ]);
   await expect(g.getByLabel("Tên ảnh 10", { exact: true })).toHaveValue("Ảnh 10");
+});
+
+test("Hướng dẫn: highlight, chữ đậm lưu được và mở lại còn nguyên; dán, kéo ảnh và video không vào; không có nút chèn ảnh, video; Esc đóng bảng highlight trước, chưa đóng hộp", async ({
+  page,
+}) => {
+  await apiLogin(page, "zz_e2e_admin");
+  await createBank(page, "ZZCMAU", "ZZE2E Hướng dẫn có màu");
+  await open(page, "/banks");
+  const trigger = page.getByRole("button", {
+    name: "Hướng dẫn mở tài khoản ZZE2E Hướng dẫn có màu",
+  });
+  await trigger.click();
+  const g = guideDialog(page);
+  const editor = guideEditor(g);
+  await editor.click();
+  await editor.pressSequentially("Quét QR");
+  await editor.press("ControlOrMeta+a");
+  await g.getByRole("button", { name: "Đậm", exact: true }).click();
+  const markers = g.locator(".ck-toolbar-dropdown:not(.ck-alignment-dropdown)");
+  await markers.locator(".ck-splitbutton__arrow").click();
+  const purple = markers.getByRole("button", { name: "Tím", exact: true });
+  await expect(purple).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(purple).toBeHidden();
+  await expect(g).toBeVisible();
+  await markers.locator(".ck-splitbutton__arrow").click();
+  await purple.click();
+  await expect(editor.locator("mark.marker-purple strong")).toHaveText("Quét QR");
+  await expect(editor.locator("mark.marker-purple")).toHaveCSS(
+    "background-color",
+    "rgb(224, 215, 254)",
+  );
+
+  for (const kind of ["paste", "drop"] as const) await dropMedia(g, kind);
+  await expect(editor).toContainText("Chữ dán");
+  await expect(editor.locator("img, video, iframe, figure")).toHaveCount(0);
+  await expect(
+    g.locator(".guide-toolbar").getByRole("button", { name: /ảnh|video|tệp/i }),
+  ).toHaveCount(0);
+
+  await g.getByLabel("Tên ảnh 1").fill("Ảnh một");
+  await g.getByRole("button", { name: "Lưu" }).click();
+  await expect(g).toBeHidden();
+  await trigger.click();
+  await expect(editor.locator("mark.marker-purple strong").first()).toHaveText("Quét QR");
 });
 
 test("Hướng dẫn: ảnh mẫu 23 MB báo Ảnh lớn hơn 20 MB. ở ô ảnh đó, không gửi lên máy chủ; máy chủ trả 413 dạng HTML cũng báo ở ô ảnh", async ({
@@ -511,7 +558,7 @@ test("Hướng dẫn: bấm ảnh mẫu thì mở toàn màn hình, chuyển đ�
   await open(page, "/banks");
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E Xem ảnh mẫu" }).click();
   const g = guideDialog(page);
-  await g.getByLabel("Các bước").fill("Bước đang gõ");
+  await guideEditor(g).fill("Bước đang gõ");
   await g.getByLabel("Tên ảnh 1").fill("Ảnh một");
   await g.getByRole("button", { name: "Thêm ảnh" }).click();
   await g.getByLabel("Tên ảnh 2").fill("Ảnh hai");
@@ -553,7 +600,7 @@ test("Hướng dẫn: bấm ảnh mẫu thì mở toàn màn hình, chuyển đ�
     await close();
     await expect(viewer).toHaveCount(0);
     await expect(g).toBeVisible();
-    await expect(g.getByLabel("Các bước")).toHaveValue("Bước đang gõ");
+    await expect(guideEditor(g)).toHaveText("Bước đang gõ");
   }
 
   const chooser = page.waitForEvent("filechooser");
@@ -570,7 +617,7 @@ test("Hướng dẫn: huỷ hộp chọn ảnh mẫu thì hộp Hướng dẫn v
   await open(page, "/banks");
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E Huỷ chọn ảnh" }).click();
   const g = guideDialog(page);
-  await g.getByLabel("Các bước").fill("Bước đang gõ");
+  await guideEditor(g).fill("Bước đang gõ");
   await g.getByLabel("Tên ảnh 1").fill("Ảnh đang gõ");
   const chooser = page.waitForEvent("filechooser");
   await g.getByRole("button", { name: "Đổi ảnh mẫu của Ảnh đang gõ", exact: true }).click();
@@ -581,7 +628,7 @@ test("Hướng dẫn: huỷ hộp chọn ảnh mẫu thì hộp Hướng dẫn v
     await new Promise(requestAnimationFrame);
   });
   await expect(g).toBeVisible();
-  await expect(g.getByLabel("Các bước")).toHaveValue("Bước đang gõ");
+  await expect(guideEditor(g)).toHaveText("Bước đang gõ");
   await expect(g.getByLabel("Tên ảnh 1")).toHaveValue("Ảnh đang gõ");
   await page.keyboard.press("Escape");
   await expect(g).toBeHidden();

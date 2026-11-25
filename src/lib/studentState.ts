@@ -20,7 +20,7 @@ export type StudentBankInfo = {
   appName: string | null;
   foundedYear: number | null;
   headquarters: string | null;
-  steps: string[];
+  guide: string;
 };
 
 export type CustomerBankStatus = "selected" | "pending" | "passed" | "failed";
@@ -44,7 +44,7 @@ export type StudentBank = {
   referralCode: string;
   qrUrl: string | null;
   openUrl: string | null;
-  steps: string[];
+  guide: string;
   slots: StudentPhotoSlot[];
 };
 

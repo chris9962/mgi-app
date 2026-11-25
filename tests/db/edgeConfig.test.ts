@@ -138,7 +138,7 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
         admin,
         MISSING,
         GuideForm.parse({
-          steps: [],
+          guide: "",
           slots: [{ name: "A", sampleKey: null, checkName: false, checkCode: false }],
           seenSlotIds: [],
         }),
@@ -157,7 +157,7 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
       checkCode: false,
     });
     const save = (slots: object[], seenSlotIds: string[]) =>
-      saveGuide(admin, bank.id, GuideForm.parse({ steps: ["Tải app"], slots, seenSlotIds }));
+      saveGuide(admin, bank.id, GuideForm.parse({ guide: "<p>Tải app</p>", slots, seenSlotIds }));
     expect((await save([slot("Một")], [])).ok).toBe(true);
     const seen = (await getGuide(bank.id))!.slots.map((s) => s.id);
     expect((await save([slot("Một", seen[0]), slot("Hai")], seen)).ok).toBe(true);
@@ -410,14 +410,14 @@ describe("ca biên cấu hình: chuỗi Postgres từ chối trong jsonb", () =>
     expect(rows.map((r) => r.detail)).toEqual([{ name: CLEAN, list: [CLEAN, "🎓"], n: 1 }]);
   });
 
-  test("hướng dẫn: bước có NUL, nửa cặp surrogate lưu được vào banks.guide và audit_log", async () => {
+  test("hướng dẫn: nội dung có NUL, nửa cặp surrogate lưu được vào banks.guide và audit_log", async () => {
     const bank = await createBank(admin, bankForm("ZZTJSON", "Chuỗi jsonb"));
     if (!bank.ok) throw new Error(bank.message);
     const slots = [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }];
     expect(
-      await saveGuide(admin, bank.id, { steps: [BAD, "Tải app 🎓"], slots, seenSlotIds: [] }),
+      await saveGuide(admin, bank.id, { guide: `<p>${BAD} 🎓</p>`, slots, seenSlotIds: [] }),
     ).toEqual({ ok: true });
-    expect((await getGuide(bank.id))?.steps).toEqual([CLEAN, "Tải app 🎓"]);
+    expect((await getGuide(bank.id))?.guide).toBe(`<p>${CLEAN} 🎓</p>`);
   });
 });
 

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { bankScreen } from "../../../tests/support/bankScreen";
 import { VIDEO_PASSWORD, VIDEO_USERS } from "../../../scripts/video-data";
+import { typeSteps } from "../../guide-support";
 import { expect, loginAs, openMenu, test } from "../support";
 
 const BANK = "Vietcombank";
@@ -94,16 +95,12 @@ test("Ngân hàng: thêm ngân hàng có logo, giao người quản, cài hướ
   await test.step("Cài hướng dẫn mở tài khoản: các bước, ảnh cần nộp có ảnh mẫu, mục kiểm trên ảnh", async () => {
     await page.getByRole("button", { name: `Hướng dẫn mở tài khoản ${BANK}` }).click();
     const guide = page.getByRole("dialog", { name: `Hướng dẫn mở tài khoản - ${BANK}` });
-    await guide
-      .getByLabel("Các bước")
-      .fill(
-        [
-          "Tải app VCB Digibank, chọn Mở tài khoản.",
-          "Chụp CCCD hai mặt và khuôn mặt theo hướng dẫn trên app.",
-          "Nhập mã giới thiệu ghim bên dưới.",
-          "Chụp màn hình mở tài khoản thành công.",
-        ].join("\n"),
-      );
+    await typeSteps(guide, [
+      "Tải app VCB Digibank, chọn Mở tài khoản.",
+      "Chụp CCCD hai mặt và khuôn mặt theo hướng dẫn trên app.",
+      "Nhập mã giới thiệu ghim bên dưới.",
+      "Chụp màn hình mở tài khoản thành công.",
+    ]);
     const slot = (n: number) =>
       guide.locator("div", { has: page.getByLabel(`Tên ảnh ${n}`) }).last();
     // Ngân hàng chưa có hướng dẫn thì hộp có sẵn khung ảnh 1, tick sẵn cả hai mục kiểm; khung thêm sau không tick mục nào.

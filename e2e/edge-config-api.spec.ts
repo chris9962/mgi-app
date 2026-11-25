@@ -166,7 +166,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
   };
   const bank = { code: "ZZCNUL2", name: "ZZE2E Ký tự lạ mới", sortOrder: "1", managerIds: [] };
   const guide = {
-    steps: ["Tải app"],
+    guide: "<p>Tải app</p>",
     slots: [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }],
     seenSlotIds: [],
   };
@@ -212,7 +212,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     ],
     [admin, "POST", "/api/admin/banks", bank, ["code", "name"]],
     [admin, "PATCH", `/api/admin/banks/${bankId}`, { ...bank, code: "ZZCNUL" }, ["code", "name"]],
-    [admin, "PUT", `/api/admin/banks/${bankId}/guide`, guide, ["steps.0", "slots.0.name"]],
+    [admin, "PUT", `/api/admin/banks/${bankId}/guide`, guide, ["guide", "slots.0.name"]],
     [admin, "POST", "/api/admin/referral-codes", code, ["displayName", "code", "openUrl"]],
     [
       admin,
@@ -262,7 +262,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
           const r = await api(page, method, url, withChar(base, path, ch));
           const label = `${method} ${url} ${path} U+${ch.charCodeAt(0).toString(16).padStart(4, "0")}`;
           const expected =
-            ch === "\t" && path === "steps.0"
+            ch === "\t" && path === "guide"
               ? [label, 204, undefined]
               : [label, 400, path.split(".")[0]];
           expect([label, r.status, (r.body as { field?: string } | null)?.field]).toEqual(expected);
@@ -270,7 +270,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
       }
     }
     expect((await api(admin, "GET", `/api/admin/banks/${bankId}/guide`)).body).toMatchObject({
-      steps: ["Tải app x"],
+      guide: "<p>Tải app</p> x",
     });
   } finally {
     expect((await api(admin, "PATCH", "/api/admin/settings", before)).status).toBe(204);

@@ -85,5 +85,9 @@ export const GUIDE_LONG = [
   'Nhập <b>mã giới thiệu</b> & bấm "Tiếp"',
 ];
 
+// Có ảnh, video, mã lệnh: màn học sinh chỉ được hiện chữ và định dạng.
+export const GUIDE_HTML =
+  '<h3>Mở tài khoản</h3><p><mark class="marker-yellow">Quét QR</mark> <img src="/a.png" onerror="alert(1)"><iframe src="/b"></iframe><video src="/c.mp4"></video></p><ol><li><strong>Tải app</strong></li><li>Nhập mã</li></ol>';
+
 export const LONG_CODE = "HSBLONGREFERRALCODE0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export const LONG_OPEN_URL = "https://example.com/mo tai khoan?ref=HSB LONG";

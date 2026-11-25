@@ -3,6 +3,7 @@
 import { clsx } from "clsx";
 import { Check, ExternalLink, Send } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { GuideView } from "@/components/guide/GuideView";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
@@ -70,11 +71,12 @@ function CodeBox({ bank }: { bank: StudentBank }) {
 
 type PanelProps = {
   bank: StudentBank;
+  visible: boolean;
   onSaved: () => Promise<void>;
   onBusy: (slotId: string, busy: boolean) => void;
 };
 
-function BankPanel({ bank, onSaved, onBusy }: PanelProps) {
+function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
   const done = bank.slots.filter((s) => s.photo).length;
   const samples = bank.slots.flatMap((s, i) =>
     s.sampleUrl
@@ -102,13 +104,8 @@ function BankPanel({ bank, onSaved, onBusy }: PanelProps) {
   }
   return (
     <div className="flex flex-col gap-4">
-      {bank.steps.length > 0 && (
-        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
-          {bank.steps.map((step, i) => (
-            <li key={i}>{step}</li>
-          ))}
-        </ol>
-      )}
+      {/* Tab của ngân hàng khác vẫn nằm trong trang: chỉ dựng CKEditor cho ngân hàng đang xem. */}
+      {visible && bank.guide && <GuideView html={bank.guide} />}
       <CodeBox bank={bank} />
       {bank.slots.length > 0 && (
         <section aria-label={`Ảnh cần nộp ${bank.name}`} className="flex flex-col gap-2">
@@ -343,7 +340,12 @@ export function OpenAccount({
           hidden={b.id !== current.id}
           className="anim-rise"
         >
-          <BankPanel bank={b} onSaved={photoSaved} onBusy={markBusy} />
+          <BankPanel
+            bank={b}
+            visible={b.id === current.id}
+            onSaved={photoSaved}
+            onBusy={markBusy}
+          />
         </div>
       ))}
       {error && (

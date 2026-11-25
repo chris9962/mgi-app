@@ -2,6 +2,7 @@
 
 import { ImagePlus, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GuideEditor } from "@/components/guide/GuideEditor";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog } from "@/components/ui/Dialog";
@@ -26,7 +27,7 @@ const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
 const photoErrorId = (key: string) => `guide-photo-${key}-error`;
 const sampleSrc = (key: string) => `/api/admin/images?key=${encodeURIComponent(key)}`;
 const thumbClass =
-  "grid h-[52px] w-10 flex-none place-items-center overflow-hidden rounded-md border border-line bg-surface text-text-3 hover:border-accent disabled:cursor-not-allowed disabled:opacity-60";
+  "grid h-19 w-15 flex-none place-items-center overflow-hidden rounded-md border border-line bg-surface text-text-3 hover:border-accent disabled:cursor-not-allowed disabled:opacity-60";
 const iconButtonClass =
   "mt-0.5 grid size-9 flex-none place-items-center rounded-lg border border-line text-text-2 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -39,7 +40,7 @@ export function GuideDialog({
   bankName: string;
   onClose: () => void;
 }) {
-  const [steps, setSteps] = useState("");
+  const [guide, setGuide] = useState("");
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -55,10 +56,10 @@ export function GuideDialog({
     let stale = false;
     fetch(`/api/admin/banks/${bankId}/guide`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((g: { steps: string[]; slots: Omit<Slot, "key">[] }) => {
+      .then((g: { guide: string; slots: Omit<Slot, "key">[] }) => {
         if (stale) return;
         seenSlotIds.current = g.slots.flatMap((s) => (s.id ? [s.id] : []));
-        setSteps(g.steps.join("\n"));
+        setGuide(g.guide);
         setSlots(
           g.slots.length
             ? g.slots.map((s) => ({ ...s, key: s.id ?? localKey() }))
@@ -100,10 +101,7 @@ export function GuideDialog({
   async function save() {
     if (!slots) return;
     const raw = {
-      steps: steps
-        .split("\n")
-        .map((s) => s.replace(/^\s*\d+[.)]\s*/, "").trim())
-        .filter(Boolean),
+      guide,
       slots: slots.map(({ id, name, sampleKey, checkName, checkCode }) => ({
         ...(id ? { id } : {}),
         name,
@@ -140,6 +138,7 @@ export function GuideDialog({
     <>
       <Dialog
         open
+        width={1200}
         title={`Hướng dẫn mở tài khoản - ${bankName}`}
         onClose={onClose}
         dismissible={!pending}
@@ -159,18 +158,8 @@ export function GuideDialog({
         {slots && (
           <>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="guide-steps" className="text-[13px] text-text-2">
-                Các bước
-              </label>
-              <textarea
-                id="guide-steps"
-                rows={5}
-                value={steps}
-                onChange={(e) => setSteps(e.target.value)}
-                placeholder="Mỗi dòng một bước"
-                className={`${inputClass} leading-6`}
-                data-autofocus
-              />
+              <span className="text-[13px] text-text-2">Các bước</span>
+              <GuideEditor html={guide} onChange={setGuide} />
             </div>
             <fieldset className="flex flex-col gap-3">
               <legend className="mb-1.5 text-[13px] text-text-2">Ảnh cần nộp</legend>
@@ -229,7 +218,7 @@ export function GuideDialog({
                     ) : (
                       changeButton(
                         thumbClass,
-                        uploading === s.key ? "…" : <ImagePlus size={16} aria-hidden />,
+                        uploading === s.key ? "…" : <ImagePlus size={20} aria-hidden />,
                       )
                     )}
                     <div className="flex flex-1 flex-col gap-1">

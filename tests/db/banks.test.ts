@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { TEST_NAME, cleanTestUsers, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { bankPhotoSlots } from "../../src/server/db/schema";
+import { bankPhotoSlots, banks } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
 import {
   createBank,
@@ -150,8 +150,10 @@ describe("ngân hàng", () => {
   test("bỏ khung ảnh thì ghi removed_at, không xoá dòng", async () => {
     const bank = await createBank(manager, form("ZZTG", "G"));
     if (!bank.ok) throw new Error(bank.message);
+    const GUIDE =
+      '<ol><li><mark class="marker-yellow">Tải app</mark></li><li>Mở tài khoản</li></ol>';
     const g = (slots: object[], seenSlotIds: string[] = []) =>
-      GuideForm.parse({ steps: ["Tải app", "Mở tài khoản"], slots, seenSlotIds });
+      GuideForm.parse({ guide: GUIDE, slots, seenSlotIds });
     expect(
       (
         await saveGuide(
@@ -165,7 +167,7 @@ describe("ngân hàng", () => {
       ).ok,
     ).toBe(true);
     const first = (await getGuide(bank.id))!;
-    expect(first.steps).toEqual(["Tải app", "Mở tài khoản"]);
+    expect(first.guide).toBe(GUIDE);
     expect(first.slots.map((s) => s.name)).toEqual(["Ảnh màn hình chính", "Ảnh chuyển khoản"]);
     expect(
       (
@@ -187,6 +189,18 @@ describe("ngân hàng", () => {
     expect((await listBanks(manager)).find((b) => b.id === bank.id)?.slotCount).toBe(1);
   });
 
+  test("hướng dẫn cũ dạng mảng bước đọc ra thành danh sách đánh số", async () => {
+    const bank = await createBank(manager, form("ZZTGC", "Hướng dẫn cũ"));
+    if (!bank.ok) throw new Error(bank.message);
+    await db
+      .update(banks)
+      .set({ guide: ["Tải app", "Nhập <mã>"] })
+      .where(eq(banks.id, bank.id));
+    expect((await getGuide(bank.id))?.guide).toBe(
+      "<ol><li>Tải app</li><li>Nhập &lt;mã&gt;</li></ol>",
+    );
+  });
+
   test("khung ảnh của ngân hàng khác bị từ chối", async () => {
     const a = await createBank(manager, form("ZZTH", "H"));
     const b = await createBank(manager, form("ZZTI", "I"));
@@ -195,7 +209,7 @@ describe("ngân hàng", () => {
       manager,
       a.id,
       GuideForm.parse({
-        steps: [],
+        guide: "",
         slots: [{ name: "A1", sampleKey: null, checkName: false, checkCode: false }],
         seenSlotIds: [],
       }),
@@ -204,7 +218,7 @@ describe("ngân hàng", () => {
     const r = await saveGuide(
       manager,
       b.id,
-      GuideForm.parse({ steps: [], slots: [{ ...slotOfA }], seenSlotIds: [] }),
+      GuideForm.parse({ guide: "", slots: [{ ...slotOfA }], seenSlotIds: [] }),
     );
     expect(r.ok).toBe(false);
   });

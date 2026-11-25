@@ -594,7 +594,7 @@ test("Trang 4 tải ảnh thay thế: khung ảnh bị gỡ lúc hộp đang m�
   const saved = await page.request.put(`/api/admin/banks/${B.B_BANK2_ID}/guide`, {
     headers: { Origin: ADMIN },
     data: {
-      steps: guide.steps,
+      guide: guide.guide,
       seenSlotIds: guide.slots.map((s: { id: string }) => s.id),
       slots: [{ name: guide.slots[0].name, sampleKey: null, checkName: false, checkCode: false }],
     },
@@ -756,7 +756,7 @@ test("Trang 4: quản trị gỡ khung ảnh lúc trang đang mở, ảnh của 
   const saved = await page.request.put(`/api/admin/banks/${B.B_BANK2_ID}/guide`, {
     headers,
     data: {
-      steps: guide.steps,
+      guide: guide.guide,
       seenSlotIds: guide.slots.map((s: { id: string }) => s.id),
       slots: [{ name: guide.slots[0].name, sampleKey: null, checkName: false, checkCode: false }],
     },

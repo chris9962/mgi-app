@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { typeSteps } from "./guide-support";
 import { openSidebarGroups } from "./sidebar-groups";
 
 const PASSWORD = "e2e23test";
@@ -49,7 +50,7 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
 
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E VPBank" }).click();
   const guide = page.getByRole("dialog", { name: /Hướng dẫn mở tài khoản/ });
-  await guide.getByLabel("Các bước").fill("Tải app\nMở tài khoản");
+  await typeSteps(guide, ["Tải app", "Mở tài khoản"]);
   await guide.getByLabel("Tên ảnh 1").fill("Ảnh màn hình chính");
   await guide.getByRole("button", { name: "Thêm ảnh" }).click();
   await guide.getByLabel("Tên ảnh 2").fill("Ảnh chuyển khoản");

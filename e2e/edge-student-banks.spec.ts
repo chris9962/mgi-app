@@ -232,6 +232,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(
       panel.getByRole("listitem").filter({ hasText: /^Tải app|^Mở https|^Nhập/ }),
     ).toHaveText(GUIDE_LONG);
+    await expect(panel.locator('[contenteditable="true"]')).toHaveCount(0);
     await expect(panel.getByText(LONG_CODE, { exact: true })).toBeVisible();
     await expectInsideScreen(page, panel.getByRole("button", { name: "Sao chép" }));
     const open = panel.getByRole("link", { name: "Quét QR code" });
@@ -257,6 +258,12 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(
       page.getByRole("tabpanel").getByRole("link", { name: "Quét QR code" }),
     ).toHaveCount(0);
+    const guide = page.getByRole("group", { name: /^Hướng dẫn/ });
+    await expect(guide.getByRole("heading", { name: "Mở tài khoản", level: 3 })).toBeVisible();
+    await expect(guide.locator("mark.marker-yellow")).toHaveText("Quét QR");
+    await expect(guide.getByRole("listitem")).toHaveText(["Tải app", "Nhập mã"]);
+    await expect(guide.locator("img, video, iframe")).toHaveCount(0);
+    await expect(page.locator(".ck-toolbar:visible")).toHaveCount(0);
     await expectNoSideScroll(page);
 
     await tab(page, NAME.bankLongSpace).click();
