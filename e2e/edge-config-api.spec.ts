@@ -143,14 +143,16 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
   // Cài đặt là cấu hình dùng chung của DB local: đọc giá trị đang lưu, test xong ghi lại đúng giá trị đó.
   await open(admin, "/settings");
   const before = {
-    smsTemplate: await admin.getByLabel("Nội dung, không dấu").inputValue(),
-    zaloUrl: await admin.getByLabel("Link Zalo").inputValue(),
-    pviAppUrl: await admin.getByLabel("Link app PVI").inputValue(),
+    zaloTemplateId: await admin.getByLabel("Mã mẫu tin ZBS").inputValue(),
+    confirmMessage: await admin.getByLabel("Mẫu tin nhắn").inputValue(),
+    zaloUrl: await admin.getByLabel("Link Zalo", { exact: true }).inputValue(),
+    zaloOaUrl: await admin.getByLabel("Link Zalo OA").inputValue(),
+    thanksText: await admin.getByLabel("Nội dung").inputValue(),
   };
   const settings = {
     ...before,
     zaloUrl: "https://zalo.me/abc",
-    pviAppUrl: "https://www.pvi.com.vn",
+    zaloOaUrl: "https://zalo.me/oa",
   };
 
   const school = {
@@ -237,7 +239,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
       { fullName: "E2E C Ký tự lạ", phone: "" },
       ["fullName", "phone"],
     ],
-    [admin, "PATCH", "/api/admin/settings", settings, ["smsTemplate", "zaloUrl", "pviAppUrl"]],
+    [admin, "PATCH", "/api/admin/settings", settings, ["confirmMessage", "zaloUrl", "zaloOaUrl"]],
   ];
   const withChar = (base: Record<string, unknown>, path: string, ch: string) => {
     const body = structuredClone(base) as Record<string, unknown>;

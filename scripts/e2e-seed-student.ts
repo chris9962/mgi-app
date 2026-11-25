@@ -62,7 +62,8 @@ async function removeCustomers(customers: string[], codes: string[] = []): Promi
     await db
       .delete(s.customerExistingBanks)
       .where(inArray(s.customerExistingBanks.customerId, customers));
-    await db.delete(s.smsMessages).where(inArray(s.smsMessages.customerId, customers));
+    await db.delete(s.insuranceOrders).where(inArray(s.insuranceOrders.customerId, customers));
+    await db.delete(s.zaloMessages).where(inArray(s.zaloMessages.customerId, customers));
     await db.delete(s.vouchers).where(inArray(s.vouchers.customerId, customers));
   }
   if (rows.length) {

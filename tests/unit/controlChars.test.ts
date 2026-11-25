@@ -7,7 +7,7 @@ import { CustomerEditForm, CustomerForm } from "../../src/lib/customerForm";
 import { InfoForm } from "../../src/lib/profileForm";
 import { NoteForm } from "../../src/lib/reviewForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
-import { SettingsForm } from "../../src/lib/sms";
+import { SettingsForm } from "../../src/lib/settingsForm";
 import { UserForm } from "../../src/lib/userForm";
 
 const UUID = "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
@@ -78,8 +78,8 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
   [
     "Cài đặt",
     SettingsForm,
-    { smsTemplate: "Ma {MA_VOUCHER}", zaloUrl: "https://zalo.me/a", pviAppUrl: "https://pvi.vn" },
-    ["zaloUrl", "pviAppUrl"],
+    { zaloOaUrl: "https://zalo.me/oa", zaloUrl: "https://zalo.me/a", thanksText: "Cảm ơn" },
+    ["zaloOaUrl", "zaloUrl", "thanksText"],
   ],
   [
     "Học sinh",
@@ -117,7 +117,7 @@ describe("nửa cặp surrogate", () => {
           path,
           [[path, CONTROL_CHAR_MESSAGE]],
         ]);
-        if (!["provinceCode", "wardCode", "openUrl", "zaloUrl", "pviAppUrl"].includes(path))
+        if (!["provinceCode", "wardCode", "openUrl", "zaloUrl", "zaloOaUrl"].includes(path))
           expect([path, schema.safeParse(withText(base, path, " 🎓")).success]).toEqual([
             path,
             true,

@@ -11,8 +11,8 @@ import {
   photoChecks,
   proofPhotos,
   reviewEvents,
-  smsMessages,
   vouchers,
+  zaloMessages,
 } from "../../src/server/db/schema";
 import {
   replacePhoto,
@@ -20,7 +20,6 @@ import {
   saveNote,
   type AdminPhotoStore,
 } from "../../src/server/review";
-import { DEFAULT_SMS_TEMPLATE } from "../../src/lib/sms";
 import { voucherCode } from "../../src/server/voucher";
 import type { SessionUser } from "../../src/lib/types";
 
@@ -52,7 +51,8 @@ const rowOf = async (id: string) =>
 const customerOf = async (id: string) =>
   (await db.select().from(customers).where(eq(customers.id, id)))[0];
 const vouchersOf = (id: string) => db.select().from(vouchers).where(eq(vouchers.customerId, id));
-const smsOf = (id: string) => db.select().from(smsMessages).where(eq(smsMessages.customerId, id));
+const zaloOf = (id: string) =>
+  db.select().from(zaloMessages).where(eq(zaloMessages.customerId, id));
 const eventsOf = (ids: string[]) =>
   db.select().from(reviewEvents).where(inArray(reviewEvents.customerBankId, ids));
 
@@ -84,7 +84,7 @@ beforeAll(async () => {
 afterAll(cleanTestUsers);
 
 describe("đánh dấu", () => {
-  test("Đạt đầu tiên: khoá kết quả, ghi lịch sử, cấp voucher, xếp một SMS cho phụ huynh", async () => {
+  test("Đạt đầu tiên: khoá kết quả, ghi lịch sử, cấp voucher, xếp một tin Zalo cho phụ huynh", async () => {
     const c = await student();
     expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
     const row = await rowOf(c.rows.A);
@@ -96,17 +96,9 @@ describe("đánh dấu", () => {
     expect([cust.status, cust.firstPassedAt !== null]).toEqual(["pending_review", true]);
     const [v] = await vouchersOf(c.id);
     expect(v.code).toMatch(/^ZZTESTTHPTR-RTMA-11A3-[23456789A-HJKMNP-Z]{4}$/);
-    const sms = await smsOf(c.id);
-    expect(sms.map((s) => [s.kind, s.status, s.toPhone, s.attempts])).toEqual([
+    expect((await zaloOf(c.id)).map((m) => [m.kind, m.status, m.toPhone, m.attempts])).toEqual([
       ["voucher", "queued", "0987654321", 0],
     ]);
-    expect(sms[0].body).toBe(
-      DEFAULT_SMS_TEMPLATE.replace("{HO_TEN}", "REVIEW TRAN MINH ANH")
-        .replace("{LOP}", "11A3")
-        .replace("{TRUONG}", "ZZTEST THPT review")
-        .replace("{NGAN_HANG}", "ZZTEST review A")
-        .replace("{MA_VOUCHER}", v.code),
-    );
     const [a] = await db
       .select()
       .from(auditLog)
@@ -114,13 +106,13 @@ describe("đánh dấu", () => {
     expect(a.userId).toBe(staffA.id);
   });
 
-  test("hết ngân hàng chờ thì hồ sơ sang Đã kiểm tra; ngân hàng đạt sau không cấp thêm voucher, SMS", async () => {
+  test("hết ngân hàng chờ thì hồ sơ sang Đã kiểm tra; ngân hàng đạt sau không cấp thêm voucher, tin Zalo", async () => {
     const c = await student();
     expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
     expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
     expect((await customerOf(c.id)).status).toBe("reviewed");
     expect((await vouchersOf(c.id)).length).toBe(1);
-    expect((await smsOf(c.id)).length).toBe(1);
+    expect((await zaloOf(c.id)).length).toBe(1);
   });
 
   test("Không đạt không cấp voucher; đổi sang Đạt khi chưa có voucher thì cấp như lượt đầu", async () => {
@@ -134,7 +126,7 @@ describe("đánh dấu", () => {
       ["passed", "failed"],
     ]);
     expect((await vouchersOf(c.id)).length).toBe(1);
-    expect((await smsOf(c.id)).length).toBe(1);
+    expect((await zaloOf(c.id)).length).toBe(1);
     expect((await customerOf(c.id)).status).toBe("reviewed");
   });
 
@@ -188,7 +180,7 @@ describe("đánh dấu", () => {
 });
 
 describe("trùng mã voucher", () => {
-  test("mã sinh ra đã có người dùng thì sinh lại theo lượt kế tiếp, vẫn cấp được voucher và SMS", async () => {
+  test("mã sinh ra đã có người dùng thì sinh lại theo lượt kế tiếp, vẫn cấp được voucher và tin Zalo", async () => {
     const c = await student();
     const input = {
       customerId: c.id,
@@ -204,13 +196,13 @@ describe("trùng mã voucher", () => {
     expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
     const [v] = await vouchersOf(c.id);
     expect(v.code).toBe(voucherCode(input, process.env.VOUCHER_SECRET!, 1));
-    expect((await smsOf(c.id))[0].body).toContain(v.code);
+    expect((await zaloOf(c.id)).length).toBe(1);
     expect((await rowOf(c.rows.A)).status).toBe("passed");
   });
 });
 
 describe("đánh dấu cùng lúc", () => {
-  test("hai người cùng đánh dấu một dòng: người sau nhận lỗi, chỉ một lịch sử, một voucher, một SMS", async () => {
+  test("hai người cùng đánh dấu một dòng: người sau nhận lỗi, chỉ một lịch sử, một voucher, một tin Zalo", async () => {
     const c = await student();
     const results = await Promise.all([
       mark(staffA, c.rows.A, "passed"),
@@ -220,10 +212,10 @@ describe("đánh dấu cùng lúc", () => {
     expect(results.find((r) => !r.ok)).toMatchObject({ ok: false, status: 409 });
     expect((await eventsOf([c.rows.A])).length).toBe(1);
     expect((await vouchersOf(c.id)).length).toBe(1);
-    expect((await smsOf(c.id)).length).toBe(1);
+    expect((await zaloOf(c.id)).length).toBe(1);
   });
 
-  test("hai người cùng bấm Đạt hai ngân hàng của một học sinh: cả hai ghi được, chỉ một voucher, một SMS", async () => {
+  test("hai người cùng bấm Đạt hai ngân hàng của một học sinh: cả hai ghi được, chỉ một voucher, một tin Zalo", async () => {
     for (let i = 0; i < 5; i++) {
       const c = await student();
       const results = await Promise.all([
@@ -232,7 +224,7 @@ describe("đánh dấu cùng lúc", () => {
       ]);
       expect(results).toEqual([{ ok: true }, { ok: true }]);
       expect((await vouchersOf(c.id)).length).toBe(1);
-      expect((await smsOf(c.id)).length).toBe(1);
+      expect((await zaloOf(c.id)).length).toBe(1);
       expect((await customerOf(c.id)).status).toBe("reviewed");
     }
   });

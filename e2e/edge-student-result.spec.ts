@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BANK, NAME, SCHOOL } from "../scripts/e2e-data-student";
+import { BANK, SCHOOL } from "../scripts/e2e-data-student";
 import {
   PHONE,
   apiCreate,
@@ -15,6 +15,7 @@ import {
   onDevice,
   withEdgeData,
   withZalo,
+  withZaloOa,
   type ApiStudent,
 } from "./edge-student-support";
 
@@ -38,7 +39,7 @@ async function submitted(
 
 const banks = (page: Page) => page.getByRole("list", { name: "Ngân hàng đã gửi" });
 
-test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng dài, gửi lúc 23:30 giờ Việt Nam: chữ xuống dòng, giờ Việt Nam, chưa có khối App PVI", async ({
+test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng dài, gửi lúc 23:30 giờ Việt Nam: chữ xuống dòng, giờ Việt Nam, chưa có khối Bảo hiểm PVI", async ({
   page,
   request,
 }) => {
@@ -53,7 +54,7 @@ test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng
   ).toBeVisible();
   await expect(banks(page).getByRole("listitem")).toHaveCount(2);
   await expect(banks(page).getByText("Chờ kiểm tra")).toHaveCount(2);
-  await expect(page.getByRole("region", { name: "App PVI" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Bảo hiểm PVI" })).toHaveCount(0);
   await expectNoSideScroll(page);
   await expectInsideBox(banks(page).getByRole("listitem"), ":scope > *");
   await expectInsideScreen(page, page.getByRole("heading", { level: 1 }));
@@ -65,29 +66,29 @@ test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng
   ).toBeVisible();
 });
 
-test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối App PVI có QR và nút Mở app PVI, không có chữ voucher, không có câu nhân viên gọi cho phụ huynh", async ({
+test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối Bảo hiểm PVI có mã, câu nhắn và QR Zalo OA, không có câu nhân viên gọi cho phụ huynh", async ({
   page,
   request,
 }) => {
   const s = await submitted(request, "Phạm Có Quà");
   dbOp("voucher", s.id);
   dbOp("review", s.id, "passed,failed");
-  const { pviAppUrl } = await s.me();
+  const oaUrl = "https://zalo.me/zze2eoa";
+  await withZaloOa(page, oaUrl);
   await onDevice(page, device(SCHOOL.long, s));
   await page.goto("/");
   await expect(page.getByText(/^Kiểm tra xong \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)).toBeVisible();
   await expect(banks(page).getByText(/^(✓\s*)?Đạt$/)).toHaveCount(1);
   await expect(banks(page).getByText("Không đạt", { exact: true })).toHaveCount(1);
   await expect(page.getByText(/gọi cho phụ huynh/)).toHaveCount(0);
-  expect(pviAppUrl, "Cài đặt chưa có link app PVI").toMatch(/^https?:\/\//);
-  const pvi = page.getByRole("region", { name: "App PVI" });
-  await expect(pvi.getByRole("img", { name: "QR mở app PVI" })).toBeVisible();
-  const open = pvi.getByRole("link", { name: "Mở app PVI" });
-  await expect(open).toHaveAttribute("href", pviAppUrl);
+  const insurance = page.getByRole("region", { name: "Bảo hiểm PVI" });
+  await expect(insurance.getByText(/ZZE2E-HSB/).first()).toBeVisible();
+  await expect(insurance.getByRole("button", { name: "Sao chép" })).toBeVisible();
+  await expect(insurance.getByRole("img", { name: "QR mở Zalo OA" })).toBeVisible();
+  const open = insurance.getByRole("link", { name: "Mở Zalo OA" });
+  await expect(open).toHaveAttribute("href", oaUrl);
   await expect(open).toHaveAttribute("target", "_blank");
   await expectInsideScreen(page, open);
-  await expect(page.getByText(/voucher/i)).toHaveCount(0);
-  await expect(page.getByText(/ZZE2E-HSB/)).toHaveCount(0);
   await expectNoSideScroll(page);
   await expectInsideBox(banks(page).getByRole("listitem"), ":scope > *");
 

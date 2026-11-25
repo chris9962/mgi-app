@@ -93,21 +93,21 @@ test("Người quản ngân hàng đánh dấu Đạt, voucher hiện ở Trang 
     .getByRole("dialog", { name: "Đánh dấu Đạt" })
     .getByRole("button", { name: "Đạt" })
     .click();
-  const sms = reviewer.getByRole("region", { name: "SMS cho phụ huynh" });
-  await expect(sms.locator("dd").first()).toHaveText(
+  const zalo = reviewer.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
+  await expect(zalo.locator("dd").first()).toHaveText(
     /^ZZE2ETHPTHS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/,
   );
   await expect(vpbank.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
-  const code = (await sms.locator("dd").first().textContent())!.trim();
+  const code = (await zalo.locator("dd").first().textContent())!.trim();
   await expect(reviewer.getByRole("button", { name: "Sửa thông tin" })).toHaveCount(0);
 
   await reviewer.goto("/vouchers");
   await expect(reviewer.getByRole("row", { name: new RegExp(code) })).toContainText(STUDENT);
 
   await student.reload();
-  await expect(student.getByRole("img", { name: "QR mở app PVI" })).toBeVisible();
-  await expect(student.getByRole("link", { name: "Mở app PVI" })).toBeVisible();
-  await expect(student.getByText(code)).toHaveCount(0);
+  await expect(
+    student.getByRole("region", { name: "Bảo hiểm PVI" }).getByText(code, { exact: true }),
+  ).toBeVisible();
 });
 
 test("Bộ lọc hồ sơ ghi lên URL, chip bỏ được lọc, Esc đóng bảng và trả focus về nút", async ({

@@ -1,0 +1,474 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { and, desc, eq } from "drizzle-orm";
+import { cleanTestUsers, FAKE_WEBP, fakeStore, makeActor } from "./helpers";
+import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
+import { db } from "../../src/server/db/client";
+import {
+  auditLog,
+  customers,
+  insuranceOrderEvents,
+  insuranceOrders,
+  photoChecks,
+} from "../../src/server/db/schema";
+import { deleteCustomer } from "../../src/server/customerDelete";
+import { studentState } from "../../src/server/customers";
+import {
+  cancelOrder,
+  createOrder,
+  finishOrder,
+  resendOrder,
+  takeOrder,
+  toManual,
+  updateOrder,
+} from "../../src/server/insuranceOrders";
+import {
+  getOrder,
+  listOrders,
+  manualQueuedCount,
+  orderCertificate,
+} from "../../src/server/insuranceList";
+import { listVouchers } from "../../src/server/vouchers";
+import { type InsuranceProduct } from "../../src/lib/insurance";
+import { InsuranceOrderForm } from "../../src/lib/insuranceForm";
+import { parseInsuranceFilters } from "../../src/lib/insuranceFilters";
+import { parseVoucherFilters } from "../../src/lib/voucherFilters";
+import type { SessionUser } from "../../src/lib/types";
+
+let p: Program;
+let seller: SessionUser;
+let noRight: SessionUser;
+
+// 10:00 ngày 2026-11-25 giờ Việt Nam.
+const now = new Date("2026-11-25T03:00:00Z");
+const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) => {
+  const base = { product, startDate: "2026-11-26" };
+  const own = {
+    motorbike: {
+      fullName: "Bhds Trần Minh Anh",
+      parentPhone: "0987654321",
+      address: "12 Lê Lợi",
+      licensePlate: "84B1-12345",
+      vehicleType: "1002",
+      chassisNumber: "",
+      engineNumber: "",
+      acceptOverlap: true,
+    },
+    electric: {
+      fullName: "Bhds Trần Minh Anh",
+      parentPhone: "0987654321",
+      address: "12 Lê Lợi",
+      dob: "2009-05-01",
+      householdSize: "4",
+    },
+    student: { fullName: "Bhds Trần Minh Anh", className: "11A3" },
+  }[product];
+  return InsuranceOrderForm.parse({ ...base, ...own, ...patch });
+};
+
+async function confirmed(fullName = "Bhds Trần Minh Anh") {
+  const c = await insertCustomer(p, {
+    fullName,
+    parentPhone: "0987654321",
+    status: "reviewed",
+    banks: [{ key: "A", status: "passed" }],
+  });
+  const v = await insertVoucher(c.id, seller.id);
+  return { customerId: c.id, voucherId: v.id, code: v.code, rows: c.rows };
+}
+async function ordered(product: InsuranceProduct = "motorbike") {
+  const c = await confirmed();
+  const r = await createOrder(seller, c.voucherId, form(product), null, now);
+  if (!r.ok) throw new Error(r.message);
+  return { ...c, id: r.id };
+}
+const orderRow = async (id: string) =>
+  (await db.select().from(insuranceOrders).where(eq(insuranceOrders.id, id)))[0];
+const customerRow = async (id: string) =>
+  (await db.select().from(customers).where(eq(customers.id, id)))[0];
+const set = (id: string, values: Partial<typeof insuranceOrders.$inferInsert>) =>
+  db.update(insuranceOrders).set(values).where(eq(insuranceOrders.id, id));
+const photo = { policyNumber: "GCN-01", photo: FAKE_WEBP };
+
+beforeAll(async () => {
+  await cleanTestUsers();
+  p = await setupProgram("baohiem", ["A"]);
+  seller = await makeActor("baohiem_seller", "staff", ["vouchers", "insurance"]);
+  noRight = await makeActor("baohiem_none", "staff", ["vouchers"], [p.bank.A]);
+});
+afterAll(cleanTestUsers);
+
+describe("Tặng bảo hiểm", () => {
+  test("ba sản phẩm đều 1 năm; đơn giữ phí và số tiền bảo hiểm của sản phẩm", async () => {
+    const rows = [];
+    for (const product of ["motorbike", "electric", "student"] as const) {
+      const o = await orderRow((await ordered(product)).id);
+      rows.push([o.product, o.startDate, o.endDate, o.fee, o.sumInsured]);
+    }
+    expect(rows).toEqual([
+      ["motorbike", "2026-11-26", "2027-11-26", 100_000, 0],
+      ["electric", "2026-11-26", "2027-11-26", 100_000, 40_000_000],
+      ["student", "2026-11-26", "2027-11-26", 0, 0],
+    ]);
+  });
+
+  test("xe máy vào hàng chờ PVI, tai nạn học sinh vào thẳng Chờ làm tay; mã đơn DH-2611-NNN không trùng", async () => {
+    const a = await ordered("motorbike");
+    const b = await ordered("student");
+    const [x, y] = [await orderRow(a.id), await orderRow(b.id)];
+    expect([x.status, y.status]).toEqual(["queued", "manual_queued"]);
+    expect(x.code).toMatch(/^DH-2611-\d{3,}$/);
+    expect(x.code).not.toBe(y.code);
+    expect([x.fullName, x.className, x.schoolName, x.endDate, x.fee]).toEqual([
+      "Bhds Trần Minh Anh",
+      "11A3",
+      p.schoolName,
+      "2027-11-26",
+      100_000,
+    ]);
+    expect([y.address, y.licensePlate, y.dob]).toEqual(["", "", null]);
+    const events = await db
+      .select()
+      .from(insuranceOrderEvents)
+      .where(eq(insuranceOrderEvents.orderId, a.id));
+    expect(events.map((e) => [e.fromStatus, e.toStatus, e.userId])).toEqual([
+      [null, "queued", seller.id],
+    ]);
+  });
+
+  test("ô đã sửa trong hộp ghi lại vào hồ sơ; đổi họ tên thì xếp lại lượt kiểm ảnh của dòng chưa Đạt", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Bhds Sai Tên",
+      parentPhone: "0987000000",
+      status: "pending_review",
+      banks: [{ key: "A", status: "pending" }],
+    });
+    const v = await insertVoucher(c.id, seller.id);
+    const r = await createOrder(
+      seller,
+      v.id,
+      form("electric", { fullName: "Bhds Đúng Tên" }),
+      null,
+      now,
+    );
+    expect(r.ok).toBe(true);
+    const row = await customerRow(c.id);
+    expect([row.fullName, row.nameSearch, row.parentPhone, row.address, row.dob]).toEqual([
+      "Bhds Đúng Tên",
+      "bhds dung ten",
+      "0987654321",
+      "12 Lê Lợi",
+      "2009-05-01",
+    ]);
+    expect(
+      await db.select().from(photoChecks).where(eq(photoChecks.customerBankId, c.rows.A)),
+    ).toHaveLength(1);
+    const [a] = await db
+      .select()
+      .from(auditLog)
+      .where(
+        and(eq(auditLog.action, "create_insurance_order"), eq(auditLog.targetId, r.ok ? r.id : "")),
+      );
+    expect(
+      (a.detail as { profile: { before: { fullName: string } } }).profile.before.fullName,
+    ).toBe("Bhds Sai Tên");
+  });
+
+  test("chưa xác nhận mua, đã có đơn, ngày quá khứ, không quyền đều bị từ chối và không đổi hồ sơ", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Bhds Chưa Xác Nhận",
+      status: "reviewed",
+      banks: [{ key: "A", status: "passed" }],
+    });
+    const raw = await insertVoucher(c.id);
+    expect(await createOrder(seller, raw.id, form("motorbike"), null, now)).toMatchObject({
+      status: 409,
+    });
+    expect((await customerRow(c.id)).fullName).toBe("Bhds Chưa Xác Nhận");
+    const v = await confirmed("Bhds Giữ Nguyên");
+    expect(await createOrder(noRight, v.voucherId, form("motorbike"), null, now)).toMatchObject({
+      status: 403,
+    });
+    expect(
+      await createOrder(
+        seller,
+        v.voucherId,
+        form("motorbike", { startDate: "2026-11-24" }),
+        null,
+        now,
+      ),
+    ).toMatchObject({ status: 400, field: "startDate" });
+    expect(
+      await createOrder(
+        seller,
+        v.voucherId,
+        form("motorbike", { startDate: "2078-06-07" }),
+        null,
+        now,
+      ),
+    ).toMatchObject({ status: 400, message: "Ngày kết thúc không được sau 06/06/2079." });
+    expect((await customerRow(v.customerId)).fullName).toBe("Bhds Giữ Nguyên");
+    expect((await createOrder(seller, v.voucherId, form("student"), null, now)).ok).toBe(true);
+    expect(await createOrder(seller, v.voucherId, form("student"), null, now)).toMatchObject({
+      status: 409,
+    });
+  });
+
+  test("hai người cùng bấm Tạo đơn một mã: chỉ một đơn; nhiều mã cùng lúc không trùng mã đơn", async () => {
+    const v = await confirmed();
+    const same = await Promise.all([
+      createOrder(seller, v.voucherId, form("motorbike"), null, now),
+      createOrder(p.manager, v.voucherId, form("motorbike"), null, now),
+    ]);
+    expect(same.filter((r) => r.ok)).toHaveLength(1);
+    const many = await Promise.all(Array.from({ length: 5 }, () => confirmed()));
+    const made = await Promise.all(
+      many.map((m) => createOrder(seller, m.voucherId, form("student"), null, now)),
+    );
+    expect(made.every((r) => r.ok)).toBe(true);
+  });
+
+  test("huỷ đơn rồi thì tạo được đơn khác cho cùng mã", async () => {
+    const o = await ordered();
+    expect(await cancelOrder(seller, o.id, "Phụ huynh đổi loại", null)).toEqual({ ok: true });
+    expect((await createOrder(seller, o.voucherId, form("student"), null, now)).ok).toBe(true);
+    const row = (await listVouchers(seller, parseVoucherFilters({ q: o.code }), 1)).rows[0];
+    expect([row.state, row.order?.product]).toEqual(["confirmed", "student"]);
+  });
+});
+
+describe("trùng biển số", () => {
+  const moto = (licensePlate: string, patch: Record<string, unknown> = {}) =>
+    form("motorbike", { licensePlate, acceptOverlap: false, ...patch });
+
+  test("cùng biển số chồng ngày thì hỏi lại, chấp nhận thì tạo được; nối ngày, biển khác, đơn huỷ thì không hỏi", async () => {
+    const number = "84B2-10001";
+    const [a, b, c, d, e] = await Promise.all(Array.from({ length: 5 }, () => confirmed()));
+    const first = await createOrder(seller, a.voucherId, moto(number), null, now);
+    if (!first.ok) throw new Error(first.message);
+    const { code } = await orderRow(first.id);
+    const before = await customerRow(b.customerId);
+    expect(
+      await createOrder(
+        seller,
+        b.voucherId,
+        moto(number.replace("-", "."), { startDate: "2027-11-25", address: "Đổi" }),
+        null,
+        now,
+      ),
+    ).toEqual({
+      ok: false,
+      status: 400,
+      field: "acceptOverlap",
+      message: `Biển số này đã có đơn ${code} của Bhds Trần Minh Anh, từ 26/11/2026 đến 26/11/2027.`,
+    });
+    expect(await customerRow(b.customerId)).toEqual(before);
+    for (const [target, values] of [
+      [b, moto(number, { acceptOverlap: true })],
+      [c, moto(number, { startDate: "2027-11-26" })],
+      [d, moto(`${number}9`)],
+    ] as const)
+      expect((await createOrder(seller, target.voucherId, values, null, now)).ok).toBe(true);
+    const other = "84B2-10002";
+    const gone = await createOrder(seller, e.voucherId, moto(other), null, now);
+    if (!gone.ok) throw new Error(gone.message);
+    await cancelOrder(seller, gone.id, "x", null);
+    expect((await createOrder(seller, e.voucherId, moto(other), null, now)).ok).toBe(true);
+  });
+
+  test("sửa đơn: đổi sang biển số trùng thì hỏi lại; đơn không trùng với chính nó, sửa ô khác không hỏi", async () => {
+    const [x, y] = ["84B2-20001", "84B2-20002"];
+    const [a, b] = await Promise.all([confirmed(), confirmed()]);
+    await createOrder(seller, a.voucherId, moto(x), null, now);
+    const mine = await createOrder(seller, b.voucherId, moto(y), null, now);
+    if (!mine.ok) throw new Error(mine.message);
+    expect(await updateOrder(seller, mine.id, moto(x), null, now)).toMatchObject({
+      status: 400,
+      field: "acceptOverlap",
+    });
+    expect(
+      await updateOrder(seller, mine.id, moto(y, { startDate: "2026-11-27" }), null, now),
+    ).toEqual({ ok: true });
+    expect(await updateOrder(seller, mine.id, moto(x, { acceptOverlap: true }), null, now)).toEqual(
+      { ok: true },
+    );
+    expect(
+      await updateOrder(seller, mine.id, moto(x, { address: "20 Trần Phú" }), null, now),
+    ).toEqual({ ok: true });
+    expect((await orderRow(mine.id)).address).toBe("20 Trần Phú");
+  });
+});
+
+describe("thao tác trên đơn", () => {
+  test("sửa đơn ghi lại đơn và hồ sơ; đã gửi PVI, đổi loại, đơn Đang tạo thì từ chối", async () => {
+    const o = await ordered();
+    const edit = form("motorbike", { licensePlate: "84B1-99999", address: "20 Trần Phú" });
+    expect(await updateOrder(seller, o.id, edit, null, now)).toEqual({ ok: true });
+    expect([
+      (await orderRow(o.id)).licensePlate,
+      (await customerRow(o.customerId)).address,
+    ]).toEqual(["84B1-99999", "20 Trần Phú"]);
+    expect(await updateOrder(seller, o.id, form("student"), null, now)).toMatchObject({
+      status: 409,
+    });
+    await set(o.id, { pviSentAt: now });
+    expect(await updateOrder(seller, o.id, edit, null, now)).toMatchObject({
+      status: 409,
+      message: "PVI đã nhận hoặc có thể đã nhận đơn này. Huỷ đơn rồi tạo đơn khác.",
+    });
+    await set(o.id, { pviSentAt: null, status: "creating" });
+    expect(await updateOrder(seller, o.id, edit, null, now)).toMatchObject({ status: 409 });
+    expect(await cancelOrder(seller, o.id, "x", null)).toMatchObject({ status: 409 });
+  });
+
+  test("đơn cũ giữ được ngày bắt đầu đã qua khi sửa ô khác", async () => {
+    const o = await ordered();
+    await set(o.id, { startDate: "2026-11-01", endDate: "2027-11-01" });
+    expect(
+      await updateOrder(seller, o.id, form("motorbike", { startDate: "2026-11-01" }), null, now),
+    ).toEqual({ ok: true });
+  });
+
+  test("làm tay: chuyển, nhận, hoàn thành có ảnh; ảnh sai định dạng hoặc sai trạng thái thì không giữ ảnh", async () => {
+    const o = await ordered();
+    const s = fakeStore();
+    expect(await finishOrder(seller, o.id, photo, null, s.store)).toMatchObject({ status: 409 });
+    expect(s.objects.size).toBe(0);
+    expect(await toManual(seller, o.id, null)).toEqual({ ok: true });
+    expect(await takeOrder(seller, o.id, null)).toEqual({ ok: true });
+    expect((await orderRow(o.id)).handledBy).toBe(seller.id);
+    expect(
+      await finishOrder(seller, o.id, { ...photo, photo: new Uint8Array(10) }, null, s.store),
+    ).toMatchObject({ status: 400, field: "file" });
+    expect(await finishOrder(seller, o.id, photo, null, s.store)).toEqual({ ok: true });
+    const row = await orderRow(o.id);
+    expect([row.status, row.policyNumber, s.objects.has(row.certificateKey!)]).toEqual([
+      "done",
+      "GCN-01",
+      true,
+    ]);
+    expect(await orderCertificate(seller, o.id)).toMatchObject({ key: row.certificateKey! });
+    expect(await orderCertificate(noRight, o.id)).toBeNull();
+  });
+
+  test("Gửi lại PVI đặt lại số lượt thử; đơn tai nạn học sinh không gửi PVI được", async () => {
+    const o = await ordered();
+    await set(o.id, { status: "manual_queued", pviAttempts: 5, pviSentAt: now });
+    expect(await resendOrder(seller, o.id, null)).toEqual({ ok: true });
+    const row = await orderRow(o.id);
+    expect([row.status, row.pviAttempts, row.pviSentAt !== null]).toEqual(["queued", 0, true]);
+    const s = await ordered("student");
+    expect(await resendOrder(seller, s.id, null)).toMatchObject({ status: 409 });
+  });
+
+  test("đơn người khác đang làm tay thì không gửi lại PVI được", async () => {
+    const o = await ordered();
+    await toManual(seller, o.id, null);
+    await takeOrder(seller, o.id, null);
+    expect(await resendOrder(p.manager, o.id, null)).toMatchObject({
+      status: 409,
+      message: "Đơn này do người khác đang làm tay.",
+    });
+    expect(await resendOrder(seller, o.id, null)).toEqual({ ok: true });
+  });
+
+  test("không có quyền Bảo hiểm thì mọi thao tác trả 403, danh sách rỗng, đơn không xem được", async () => {
+    const o = await ordered();
+    for (const run of [takeOrder, toManual, resendOrder])
+      expect(await run(noRight, o.id, null)).toMatchObject({ status: 403 });
+    expect(await cancelOrder(noRight, o.id, "x", null)).toMatchObject({ status: 403 });
+    expect(await getOrder(noRight, o.id)).toBeNull();
+    expect((await listOrders(noRight, parseInsuranceFilters({ q: "bhds" }), 1)).rows).toEqual([]);
+  });
+});
+
+describe("Trang Bảo hiểm", () => {
+  test("tìm theo mã đơn, tên, số giấy; lọc loại, trạng thái, trường, ngày", async () => {
+    const o = await ordered("electric");
+    await set(o.id, { status: "done", policyGcn: "26/09/ABC", certificateKey: "certificates/x" });
+    const { code } = await orderRow(o.id);
+    const ids = async (sp: Record<string, string>) =>
+      (await listOrders(seller, parseInsuranceFilters({ school: p.schoolId, ...sp }), 1)).rows.map(
+        (r) => r.id,
+      );
+    for (const q of [code.toLowerCase(), "26/09/abc"])
+      expect([q, await ids({ q })]).toEqual([q, [o.id]]);
+    const lower = await ordered("student");
+    await set(lower.id, { status: "done", policyNumber: "gcn-abc-01" });
+    expect(await ids({ q: "GCN-ABC-01" })).toEqual([lower.id]);
+    expect(await ids({ product: "electric", status: "done" })).toContain(o.id);
+    expect(await ids({ product: "motorbike" })).not.toContain(o.id);
+    expect(await ids({ status: "queued" })).not.toContain(o.id);
+    expect(await ids({ from: "2099-01-01" })).toEqual([]);
+    const row = (await listOrders(seller, parseInsuranceFilters({ q: code }), 1)).rows[0];
+    expect([row.certificateNo, row.hasCertificate]).toEqual(["26/09/ABC", true]);
+  });
+
+  test("chi tiết đơn có mã voucher, người tạo, dòng thời gian mới nhất trước", async () => {
+    const o = await ordered();
+    await toManual(seller, o.id, null);
+    const d = (await getOrder(seller, o.id))!;
+    expect([d.voucherCode, d.createdByName]).toEqual([o.code, seller.fullName]);
+    expect(d.events.map((e) => e.toStatus)).toEqual(["manual_queued", "queued"]);
+  });
+
+  test("số trên sidebar đếm đơn Chờ làm tay", async () => {
+    const before = await manualQueuedCount(seller);
+    await ordered("student");
+    expect(await manualQueuedCount(seller)).toBe(before + 1);
+    expect(await manualQueuedCount(noRight)).toBe(0);
+  });
+});
+
+describe("web học sinh và xoá hồ sơ", () => {
+  const voucherOf = async (customerId: string) =>
+    (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).voucher!;
+
+  test("đã xác nhận thì chờ; Hoàn thành mới hiện ảnh và số; huỷ thì trở lại chờ", async () => {
+    const o = await ordered();
+    expect(await voucherOf(o.customerId)).toMatchObject({ state: "confirmed", certificate: null });
+    await set(o.id, {
+      status: "done",
+      serialNumber: "SERI-1",
+      certificateKey: "certificates/2026-11-25/a.webp",
+    });
+    expect(await voucherOf(o.customerId)).toMatchObject({
+      state: "insured",
+      certificate: {
+        product: "Bảo hiểm xe máy 1 năm",
+        number: "SERI-1",
+        url: "https://s3.test/certificates/2026-11-25/a.webp?get",
+      },
+    });
+    await cancelOrder(seller, o.id, "Sai thông tin", null);
+    expect(await voucherOf(o.customerId)).toMatchObject({ state: "confirmed", certificate: null });
+  });
+
+  test("hồ sơ còn đơn chưa huỷ thì không xoá được; huỷ rồi thì xoá cả đơn và ảnh giấy", async () => {
+    const o = await ordered();
+    const s = fakeStore();
+    expect(await deleteCustomer(p.manager, o.customerId, null, s.store)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    await set(o.id, { certificateKey: "certificates/2026-11-25/b.webp" });
+    await cancelOrder(seller, o.id, "Xoá hồ sơ", null);
+    const { code } = await orderRow(o.id);
+    expect(await deleteCustomer(p.manager, o.customerId, null, s.store)).toEqual({ ok: true });
+    expect(await orderRow(o.id)).toBeUndefined();
+    const next = await ordered("student");
+    expect((await orderRow(next.id)).code > code).toBe(true);
+    expect(s.removed).toContain("certificates/2026-11-25/b.webp");
+    const [a] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "delete_customer"), eq(auditLog.targetId, o.customerId)));
+    expect((a.detail as { orders: unknown[] }).orders).toMatchObject([{ status: "cancelled" }]);
+    expect(
+      await db
+        .select()
+        .from(insuranceOrderEvents)
+        .where(eq(insuranceOrderEvents.orderId, o.id))
+        .orderBy(desc(insuranceOrderEvents.id)),
+    ).toEqual([]);
+  });
+});

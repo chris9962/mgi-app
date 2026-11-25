@@ -1,50 +1,51 @@
 import { execFileSync } from "node:child_process";
 import { ADMIN, expect, loginAs, openMenu, test } from "./support";
 
-const TEMPLATE =
-  "{HO_TEN} lop {LOP} truong {TRUONG} da mo tai khoan {NGAN_HANG}. Ma uu dai: {MA_VOUCHER}";
+const CODE = "PVI-KX-000000-0000";
+const START = "Tôi mua bảo hiểm PVI, mã ";
 const ZALO = "https://zalo.me/0909123456";
-const PVI = "https://pvi.example/app-e2e";
+const OA = "https://zalo.me/1234567890";
 
-test("Flow 8: Quản trị sửa mẫu SMS, link Zalo, link app PVI; xem Vận hành hệ thống", async ({
+test("Flow 8: Quản trị sửa mẫu tin nhắn xác nhận, link Zalo, link Zalo OA; xem Vận hành hệ thống", async ({
   page,
 }) => {
   await loginAs(page, "zz_e2e_admin");
   await openMenu(page, "Cài đặt");
-  const template = page.getByLabel("Nội dung, không dấu");
-  const zalo = page.getByLabel("Link Zalo");
-  const pvi = page.getByLabel("Link app PVI");
+  const template = page.getByLabel("Mẫu tin nhắn");
+  const templateId = page.getByLabel("Mã mẫu tin ZBS");
+  const zalo = page.getByLabel("Link Zalo", { exact: true });
+  const oa = page.getByLabel("Link Zalo OA");
   // Cài đặt là dữ liệu thật của DB local: giữ giá trị cũ để trả lại sau flow.
   const before = {
-    smsTemplate: await template.inputValue(),
+    zaloTemplateId: await templateId.inputValue(),
+    confirmMessage: await template.inputValue(),
     zaloUrl: await zalo.inputValue(),
-    pviAppUrl: await pvi.inputValue(),
+    zaloOaUrl: await oa.inputValue(),
+    thanksText: await page.getByLabel("Nội dung").inputValue(),
   };
 
   try {
-    await test.step("Sửa mẫu SMS: bấm thêm biến, xem trước số ký tự", async () => {
-      await template.fill(
-        "{HO_TEN} lop {LOP} truong {TRUONG} da mo tai khoan {NGAN_HANG}. Ma uu dai: ",
-      );
+    await test.step("Sửa mẫu tin nhắn: bấm thêm biến, xem trước tin", async () => {
+      await template.fill(START);
       await page.getByRole("button", { name: "Thêm MA_VOUCHER vào mẫu" }).click();
-      await expect(template).toHaveValue(TEMPLATE);
-      await expect(page.getByText(/^\d+\/160 ký tự, \d tin$/)).toBeVisible();
+      await expect(template).toHaveValue(`${START}{MA_VOUCHER}`);
+      await expect(page.getByText(`${START}${CODE}`, { exact: true })).toBeVisible();
     });
 
-    await test.step("Sửa link Zalo và link app PVI: QR vẽ lại ngay", async () => {
+    await test.step("Sửa link Zalo và link Zalo OA: QR vẽ lại ngay", async () => {
       await zalo.fill(ZALO);
       await expect(page.getByRole("img", { name: "QR kết bạn Zalo" })).toBeVisible();
-      await pvi.fill(PVI);
-      await expect(page.getByRole("img", { name: "QR tới app PVI" })).toBeVisible();
+      await oa.fill(OA);
+      await expect(page.getByRole("img", { name: "QR mở Zalo OA" })).toBeVisible();
     });
 
     await test.step("Lưu cấu hình, tải lại trang vẫn giữ giá trị mới", async () => {
       await page.getByRole("button", { name: "Lưu cấu hình" }).click();
       await expect(page.getByRole("status").filter({ hasText: "Đã lưu cấu hình." })).toBeVisible();
       await page.reload();
-      await expect(template).toHaveValue(TEMPLATE);
+      await expect(template).toHaveValue(`${START}{MA_VOUCHER}`);
       await expect(zalo).toHaveValue(ZALO);
-      await expect(pvi).toHaveValue(PVI);
+      await expect(oa).toHaveValue(OA);
     });
   } finally {
     const res = await page.request.patch(`${ADMIN}/api/admin/settings`, {

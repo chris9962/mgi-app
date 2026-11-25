@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy bản mới của app lên production. Chạy trên máy chủ:
 #   cd /opt/mgi-bank && git pull && ./deploy/deploy.sh
-# Chỉ đụng container app. Worker và job làm sau, từng cái một: deploy/worker-photo.sh, deploy/worker-sms.sh, deploy/jobs.sh.
+# Chỉ đụng container app. Worker và job làm sau, từng cái một: deploy/worker-photo.sh, deploy/worker-zalo.sh, deploy/worker-pvi.sh, deploy/jobs.sh.
 # Pha 1 không bảo trì: lấy code, kiểm env, dựng và thử image, sao lưu DB. Pha 2 bật bảo trì vài chục giây:
 # migrate, đổi container, kiểm; không đạt thì tự lùi về container cũ rồi mới tắt bảo trì.
 # Là script chứ không phải danh sách lệnh vì mgst-app từng gõ tay theo trí nhớ sai bốn lượt liền trên production.
@@ -103,7 +103,7 @@ if [ "$MA_LOGIN" = "200" ] && [ "$MA_API" = "401" ] && [ "$MA_HS" = "200" ] && [
   ./deploy/maintenance-off.sh
   echo
   echo "DEPLOY APP XONG. Đang chạy $(git log --oneline -1). Bản lùi: ${BAN_CU:-không có}. Bản dump: $TEP."
-  echo "Tiếp theo, từng cái một: ./deploy/worker-photo.sh, ./deploy/worker-sms.sh (khi đã nối nhà cung cấp SMS), ./deploy/jobs.sh"
+  echo "Tiếp theo, từng cái một: ./deploy/worker-photo.sh, ./deploy/worker-zalo.sh (khi đã có OA), ./deploy/worker-pvi.sh (khi đã có tài khoản API PVI), ./deploy/jobs.sh"
   exit 0
 fi
 

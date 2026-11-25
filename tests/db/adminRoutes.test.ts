@@ -198,9 +198,12 @@ describe("route quản lý theo quyền", () => {
       "customerId",
       "fullName",
       "id",
+      "info",
       "issuedAt",
+      "order",
       "schoolName",
-      "smsStatus",
+      "state",
+      "zaloStatus",
     ]);
     expect(JSON.stringify(body)).not.toMatch(/phone|0987654321/i);
   });

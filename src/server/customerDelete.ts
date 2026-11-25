@@ -5,11 +5,12 @@ import {
   customerBanks,
   customerExistingBanks,
   customers,
+  insuranceOrders,
   proofPhotos,
   reviewEvents,
   schools,
-  smsMessages,
   vouchers,
+  zaloMessages,
 } from "./db/schema";
 import { writeAudit } from "./audit";
 import { removeQuietly, s3PhotoStore, type PhotoStore } from "./customerPhotos";
@@ -18,7 +19,7 @@ import type { Tx } from "./photoChecks";
 import { can } from "@/lib/permissions";
 import type { SessionUser } from "@/lib/types";
 
-type Fail = { ok: false; message: string; status: 403 | 404 };
+type Fail = { ok: false; message: string; status: 403 | 404 | 409 };
 const fail = (message: string, status: Fail["status"]): Fail => ({ ok: false, message, status });
 const FORBIDDEN = fail("Không có quyền xoá.", 403);
 const BANK_NOT_FOUND = fail("Không tìm thấy ngân hàng của hồ sơ.", 404);
@@ -61,8 +62,21 @@ export async function deleteCustomer(
       .from(customerBanks)
       .innerJoin(banks, eq(banks.id, customerBanks.bankId))
       .where(eq(customerBanks.customerId, id));
+    const orders = await tx
+      .select({
+        code: insuranceOrders.code,
+        status: insuranceOrders.status,
+        policyNumber: insuranceOrders.policyNumber,
+        pviSentAt: insuranceOrders.pviSentAt,
+        key: insuranceOrders.certificateKey,
+      })
+      .from(insuranceOrders)
+      .where(eq(insuranceOrders.customerId, id));
+    // Đơn chưa huỷ gắn với hợp đồng PVI: xoá hồ sơ là mất chỗ đối chiếu.
+    if (orders.some((o) => o.status !== "cancelled"))
+      return fail("Hồ sơ có đơn bảo hiểm, huỷ đơn trước khi xoá.", 409);
     const ids = rows.map((row) => row.id);
-    const keys = await photoKeys(tx, ids);
+    const keys = [...(await photoKeys(tx, ids)), ...orders.flatMap((o) => (o.key ? [o.key] : []))];
     const [voucher] = await tx
       .select({ code: vouchers.code })
       .from(vouchers)
@@ -70,13 +84,20 @@ export async function deleteCustomer(
     if (ids.length) await tx.delete(reviewEvents).where(inArray(reviewEvents.customerBankId, ids));
     await tx.delete(customerBanks).where(eq(customerBanks.customerId, id));
     await tx.delete(customerExistingBanks).where(eq(customerExistingBanks.customerId, id));
-    await tx.delete(smsMessages).where(eq(smsMessages.customerId, id));
+    await tx.delete(zaloMessages).where(eq(zaloMessages.customerId, id));
+    await tx.delete(insuranceOrders).where(eq(insuranceOrders.customerId, id));
     await tx.delete(vouchers).where(eq(vouchers.customerId, id));
     await tx.delete(customers).where(eq(customers.id, id));
     const detail = {
       ...c,
       banks: rows.map(({ bank, status }) => ({ bank, status })),
       voucher: voucher?.code ?? null,
+      orders: orders.map(({ code, status, policyNumber, pviSentAt }) => ({
+        code,
+        status,
+        policyNumber,
+        pviSentAt,
+      })),
     };
     await writeAudit(tx, {
       userId: actor.id,

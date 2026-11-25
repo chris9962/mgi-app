@@ -15,6 +15,7 @@ import {
   reviewEvents,
   smsMessages,
   vouchers,
+  zaloMessages,
 } from "../../src/server/db/schema";
 import { deleteCustomer, deleteCustomerBank } from "../../src/server/customerDelete";
 import type { SessionUser } from "../../src/lib/types";
@@ -51,11 +52,10 @@ async function full() {
   await db
     .insert(vouchers)
     .values({ customerId: c.id, code: `ZZTEST-${randomUUID().slice(0, 8)}` });
-  await db.insert(smsMessages).values({
+  await db.insert(zaloMessages).values({
     customerId: c.id,
     kind: "voucher",
     toPhone: "0987654321",
-    body: "Ma voucher",
     status: "sent",
   });
   await db.insert(giftClaims).values({
@@ -78,7 +78,7 @@ beforeAll(async () => {
 afterAll(cleanTestUsers);
 
 describe("xoá hồ sơ", () => {
-  test("Quản lý xoá hồ sơ cùng ngân hàng, ảnh, voucher, SMS, quà; ảnh S3 xoá sau commit; audit giữ thông tin hồ sơ", async () => {
+  test("Quản lý xoá hồ sơ cùng ngân hàng, ảnh, voucher, tin Zalo, quà; ảnh S3 xoá sau commit; audit giữ thông tin hồ sơ", async () => {
     const c = await full();
     const s = fakeStore();
     expect(await deleteCustomer(p.manager, c.id, null, s.store)).toEqual({ ok: true });
@@ -96,7 +96,9 @@ describe("xoá hồ sơ", () => {
         .where(inArray(reviewEvents.customerBankId, Object.values(c.rows))),
     ).toEqual([]);
     expect(await db.select().from(vouchers).where(eq(vouchers.customerId, c.id))).toEqual([]);
-    expect(await db.select().from(smsMessages).where(eq(smsMessages.customerId, c.id))).toEqual([]);
+    expect(await db.select().from(zaloMessages).where(eq(zaloMessages.customerId, c.id))).toEqual(
+      [],
+    );
     expect(await db.select().from(giftClaims).where(eq(giftClaims.customerId, c.id))).toEqual([]);
     expect(
       await db
@@ -111,6 +113,15 @@ describe("xoá hồ sơ", () => {
       .where(and(eq(auditLog.action, "delete_customer"), eq(auditLog.targetId, c.id)));
     expect(a.userId).toBe(p.manager.id);
     expect(a.detail).toMatchObject({ fullName: "Xoá Trần Minh Anh", schoolName: p.schoolName });
+  });
+
+  test("hồ sơ còn tin SMS cũ vẫn xoá được, tin xoá theo", async () => {
+    const c = await insertCustomer(p, { fullName: "Xoá Tin Cũ", status: "new" });
+    await db
+      .insert(smsMessages)
+      .values({ customerId: c.id, kind: "voucher", toPhone: "0987654321", body: "x" });
+    expect(await deleteCustomer(p.manager, c.id, null, fakeStore().store)).toEqual({ ok: true });
+    expect(await db.select().from(smsMessages).where(eq(smsMessages.customerId, c.id))).toEqual([]);
   });
 
   test("Quản trị xoá được hồ sơ chưa chọn ngân hàng", async () => {

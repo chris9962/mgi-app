@@ -9,7 +9,7 @@ export const removeDiacritics = (s: string) =>
 // Bỏ dấu, viết thường để so khớp ô tìm.
 export const plain = (s: string) => removeDiacritics(s).toLowerCase();
 
-// Tên trong SMS và file Excel: VIẾT HOA, BỎ DẤU như mgst-app.
+// Tên trong file Excel: VIẾT HOA, BỎ DẤU như mgst-app.
 export const nameForExcel = (name: string) => removeDiacritics(name).toUpperCase();
 
 export const maskPhone = (phone: string) => `${phone.slice(0, 4)} •••• ${phone.slice(-3)}`;

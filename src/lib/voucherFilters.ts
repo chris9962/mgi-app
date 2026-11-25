@@ -1,6 +1,7 @@
 import { readIds } from "./customerBankFilters";
-import { SMS_STATUS_LABEL, type SmsStatus } from "./smsFilters";
 import { pickParam, queryOf, readDay, readParam, type Params } from "./urlParams";
+import { VOUCHER_STATES, type VoucherState } from "./voucherState";
+import { ZALO_STATUS_LABEL, type ZaloStatus } from "./zaloFilters";
 
 export type VoucherFilters = {
   q: string;
@@ -8,10 +9,11 @@ export type VoucherFilters = {
   to: string;
   school: string[];
   bank: string[];
-  sms: SmsStatus | "";
+  state: VoucherState | "";
+  zalo: ZaloStatus | "";
 };
 
-export const VOUCHER_SMS_STATUSES = Object.keys(SMS_STATUS_LABEL) as SmsStatus[];
+export const VOUCHER_ZALO_STATUSES = Object.keys(ZALO_STATUS_LABEL) as ZaloStatus[];
 
 export const parseVoucherFilters = (sp: Params): VoucherFilters => ({
   q: readParam(sp, "q").trim(),
@@ -19,7 +21,8 @@ export const parseVoucherFilters = (sp: Params): VoucherFilters => ({
   to: readDay(sp, "to"),
   school: readIds(readParam(sp, "school")),
   bank: readIds(readParam(sp, "bank")),
-  sms: pickParam(readParam(sp, "sms"), VOUCHER_SMS_STATUSES),
+  state: pickParam(readParam(sp, "state"), VOUCHER_STATES),
+  zalo: pickParam(readParam(sp, "zalo"), VOUCHER_ZALO_STATUSES),
 });
 
 export const voucherFilterQuery = (f: VoucherFilters, extra: Record<string, string> = {}) =>

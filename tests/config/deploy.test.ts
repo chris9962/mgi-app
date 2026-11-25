@@ -72,7 +72,8 @@ describe("script deploy", () => {
     expect(scripts).toEqual(
       expect.arrayContaining([
         "deploy.sh",
-        "worker-sms.sh",
+        "worker-zalo.sh",
+        "worker-pvi.sh",
         "worker-photo.sh",
         "jobs.sh",
         "db.sh",
@@ -146,10 +147,19 @@ describe("script deploy", () => {
     expect(grace).toBeGreaterThan(120);
   });
 
-  test("worker SMS dựng --target sms-worker và không chạy khi chưa nối nhà cung cấp SMS mà không có cờ đồng ý", () => {
-    const text = read("deploy/worker-sms.sh");
-    expect(text).toContain("--target sms-worker");
-    expect(text).toContain("--chap-nhan-chi-ghi-log");
+  test("worker Zalo dựng --target zalo-worker và dừng khi thiếu ứng dụng Zalo", () => {
+    const text = read("deploy/worker-zalo.sh");
+    expect(text).toContain("--target zalo-worker");
+    for (const name of ["ZALO_APP_ID", "ZALO_APP_SECRET"]) expect(text).toContain(name);
+  });
+
+  test("worker PVI dựng --target pvi-worker, kiểm PVI bằng --check trước khi thay container", () => {
+    const text = read("deploy/worker-pvi.sh");
+    expect(text).toContain("--target pvi-worker");
+    expect(text.indexOf("--check")).toBeGreaterThan(0);
+    expect(text.indexOf('"$IMAGE:new" --check')).toBeLessThan(text.indexOf("dung_container"));
+    for (const name of ["PVI_API_ENV", "PVI_API_CPID", "PVI_API_KEY", "PVI_API_CERTIFICATE_EMAIL"])
+      expect(text).toContain(name);
   });
 });
 
@@ -202,8 +212,9 @@ describe("docs/deploy.md", () => {
     for (const s of scripts) expect(doc, s).toContain(`deploy/${s}`);
   });
 
-  test("ghi ba container app, worker SMS, worker kiểm ảnh; không còn CORS, lifecycle uploads/, worker nén", () => {
-    for (const c of ["mgi-bank-app", "mgi-bank-sms", "mgi-bank-photo"]) expect(doc).toContain(c);
+  test("ghi bốn container app, worker Zalo, worker PVI, worker kiểm ảnh; không còn CORS, lifecycle uploads/, worker nén", () => {
+    for (const c of ["mgi-bank-app", "mgi-bank-zalo", "mgi-bank-pvi", "mgi-bank-photo"])
+      expect(doc).toContain(c);
     expect(doc).not.toMatch(/CORS|s3-cors|lifecycle|uploads\/|nén ảnh|compress/);
   });
 

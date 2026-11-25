@@ -1,0 +1,187 @@
+import { and, count, desc, eq, gte, ilike, inArray, like, lt, or, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import sharp from "sharp";
+import { db } from "./db/client";
+import { customers, insuranceOrderEvents, insuranceOrders, users, vouchers } from "./db/schema";
+import { schoolLabels } from "./schools";
+import { containsPattern, searchTerms } from "./search";
+import { readImage } from "./storage";
+import { certificateNo, type InsuranceProduct, type OrderStatus } from "@/lib/insurance";
+import { parseInsuranceFilters, type InsuranceFilters } from "@/lib/insuranceFilters";
+import { can } from "@/lib/permissions";
+import type { SessionUser } from "@/lib/types";
+import { dayRange, type Params } from "@/lib/urlParams";
+
+export const PAGE_SIZE = 15;
+
+export type OrderRow = {
+  id: string;
+  code: string;
+  product: InsuranceProduct;
+  status: OrderStatus;
+  customerId: string;
+  fullName: string;
+  className: string;
+  schoolName: string;
+  certificateNo: string;
+  hasCertificate: boolean;
+  handledBy: string | null;
+  createdAt: Date;
+};
+
+const handler = alias(users, "handler");
+const creator = alias(users, "creator");
+
+function orderWhere(f: InsuranceFilters): SQL | undefined {
+  const { start, end } = dayRange(f.from, f.to);
+  return and(
+    ...searchTerms(f.q).map((t) => {
+      const pattern = containsPattern(t);
+      return or(
+        like(insuranceOrders.code, pattern.toUpperCase()),
+        like(customers.nameSearch, pattern),
+        // Số giấy do nhân viên gõ ở đơn làm tay có thể là chữ thường.
+        ilike(insuranceOrders.policyNumber, pattern),
+        ilike(insuranceOrders.policyGcn, pattern),
+        ilike(insuranceOrders.serialNumber, pattern),
+        /^\d+$/.test(t) ? like(insuranceOrders.phone, pattern) : undefined,
+      );
+    }),
+    start ? gte(insuranceOrders.createdAt, start) : undefined,
+    end ? lt(insuranceOrders.createdAt, end) : undefined,
+    f.school.length ? inArray(customers.schoolId, f.school) : undefined,
+    f.product ? eq(insuranceOrders.product, f.product) : undefined,
+    f.status ? eq(insuranceOrders.status, f.status) : undefined,
+  );
+}
+
+export async function listOrders(
+  actor: SessionUser,
+  f: InsuranceFilters,
+  page: number,
+): Promise<{ rows: OrderRow[]; total: number; page: number }> {
+  if (!can(actor, "insurance")) return { rows: [], total: 0, page: 1 };
+  const where = orderWhere(f);
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(insuranceOrders)
+    .innerJoin(customers, eq(customers.id, insuranceOrders.customerId))
+    .where(where);
+  const safePage = Math.min(
+    Math.max(1, Math.trunc(page) || 1),
+    Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  );
+  const rows = await db
+    .select({
+      id: insuranceOrders.id,
+      code: insuranceOrders.code,
+      product: insuranceOrders.product,
+      status: insuranceOrders.status,
+      customerId: insuranceOrders.customerId,
+      fullName: insuranceOrders.fullName,
+      className: insuranceOrders.className,
+      schoolName: insuranceOrders.schoolName,
+      policyNumber: insuranceOrders.policyNumber,
+      policyGcn: insuranceOrders.policyGcn,
+      serialNumber: insuranceOrders.serialNumber,
+      certificateKey: insuranceOrders.certificateKey,
+      handledBy: handler.fullName,
+      createdAt: insuranceOrders.createdAt,
+    })
+    .from(insuranceOrders)
+    .innerJoin(customers, eq(customers.id, insuranceOrders.customerId))
+    .leftJoin(handler, eq(handler.id, insuranceOrders.handledBy))
+    .where(where)
+    .orderBy(desc(insuranceOrders.createdAt), desc(insuranceOrders.id))
+    .limit(PAGE_SIZE)
+    .offset((safePage - 1) * PAGE_SIZE);
+  return {
+    rows: rows.map(({ policyNumber, policyGcn, serialNumber, certificateKey, ...r }) => ({
+      ...r,
+      certificateNo: certificateNo({ product: r.product, policyNumber, policyGcn, serialNumber }),
+      hasCertificate: certificateKey !== null,
+    })),
+    total,
+    page: safePage,
+  };
+}
+
+// Id trường trên URL không còn trong DB thì bỏ khỏi bộ lọc, chip không hiện id trần.
+export async function readInsuranceFilters(sp: Params) {
+  const parsed = parseInsuranceFilters(sp);
+  const schools = await schoolLabels(parsed.school);
+  const filters: InsuranceFilters = {
+    ...parsed,
+    school: parsed.school.filter((id) => schools.some((s) => s.id === id)),
+  };
+  return { filters, schools };
+}
+
+export async function getOrder(actor: SessionUser, id: string) {
+  if (!can(actor, "insurance")) return null;
+  const [row] = await db
+    .select({
+      order: insuranceOrders,
+      voucherCode: vouchers.code,
+      createdByName: creator.fullName,
+      handledByName: handler.fullName,
+    })
+    .from(insuranceOrders)
+    .innerJoin(vouchers, eq(vouchers.id, insuranceOrders.voucherId))
+    .innerJoin(creator, eq(creator.id, insuranceOrders.createdBy))
+    .leftJoin(handler, eq(handler.id, insuranceOrders.handledBy))
+    .where(eq(insuranceOrders.id, id));
+  if (!row) return null;
+  const events = await db
+    .select({
+      id: insuranceOrderEvents.id,
+      fromStatus: insuranceOrderEvents.fromStatus,
+      toStatus: insuranceOrderEvents.toStatus,
+      note: insuranceOrderEvents.note,
+      userName: users.fullName,
+      createdAt: insuranceOrderEvents.createdAt,
+    })
+    .from(insuranceOrderEvents)
+    .leftJoin(users, eq(users.id, insuranceOrderEvents.userId))
+    .where(eq(insuranceOrderEvents.orderId, id))
+    .orderBy(desc(insuranceOrderEvents.createdAt), desc(insuranceOrderEvents.id));
+  return {
+    ...row.order,
+    voucherCode: row.voucherCode,
+    createdByName: row.createdByName,
+    handledByName: row.handledByName,
+    certificateNo: certificateNo(row.order),
+    events,
+  };
+}
+export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
+
+export async function orderCertificate(
+  actor: SessionUser,
+  id: string,
+): Promise<{ code: string; key: string } | null> {
+  if (!can(actor, "insurance")) return null;
+  const [row] = await db
+    .select({ code: insuranceOrders.code, key: insuranceOrders.certificateKey })
+    .from(insuranceOrders)
+    .where(eq(insuranceOrders.id, id));
+  return row?.key ? { code: row.code, key: row.key } : null;
+}
+
+// JPEG: Zalo trên máy tính không nhận ảnh WebP trong tin nhắn.
+export async function certificateJpeg(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const image = await readImage(key);
+  if (!image) return null;
+  return new Uint8Array(
+    await sharp(image).flatten({ background: "#fff" }).jpeg({ quality: 90 }).toBuffer(),
+  );
+}
+
+export async function manualQueuedCount(actor: SessionUser): Promise<number> {
+  if (!can(actor, "insurance")) return 0;
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(insuranceOrders)
+    .where(eq(insuranceOrders.status, "manual_queued"));
+  return n;
+}

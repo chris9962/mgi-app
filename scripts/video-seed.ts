@@ -7,10 +7,13 @@ import {
   referralCodeSchools,
   referralCodes,
   schools,
+  settings,
   userManagedBanks,
+  userPermissions,
   users,
 } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/auth/password";
+import { KEY } from "../src/server/settings";
 import { putImage } from "../src/server/storage";
 import { bankScreen } from "../tests/support/bankScreen";
 import guides from "./data/bank-guides.json";
@@ -19,8 +22,11 @@ import {
   VIDEO_DB,
   VIDEO_MANAGED_BANKS,
   VIDEO_PASSWORD,
+  VIDEO_PERMISSIONS,
   VIDEO_SCHOOL,
   VIDEO_USERS,
+  VIDEO_ZALO_URL,
+  type VideoUserKey,
 } from "./video-data";
 
 // Chạy sau scripts/db-seed.ts (tỉnh, xã, 12 ngân hàng có logo) trên DB video vừa tạo lại.
@@ -33,7 +39,7 @@ async function main() {
     .insert(users)
     .values(Object.values(VIDEO_USERS).map((u) => ({ ...u, passwordHash })))
     .returning({ id: users.id, username: users.username });
-  const userId = (key: keyof typeof VIDEO_USERS) =>
+  const userId = (key: VideoUserKey) =>
     userRows.find((u) => u.username === VIDEO_USERS[key].username)!.id;
 
   const bankRows = await db
@@ -79,10 +85,17 @@ async function main() {
   for (const [key, codes] of Object.entries(VIDEO_MANAGED_BANKS))
     await db.insert(userManagedBanks).values(
       codes.map((code) => ({
-        userId: userId(key as keyof typeof VIDEO_USERS),
+        userId: userId(key as VideoUserKey),
         bankId: bankId(code),
       })),
     );
+
+  for (const [key, permissions] of Object.entries(VIDEO_PERMISSIONS))
+    await db
+      .insert(userPermissions)
+      .values(
+        permissions.map((permission) => ({ userId: userId(key as VideoUserKey), permission })),
+      );
 
   await db.insert(schools).values({ ...VIDEO_SCHOOL, createdBy: userId("admin") });
   for (const c of VIDEO_CODES) {
@@ -107,6 +120,13 @@ async function main() {
       .insert(referralCodeSchools)
       .values({ referralCodeId: code.id, schoolId: VIDEO_SCHOOL.id });
   }
+  await db.insert(settings).values(
+    [KEY.zaloUrl, KEY.zaloOaUrl].map((key) => ({
+      key,
+      value: VIDEO_ZALO_URL,
+      updatedBy: userId("admin"),
+    })),
+  );
   console.log(
     `Seed video: ${userRows.length} tài khoản, hướng dẫn ${guides.length} ngân hàng, ${VIDEO_CODES.length} mã giới thiệu.`,
   );

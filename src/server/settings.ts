@@ -1,47 +1,39 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import { settings } from "./db/schema";
 import { writeAudit } from "./audit";
-import { DEFAULT_THANKS_TEXT } from "@/lib/insurance";
 import { can } from "@/lib/permissions";
-import { DEFAULT_PVI_APP_URL, DEFAULT_SMS_TEMPLATE, type SettingsValues } from "@/lib/sms";
+import {
+  DEFAULT_CONFIRM_MESSAGE,
+  DEFAULT_THANKS_TEXT,
+  type SettingsValues,
+} from "@/lib/settingsForm";
 import type { SessionUser } from "@/lib/types";
 
 export const KEY: Record<keyof SettingsValues, string> = {
-  smsTemplate: "sms_template",
+  zaloTemplateId: "zalo_template_id",
+  zaloOaUrl: "zalo_oa_url",
+  confirmMessage: "confirm_message",
   zaloUrl: "zalo_url",
-  pviAppUrl: "pvi_app_url",
-  insuranceStudentUrl: "insurance_student_url",
-  insuranceStudentGuide: "insurance_student_guide",
-  insuranceMotoUrl: "insurance_moto_url",
-  insuranceMotoGuide: "insurance_moto_guide",
-  insuranceElectricUrl: "insurance_electric_url",
-  insuranceElectricGuide: "insurance_electric_guide",
   thanksText: "thanks_text",
 };
 export const DEFAULTS: SettingsValues = {
-  smsTemplate: DEFAULT_SMS_TEMPLATE,
+  zaloTemplateId: "",
+  zaloOaUrl: "",
+  confirmMessage: DEFAULT_CONFIRM_MESSAGE,
   zaloUrl: "",
-  pviAppUrl: DEFAULT_PVI_APP_URL,
-  insuranceStudentUrl: "",
-  insuranceStudentGuide: "",
-  insuranceMotoUrl: "",
-  insuranceMotoGuide: "",
-  insuranceElectricUrl: "",
-  insuranceElectricGuide: "",
   thanksText: DEFAULT_THANKS_TEXT,
 };
 const FIELDS = Object.keys(KEY) as (keyof SettingsValues)[];
 
 export async function getSettings(): Promise<SettingsValues> {
+  // Drizzle parse lại chuỗi jsonb: mã mẫu toàn chữ số đọc ra thành số, số dài bị làm tròn. Đọc chữ thẳng từ Postgres.
   const rows = await db
-    .select()
+    .select({ key: settings.key, value: sql<string | null>`${settings.value} #>> '{}'` })
     .from(settings)
     .where(inArray(settings.key, Object.values(KEY)));
-  const value = (k: keyof SettingsValues) => {
-    const v = rows.find((r) => r.key === KEY[k])?.value;
-    return typeof v === "string" ? v : DEFAULTS[k];
-  };
+  const value = (k: keyof SettingsValues) =>
+    rows.find((r) => r.key === KEY[k])?.value ?? DEFAULTS[k];
   return Object.fromEntries(FIELDS.map((k) => [k, value(k)])) as SettingsValues;
 }
 

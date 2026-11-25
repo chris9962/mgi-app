@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { parseCustomerFilters } from "../../src/lib/customerFilters";
 import { parseCustomerBankFilters } from "../../src/lib/customerBankFilters";
-import { parseSmsFilters } from "../../src/lib/smsFilters";
 import { parseVoucherFilters } from "../../src/lib/voucherFilters";
+import { parseZaloFilters } from "../../src/lib/zaloFilters";
 import { containsPattern, SEARCH_MAX_LENGTH, searchTerms } from "../../src/server/search";
 
 describe("tham số URL của trang nghiệp vụ", () => {
@@ -10,7 +10,7 @@ describe("tham số URL của trang nghiệp vụ", () => {
     expect(parseCustomerFilters({ q: "a\u0000b" }).q).toBe("ab");
     expect(parseCustomerBankFilters({ q: "\u0000anh\u0000" }).q).toBe("anh");
     expect(parseVoucherFilters({ q: "zz\u0000" }).q).toBe("zz");
-    expect(parseSmsFilters({ q: "\u0000" }).q).toBe("");
+    expect(parseZaloFilters({ q: "\u0000" }).q).toBe("");
     expect(containsPattern("a\u0000b")).toBe("%ab%");
   });
 

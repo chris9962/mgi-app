@@ -21,7 +21,8 @@ drizzle.config.ts
 deploy
 scripts
 # Trừ các file tầng worker chép vào: Docker lọc context trước khi đọc Dockerfile, loại cả thư mục thì COPY báo not found.
-!scripts/sms-worker.ts
+!scripts/zalo-worker.ts
+!scripts/pvi-worker.ts
 !scripts/photo-check-worker.ts
 !scripts/ocr-server.py
 

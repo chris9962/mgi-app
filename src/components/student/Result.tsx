@@ -1,19 +1,21 @@
 "use client";
 
 import {
-  ChevronDown,
   ClipboardCheck,
   Clock,
+  Download,
   ExternalLink,
   Gift,
   HeartHandshake,
   ShieldCheck,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { QrPreview } from "@/components/settings/QrPreview";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
-import type { CustomerBankStatus, StudentState } from "@/lib/studentState";
+import type { CustomerBankStatus, StudentState, StudentVoucher } from "@/lib/studentState";
+import { CopyButton } from "./CopyButton";
 import { GIFT_LABEL } from "./GiftDialog";
 import { AppHead, Bottom, ZaloBox } from "./parts";
 
@@ -24,68 +26,103 @@ const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
   failed: { label: "Không đạt", tone: "danger" },
 };
 
-function PviQr({ state }: { state: StudentState }) {
-  if (!state.voucher || !state.pviAppUrl) return null;
+function Step({ n, title, children }: { n: number; title: string; children?: ReactNode }) {
   return (
-    <section
-      aria-label="App PVI"
-      className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm"
-    >
-      <QrPreview value={state.pviAppUrl} label="QR mở app PVI" />
-      <a
-        href={state.pviAppUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90"
+    <li className="flex gap-3">
+      <span
+        aria-hidden
+        className="grid size-7 flex-none place-items-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent-ink"
       >
-        <ExternalLink size={16} aria-hidden />
-        Mở app PVI
-      </a>
-    </section>
+        {n}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
+        <h3 className="text-[15px] font-semibold">{title}</h3>
+        {children}
+      </div>
+    </li>
   );
 }
 
-// Ba sản phẩm bảo hiểm PVI: mỗi thẻ có hướng dẫn mua gấp lại và nút mở MyPVI. Sản phẩm chưa có link thì không hiện.
-function Insurance({ list }: { list: StudentState["insurance"] }) {
-  if (!list.length) return null;
+function BuySteps({ message, zaloOaUrl }: { message: string; zaloOaUrl: string }) {
   return (
-    <section aria-labelledby="insurance-title" className="mt-5 flex flex-col gap-3">
-      <h2 id="insurance-title" className="flex items-center gap-2 text-[15px] font-semibold">
-        <ShieldCheck size={18} aria-hidden className="text-accent-ink" />
-        Mời bạn chọn bảo hiểm
-      </h2>
-      <ul className="anim-stagger flex flex-col gap-3">
-        {list.map((p) => (
-          <li
-            key={p.key}
-            className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm"
+    <ol className="flex flex-col gap-4">
+      <Step n={1} title="Sao chép tin nhắn">
+        {/* Không chép được bằng nút thì một cú bấm chọn hết câu để chép tay. */}
+        <p className="w-full rounded-xl bg-surface px-3.5 py-2.5 text-sm leading-relaxed wrap-anywhere select-all">
+          {message}
+        </p>
+        <CopyButton value={message} />
+      </Step>
+      <Step n={2} title="Mở Zalo OA">
+        <div className="flex items-center gap-3">
+          <QrPreview value={zaloOaUrl} label="QR mở Zalo OA" />
+          <a
+            href={zaloOaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90"
           >
-            <h3 className="text-[15px] font-semibold">{p.name}</h3>
-            {p.guide && (
-              <details className="group rounded-xl bg-surface px-3.5 py-2.5 text-sm">
-                <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-accent-ink [&::-webkit-details-marker]:hidden">
-                  Hướng dẫn mua
-                  <ChevronDown
-                    size={16}
-                    aria-hidden
-                    className="transition-transform duration-200 group-open:rotate-180"
-                  />
-                </summary>
-                <p className="mt-2 leading-relaxed whitespace-pre-line text-text-2">{p.guide}</p>
-              </details>
-            )}
-            <a
-              href={p.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 items-center gap-2 self-start rounded-[10px] border border-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-soft/40"
-            >
-              <ExternalLink size={16} aria-hidden />
-              Mua trên MyPVI
-            </a>
-          </li>
-        ))}
-      </ul>
+            <ExternalLink size={16} aria-hidden />
+            Mở Zalo OA
+          </a>
+        </div>
+      </Step>
+      <Step n={3} title="Dán và gửi" />
+    </ol>
+  );
+}
+
+function VoucherCard({ voucher, zaloOaUrl }: { voucher: StudentVoucher; zaloOaUrl: string }) {
+  const { certificate } = voucher;
+  return (
+    <section
+      aria-labelledby="voucher-title"
+      className="mt-4 flex flex-col gap-4 rounded-2xl border border-line bg-card p-4 shadow-sm"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="voucher-title" className="flex items-center gap-2 text-[15px] font-semibold">
+          <ShieldCheck size={18} aria-hidden className="text-accent-ink" />
+          {certificate ? certificate.product : "Bảo hiểm PVI"}
+        </h2>
+        {voucher.state === "confirmed" && (
+          <StatusTag size="md" tone="progress">
+            Đang tạo bảo hiểm
+          </StatusTag>
+        )}
+        {voucher.state === "insured" && (
+          <StatusTag size="md" tone="ok">
+            Đã có bảo hiểm
+          </StatusTag>
+        )}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[13px] text-text-2">
+          {certificate ? "Số giấy chứng nhận" : "Mã voucher"}
+        </span>
+        <strong className="font-mono text-lg break-all select-all">
+          {certificate ? certificate.number : voucher.code}
+        </strong>
+      </div>
+      {voucher.state === "issued" && zaloOaUrl && (
+        <BuySteps message={voucher.message} zaloOaUrl={zaloOaUrl} />
+      )}
+      {certificate && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- link S3 có hạn, next/image không tải được */}
+          <img
+            src={certificate.url}
+            alt={`Giấy chứng nhận ${certificate.number}`}
+            className="w-full rounded-xl border border-line bg-white"
+          />
+          <a
+            href={certificate.downloadUrl}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-soft/40"
+          >
+            <Download size={16} aria-hidden />
+            Tải ảnh
+          </a>
+        </>
+      )}
     </section>
   );
 }
@@ -170,8 +207,7 @@ export function Result({
         ))}
       </ul>
       <GiftCard gift={state.gift} onGift={onGift} />
-      <PviQr state={state} />
-      <Insurance list={state.insurance} />
+      {state.voucher && <VoucherCard voucher={state.voucher} zaloOaUrl={state.zaloOaUrl} />}
       {state.thanksText && (
         <p className="mt-5 flex items-center gap-3 rounded-2xl bg-accent-soft/60 px-4 py-3.5 text-[15px] leading-snug font-medium text-accent-ink">
           <HeartHandshake size={22} aria-hidden className="flex-none" />
@@ -184,7 +220,7 @@ export function Result({
             Mở thêm ngân hàng
           </Button>
         )}
-        <ZaloBox url={state.zaloUrl} text="Cần hỏi: kết bạn Zalo với nhân viên." />
+        <ZaloBox url={state.zaloUrl} />
       </Bottom>
     </>
   );

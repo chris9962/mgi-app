@@ -98,7 +98,7 @@ Claude sửa app theo TDD: viết test, xem test fail, sửa code, xem test pass
 
 ## Danh sách video
 
-25 video. Bước chi tiết của từng video nằm ở mục 4 của file rà ghi trong cột "Nguồn".
+27 video. Bước chi tiết của từng video nằm ở mục 4 của file rà ghi trong cột "Nguồn".
 
 ### Nhóm `hoc-sinh` (học sinh, điện thoại)
 
@@ -109,6 +109,7 @@ Claude sửa app theo TDD: viết test, xem test fail, sửa code, xem test pass
 | HS-3 | Không chọn được hai ngân hàng: còn một ngân hàng, hết lượt, đã có mọi ngân hàng | `hoc-sinh.md` HS-3 |
 | HS-4 | Mở lại web xem kết quả và mở app PVI | `hoc-sinh.md` HS-4 |
 | HS-5 | Mở web không qua link, đổi trường, trường đã đóng, mất mạng | `hoc-sinh.md` HS-5 |
+| HS-6 | Toàn bộ flow của học sinh: quét QR trường tới giấy chứng nhận bảo hiểm | Chủ dự án yêu cầu 2026-11-25 |
 
 ### Nhóm `chung` (mọi người dùng trang quản lý)
 
@@ -131,6 +132,7 @@ CH-4 quay hai trang cùng lúc rồi ghép bằng ffmpeg. Script ghép nằm tro
 | NV-4 | Tin SMS lỗi và Gửi lại | `nghiep-vu.md` NV-4 |
 | NV-5 | Người khác vừa đánh dấu hay vừa thay ảnh | `nghiep-vu.md` NV-5 |
 | NV-6 | Cấu hình ngân hàng mình quản: logo, hướng dẫn, mã giới thiệu | `cau-hinh.md` V-G |
+| NV-7 | Nhập mã voucher, xác nhận mua, tặng bảo hiểm tới giấy chứng nhận | Chủ dự án yêu cầu 2026-11-25 |
 
 ### Nhóm `quan-ly` (Manager; Quản trị xem cùng)
 

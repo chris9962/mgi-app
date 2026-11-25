@@ -7,7 +7,6 @@ import {
   customerBanks,
   customers,
   photoChecks,
-  smsMessages,
   vouchers,
 } from "../../src/server/db/schema";
 import { createBank } from "../../src/server/banks";
@@ -280,7 +279,7 @@ describe("Màn kết quả", () => {
     expect([state.voucher, state.reviewedAt]).toEqual([null, null]);
   });
 
-  test("có voucher: giờ gửi SMS, giờ kiểm tra xong, không trả mã voucher cho học sinh", async () => {
+  test("có voucher: trả mã, câu nhắn tới Zalo OA và giờ kiểm tra xong", async () => {
     const c = await student();
     await put(c, "A", "A1");
     await put(c, "A", "A2");
@@ -302,19 +301,12 @@ describe("Màn kết quả", () => {
     await db
       .insert(vouchers)
       .values({ code: `ZZTEST-${c.id.slice(0, 8)}`, customerId: c.id, issuedAt: reviewedAt });
-    await db.insert(smsMessages).values({
-      customerId: c.id,
-      kind: "voucher",
-      toPhone: "0987000000",
-      body: "x",
-      status: "sent",
-      sentAt: reviewedAt,
-    });
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     const state = await studentState(row, MONTH, fakeStore().store);
     expect(state.banks.map((b) => b.status)).toEqual(["passed", "failed"]);
-    expect(state.voucher).toEqual({ smsSentAt: reviewedAt.toISOString() });
-    expect(JSON.stringify(state)).not.toContain(`ZZTEST-${c.id.slice(0, 8)}`);
+    const code = `ZZTEST-${c.id.slice(0, 8)}`;
+    expect(state.voucher).toMatchObject({ code, state: "issued", certificate: null });
+    expect(state.voucher!.message).toContain(code);
     expect(state.reviewedAt).toBe(reviewedAt.toISOString());
   });
 });

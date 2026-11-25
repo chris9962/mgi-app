@@ -8,10 +8,11 @@ Người vận hành đọc hết mục 0 trước khi gõ lệnh đầu tiên.
 ## 0. Cảnh báo trước khi thao tác
 
 - Agent không SSH vào máy chủ khi chủ dự án chưa cho phép trong chính lượt đó. Câu hỏi không phải cho phép.
-- Dựng từng image một: app trước, rồi worker kiểm ảnh, rồi worker SMS, rồi job. Không dựng hai image cùng lúc trên máy chủ: lượt dựng chiếm CPU và production chậm theo.
+- Dựng từng image một: app trước, rồi worker kiểm ảnh, rồi worker Zalo, rồi worker PVI, rồi job. Không dựng hai image cùng lúc trên máy chủ: lượt dựng chiếm CPU và production chậm theo.
 - Docker trên máy FPT thiếu plugin `compose`. Script dùng `docker run`, không dùng `docker compose`.
 - Mọi lệnh chạy bằng `root`, trong thư mục `/opt/mgi-bank`.
 - Cổng của container chỉ mở ở `127.0.0.1`. Mở ra mọi giao diện thì Docker tự thêm luật iptables, đi vòng qua tường lửa.
+- `PVI_API_ENV=prod` làm worker PVI tạo hợp đồng thật cho mọi đơn Chờ tạo ngay khi worker chạy.
 - Không đổi `VOUCHER_SECRET` sau khi cấp voucher đầu tiên. Đổi khoá thì mã voucher cũ không kiểm lại được.
 - Không chạy `bun run build` trên máy chủ. `Dockerfile` tự dựng bên trong image.
 - `DATABASE_URL` đặt trong shell thắng `.env.local`. Các script trong `deploy/` tự đặt lại biến này theo `.env.local` của chính thư mục đó. Khi gõ tay `bun run db:migrate` hay `db:seed`, người vận hành chạy `unset DATABASE_URL` trước rồi đọc dòng `Database:` mà `db:migrate` in ra.
@@ -23,7 +24,8 @@ Người vận hành đọc hết mục 0 trước khi gõ lệnh đầu tiên.
 | Nginx | `/etc/nginx/sites-available/mgi-bank.conf` | 80, 443 | mục 6 |
 | App (Next standalone, `bun server.js`) | container `mgi-bank-app`, image `mgi-bank-app` | `127.0.0.1:3200` | `deploy/deploy.sh` |
 | Worker kiểm ảnh (Python OCR) | container `mgi-bank-photo`, image `mgi-bank-photo` | không mở | `deploy/worker-photo.sh` |
-| Worker SMS | container `mgi-bank-sms`, image `mgi-bank-sms` | không mở | `deploy/worker-sms.sh` |
+| Worker Zalo | container `mgi-bank-zalo`, image `mgi-bank-zalo` | không mở | `deploy/worker-zalo.sh` |
+| Worker PVI | container `mgi-bank-pvi`, image `mgi-bank-pvi` | không mở | `deploy/worker-pvi.sh` |
 | Postgres 16 | container `mgi-bank-db`, volume `mgi-bank-db-data` | `127.0.0.1:5436` | `deploy/db.sh` |
 | Mạng Docker | `mgi-bank-net` | | `deploy/db.sh` |
 | Đo máy chủ cho Trang 18 | `mgi-bank-ops-watch.service` | | `deploy/jobs.sh` |
@@ -35,7 +37,7 @@ Cổng chọn để không trùng mgst-app (app 3000, demo 3100, Postgres 5433 v
 
 App và worker gọi Postgres bằng tên container `mgi-bank-db` trong mạng `mgi-bank-net`. Lệnh chạy thẳng trên máy chủ (migrate, ops-watch, sao lưu) gọi `127.0.0.1:5436`. `deploy/lib.sh` đổi địa chỉ trong `DATABASE_URL` khi chạy container, người vận hành không sửa tay.
 
-Ba container chạy thường trực: `mgi-bank-app`, `mgi-bank-sms`, `mgi-bank-photo`. Ảnh đi qua API của app như mgst-app: app đổi mọi ảnh sang WebP lúc nhận bằng `sharp` và `heic-convert` (`src/server/toWebpOnServer.ts`), rồi mới ghi S3.
+Bốn container chạy thường trực: `mgi-bank-app`, `mgi-bank-zalo`, `mgi-bank-pvi`, `mgi-bank-photo`. Ảnh đi qua API của app như mgst-app: app đổi mọi ảnh sang WebP lúc nhận bằng `sharp` và `heic-convert` (`src/server/toWebpOnServer.ts`), rồi mới ghi S3.
 
 ## 2. Việc chủ dự án phải làm
 
@@ -46,7 +48,7 @@ Làm đúng thứ tự. Mỗi bước có lệnh đầy đủ ở mục được
 3. Chuẩn bị máy chủ, clone repo, viết `.env.local` có `VOUCHER_SECRET` (mục 4).
 4. Dựng database, chạy migrate, seed tỉnh xã, tạo Quản trị đầu tiên (mục 5).
 5. Cấu hình Nginx và xin chứng chỉ HTTPS bằng certbot (mục 6).
-6. Deploy app, worker kiểm ảnh, job (mục 7). Worker SMS chờ tới khi nối nhà cung cấp SMS.
+6. Deploy app, worker kiểm ảnh, job (mục 7). Worker Zalo chờ tới khi có Zalo OA (`docs/zalo-oa.md`). Worker PVI chờ tới khi có tài khoản API PVI (`docs/pvi-api.md`).
 7. Viết `.env.backup`, chạy sao lưu lần đầu, diễn tập khôi phục (mục 8).
 8. Dựng bản test khi cần (mục 12).
 
@@ -151,6 +153,12 @@ S3_ACCESS_KEY_ID=<access key FPT Object Storage>
 S3_SECRET_ACCESS_KEY=<secret key FPT Object Storage>
 S3_QUOTA_GB=500
 VOUCHER_SECRET=<chuỗi openssl rand -hex 32>
+ZALO_APP_ID=<app id>
+ZALO_APP_SECRET=<secret key>
+PVI_API_ENV=<test hoặc prod>
+PVI_API_CPID=<mã đối tác>
+PVI_API_KEY=<khoá>
+PVI_API_CERTIFICATE_EMAIL=<hòm thư nhận giấy chứng nhận>
 APP_MEMORY=3g
 PHOTO_CHECK_MEMORY=4g
 PHOTO_CHECK_CPUS=2
@@ -273,10 +281,16 @@ Bước kiểm sau khi migrate và đổi container đòi thêm điều thứ t�
 
 `deploy/worker-photo.sh` dựng image tầng `photo-check`, thử tiến trình OCR trả `{"ready": true}`, rồi thay container `mgi-bank-photo`. Container có trần `PHOTO_CHECK_MEMORY` (mặc định `4g`) và `PHOTO_CHECK_CPUS` (mặc định `2`), chờ dừng 150 giây để làm nốt ảnh đang đọc. Lần dựng đầu tải khoảng 1,5 GB gói và model. Worker hết RAM giữa chừng thì lượt đang đọc được nhận lại tối đa 3 lần rồi ghi Lỗi kiểm.
 
-`deploy/worker-sms.sh` dựng image tầng `sms-worker` và thay container `mgi-bank-sms`. Cảnh báo: bản hiện tại chưa nối nhà cung cấp SMS, `src/server/sms/send.ts` chỉ ghi log rồi đánh dấu tin Đã gửi. Script dừng nếu thiếu cờ `--chap-nhan-chi-ghi-log`. Chủ dự án chỉ chạy lệnh sau khi chấp nhận điều đó:
+`deploy/worker-zalo.sh` dựng image tầng `zalo-worker` và thay container `mgi-bank-zalo`. Script dừng khi `.env.local` thiếu `ZALO_APP_ID` hoặc `ZALO_APP_SECRET`. Thiếu token hoặc mã mẫu tin thì worker vẫn chạy, ghi lý do vào log và để tin nằm chờ. Cách nạp token ở `docs/zalo-oa.md`.
+
+Cảnh báo: `PVI_API_ENV=prod` thì worker PVI tạo hợp đồng thật. `deploy/worker-pvi.sh` dựng image tầng `pvi-worker`, chạy `--check` để kiểm cấu hình và kết nối PVI mà không tạo đơn, rồi thay container `mgi-bank-pvi`. Script dừng khi `.env.local` thiếu một trong bốn biến `PVI_API_ENV`, `PVI_API_CPID`, `PVI_API_KEY`, `PVI_API_CERTIFICATE_EMAIL`. Chi tiết ở `docs/pvi-api.md`.
+
+Migration `0018_voucher_zalo_insurance` chỉ thêm cột và bảng. Bảng `sms_messages` ở lại để container cũ chạy được khi `deploy.sh` tự lùi; lượt deploy sau mới xoá bảng này.
+
+Sau lượt deploy đầu tiên có migration `0018`, người vận hành gỡ worker SMS cũ nếu máy chủ còn container đó.
 
 ```bash
-./deploy/worker-sms.sh --chap-nhan-chi-ghi-log
+docker rm -f mgi-bank-sms
 ```
 
 `deploy/jobs.sh` chép unit trong `deploy/systemd/` vào `/etc/systemd/system/`, chạy lại `mgi-bank-ops-watch.service`, bật timer dọn ảnh mồ côi. Có `.env.backup` thì bật luôn hai timer sao lưu. Chạy lại mỗi khi `deploy/systemd/` đổi.
@@ -353,11 +367,11 @@ Qua đủ ba điều thì script chờ 10 giây, xoá hẳn database và tạo l
 cd /opt/mgi-bank
 unset DATABASE_URL
 ./deploy/maintenance-on.sh
-docker stop mgi-bank-app mgi-bank-sms mgi-bank-photo
+docker stop mgi-bank-app mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
 systemctl stop mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
 bun run db:restore -- <khoá hoặc đường dẫn file .dump> --that=mgibank
 systemctl start mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
-docker start mgi-bank-app mgi-bank-sms mgi-bank-photo
+docker start mgi-bank-app mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
 ./deploy/maintenance-off.sh
 ```
 
@@ -378,11 +392,11 @@ unset DATABASE_URL
 docker stop mgi-bank-app && docker rm mgi-bank-app
 docker rename "$(docker ps -a --format '{{.Names}}' --filter 'name=^mgi-bank-app-cu-')" mgi-bank-app
 # Chỉ khi lượt deploy có migration mới: dừng worker, ops-watch, timer dọn ảnh rồi khôi phục bản dump trước deploy.
-docker stop mgi-bank-sms mgi-bank-photo
+docker stop mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
 systemctl stop mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
 bun run db:restore -- /root/mgi-bank-truoc-deploy-<ngày giờ>.dump --that=mgibank
 systemctl start mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
-docker start mgi-bank-sms mgi-bank-photo
+docker start mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
 # Hết phần chỉ khi có migration.
 docker start mgi-bank-app
 ./deploy/maintenance-off.sh
@@ -417,7 +431,7 @@ journalctl -u mgi-bank-s3-orphans.service -n 50 --no-pager
 
 ## 12. Bản test
 
-Bản test chạy chung máy chủ production, bật khi cần và tắt khi xong. Bản test có clone, container, database, bucket và tên miền riêng, lấy nhánh `dev`. Bản test không chạy worker: lượt kiểm ảnh và tin SMS nằm chờ.
+Bản test chạy chung máy chủ production, bật khi cần và tắt khi xong. Bản test có clone, container, database, bucket và tên miền riêng, lấy nhánh `dev`. Bản test không chạy worker: lượt kiểm ảnh, tin Zalo và đơn gửi PVI nằm chờ.
 
 Chủ dự án chọn hai tên miền, ví dụ `admin-test.mgst.com.vn` và `bank-test.mgst.com.vn`, rồi trỏ DNS như mục 3. Tạo một bucket ảnh riêng cho bản test, ví dụ `mgi-bank-test-images`. `deploy/test-env.sh` dừng khi bucket trùng bucket production.
 
@@ -473,6 +487,9 @@ Script dừng khi chạy ngoài `/opt/mgi-bank-test` hoặc khi `DATABASE_URL` k
 | `STUDENT_ORIGIN` | có | gốc link QR in cho trường, `https://bank.mgst.com.vn` |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | có | bucket ảnh production |
 | `VOUCHER_SECRET` | có | khoá HMAC của 4 ký tự kiểm trong mã voucher, không đổi sau mã đầu tiên |
+| `ZALO_APP_ID`, `ZALO_APP_SECRET` | worker Zalo | ứng dụng Zalo nối với OA (`docs/zalo-oa.md`) |
+| `PVI_API_ENV`, `PVI_API_CPID`, `PVI_API_KEY`, `PVI_API_CERTIFICATE_EMAIL` | worker PVI | API đối tác PVI, `prod` tạo hợp đồng thật (`docs/pvi-api.md`) |
+| `PVI_API_TIMEOUT_MS`, `PVI_API_SIGN_UPPERCASE` | không | hạn một lời gọi PVI, mặc định 30000; chữ ký viết hoa khi đặt `1` |
 | `S3_QUOTA_GB` | không | hạn mức bucket ảnh, ô S3 của Trang 18 hiện phần trăm |
 | `S3_TIMEOUT_MS` | không | hạn giờ mỗi lệnh S3, mặc định 60000 |
 | `OCR_TIMEOUT_MS` | không | hạn đọc một ảnh của worker kiểm ảnh, mặc định 120000 |
@@ -510,6 +527,6 @@ Image app khai `HEALTHCHECK` gọi `/login` với Host quản lý mỗi 30 giây
 
 ## 15. Việc chưa làm
 
-- Worker SMS chưa nối nhà cung cấp SMS. Tin bị đánh dấu Đã gửi mà phụ huynh không nhận.
+- Chưa gửi thử tin Zalo bằng OA thật và chưa tạo thử đơn bằng API PVI thật từ mgi-bank.
 - Security Group chỉ nên mở cổng 22, 80, 443. Cổng 22 nên siết về IP cố định của người vận hành.
 - Chưa có backup job cho cả VM trên console FPT. Sao lưu mục 8 chỉ giữ database, không giữ `.env.local`, `.env.backup` và file site Nginx. Chủ dự án giữ bản sao ba file đó ở nơi an toàn ngoài máy chủ.

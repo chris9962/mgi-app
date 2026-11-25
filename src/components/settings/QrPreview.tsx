@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { URL_MAX } from "@/lib/sms";
+import { URL_MAX } from "@/lib/settingsForm";
 
 const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v);
 const empty = (text: string) => (

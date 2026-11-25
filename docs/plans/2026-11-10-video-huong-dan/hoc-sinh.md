@@ -329,9 +329,9 @@ DB bắt mã phải có chữ hoặc ảnh QR (`referral_codes_code_or_qr`), nê
 
 | Mã | Ca | Kết quả đúng (theo code) | E2E | Video | Đề xuất |
 |---|---|---|---|---|---|
-| T17.1 | Có link Zalo, màn hết lượt | QR, "Cần hỏi: kết bạn Zalo với nhân viên.", mở tab mới | esr F8 | chưa có | Video HS-3, **thiếu video** |
-| T17.2 | Có link Zalo, màn Không có ngân hàng nào phù hợp | "Khai nhầm ngân hàng đã có: kết bạn Zalo để nhân viên sửa." | esr F8 (không kiểm câu) | chưa có | Video HS-3, **thiếu video** |
-| T17.3 | Có link Zalo, màn kết quả | "Cần hỏi: kết bạn Zalo với nhân viên." | esr F8 | chưa có | Video HS-4, **thiếu video** |
+| T17.1 | Có link Zalo, màn hết lượt | QR, "Liên hệ hỗ trợ qua Zalo", mở tab mới | esr F8 | chưa có | Video HS-3, **thiếu video** |
+| T17.2 | Có link Zalo, màn Không có ngân hàng nào phù hợp | "Khai nhầm ngân hàng đã có: liên hệ hỗ trợ qua Zalo" | esr F8 (không kiểm câu) | chưa có | Video HS-3, **thiếu video** |
+| T17.3 | Có link Zalo, màn kết quả | "Liên hệ hỗ trợ qua Zalo" | esr F8 | chưa có | Video HS-4, **thiếu video** |
 | T17.4 | Link Zalo trống (mặc định) | Không có khối Zalo | chưa có | chưa có | E2E, **thiếu e2e** |
 | T17.5 | Link Zalo dài | QR và chữ gọn trong khổ 390 px | esr F8 | chưa có | E2E |
 

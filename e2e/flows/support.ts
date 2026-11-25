@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_STUDENT_SCHOOL_ID } from "../../scripts/e2e-data";
 import { openSidebarGroups } from "../sidebar-groups";
 
@@ -68,7 +68,7 @@ export async function openMenu(page: Page, label: string, group?: string) {
   const scope = group
     ? nav.getByRole("listitem").filter({ has: page.getByRole("button", { name: group }) })
     : nav;
-  // Mục Tin SMS lỗi kèm số tin lỗi sau tên, nên khớp phần đầu tên mục.
+  // Mục Tin Zalo lỗi kèm số tin lỗi sau tên, nên khớp phần đầu tên mục.
   await scope.getByRole("link", { name: new RegExp(`^${label}`) }).click();
   await page.waitForLoadState("networkidle");
 }
@@ -89,17 +89,24 @@ export type Screen = { name: string; mimeType: string; buffer: Buffer };
 const asFile = (screen?: Screen) =>
   screen ?? { name: "anh.jpg", mimeType: "image/jpeg", buffer: readFileSync(PHOTO) };
 
+type Api = { request: APIRequestContext };
+
 // Phần học sinh của các flow hậu kiểm dựng qua API web học sinh: flow 4 đã quay trọn màn học sinh.
 export async function apiStudent(
-  page: Page,
+  page: Api,
   info: StudentInfo,
   bankNames: string[],
-  opts: { screens?: Record<string, Screen>; submit?: boolean } = {},
+  opts: { screens?: Record<string, Screen>; submit?: boolean; schoolId?: string } = {},
 ): Promise<Student> {
   const headers = { Origin: STUDENT };
   const created = await page.request.post(`${STUDENT}/api/customers`, {
     headers,
-    data: { schoolId: E2E_STUDENT_SCHOOL_ID, ...info, consent: true, existingBankIds: [] },
+    data: {
+      schoolId: opts.schoolId ?? E2E_STUDENT_SCHOOL_ID,
+      ...info,
+      consent: true,
+      existingBankIds: [],
+    },
   });
   expect(created.status()).toBe(201);
   const { id, token } = await created.json();
@@ -157,7 +164,7 @@ export async function useStudentDevice(page: Page, s: Student) {
 export const bankOf = (s: Student, name: string) => s.banks.find((b) => b.name === name)!;
 
 export async function apiReview(
-  page: Page,
+  page: Api,
   customerBankId: string,
   result: "passed" | "failed",
   expected: "pending" | "failed" = "pending",
@@ -172,10 +179,10 @@ export async function apiReview(
 // Worker chạy một vòng và chỉ chạm hồ sơ của trường e2e, không chạm hồ sơ thật trong DB local.
 const run = (args: string[], timeout = 60_000) =>
   execFileSync("bun", ["--env-file=.env.local", ...args], { encoding: "utf8", timeout });
-export const smsWorker = () =>
-  run(["scripts/sms-worker.ts", "--mot-vong", `--truong=${E2E_STUDENT_SCHOOL_ID}`]);
-export const smsRefused = (phone: string, rounds: number) =>
-  run(["e2e/flows/sms-refused.ts", phone, String(rounds)]);
+export const videoWorkers = () => run(["e2e/flows/video-workers.ts"]);
+export const zaloSend = () => run(["e2e/flows/zalo-refused.ts"]);
+export const zaloRefused = (phone: string, rounds: number) =>
+  run(["e2e/flows/zalo-refused.ts", phone, String(rounds)]);
 export const photoCheckWorker = () =>
   run(
     ["scripts/photo-check-worker.ts", "--mot-vong", `--truong=${E2E_STUDENT_SCHOOL_ID}`],

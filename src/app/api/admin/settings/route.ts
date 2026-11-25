@@ -3,7 +3,7 @@ import { ipFrom } from "@/server/audit";
 import { jsonBody } from "@/server/http/responses";
 import { failResponse, zodFail } from "@/server/http/zod";
 import { saveSettings } from "@/server/settings";
-import { SettingsForm } from "@/lib/sms";
+import { SettingsForm } from "@/lib/settingsForm";
 
 export async function PATCH(request: Request) {
   const auth = await requireApi(request, "system");

@@ -132,8 +132,9 @@ test("phân quyền: menu theo từng vai và quyền, mở thẳng URL ngoài m
     "/banks",
     "/banks/codes",
     "/vouchers",
+    "/insurance",
     "/users",
-    "/sms",
+    "/zalo",
     "/settings",
     "/ops",
   ];
@@ -143,7 +144,7 @@ test("phân quyền: menu theo từng vai và quyền, mở thẳng URL ngoài m
     [
       "zz_e2e_c_menu_nh",
       banker.password,
-      ["/customers", "/customer-banks", "/banks", "/banks/codes", "/sms"],
+      ["/customers", "/customer-banks", "/banks", "/banks/codes", "/zalo"],
     ],
     [
       "zz_e2e_c_menu_ql",
@@ -155,8 +156,9 @@ test("phân quyền: menu theo từng vai và quyền, mở thẳng URL ngoài m
         "/banks",
         "/banks/codes",
         "/vouchers",
+        "/insurance",
         "/users",
-        "/sms",
+        "/zalo",
       ],
     ],
     ["zz_e2e_admin", undefined, all],

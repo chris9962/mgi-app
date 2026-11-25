@@ -123,12 +123,24 @@ export async function putImage(raw: Uint8Array, folder: Folder): Promise<PutResu
 }
 
 // Content-Type trả về theo đuôi khoá, không theo loại lúc tải lên: file lạ mang đuôi ảnh không được trình duyệt chạy như trang web.
-export async function presignGet(key: string, seconds = 600): Promise<string> {
+export async function presignGet(
+  key: string,
+  seconds = 600,
+  downloadName?: string,
+): Promise<string> {
   const c = readConfig();
   const type = MIME.get(key.split(".").pop() ?? "") ?? "application/octet-stream";
   return getSignedUrl(
     client(c),
-    new GetObjectCommand({ Bucket: c.bucket, Key: key, ResponseContentType: type }),
+    new GetObjectCommand({
+      Bucket: c.bucket,
+      Key: key,
+      ResponseContentType: type,
+      // Thuộc tính download của thẻ a không có tác dụng với link khác tên miền.
+      ResponseContentDisposition: downloadName
+        ? `attachment; filename="${downloadName}"`
+        : undefined,
+    }),
     { expiresIn: seconds },
   );
 }

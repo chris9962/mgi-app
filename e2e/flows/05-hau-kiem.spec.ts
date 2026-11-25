@@ -14,7 +14,7 @@ const NAME = "Ngô Thị Hậu Kiểm";
 const VPB = "ZZE2E HS VPBank";
 const TPB = "ZZE2E HS TPBank";
 
-test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 rồi đổi sang Đạt; voucher ở Trang 4, Trang 12; học sinh chỉ thấy QR PVI", async ({
+test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 rồi đổi sang Đạt; voucher ở Trang 4, Trang 12; học sinh thấy mã và cách nhắn Zalo OA", async ({
   page,
 }) => {
   let voucher = "";
@@ -55,18 +55,18 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
     await expect(tpb.getByRole("img", { name: `Ảnh màn hình chính của ${NAME}` })).toBeVisible();
   });
 
-  await test.step("Đánh dấu Đạt ngân hàng 1, voucher hiện ở khối SMS", async () => {
+  await test.step("Đánh dấu Đạt ngân hàng 1, voucher hiện ở khối Tin Zalo", async () => {
     await vpb.getByRole("button", { name: "Đạt", exact: true }).click();
     await page
       .getByRole("dialog", { name: "Đánh dấu Đạt" })
       .getByRole("button", { name: "Đạt" })
       .click();
     await expect(vpb.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
-    const sms = page.getByRole("region", { name: "SMS cho phụ huynh" });
-    await expect(sms.locator("dd").first()).toHaveText(
+    const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
+    await expect(zalo.locator("dd").first()).toHaveText(
       /^ZZE2ETHPTHS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/,
     );
-    voucher = (await sms.locator("dd").first().textContent())!.trim();
+    voucher = (await zalo.locator("dd").first().textContent())!.trim();
   });
 
   await test.step("Đánh dấu Không đạt ngân hàng 2", async () => {
@@ -87,7 +87,7 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
       .click();
     await expect(tpb.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
     await expect(
-      page.getByRole("region", { name: "SMS cho phụ huynh" }).locator("dd").first(),
+      page.getByRole("region", { name: "Tin Zalo cho phụ huynh" }).locator("dd").first(),
     ).toHaveText(voucher);
   });
 
@@ -98,7 +98,7 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
     await expect(page.getByRole("region", { name: "Mã voucher" }).getByRole("row")).toHaveCount(2);
   });
 
-  await test.step("Học sinh mở lại web: chỉ thấy QR và nút Mở app PVI, không có chữ voucher", async () => {
+  await test.step("Học sinh mở lại web: thấy mã voucher", async () => {
     await chapter(page, "Học sinh mở lại web");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${STUDENT}/`);
@@ -109,9 +109,7 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
         .getByRole("listitem")
         .filter({ hasText: /Đạt$/ }),
     ).toHaveCount(2);
-    await expect(page.getByRole("img", { name: "QR mở app PVI" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Mở app PVI" })).toBeVisible();
-    await expect(page.getByText(/voucher/i)).toHaveCount(0);
-    await expect(page.getByText(voucher)).toHaveCount(0);
+    const card = page.getByRole("region", { name: "Bảo hiểm PVI" });
+    await expect(card.getByText(voucher, { exact: true })).toBeVisible();
   });
 });

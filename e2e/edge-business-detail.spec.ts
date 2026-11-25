@@ -620,7 +620,7 @@ test("Trang 4 hai tab: tab A đánh dấu Đạt, tab B bấm Đạt hay Không 
   await open(b, detail(B.B_IDS.twoTabs));
   await markPassed(a);
   await expect(
-    a.getByRole("region", { name: "SMS cho phụ huynh" }).locator("dd").first(),
+    a.getByRole("region", { name: "Tin Zalo cho phụ huynh" }).locator("dd").first(),
   ).toHaveText(/^ZZE2E/);
 
   for (const [button, title] of [
@@ -835,7 +835,7 @@ test("Trang 4 mạng chậm: bấm Không đạt rồi bấm Đạt ngay thì Đ
   expect(await voucherCount(page, B.B_NAMES.failThenPass)).toBe(1);
 });
 
-test("Trang 4 hai tab: cùng bấm nút Đạt trong hộp xác nhận đúng một lúc thì một tab Đạt, tab kia báo đã có người đánh dấu; chỉ 1 voucher và 1 tin SMS", async ({
+test("Trang 4 hai tab: cùng bấm nút Đạt trong hộp xác nhận đúng một lúc thì một tab Đạt, tab kia báo đã có người đánh dấu; chỉ 1 voucher và 1 tin Zalo", async ({
   browser,
 }) => {
   const a = await loginAs(browser, B.B_USER1);
@@ -858,10 +858,10 @@ test("Trang 4 hai tab: cùng bấm nút Đạt trong hộp xác nhận đúng m�
     .toEqual([TAKEN, "đóng"].sort());
 
   expect(await voucherCount(b, B.B_NAMES.sameTime)).toBe(1);
-  await open(b, `/sms?q=${encodeURIComponent(B.B_NAMES.sameTime)}&status=all`);
+  await open(b, `/zalo?q=${encodeURIComponent(B.B_NAMES.sameTime)}&status=all`);
   await expect(
     b
-      .getByRole("region", { name: "Tin SMS" })
+      .getByRole("region", { name: "Tin Zalo" })
       .locator("tbody tr")
       .filter({ has: b.getByRole("link", { name: B.B_NAMES.sameTime, exact: true }) }),
   ).toHaveCount(1);
@@ -1008,14 +1008,14 @@ test("Nhân viên bị bỏ giao ngân hàng lúc đang mở hộp: Lưu ghi ch�
 }) => {
   const admin = await loginAs(browser, "zz_e2e_admin");
   const staff = await loginAs(browser, B.B_USER4);
-  const [notePage, replacePage, editPage, smsPage] = [
+  const [notePage, replacePage, editPage, zaloPage] = [
     staff,
     await staff.context().newPage(),
     await staff.context().newPage(),
     await staff.context().newPage(),
   ];
   for (const page of [notePage, replacePage, editPage]) await open(page, detail(B.B_IDS.lostBank));
-  await open(smsPage, `/sms?q=${encodeURIComponent(B.B_NAMES.lostBank)}`);
+  await open(zaloPage, `/zalo?q=${encodeURIComponent(B.B_NAMES.lostBank)}`);
 
   await bank2(notePage)
     .getByRole("button", { name: /^Sửa ghi chú/ })
@@ -1027,8 +1027,8 @@ test("Nhân viên bị bỏ giao ngân hàng lúc đang mở hộp: Lưu ghi ch�
   await replace.getByLabel("Ảnh", { exact: true }).setInputFiles(PHOTO);
   await editPage.getByRole("button", { name: "Sửa thông tin" }).click();
   const edit = editPage.getByRole("dialog", { name: "Sửa thông tin" });
-  await smsPage.getByRole("button", { name: `Gửi lại tin cho ${B.B_NAMES.lostBank}` }).click();
-  const resend = smsPage.getByRole("dialog", { name: "Gửi lại tin SMS" });
+  await zaloPage.getByRole("button", { name: `Gửi lại tin cho ${B.B_NAMES.lostBank}` }).click();
+  const resend = zaloPage.getByRole("dialog", { name: "Gửi lại tin Zalo" });
 
   const [keep] = await (await admin.request.get(`/api/admin/users/options?q=${B.B_USER2}`)).json();
   const unassign = await admin.request.patch(`/api/admin/banks/${B.B_BANK2_ID}`, {
@@ -1041,7 +1041,7 @@ test("Nhân viên bị bỏ giao ngân hàng lúc đang mở hộp: Lưu ghi ch�
     [note, "Lưu", "Không tìm thấy ngân hàng của hồ sơ."],
     [replace, "Tải lên", "Không tìm thấy ngân hàng của hồ sơ."],
     [edit, "Lưu", "Không tìm thấy hồ sơ."],
-    [resend, "Gửi lại", "Không tìm thấy tin SMS."],
+    [resend, "Gửi lại", "Không tìm thấy tin Zalo."],
   ] as const) {
     await dialog.getByRole("button", { name: submit, exact: true }).click();
     await expect(dialog.getByRole("alert"), message).toHaveText(message);
@@ -1049,28 +1049,30 @@ test("Nhân viên bị bỏ giao ngân hàng lúc đang mở hộp: Lưu ghi ch�
   }
 });
 
-test("Trang 4 rỗng và giờ: hồ sơ chưa chọn ngân hàng chỉ có thẻ Thông tin, Quà và SMS; chưa có ảnh, chưa có ghi chú; voucher cấp 23:45 ngày 31/10 giờ Việt Nam; hồ sơ trùng tên và SĐT phụ huynh có link sang nhau", async ({
+test("Trang 4 rỗng và giờ: hồ sơ chưa chọn ngân hàng chỉ có thẻ Thông tin, Quà và Tin Zalo; chưa có ảnh, chưa có ghi chú; voucher cấp 23:45 ngày 31/10 giờ Việt Nam; hồ sơ trùng tên và SĐT phụ huynh có link sang nhau", async ({
   browser,
 }) => {
   for (const device of [DESKTOP, PHONE]) {
     const page = await loginAs(browser, "zz_e2e_admin", device);
     await open(page, detail(B.B_IDS.none));
-    // Thẻ Thông tin, Quà 20.000 đồng (chưa đủ 2 ngân hàng) và SMS.
+    // Thẻ Thông tin, Quà 20.000 đồng (chưa đủ 2 ngân hàng) và Tin Zalo.
     await expect(page.getByRole("main").getByRole("region")).toHaveCount(3);
     await expect(page.getByRole("region", { name: "Quà 20.000 đồng" })).toContainText(
       "Chưa đủ 2 ngân hàng",
     );
-    await expect(page.getByRole("region", { name: "SMS cho phụ huynh" })).toContainText("Chưa gửi");
+    await expect(page.getByRole("region", { name: "Tin Zalo cho phụ huynh" })).toContainText(
+      "Chưa gửi",
+    );
 
     await open(page, detail(B.B_IDS.long));
     await expect(bank1(page).getByText("Chưa có ảnh")).toBeVisible();
     await expect(bank1(page).getByText("Chưa có ghi chú")).toBeVisible();
 
     await open(page, detail(B.B_IDS.late));
-    const sms = page.getByRole("region", { name: "SMS cho phụ huynh" });
-    await expect(sms).toContainText(B.B_LATE_VOUCHER);
-    await expect(sms).toContainText("31/10/2026 23:45");
-    await expect(sms).toContainText("31/10/2026 23:50");
+    const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
+    await expect(zalo).toContainText(B.B_LATE_VOUCHER);
+    await expect(zalo).toContainText("31/10/2026 23:45");
+    await expect(zalo).toContainText("31/10/2026 23:50");
 
     await open(page, detail(B.B_IDS.dup1));
     await page.getByRole("link", { name: `${B.B_NAMES.dup2} - ${B.B_SCHOOL2}` }).click();

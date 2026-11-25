@@ -13,8 +13,10 @@ import { bankTag, customerTag } from "@/components/customers/customerView";
 import { TopBar } from "@/components/shell/TopBar";
 import { BackLink } from "@/components/ui/BackLink";
 import { Card } from "@/components/ui/Card";
+import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { StatusTag } from "@/components/ui/StatusTag";
-import { formatDateTime } from "@/lib/dates";
+import { SendVoucherButton } from "@/components/zalo/SendVoucherButton";
+import { formatDateTime, formatDay } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/text";
 import { requirePage } from "@/server/auth/current";
@@ -24,19 +26,6 @@ import { isUuid } from "@/server/http/responses";
 export const metadata = { title: "Chi tiết hồ sơ" };
 
 const muted = (text: string) => <span className="text-text-3">{text}</span>;
-
-function InfoList({ items }: { items: [string, React.ReactNode][] }) {
-  return (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-      {items.map(([k, v]) => (
-        <div key={k} className="flex flex-col gap-0.5">
-          <dt className="text-[13px] text-text-2">{k}</dt>
-          <dd className="text-sm">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 function PhotoCheck({ check }: { check: NonNullable<DetailBank["check"]> }) {
   return (
@@ -154,7 +143,7 @@ function BankCard({
   );
 }
 
-const SMS_TAG = {
+const ZALO_TAG = {
   queued: <StatusTag tone="progress">Đang gửi</StatusTag>,
   sent: <StatusTag tone="ok">Đã gửi</StatusTag>,
   failed: <StatusTag tone="danger">Lỗi</StatusTag>,
@@ -167,7 +156,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   if (!c) notFound();
   const canDelete = can(user, "delete_customers");
 
-  const info: [string, React.ReactNode][] = [
+  const info: InfoItem[] = [
     ["Họ tên", c.fullName],
     ["Lớp", c.className],
     ["Trường", c.schoolName],
@@ -182,6 +171,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         {formatPhone(c.parentPhone)}
       </a>,
     ],
+    ...(c.address ? ([["Địa chỉ", c.address]] as InfoItem[]) : []),
+    ...(c.dob ? ([["Ngày sinh", formatDay(c.dob)]] as InfoItem[]) : []),
     ["Đã có TK", c.existingBanks.length ? c.existingBanks.join(", ") : muted("Không có")],
     [
       "Hồ sơ trùng",
@@ -294,11 +285,11 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           )}
         </Card>
         <Card
-          title="SMS cho phụ huynh"
+          title="Tin Zalo cho phụ huynh"
           icon={<MessageSquareText size={17} aria-hidden />}
-          action={c.sms ? SMS_TAG[c.sms.status] : <StatusTag tone="neutral">Chưa gửi</StatusTag>}
+          action={c.zalo ? ZALO_TAG[c.zalo.status] : <StatusTag tone="neutral">Chưa gửi</StatusTag>}
         >
-          {(c.voucher || c.sms) && (
+          {(c.voucher || c.zalo) && (
             <InfoList
               items={[
                 ...(c.voucher
@@ -312,25 +303,30 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                       ["Ngày cấp", formatDateTime(c.voucher.issuedAt)],
                     ] as [string, React.ReactNode][])
                   : []),
-                ...(c.sms
+                ...(c.zalo
                   ? ([
                       [
                         "Gửi tới",
                         <span key="t" className="tabular-nums">
-                          {formatPhone(c.sms.toPhone)}
+                          {formatPhone(c.zalo.toPhone)}
                         </span>,
                       ],
                       [
                         "Gửi lúc",
-                        c.sms.sentAt
-                          ? formatDateTime(c.sms.sentAt)
-                          : muted(`Lần gửi ${c.sms.attempts}/3`),
+                        c.zalo.sentAt
+                          ? formatDateTime(c.zalo.sentAt)
+                          : muted(`Lần gửi ${c.zalo.attempts}/3`),
                       ],
-                      ...(c.sms.error ? [["Lỗi", c.sms.error]] : []),
+                      ...(c.zalo.error ? [["Lỗi", c.zalo.error]] : []),
                     ] as [string, React.ReactNode][])
                   : []),
               ]}
             />
+          )}
+          {c.voucher && !c.zalo && (
+            <div className="flex justify-end">
+              <SendVoucherButton customerId={c.id} parentPhone={c.parentPhone} />
+            </div>
           )}
         </Card>
       </main>

@@ -170,10 +170,7 @@ export function NoBank({ state, onEdit }: { state: StudentState; onEdit: Edit })
         hint="Đã có tài khoản ở tất cả ngân hàng trong chương trình."
       />
       <Bottom>
-        <ZaloBox
-          url={state.zaloUrl}
-          text="Khai nhầm ngân hàng đã có: kết bạn Zalo để nhân viên sửa."
-        />
+        <ZaloBox url={state.zaloUrl} text="Khai nhầm ngân hàng đã có: liên hệ hỗ trợ qua Zalo" />
       </Bottom>
     </>
   );
@@ -185,7 +182,7 @@ export function BanksFull({ state, onEdit }: { state: StudentState; onEdit: Edit
       <EditHead onEdit={onEdit} school={state.school.name} />
       <EndBlock mark title="Ngân hàng đã hết lượt trong tháng này" />
       <Bottom>
-        <ZaloBox url={state.zaloUrl} text="Cần hỏi: kết bạn Zalo với nhân viên." />
+        <ZaloBox url={state.zaloUrl} />
       </Bottom>
     </>
   );

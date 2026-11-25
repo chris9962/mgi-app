@@ -127,6 +127,13 @@
       "when": 1794904711725,
       "tag": "0017_gift_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795617721555,
+      "tag": "0018_voucher_zalo_insurance",
+      "breakpoints": true
     }
   ]
 }

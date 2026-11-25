@@ -1,0 +1,289 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useId, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
+import { Field, inputClass } from "@/components/ui/Field";
+import { TextField } from "@/components/ui/TextField";
+import { ConfirmDialog } from "@/components/users/ConfirmDialog";
+import { apiSend } from "@/lib/api";
+import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
+import type { OrderAction } from "@/lib/insurance";
+import { CancelOrderForm, FinishOrderForm } from "@/lib/insuranceForm";
+import { OrderDialog, type OrderFormState } from "./OrderDialog";
+
+const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
+
+// Đơn vừa đổi ở tab khác thì máy chủ trả 409: đóng hộp phải tải lại trang, các nút của trạng thái cũ không dùng được nữa.
+const isStale = (r: { status?: number }) => r.status === 409;
+
+type SimpleAction = "take" | "manual" | "resend";
+// Lượt gửi trước không rõ kết quả: lập đơn nữa trên cổng PVI có thể ra hai hợp đồng.
+const checkPvi = (pviSent: boolean) =>
+  pviSent ? " Đơn có thể đã có trên PVI, tra PVI trước khi lập đơn." : "";
+const SIMPLE: Record<
+  SimpleAction,
+  { label: string; text: (code: string, pviSent: boolean) => string }
+> = {
+  take: {
+    label: "Nhận làm tay",
+    text: (code, pviSent) => `Nhận đơn ${code} để làm tay?${checkPvi(pviSent)}`,
+  },
+  manual: {
+    label: "Chuyển làm tay",
+    text: (code, pviSent) => `Chuyển đơn ${code} sang làm tay?${checkPvi(pviSent)}`,
+  },
+  resend: { label: "Gửi lại PVI", text: (code) => `Gửi lại đơn ${code} sang PVI?` },
+};
+
+function FinishDialog({
+  orderId,
+  onStale,
+  onClose,
+}: {
+  orderId: string;
+  onStale: () => void;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const formId = useId();
+  const fileId = useId();
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const parsed = FinishOrderForm.safeParse({ policyNumber: form.get("policyNumber") });
+    if (!parsed.success) return setErrors({ policyNumber: parsed.error.issues[0].message });
+    const file = form.get("file");
+    if (!(file instanceof File) || !file.size)
+      return setErrors({ file: "Chọn ảnh giấy chứng nhận." });
+    if (file.size > MAX_IMAGE_BYTES) return setErrors({ file: TOO_LARGE });
+    setErrors({});
+    setPending(true);
+    try {
+      const res = await fetch(`/api/admin/insurance/${orderId}/finish`, {
+        method: "POST",
+        body: form,
+      });
+      // Nginx chặn request quá client_max_body_size trước khi vào app, trả trang HTML chứ không phải JSON.
+      if (res.status === 413) return setErrors({ file: TOO_LARGE });
+      const data = res.ok ? null : await res.json().catch(() => null);
+      if (isStale(res)) onStale();
+      if (!res.ok)
+        return setErrors({
+          [data?.field ?? "form"]: data?.message ?? "Không tải được ảnh lên. Thử lại.",
+        });
+      onClose();
+      router.refresh();
+    } catch {
+      setErrors({ form: "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      title="Hoàn thành đơn"
+      onClose={onClose}
+      dismissible={!pending}
+      footer={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" form={formId} disabled={pending}>
+            Hoàn thành
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+        <TextField
+          name="policyNumber"
+          label="Số giấy chứng nhận"
+          error={errors.policyNumber}
+          data-autofocus
+        />
+        <Field id={fileId} label="Ảnh giấy chứng nhận" error={errors.file}>
+          <input
+            id={fileId}
+            name="file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-invalid={errors.file ? true : undefined}
+            aria-describedby={errors.file ? `${fileId}-error` : undefined}
+            className={inputClass}
+          />
+        </Field>
+        {errors.form && (
+          <p role="alert" className="text-[12.5px] text-danger">
+            {errors.form}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
+const PviNote = ({ children }: { children: string }) => (
+  <p className="rounded-[10px] border border-warn px-3 py-2 text-sm text-warn-ink">{children}</p>
+);
+
+function CancelDialog({
+  orderId,
+  pviSent,
+  onStale,
+  onClose,
+}: {
+  orderId: string;
+  pviSent: boolean;
+  onStale: () => void;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const formId = useId();
+  const [errors, setErrors] = useState<{ reason?: string; form?: string }>({});
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const raw = { reason: String(new FormData(event.currentTarget).get("reason") ?? "") };
+    const parsed = CancelOrderForm.safeParse(raw);
+    if (!parsed.success) return setErrors({ reason: parsed.error.issues[0].message });
+    setErrors({});
+    setPending(true);
+    const r = await apiSend("POST", `/api/admin/insurance/${orderId}/cancel`, raw);
+    setPending(false);
+    if (!r.ok) {
+      if (isStale(r)) onStale();
+      return setErrors(r.field === "reason" ? { reason: r.message } : { form: r.message });
+    }
+    onClose();
+    router.refresh();
+  }
+
+  return (
+    <Dialog
+      open
+      title="Huỷ đơn"
+      onClose={onClose}
+      dismissible={!pending}
+      footer={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            Đóng
+          </Button>
+          <Button variant="danger" type="submit" form={formId} disabled={pending}>
+            Huỷ đơn
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+        {pviSent && <PviNote>Huỷ ở đây không huỷ hợp đồng bên PVI.</PviNote>}
+        <TextField name="reason" label="Lý do huỷ" error={errors.reason} data-autofocus />
+        {errors.form && (
+          <p role="alert" className="text-[12.5px] text-danger">
+            {errors.form}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
+export function OrderActions({
+  order,
+  actions,
+  initial,
+  schoolName,
+}: {
+  order: { id: string; code: string; pviSent: boolean };
+  actions: OrderAction[];
+  initial: OrderFormState;
+  schoolName: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState<OrderAction | null>(null);
+  const [stale, setStale] = useState(false);
+  const onStale = () => setStale(true);
+  function close() {
+    setOpen(null);
+    if (stale) router.refresh();
+    setStale(false);
+  }
+  const has = (a: OrderAction) => actions.includes(a);
+  const simple = open === "take" || open === "manual" || open === "resend" ? open : null;
+
+  return (
+    <>
+      {has("edit") && (
+        <Button variant="secondary" onClick={() => setOpen("edit")}>
+          Sửa đơn
+        </Button>
+      )}
+      {(["resend", "manual", "take"] as const).filter(has).map((a) => (
+        <Button key={a} variant={a === "take" ? "primary" : "secondary"} onClick={() => setOpen(a)}>
+          {SIMPLE[a].label}
+        </Button>
+      ))}
+      {has("finish") && <Button onClick={() => setOpen("finish")}>Hoàn thành</Button>}
+      {has("cancel") && (
+        <Button variant="danger" onClick={() => setOpen("cancel")}>
+          Huỷ đơn
+        </Button>
+      )}
+      {open === "edit" && (
+        <OrderDialog
+          title="Sửa đơn"
+          submitLabel="Lưu"
+          initial={initial}
+          schoolName={schoolName}
+          fixedProduct
+          onSubmit={async (body) => {
+            const r = await apiSend("PATCH", `/api/admin/insurance/${order.id}`, body);
+            if (r.ok) {
+              close();
+              router.refresh();
+            } else if (isStale(r)) onStale();
+            return r;
+          }}
+          onClose={close}
+        />
+      )}
+      {simple && (
+        <ConfirmDialog
+          open
+          title={SIMPLE[simple].label}
+          text={SIMPLE[simple].text(order.code, order.pviSent)}
+          confirmLabel={SIMPLE[simple].label}
+          onConfirm={async () => {
+            const r = await apiSend("POST", `/api/admin/insurance/${order.id}/${simple}`);
+            if (!r.ok) {
+              if (isStale(r)) onStale();
+              return r.message;
+            }
+            close();
+            router.refresh();
+            return null;
+          }}
+          onClose={close}
+        />
+      )}
+      {open === "finish" && <FinishDialog orderId={order.id} onStale={onStale} onClose={close} />}
+      {open === "cancel" && (
+        <CancelDialog
+          orderId={order.id}
+          pviSent={order.pviSent}
+          onStale={onStale}
+          onClose={close}
+        />
+      )}
+    </>
+  );
+}

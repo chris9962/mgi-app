@@ -1,7 +1,13 @@
 export const ROLES = ["admin", "manager", "staff"] as const;
 export type Role = (typeof ROLES)[number];
 
-export const PERMISSIONS = ["manage_banks", "export_excel", "schools", "vouchers"] as const;
+export const PERMISSIONS = [
+  "manage_banks",
+  "export_excel",
+  "schools",
+  "vouchers",
+  "insurance",
+] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -15,6 +21,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   export_excel: "Xuất Excel",
   schools: "Trường và QR",
   vouchers: "Quản lý voucher",
+  insurance: "Bảo hiểm",
 };
 
 export type SessionUser = {

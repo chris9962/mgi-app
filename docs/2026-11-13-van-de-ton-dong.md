@@ -10,11 +10,11 @@ Chi tiết của 6 điểm đầu nằm ở `docs/2026-11-12-diem-can-xu-ly-truo
 
 | # | Vấn đề | Hiện trạng | Việc phải làm |
 |---|---|---|---|
-| 1 | SMS chưa gửi thật | `sendSms` chỉ ghi log rồi báo đã gửi | Chọn nhà cung cấp SMS, nối vào `src/server/sms/send.ts` |
+| 1 | Tin mã voucher chưa gửi thật | Từ 2026-11-25 app gửi qua Zalo OA thay SMS, chưa có OA xác thực và mẫu ZBS | Làm theo `docs/zalo-oa.md` |
 | 2 | PVI chưa xác nhận mã voucher | Chưa biết app PVI có nhận mã tự sinh không; link app PVI là link tạm | Hỏi PVI, rồi Quản trị đổi link ở trang Cài đặt |
 | 3 | Học sinh chọn 2 ngân hàng nhưng chỉ mở được 1 | Không gửi kiểm tra được; quay lại thì mất ảnh đã nộp | Chủ dự án đã nêu hướng sửa ngày 2026-11-12, xem mục 2 |
 | 4 | Ca Không đạt không có bước tiếp cho học sinh | Web chỉ hiện Không đạt; link Zalo mặc định trống | Quản trị nhập link Zalo ở trang Cài đặt |
-| 5 | Hai worker phải chạy | `sms:worker` và `photo-check:worker` không chạy sẵn ở máy local | Bật cả hai ở môi trường training và production |
+| 5 | Ba worker phải chạy | `zalo:worker`, `pvi:worker` và `photo-check:worker` không chạy sẵn ở máy local | Bật ở môi trường training và production; không chạy `pvi:worker` với `PVI_API_ENV=prod` ở máy thử |
 | 6 | Hai ca cấu hình sai chưa quyết | Trường chưa gắn mã (B14), ngân hàng không có khung ảnh (D8) | Chủ dự án quyết luật cho hai ca |
 | 7 | Quyền Quản lý sửa tài khoản Quản trị | File quyết định cho phép, code chặn ở `src/server/users.ts` | Chủ dự án chọn một trong hai |
 

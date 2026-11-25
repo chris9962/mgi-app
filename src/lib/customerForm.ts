@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
+import { requiredLine } from "./formText";
 
 const PHONE = "SĐT phải có 10 số, bắt đầu bằng 0.";
 // Học sinh thấy câu lỗi của máy chủ: mọi câu phải là tiếng Việt, không để câu mặc định tiếng Anh của zod lọt ra.
@@ -13,20 +14,8 @@ const phone = z
   .transform((v) => v.replace(/[\s.]/g, ""))
   .pipe(z.string().regex(/^0[0-9]{9}$/, PHONE));
 
-const name = (message: string) =>
-  z
-    .string({ error: message })
-    .transform((v) => v.trim().replace(/\s+/g, " "))
-    .pipe(
-      z
-        .string()
-        .min(1, message)
-        .max(100, "Tối đa 100 ký tự")
-        .refine(noControlChar, CONTROL_CHAR_MESSAGE),
-    );
-
-const info = {
-  fullName: name("Nhập họ và tên"),
+export const customerInfo = {
+  fullName: requiredLine("Nhập họ và tên", 100),
   className: z
     .string({ error: "Nhập lớp" })
     .transform((v) => v.replace(/\s+/g, "").toUpperCase())
@@ -43,7 +32,7 @@ const info = {
 export const CustomerForm = z.object(
   {
     schoolId: uuid(),
-    ...info,
+    ...customerInfo,
     existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD),
     consent: z.literal(true, { error: "Chưa đồng ý điều khoản xử lý dữ liệu cá nhân." }),
   },
@@ -51,12 +40,12 @@ export const CustomerForm = z.object(
 );
 
 // Người quản ngân hàng sửa thông tin khai ở B1; trường và ngân hàng đã có không đổi được.
-export const CustomerEditForm = z.object(info, { error: BAD });
+export const CustomerEditForm = z.object(customerInfo, { error: BAD });
 export type CustomerEditValues = z.output<typeof CustomerEditForm>;
 
 // Học sinh tự sửa B1 trước khi gửi kiểm tra: đổi được cả ngân hàng đã có, trường thì không.
 export const CustomerSelfEditForm = z.object(
-  { ...info, existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD) },
+  { ...customerInfo, existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD) },
   { error: BAD },
 );
 export type CustomerSelfEditValues = z.output<typeof CustomerSelfEditForm>;

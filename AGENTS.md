@@ -30,7 +30,7 @@ Mỗi kế hoạch giai đoạn có mục "Việc để lại" của review trư
 - Quyền: chỉ dùng `src/lib/permissions.ts` (`can`, `canManageBank`, `canManageAnyBank`, `customerScope`). Route gọi
   `requireApi(request, action?)` (đã kiểm Origin chống CSRF). Trang gọi `requirePage` / `requirePageWhere`.
   Kiểm quyền lại ở tầng nghiệp vụ. Bản ghi ngoài phạm vi trả 404, không trả 403.
-- Danh sách lớn dần (hồ sơ, trường, mã, voucher, tin SMS) phân trang 15 dòng, tìm, lọc ở máy chủ. Ô chọn tìm qua route riêng, tối đa 20 dòng.
+- Danh sách lớn dần (hồ sơ, trường, mã, voucher, đơn bảo hiểm, tin Zalo) phân trang 15 dòng, tìm, lọc ở máy chủ. Ô chọn tìm qua route riêng, tối đa 20 dòng.
 - Câu đếm con trong `sql\`\`` phải ghi rõ tên bảng (ví dụ `sql.raw('"banks"."id"')`): Drizzle in cột của truy vấn một bảng
   không kèm tên bảng, và `"id"` trong câu con trỏ nhầm sang bảng con.
 - Form gửi dữ liệu thô lên máy chủ, không gửi bản zod đã transform: máy chủ parse lại bằng cùng schema.

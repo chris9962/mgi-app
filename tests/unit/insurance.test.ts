@@ -1,44 +1,151 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_THANKS_TEXT } from "../../src/lib/insurance";
-import { DEFAULT_SMS_TEMPLATE, SettingsForm } from "../../src/lib/sms";
+import {
+  certificateNo,
+  orderActions,
+  ORDER_STATUSES,
+  policyEndDate,
+} from "../../src/lib/insurance";
+import { CancelOrderForm, FinishOrderForm, InsuranceOrderForm } from "../../src/lib/insuranceForm";
+import { vietnamDay } from "../../src/lib/dates";
 
-const base = { smsTemplate: DEFAULT_SMS_TEMPLATE, zaloUrl: "", pviAppUrl: "" };
+const base = { startDate: "2026-12-01", fullName: "Trần Minh Anh" };
+const motorbike = {
+  ...base,
+  product: "motorbike",
+  parentPhone: "0987 654 321",
+  address: "  12  Lê Lợi ",
+  licensePlate: " 84b1-12345 ",
+  vehicleType: "1002",
+  chassisNumber: "",
+  engineNumber: "",
+};
+const electric = {
+  ...base,
+  product: "electric",
+  parentPhone: "0987654321",
+  address: "12 Lê Lợi",
+  dob: "2009-05-01",
+  householdSize: "4",
+};
+const student = { ...base, product: "student", className: "11a3" };
+const fieldsOf = (raw: unknown) =>
+  InsuranceOrderForm.safeParse(raw).error?.issues.map((i) => String(i.path[0]));
 
-describe("cài đặt bảo hiểm và lời cảm ơn", () => {
-  test("không gửi thì link trống, hướng dẫn trống, lời cảm ơn mặc định", () => {
-    const r = SettingsForm.parse(base);
-    expect([r.insuranceStudentUrl, r.insuranceMotoUrl, r.insuranceElectricUrl]).toEqual([
-      "",
-      "",
-      "",
-    ]);
-    expect([r.insuranceStudentGuide, r.insuranceMotoGuide, r.insuranceElectricGuide]).toEqual([
-      "",
-      "",
-      "",
-    ]);
-    expect(r.thanksText).toBe(DEFAULT_THANKS_TEXT);
+describe("ô nhập của đơn bảo hiểm", () => {
+  test("xe máy: chuẩn hoá SĐT, địa chỉ, biển số", () => {
+    expect(InsuranceOrderForm.parse(motorbike)).toMatchObject({
+      parentPhone: "0987654321",
+      address: "12 Lê Lợi",
+      licensePlate: "84B1-12345",
+    });
   });
 
-  test("link bảo hiểm phải là http(s); hướng dẫn giữ xuống dòng, cấm ký tự điều khiển khác, tối đa 2000; lời cảm ơn một dòng tối đa 300", () => {
-    expect(SettingsForm.safeParse({ ...base, insuranceMotoUrl: "mypvi.vn" }).success).toBe(false);
+  test("xe máy thiếu địa chỉ, biển số thì báo đúng ô; biển số có dấu nháy bị từ chối", () => {
+    expect(fieldsOf({ ...motorbike, address: "", licensePlate: "" })).toEqual([
+      "address",
+      "licensePlate",
+    ]);
+    expect(fieldsOf({ ...motorbike, licensePlate: "84B1'12345" })).toEqual(["licensePlate"]);
     expect(
-      SettingsForm.parse({
-        ...base,
-        insuranceMotoUrl: " https://mypvi.vn/xe-may ",
-        insuranceMotoGuide: "Bước 1\r\nBước 2 ",
-      }),
-    ).toMatchObject({
-      insuranceMotoUrl: "https://mypvi.vn/xe-may",
-      insuranceMotoGuide: "Bước 1\nBước 2",
+      InsuranceOrderForm.parse({ ...motorbike, licensePlate: "84 b1 - 123 45" }),
+    ).toMatchObject({ licensePlate: "84B1-12345" });
+    expect(fieldsOf({ ...motorbike, vehicleType: "1001" })).toEqual(["vehicleType"]);
+    expect(fieldsOf({ ...motorbike, vehicleType: "9999" })).toEqual(["vehicleType"]);
+  });
+
+  test("tai nạn điện: ngày sinh ở quá khứ, hộ từ 1 tới 50 người", () => {
+    expect(InsuranceOrderForm.parse(electric)).toMatchObject({ householdSize: 4 });
+    expect(fieldsOf({ ...electric, dob: "" })).toContain("dob");
+    expect(fieldsOf({ ...electric, dob: vietnamDay() })).toEqual(["dob"]);
+    for (const n of ["", "0", "51", "1.5", "abc"])
+      expect([n, fieldsOf({ ...electric, householdSize: n })]).toEqual([n, ["householdSize"]]);
+  });
+
+  test("tai nạn học sinh chỉ cần họ tên, lớp; không nhận ô của loại khác", () => {
+    expect(InsuranceOrderForm.parse({ ...student, address: "x", licensePlate: "y" })).toEqual({
+      ...base,
+      product: "student",
+      className: "11A3",
     });
-    expect(SettingsForm.safeParse({ ...base, insuranceStudentGuide: "x\u0000" }).success).toBe(
-      false,
-    );
+    expect(fieldsOf({ ...student, className: "" })).toEqual(["className"]);
+  });
+
+  test("loại lạ, ngày sai dạng bị từ chối", () => {
+    expect(InsuranceOrderForm.safeParse({ ...student, product: "travel" }).success).toBe(false);
+    expect(fieldsOf({ ...student, startDate: "2026-02-30" })).toEqual(["startDate"]);
+  });
+
+  test("huỷ đơn phải có lý do, hoàn thành phải có số giấy chứng nhận", () => {
+    expect(CancelOrderForm.safeParse({ reason: "  " }).success).toBe(false);
+    expect(CancelOrderForm.safeParse(null).success).toBe(false);
+    expect(FinishOrderForm.safeParse({ policyNumber: null }).success).toBe(false);
+    expect(FinishOrderForm.parse({ policyNumber: " 26/09 " }).policyNumber).toBe("26/09");
+  });
+});
+
+describe("thao tác theo trạng thái đơn", () => {
+  const actions = (
+    status: (typeof ORDER_STATUSES)[number],
+    product: "motorbike" | "student" = "motorbike",
+    pviSent = false,
+    isHandler = true,
+  ) => orderActions({ status, product, pviSent, isHandler });
+
+  test("đơn đang gửi PVI và đơn đã huỷ không có thao tác", () => {
+    expect(actions("creating")).toEqual([]);
+    expect(actions("cancelled")).toEqual([]);
+  });
+
+  test("PVI đã nhận hoặc có thể đã nhận thì không sửa được", () => {
+    for (const status of ORDER_STATUSES)
+      expect([status, actions(status, "motorbike", true).includes("edit")]).toEqual([
+        status,
+        false,
+      ]);
+    expect(actions("queued")).toContain("edit");
+    expect(actions("manual_progress")).toContain("edit");
+  });
+
+  test("PVI đã nhận đơn thì chỉ huỷ được, không chuyển làm tay", () => {
+    expect(actions("awaiting_certificate", "motorbike", true)).toEqual(["cancel"]);
+  });
+
+  test("đơn đang làm tay chỉ người giữ đơn gửi lại PVI được", () => {
+    expect(actions("manual_progress")).toContain("resend");
+    expect(actions("manual_progress", "motorbike", false, false)).toEqual([
+      "edit",
+      "finish",
+      "cancel",
+    ]);
+    expect(actions("manual_queued", "motorbike", false, false)).toContain("resend");
+  });
+
+  test("tai nạn học sinh không có Gửi lại PVI", () => {
+    expect(actions("manual_queued", "student")).toEqual(["edit", "take", "cancel"]);
+    expect(actions("manual_progress", "student")).toEqual(["edit", "finish", "cancel"]);
+    expect(actions("manual_queued")).toContain("resend");
+  });
+
+  test("chỉ đơn đang làm tay mới hoàn thành bằng tay được", () => {
+    expect(ORDER_STATUSES.filter((s) => actions(s).includes("finish"))).toEqual([
+      "manual_progress",
+    ]);
+  });
+});
+
+describe("số giấy chứng nhận và ngày kết thúc", () => {
+  const numbers = { policyNumber: "P1", policyGcn: "G1", serialNumber: "S1" };
+  test("xe máy in số seri, tai nạn điện in số GCN, đơn làm tay in số nhân viên nhập", () => {
+    expect(certificateNo({ product: "motorbike", ...numbers })).toBe("S1");
+    expect(certificateNo({ product: "electric", ...numbers })).toBe("G1");
+    expect(certificateNo({ product: "student", ...numbers })).toBe("P1");
     expect(
-      SettingsForm.safeParse({ ...base, insuranceStudentGuide: "x".repeat(2001) }).success,
-    ).toBe(false);
-    expect(SettingsForm.safeParse({ ...base, thanksText: "x".repeat(301) }).success).toBe(false);
-    expect(SettingsForm.parse({ ...base, thanksText: "  " }).thanksText).toBe(DEFAULT_THANKS_TEXT);
+      certificateNo({ product: "motorbike", policyNumber: "P1", policyGcn: "", serialNumber: "" }),
+    ).toBe("P1");
+  });
+
+  test("cộng năm giữ ngày; 29/02 về 28/02", () => {
+    expect(policyEndDate("2026-12-01")).toBe("2027-12-01");
+    expect(policyEndDate("2028-02-29")).toBe("2029-02-28");
   });
 });

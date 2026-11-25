@@ -1,0 +1,80 @@
+import { z } from "zod";
+import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
+import { customerInfo } from "./customerForm";
+import { vietnamDay } from "./dates";
+import { requiredLine } from "./formText";
+import { DEFAULT_VEHICLE_TYPE } from "./insurance";
+import { isDay } from "./urlParams";
+
+const optionalLine = (max: number) =>
+  z
+    .string({ error: "Dữ liệu không hợp lệ." })
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(z.string().max(max, `Tối đa ${max} ký tự`).refine(noControlChar, CONTROL_CHAR_MESSAGE))
+    .default("");
+
+const day = (message: string) => z.string({ error: message }).refine(isDay, message);
+
+const address = requiredLine("Nhập địa chỉ", 200);
+
+const startDate = day("Chọn ngày bắt đầu");
+
+const PLATE = "Nhập biển số xe";
+
+export const InsuranceOrderForm = z.discriminatedUnion(
+  "product",
+  [
+    z.object({
+      product: z.literal("motorbike"),
+      startDate,
+      fullName: customerInfo.fullName,
+      parentPhone: customerInfo.parentPhone,
+      address,
+      // Biển số nằm trong chữ ký: dấu nháy lẫn vào làm PVI trả -105 (đơn mgst-app 2026-10-03). Dấu cách thì bỏ, mgst-app không gửi dấu cách.
+      licensePlate: z
+        .string({ error: PLATE })
+        .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+        .pipe(
+          z
+            .string()
+            .min(1, { message: PLATE, abort: true })
+            .max(20, "Tối đa 20 ký tự")
+            .regex(/^[0-9A-ZĐ.-]+$/, "Biển số chỉ gồm chữ, số, dấu chấm, dấu gạch ngang"),
+        ),
+      vehicleType: z.literal(DEFAULT_VEHICLE_TYPE, { error: "Chọn loại xe" }),
+      chassisNumber: optionalLine(50),
+      engineNumber: optionalLine(50),
+      acceptOverlap: z.boolean({ error: "Dữ liệu không hợp lệ." }).default(false),
+    }),
+    z.object({
+      product: z.literal("electric"),
+      startDate,
+      fullName: customerInfo.fullName,
+      parentPhone: customerInfo.parentPhone,
+      address,
+      dob: day("Nhập ngày sinh").refine((v) => v < vietnamDay(), "Ngày sinh phải trước ngày nhập"),
+      householdSize: z.coerce
+        .number({ error: "Nhập số thành viên" })
+        .int("Nhập số thành viên")
+        .min(1, "Nhập số thành viên")
+        .max(50, "Tối đa 50 thành viên"),
+    }),
+    z.object({
+      product: z.literal("student"),
+      startDate,
+      fullName: customerInfo.fullName,
+      className: customerInfo.className,
+    }),
+  ],
+  { error: "Chọn loại bảo hiểm" },
+);
+export type InsuranceOrderValues = z.output<typeof InsuranceOrderForm>;
+
+export const CancelOrderForm = z.object(
+  { reason: requiredLine("Nhập lý do huỷ", 500) },
+  { error: "Nhập lý do huỷ" },
+);
+
+export const FinishOrderForm = z.object({
+  policyNumber: requiredLine("Nhập số giấy chứng nhận", 100),
+});

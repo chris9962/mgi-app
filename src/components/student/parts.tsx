@@ -185,7 +185,7 @@ export function EndBlock({
   );
 }
 
-export function ZaloBox({ url, text }: { url: string; text: string }) {
+export function ZaloBox({ url, text = "Liên hệ hỗ trợ qua Zalo" }: { url: string; text?: string }) {
   if (!url) return null;
   return (
     <a

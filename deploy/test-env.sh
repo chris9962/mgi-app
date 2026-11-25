@@ -3,7 +3,7 @@
 #   ./deploy/test-env.sh update   lấy nhánh dev, dựng DB nếu chưa có, migrate, dựng image, thay container app
 #   ./deploy/test-env.sh off      dừng app và DB của bản test, dữ liệu giữ trong volume
 #   ./deploy/test-env.sh on       chạy lại app và DB đã dựng
-# Bản test không chạy worker: lượt kiểm ảnh nằm chờ, tin SMS nằm chờ.
+# Bản test không chạy worker: lượt kiểm ảnh, tin Zalo và đơn gửi PVI nằm chờ.
 set -euo pipefail
 export TEN=mgi-bank-test CONG_DB=5437
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

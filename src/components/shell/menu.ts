@@ -23,6 +23,7 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
       { href: "/banks", label: "Ngân hàng", exact: true, allow: canManageAnyBank },
       { href: "/banks/codes", label: "Mã giới thiệu", allow: canManageAnyBank },
       { href: "/vouchers", label: "Mã voucher", allow: (u) => can(u, "vouchers") },
+      { href: "/insurance", label: "Bảo hiểm", allow: (u) => can(u, "insurance") },
     ],
   },
   {
@@ -34,14 +35,14 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
     key: "system",
     label: "Hệ thống",
     items: [
-      { href: "/sms", label: "Tin SMS lỗi", allow: (u) => can(u, "customers") },
+      { href: "/zalo", label: "Tin Zalo lỗi", allow: (u) => can(u, "customers") },
       { href: "/settings", label: "Cài đặt", allow: (u) => can(u, "system") },
       { href: "/ops", label: "Vận hành hệ thống", allow: (u) => can(u, "system") },
     ],
   },
 ];
 
-// badges: số hiện cạnh mục menu theo href, ví dụ số tin SMS lỗi trong phạm vi người xem.
+// badges: số hiện cạnh mục menu theo href, ví dụ số tin Zalo lỗi trong phạm vi người xem.
 export const menuFor = (user: SessionUser, badges: Record<string, number> = {}): MenuGroup[] =>
   MENU.map((g) => ({
     key: g.key,

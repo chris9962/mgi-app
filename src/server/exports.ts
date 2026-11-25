@@ -1,4 +1,4 @@
-import { count, desc, eq, inArray } from "drizzle-orm";
+import { count, eq, inArray } from "drizzle-orm";
 import { db } from "./db/client";
 import { banks, customers, giftClaims, schools, vouchers } from "./db/schema";
 import { writeAudit } from "./audit";
@@ -6,7 +6,7 @@ import { allCustomerBanks, countCustomerBanks, type CustomerBankRow } from "./cu
 import { banksOf, customerOrder, customerWhere } from "./customerList";
 import { joinCustomerRows } from "./exportRows";
 import { allSchools } from "./schools";
-import { voucherBase, voucherWhere } from "./vouchers";
+import { voucherRows, voucherWhere, type VoucherRow } from "./vouchers";
 import { buildExcel, EXCEL_GROUP_COLORS, type ExcelColumn } from "@/lib/excel";
 import { CUSTOMER_BANK_STATUS_LABEL, type CustomerBankFilters } from "@/lib/customerBankFilters";
 import { CUSTOMER_STATUS_LABEL, type CustomerFilters } from "@/lib/customerFilters";
@@ -15,6 +15,8 @@ import { studentLink } from "@/lib/links";
 import { can } from "@/lib/permissions";
 import type { SessionUser } from "@/lib/types";
 import type { VoucherFilters } from "@/lib/voucherFilters";
+import { VOUCHER_STATE_LABEL } from "@/lib/voucherState";
+import { ZALO_STATUS_LABEL } from "@/lib/zaloFilters";
 
 // Trần số dòng một file: dựng ExcelJS trong bộ nhớ máy chủ, danh sách dài hơn thì lọc bớt.
 export const EXPORT_LIMIT = 20_000;
@@ -302,12 +304,25 @@ export async function exportSchools(
   return { ok: true, bytes, fileName: `truong-${today()}.xlsx` };
 }
 
-type VoucherExportRow = Awaited<ReturnType<ReturnType<typeof voucherBase>["execute"]>>[number];
 const VOUCHER = { group: "VOUCHER", groupColor: EXCEL_GROUP_COLORS.gift };
-const VOUCHER_COLUMNS: ExcelColumn<VoucherExportRow>[] = [
+const VOUCHER_COLUMNS: ExcelColumn<VoucherRow>[] = [
   { ...VOUCHER, header: "STT", width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
   { ...VOUCHER, header: "MÃ VOUCHER", width: 24, type: "text", value: (r) => r.code },
   { ...VOUCHER, header: "NGÀY CẤP", width: 17, value: (r) => formatDateTime(r.issuedAt) },
+  {
+    ...VOUCHER,
+    header: "TIN ZALO",
+    width: 12,
+    value: (r) => (r.zaloStatus ? ZALO_STATUS_LABEL[r.zaloStatus] : ""),
+  },
+  { ...VOUCHER, header: "TRẠNG THÁI", width: 18, value: (r) => VOUCHER_STATE_LABEL[r.state] },
+  {
+    ...VOUCHER,
+    header: "GIẤY CHỨNG NHẬN",
+    width: 26,
+    type: "text",
+    value: (r) => r.order?.certificateNo ?? "",
+  },
   { ...STUDENT, header: "HỌ TÊN", width: 24, transform: "name", value: (r) => r.fullName },
   { ...STUDENT, header: "LỚP", width: 8, value: (r) => r.className },
   { ...STUDENT, header: "TRƯỜNG", width: 26, value: (r) => r.schoolName },
@@ -319,10 +334,7 @@ export async function exportVouchers(
   ip: string | null,
 ): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "vouchers")) return DENIED;
-  const rows = await voucherBase()
-    .where(voucherWhere(f))
-    .orderBy(desc(vouchers.issuedAt), desc(vouchers.id))
-    .limit(EXPORT_LIMIT + 1);
+  const rows = await voucherRows(voucherWhere(f), { limit: EXPORT_LIMIT + 1, offset: 0 });
   if (rows.length > EXPORT_LIMIT) return tooMany(rows.length);
   const bytes = await buildExcel({ sheetName: "Mã voucher", columns: VOUCHER_COLUMNS, rows });
   await writeAudit(db, {

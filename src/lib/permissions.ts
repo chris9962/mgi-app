@@ -10,6 +10,7 @@ export const ACTIONS = [
   "export_excel",
   "schools",
   "vouchers",
+  "insurance",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -18,6 +19,7 @@ const GRANTABLE: readonly string[] = [
   "export_excel",
   "schools",
   "vouchers",
+  "insurance",
 ] satisfies Permission[];
 
 export function can(user: SessionUser, action: Action): boolean {

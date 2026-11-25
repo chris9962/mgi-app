@@ -14,6 +14,9 @@ const TABLES = [
   "customers",
   "gift_claims",
   "host_metrics",
+  "insurance_order_counters",
+  "insurance_order_events",
+  "insurance_orders",
   "photo_checks",
   "proof_photos",
   "provinces",
@@ -30,10 +33,12 @@ const TABLES = [
   "users",
   "vouchers",
   "wards",
+  "zalo_messages",
+  "zalo_tokens",
 ];
 
 describe("schema", () => {
-  test("có đúng 24 bảng trong public", async () => {
+  test("có đúng 30 bảng trong public", async () => {
     const { rows } = await pool.query(
       "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1",
     );
@@ -86,9 +91,9 @@ describe("schema", () => {
     expect(rows.map((r) => r.def).join(" ")).toContain("monthly_quota > 0");
   });
 
-  test("loại tin SMS chỉ nhận voucher", async () => {
+  test("loại tin Zalo chỉ nhận voucher", async () => {
     const { rows } = await pool.query(
-      "select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'sms_messages'::regclass and contype = 'c'",
+      "select pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'zalo_messages'::regclass and contype = 'c'",
     );
     expect(rows.map((r) => r.def).join(" ")).toContain("'voucher'");
   });

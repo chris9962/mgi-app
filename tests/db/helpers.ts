@@ -57,7 +57,8 @@ export async function cleanTestUsers() {
     await db
       .delete(s.customerExistingBanks)
       .where(inArray(s.customerExistingBanks.customerId, testCustomers));
-    await db.delete(s.smsMessages).where(inArray(s.smsMessages.customerId, testCustomers));
+    await db.delete(s.insuranceOrders).where(inArray(s.insuranceOrders.customerId, testCustomers));
+    await db.delete(s.zaloMessages).where(inArray(s.zaloMessages.customerId, testCustomers));
     await db.delete(s.vouchers).where(inArray(s.vouchers.customerId, testCustomers));
     await db.delete(s.customerBanks).where(inArray(s.customerBanks.customerId, testCustomers));
   }

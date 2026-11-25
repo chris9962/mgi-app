@@ -4,7 +4,7 @@ import * as s from "../src/server/db/schema";
 import { DEFAULTS as SETTING_DEFAULTS, KEY as SETTING_KEYS } from "../src/server/settings";
 import { escapeLike } from "../src/server/search";
 import { deleteImage } from "../src/server/storage";
-import type { SettingsValues } from "../src/lib/sms";
+import type { SettingsValues } from "../src/lib/settingsForm";
 
 export const E2E_PREFIX = "zz_e2e_";
 export const E2E_NAME = "ZZE2E ";
@@ -100,6 +100,13 @@ export async function cleanE2e() {
           .from(s.proofPhotos)
           .where(inArray(s.proofPhotos.customerBankId, customerBanks))
       : []),
+    ...(customers.length
+      ? await db
+          .select({ key: s.insuranceOrders.certificateKey })
+          .from(s.insuranceOrders)
+          .where(inArray(s.insuranceOrders.customerId, customers))
+          .then((rows) => rows.filter((r) => r.key))
+      : []),
     ...(banks.length
       ? await db
           .select({ key: s.bankPhotoSlots.sampleKey })
@@ -119,7 +126,8 @@ export async function cleanE2e() {
     await db
       .delete(s.customerExistingBanks)
       .where(inArray(s.customerExistingBanks.customerId, customers));
-    await db.delete(s.smsMessages).where(inArray(s.smsMessages.customerId, customers));
+    await db.delete(s.insuranceOrders).where(inArray(s.insuranceOrders.customerId, customers));
+    await db.delete(s.zaloMessages).where(inArray(s.zaloMessages.customerId, customers));
     await db.delete(s.vouchers).where(inArray(s.vouchers.customerId, customers));
   }
   if (customerBanks.length) {

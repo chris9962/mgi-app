@@ -1,4 +1,4 @@
-import type { StudentInsurance } from "./insurance";
+import type { VoucherState } from "./voucherState";
 
 export type CustomerStatus = "new" | "banks_selected" | "pending_review" | "reviewed" | "no_bank";
 
@@ -52,13 +52,12 @@ export type StudentState = {
   submittedAt: string | null;
   reviewedAt: string | null;
   parentPhone: string;
-  voucher: { smsSentAt: string | null } | null;
+  voucher: StudentVoucher | null;
   eligibleBanks: StudentBankInfo[];
   existingBanks: string[];
   banks: StudentBank[];
   zaloUrl: string;
-  pviAppUrl: string;
-  insurance: StudentInsurance[];
+  zaloOaUrl: string;
   thanksText: string;
   gift: StudentGift;
 };
@@ -73,4 +72,12 @@ export type StudentGift = {
     accountName: string;
     paidAt: string | null;
   } | null;
+};
+
+// message: câu học sinh sao chép rồi nhắn tới Zalo OA. certificate chỉ có khi PVI đã cấp giấy.
+export type StudentVoucher = {
+  code: string;
+  state: VoucherState;
+  message: string;
+  certificate: { product: string; number: string; url: string; downloadUrl: string } | null;
 };

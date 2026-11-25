@@ -1,10 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { api, apiLogin, asUser, createUser, open, pageScroll, PHONE } from "./edge-config-support";
 
-type Settings = { smsTemplate: string; zaloUrl: string; pviAppUrl: string };
+type Settings = {
+  zaloTemplateId: string;
+  zaloOaUrl: string;
+  confirmMessage: string;
+  zaloUrl: string;
+  thanksText: string;
+};
 
-const template = (page: Page) => page.getByLabel("Nội dung, không dấu");
-const zalo = (page: Page) => page.getByLabel("Link Zalo");
+const template = (page: Page) => page.getByLabel("Mẫu tin nhắn");
+const zalo = (page: Page) => page.getByLabel("Link Zalo", { exact: true });
 const save = (page: Page) => page.getByRole("button", { name: "Lưu cấu hình" }).click();
 const zaloCard = (page: Page) => page.getByRole("region", { name: "QR kết bạn Zalo" });
 
@@ -12,9 +18,11 @@ const zaloCard = (page: Page) => page.getByRole("region", { name: "QR kết bạ
 async function current(page: Page): Promise<Settings> {
   await open(page, "/settings");
   return {
-    smsTemplate: await template(page).inputValue(),
+    zaloTemplateId: await page.getByLabel("Mã mẫu tin ZBS").inputValue(),
+    zaloOaUrl: await page.getByLabel("Link Zalo OA").inputValue(),
+    confirmMessage: await template(page).inputValue(),
     zaloUrl: await zalo(page).inputValue(),
-    pviAppUrl: await page.getByLabel("Link app PVI").inputValue(),
+    thanksText: await page.getByLabel("Nội dung").inputValue(),
   };
 }
 
@@ -23,30 +31,26 @@ async function restore(page: Page, before: Settings) {
   expect(r.status, JSON.stringify(r.body)).toBe(204);
 }
 
-test("Cài đặt: mẫu SMS 400 ký tự đếm 3 tin; mẫu có dấu, emoji, xuống dòng, tab, ký tự điều khiển, trống, biến lạ, ngoặc lẻ, thiếu MA_VOUCHER đều báo lỗi đúng nghĩa, lỗi gắn vào ô; lưu được rồi gõ sai thì không còn câu Đã lưu", async ({
+test("Cài đặt: mẫu tin nhắn xuống dòng, tab, ký tự điều khiển, trống, biến lạ, ngoặc lẻ, thiếu MA_VOUCHER đều báo lỗi đúng nghĩa, lỗi gắn vào ô; lưu được rồi gõ sai thì không còn câu Đã lưu", async ({
   page,
 }) => {
   await apiLogin(page, "zz_e2e_admin");
   const before = await current(page);
   try {
-    await template(page).fill("A".repeat(380) + "{MA_VOUCHER}");
-    await expect(page.getByText("400/160 ký tự, 3 tin", { exact: true })).toBeVisible();
+    await template(page).fill("Tôi mua bảo hiểm 😀 {MA_VOUCHER}");
     await save(page);
     await expect(page.getByRole("status")).toHaveText("Đã lưu cấu hình.");
 
     for (const [bad, msg] of [
-      ["Ma có dấu {MA_VOUCHER}", "Mẫu SMS viết không dấu"],
-      ["Ma 😀 {MA_VOUCHER}", "Mẫu SMS viết không dấu"],
-      ["Dong mot\nDong hai {MA_VOUCHER}", "Mẫu SMS viết trên một dòng"],
-      ["Co\ttab {MA_VOUCHER}", "Có ký tự không hợp lệ"],
-      ["Co \u0001 {MA_VOUCHER}", "Có ký tự không hợp lệ"],
-      ["", "Nhập mẫu SMS"],
-      ["    ", "Nhập mẫu SMS"],
-      ["{HOTEN} {MA_VOUCHER}", "Mẫu SMS có biến không có thật: {HOTEN}"],
-      ["{ho_ten} {MA_VOUCHER}", "Mẫu SMS có biến không có thật: {ho_ten}"],
-      ["{} {MA_VOUCHER}", "Mẫu SMS có biến không có thật: {}"],
-      ["{HO_TEN {MA_VOUCHER}", "Mẫu SMS có dấu ngoặc { } lẻ"],
-      ["Chao {HO_TEN}", "Mẫu SMS phải có {MA_VOUCHER}"],
+      ["Dòng một\nDòng hai {MA_VOUCHER}", "Mẫu tin nhắn viết trên một dòng"],
+      ["Có\ttab {MA_VOUCHER}", "Có ký tự không hợp lệ"],
+      ["Có \u0001 {MA_VOUCHER}", "Có ký tự không hợp lệ"],
+      ["", "Nhập mẫu tin nhắn"],
+      ["    ", "Nhập mẫu tin nhắn"],
+      ["{MAVOUCHER} {MA_VOUCHER}", "Mẫu tin nhắn có biến không có thật: {MAVOUCHER}"],
+      ["{} {MA_VOUCHER}", "Mẫu tin nhắn có biến không có thật: {}"],
+      ["{ {MA_VOUCHER}", "Mẫu tin nhắn có dấu ngoặc { } lẻ"],
+      ["Tôi mua bảo hiểm", "Mẫu tin nhắn phải có {MA_VOUCHER}"],
     ]) {
       await template(page).fill(bad);
       await save(page);
@@ -55,7 +59,7 @@ test("Cài đặt: mẫu SMS 400 ký tự đếm 3 tin; mẫu có dấu, emoji, 
       await expect(template(page), JSON.stringify(bad)).toHaveAccessibleDescription(
         new RegExp(`${msg.replace(/[{}]/g, "\\$&")}$`),
       );
-      const r = await api(page, "PATCH", "/api/admin/settings", { ...before, smsTemplate: bad });
+      const r = await api(page, "PATCH", "/api/admin/settings", { ...before, confirmMessage: bad });
       expect([bad, r.status, (r.body as { message?: string }).message]).toEqual([bad, 400, msg]);
     }
   } finally {
@@ -133,7 +137,7 @@ test("Cài đặt: Quản lý và Nhân viên mở Cài đặt, Vận hành nh�
     username: "zz_e2e_c_cdql",
     role: "manager",
   });
-  const body = { smsTemplate: "x {MA_VOUCHER}", zaloUrl: "", pviAppUrl: "" };
+  const body = { confirmMessage: "x {MA_VOUCHER}", zaloUrl: "", zaloOaUrl: "" };
   for (const [username, password] of [
     ["zz_e2e_c_cdql", m.password],
     ["zz_e2e_noperm", undefined],

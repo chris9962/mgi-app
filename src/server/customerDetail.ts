@@ -10,10 +10,10 @@ import {
   photoChecks,
   proofPhotos,
   schools,
-  smsMessages,
   userManagedBanks,
   users,
   vouchers,
+  zaloMessages,
 } from "./db/schema";
 import { writeAudit } from "./audit";
 import { customerWhere } from "./customerList";
@@ -22,11 +22,11 @@ import { queuePhotoChecks, type Tx } from "./photoChecks";
 import { customerScope, reviewsBank } from "@/lib/permissions";
 import { parseCustomerFilters } from "@/lib/customerFilters";
 import { checkItems, type PhotoCheckView } from "@/lib/photoCheck";
-import { SMS_KIND_VOUCHER } from "@/lib/sms";
 import { plain } from "@/lib/text";
 import type { CustomerEditValues } from "@/lib/customerForm";
 import type { CustomerBankStatus, CustomerStatus } from "@/lib/studentState";
 import type { SessionUser } from "@/lib/types";
+import { ZALO_KIND_VOUCHER, type ZaloStatus } from "@/lib/zaloFilters";
 
 type Fail = { ok: false; message: string; status: 400 | 404 | 409 | 500; field?: string };
 const fail = (message: string, status: Fail["status"], field?: string): Fail => ({
@@ -65,6 +65,8 @@ export type CustomerDetail = {
   fullName: string;
   className: string;
   parentPhone: string;
+  address: string;
+  dob: string | null;
   status: CustomerStatus;
   schoolName: string;
   submittedAt: Date | null;
@@ -72,8 +74,8 @@ export type CustomerDetail = {
   existingBanks: string[];
   duplicates: { id: string; fullName: string; schoolName: string }[];
   voucher: { code: string; issuedAt: Date } | null;
-  sms: {
-    status: "queued" | "sent" | "failed";
+  zalo: {
+    status: ZaloStatus;
     toPhone: string;
     sentAt: Date | null;
     attempts: number;
@@ -97,6 +99,8 @@ export async function getCustomerDetail(
       nameSearch: customers.nameSearch,
       className: customers.className,
       parentPhone: customers.parentPhone,
+      address: customers.address,
+      dob: customers.dob,
       status: customers.status,
       schoolName: schools.name,
       submittedAt: customers.submittedAt,
@@ -128,7 +132,7 @@ export async function getCustomerDetail(
   const mine = rows.filter((r) => reviewsBank(actor, r.bankId));
   const mineIds = mine.map((r) => r.id);
   const bankIds = rows.map((r) => r.bankId);
-  const [managers, slots, photos, checks, existing, duplicates, [voucher], [sms]] =
+  const [managers, slots, photos, checks, existing, duplicates, [voucher], [zalo]] =
     await Promise.all([
       bankIds.length
         ? db
@@ -198,14 +202,14 @@ export async function getCustomerDetail(
         .where(eq(vouchers.customerId, id)),
       db
         .select({
-          status: smsMessages.status,
-          toPhone: smsMessages.toPhone,
-          sentAt: smsMessages.sentAt,
-          attempts: smsMessages.attempts,
-          error: smsMessages.error,
+          status: zaloMessages.status,
+          toPhone: zaloMessages.toPhone,
+          sentAt: zaloMessages.sentAt,
+          attempts: zaloMessages.attempts,
+          error: zaloMessages.error,
         })
-        .from(smsMessages)
-        .where(and(eq(smsMessages.customerId, id), eq(smsMessages.kind, SMS_KIND_VOUCHER))),
+        .from(zaloMessages)
+        .where(and(eq(zaloMessages.customerId, id), eq(zaloMessages.kind, ZALO_KIND_VOUCHER))),
     ]);
 
   return {
@@ -213,6 +217,8 @@ export async function getCustomerDetail(
     fullName: c.fullName,
     className: c.className,
     parentPhone: c.parentPhone,
+    address: c.address,
+    dob: c.dob,
     status: c.status,
     schoolName: c.schoolName,
     submittedAt: c.submittedAt,
@@ -220,7 +226,7 @@ export async function getCustomerDetail(
     existingBanks: existing.map((e) => e.name),
     duplicates,
     voucher: voucher ?? null,
-    sms: sms ?? null,
+    zalo: zalo ?? null,
     gift: await giftDetail(id),
     canEdit: !voucher,
     banks: rows.map((r) => {
@@ -294,6 +300,44 @@ export async function lockCustomer(tx: Tx, actor: SessionUser, id: string) {
   return { customer: c, rows };
 }
 
+export type CustomerInfoPatch = Partial<
+  Pick<typeof customers.$inferSelect, "fullName" | "className" | "parentPhone" | "address" | "dob">
+>;
+
+// Gọi sau khi đã khoá dòng hồ sơ. Form sửa thông tin và hộp Tặng bảo hiểm cùng đi qua đây.
+export async function writeCustomerInfo(
+  tx: Tx,
+  before: { id: string; fullName: string },
+  rows: { id: string; bankId: string; status: CustomerBankStatus }[],
+  patch: CustomerInfoPatch,
+) {
+  await tx
+    .update(customers)
+    .set(patch.fullName === undefined ? patch : { ...patch, nameSearch: plain(patch.fullName) })
+    .where(eq(customers.id, before.id));
+  if (patch.fullName === undefined || patch.fullName === before.fullName) return;
+  // Họ tên đổi thì kết quả tìm họ tên trên ảnh cũ không còn đúng; dòng chưa gửi kiểm tra sẽ được xếp lúc gửi.
+  const sent = rows.filter((r) => r.status === "pending" || r.status === "failed");
+  if (!sent.length) return;
+  const named = await tx
+    .selectDistinct({ bankId: bankPhotoSlots.bankId })
+    .from(bankPhotoSlots)
+    .where(
+      and(
+        inArray(
+          bankPhotoSlots.bankId,
+          sent.map((r) => r.bankId),
+        ),
+        isNull(bankPhotoSlots.removedAt),
+        eq(bankPhotoSlots.checkName, true),
+      ),
+    );
+  await queuePhotoChecks(
+    tx,
+    sent.filter((r) => named.some((n) => n.bankId === r.bankId)).map((r) => r.id),
+  );
+}
+
 export async function updateCustomerInfo(
   actor: SessionUser,
   id: string,
@@ -309,38 +353,7 @@ export async function updateCustomerInfo(
       .from(vouchers)
       .where(eq(vouchers.customerId, id));
     if (voucher) return fail("Hồ sơ đã có voucher, không sửa được thông tin.", 409);
-    await tx
-      .update(customers)
-      .set({
-        fullName: values.fullName,
-        nameSearch: plain(values.fullName),
-        className: values.className,
-        parentPhone: values.parentPhone,
-      })
-      .where(eq(customers.id, id));
-    if (values.fullName !== before.fullName) {
-      // Họ tên đổi thì kết quả tìm họ tên trên ảnh cũ không còn đúng; dòng chưa gửi kiểm tra sẽ được xếp lúc gửi.
-      const sent = rows.filter((r) => r.status === "pending" || r.status === "failed");
-      const named = sent.length
-        ? await tx
-            .selectDistinct({ bankId: bankPhotoSlots.bankId })
-            .from(bankPhotoSlots)
-            .where(
-              and(
-                inArray(
-                  bankPhotoSlots.bankId,
-                  sent.map((r) => r.bankId),
-                ),
-                isNull(bankPhotoSlots.removedAt),
-                eq(bankPhotoSlots.checkName, true),
-              ),
-            )
-        : [];
-      await queuePhotoChecks(
-        tx,
-        sent.filter((r) => named.some((n) => n.bankId === r.bankId)).map((r) => r.id),
-      );
-    }
+    await writeCustomerInfo(tx, before, rows, values);
     const pick = ({ fullName, className, parentPhone }: CustomerEditValues) => ({
       fullName,
       className,

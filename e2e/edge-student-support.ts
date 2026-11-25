@@ -57,7 +57,7 @@ type StudentMe = {
     status: string;
     slots: { id: string; name: string; photo: { url: string; sizeBytes: number } | null }[];
   }[];
-  pviAppUrl: string;
+  zaloOaUrl: string;
   zaloUrl: string;
 };
 
@@ -216,13 +216,15 @@ export const textLines = (el: Locator) =>
   });
 
 // Link Zalo mặc định rỗng nên khối Zalo không hiện: chèn link vào hồ sơ trả về thay vì ghi Cài đặt thật của DB local.
-export async function withZalo(page: Page, url: string) {
+async function withSettings(page: Page, patch: Record<string, string>) {
   await page.route("**/api/customers/me", async (route) => {
     const res = await route.fetch();
     if (!res.ok()) return route.fulfill({ response: res });
-    await route.fulfill({ response: res, json: { ...(await res.json()), zaloUrl: url } });
+    await route.fulfill({ response: res, json: { ...(await res.json()), ...patch } });
   });
 }
+export const withZalo = (page: Page, url: string) => withSettings(page, { zaloUrl: url });
+export const withZaloOa = (page: Page, url: string) => withSettings(page, { zaloOaUrl: url });
 
 // Hộp alert của trình duyệt chỉ hiện khi chữ người dùng nhập bị chạy như mã.
 export function watchDialogs(page: Page): string[] {

@@ -7,10 +7,10 @@ import {
   customerBanks,
   proofPhotos,
   reviewEvents,
-  smsMessages,
   userManagedBanks,
   users,
   vouchers,
+  zaloMessages,
 } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
 import { managerOptions } from "../../src/server/banks";
@@ -24,11 +24,11 @@ import {
 } from "../../src/server/exports";
 import { replacePhoto, reviewCustomerBank } from "../../src/server/review";
 import { searchSchoolOptions } from "../../src/server/schools";
-import { listSms } from "../../src/server/sms/queue";
 import { listVouchers } from "../../src/server/vouchers";
+import { listZalo } from "../../src/server/zalo/queue";
 import { parseCustomerFilters } from "../../src/lib/customerFilters";
-import { parseSmsFilters } from "../../src/lib/smsFilters";
 import { parseVoucherFilters } from "../../src/lib/voucherFilters";
+import { parseZaloFilters } from "../../src/lib/zaloFilters";
 import type { SessionUser } from "../../src/lib/types";
 
 let p: Program;
@@ -54,11 +54,10 @@ beforeAll(async () => {
     code: "ZZTESTEDGEB-NTA-11A3-AAAA",
     issuedAt: new Date("2026-11-01T03:00:00Z"),
   });
-  await db.insert(smsMessages).values({
+  await db.insert(zaloMessages).values({
     customerId: anh.id,
     kind: "voucher",
     toPhone: "0988000111",
-    body: "x",
     status: "failed",
     attempts: 3,
     error: "Lỗi",
@@ -84,7 +83,7 @@ describe("từ khoá có ký tự NUL không làm hỏng câu SQL", () => {
           .page,
       ).toBe(1);
       expect((await listVouchers(admin, parseVoucherFilters({ q }), 1)).page).toBe(1);
-      expect((await listSms(admin, parseSmsFilters({ q, status: "all" }), 1)).page).toBe(1);
+      expect((await listZalo(admin, parseZaloFilters({ q, status: "all" }), 1)).page).toBe(1);
       expect(Array.isArray(await searchSchoolOptions(q, { closed: true }))).toBe(true);
       expect((await exportCustomers(admin, parseCustomerFilters({ q }), null)).ok).toBe(true);
       expect(
@@ -143,7 +142,7 @@ describe("tìm nhiều từ như mgst-app: mỗi từ một điều kiện, khô
     ).toEqual([]);
   });
 
-  test("trang Ngân hàng, Mã voucher, Tin SMS lỗi tìm cùng luật", async () => {
+  test("trang Ngân hàng, Mã voucher, Tin Zalo lỗi tìm cùng luật", async () => {
     const f = (await readCustomerBankFilters(admin, { q: "anh edgeb" })).filters;
     expect(names((await listCustomerBanks(admin, f, 1)).rows)).toEqual(["Edgeb Nguyễn Thị Anh"]);
     expect(
@@ -153,7 +152,7 @@ describe("tìm nhiều từ như mgst-app: mỗi từ một điều kiện, khô
       names((await listVouchers(admin, parseVoucherFilters({ q: "zztestedgeb-nta" }), 1)).rows),
     ).toEqual(["Edgeb Nguyễn Thị Anh"]);
     expect(
-      names((await listSms(admin, parseSmsFilters({ q: "anh edgeb", status: "all" }), 1)).rows),
+      names((await listZalo(admin, parseZaloFilters({ q: "anh edgeb", status: "all" }), 1)).rows),
     ).toEqual(["Edgeb Nguyễn Thị Anh"]);
   });
 

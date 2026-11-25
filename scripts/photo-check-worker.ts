@@ -5,7 +5,7 @@ import { closeOcr } from "../src/server/ocr/reader";
 import { BATCH, PHOTO_CHECK_CHANNEL, runPhotoCheckRound } from "../src/server/photoCheckWorker";
 
 // Worker kiểm ảnh: nghe kênh photo_checks, quét lại mỗi 30 giây để bắt lượt bỏ lỡ lúc worker tắt hoặc lượt của worker đã chết.
-// Chạy tiến trình riêng để lỗi đọc ảnh không kéo theo worker SMS. Cờ --mot-vong: chạy một vòng rồi thoát; --truong=<id>[,<id>]: chỉ xử lý hồ sơ của các trường đó. Test và e2e dùng cả hai.
+// Chạy tiến trình riêng để lỗi đọc ảnh không kéo theo worker Zalo. Cờ --mot-vong: chạy một vòng rồi thoát; --truong=<id>[,<id>]: chỉ xử lý hồ sơ của các trường đó. Test và e2e dùng cả hai.
 const SCAN_MS = 30_000;
 
 let stopping = false;

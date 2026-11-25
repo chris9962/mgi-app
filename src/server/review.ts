@@ -1,25 +1,22 @@
-import { and, count, eq, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, isNull, or } from "drizzle-orm";
 import { db } from "./db/client";
 import {
   bankPhotoSlots,
-  banks,
   customerBanks,
   customers,
   proofPhotos,
   reviewEvents,
   schools,
-  smsMessages,
   vouchers,
   wards,
 } from "./db/schema";
 import { writeAudit } from "./audit";
 import { queuePhotoChecks } from "./photoChecks";
-import { getSettings } from "./settings";
 import { deleteImage, putImage, type PutResult } from "./storage";
 import { syncCustomerStatus } from "./customerStatus";
 import { voucherCode, voucherSecret } from "./voucher";
+import { queueVoucherMessage } from "./zalo/queue";
 import { reviewsBank } from "@/lib/permissions";
-import { renderSms, SMS_KIND_VOUCHER, smsValues } from "@/lib/sms";
 import type { CustomerBankStatus } from "@/lib/studentState";
 import type { SessionUser } from "@/lib/types";
 
@@ -75,9 +72,8 @@ export async function reviewCustomerBank(
 ): Promise<{ ok: true } | Fail> {
   const target = await targetOf(actor, input.customerBankId);
   if (!target) return NOT_FOUND;
-  const settings = await getSettings();
   return db.transaction(async (tx) => {
-    // Khoá dòng hồ sơ trước: hai người kiểm hai ngân hàng của một học sinh không cùng cấp voucher, không tạo hai SMS.
+    // Khoá dòng hồ sơ trước: hai người kiểm hai ngân hàng của một học sinh không cùng cấp voucher, không tạo hai tin Zalo.
     const [c] = await tx
       .select({
         id: customers.id,
@@ -96,9 +92,8 @@ export async function reviewCustomerBank(
       .where(eq(customers.id, target.customerId))
       .for("update", { of: customers });
     const [row] = await tx
-      .select({ status: customerBanks.status, bankName: banks.name })
+      .select({ status: customerBanks.status })
       .from(customerBanks)
-      .innerJoin(banks, eq(banks.id, customerBanks.bankId))
       .where(eq(customerBanks.id, input.customerBankId));
     if (row.status !== input.expected) return TAKEN;
     const from = row.status;
@@ -163,22 +158,7 @@ export async function reviewCustomerBank(
           break;
         }
       }
-      const body = renderSms(
-        settings.smsTemplate,
-        smsValues({
-          fullName: c.fullName,
-          className: c.className,
-          schoolName: c.schoolName,
-          bankName: row.bankName,
-          code,
-        }),
-      );
-      const [sms] = await tx
-        .insert(smsMessages)
-        .values({ customerId: c.id, kind: SMS_KIND_VOUCHER, toPhone: c.parentPhone, body })
-        .returning({ id: smsMessages.id });
-      // Worker SMS nghe kênh này; Postgres chỉ phát sau commit.
-      await tx.execute(sql`select pg_notify('sms_messages', ${sms.id})`);
+      await queueVoucherMessage(tx, c.id, c.parentPhone);
     }
 
     await syncCustomerStatus(tx, c.id);

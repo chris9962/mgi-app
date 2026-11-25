@@ -14,6 +14,7 @@ import {
   School,
   Server,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   Ticket,
   Users,
@@ -44,9 +45,15 @@ const ITEM_ICON: Record<string, LucideIcon | undefined> = {
   "/banks/codes": QrCode,
   "/vouchers": Ticket,
   "/users": Users,
-  "/sms": MessageSquareWarning,
+  "/insurance": ShieldCheck,
+  "/zalo": MessageSquareWarning,
   "/settings": SlidersHorizontal,
   "/ops": Activity,
+};
+
+const BADGE_LABEL: Record<string, string | undefined> = {
+  "/insurance": "đơn chờ làm tay",
+  "/zalo": "tin lỗi",
 };
 
 // Số đo mục menu tài khoản chép .item của AccountMenu.module.css bên mgst-app.
@@ -233,7 +240,7 @@ export function Sidebar({ groups, fullName, title, mobileOpen = false, onMobileC
                                 )}
                               >
                                 {item.badge}
-                                <span className="sr-only"> tin lỗi</span>
+                                <span className="sr-only"> {BADGE_LABEL[item.href]}</span>
                               </span>
                             )}
                           </Link>

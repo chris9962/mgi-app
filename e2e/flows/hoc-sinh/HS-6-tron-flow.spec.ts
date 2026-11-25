@@ -1,0 +1,334 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import { bankScreen } from "../../../tests/support/bankScreen";
+import { certificateScreen } from "../../../tests/support/certificateScreen";
+import guides from "../../../scripts/data/bank-guides.json";
+import {
+  VIDEO_CODES,
+  VIDEO_PASSWORD,
+  VIDEO_SCHOOL,
+  VIDEO_USERS,
+} from "../../../scripts/video-data";
+import { cameraOptions, confirmSend, qrCamera } from "../../edge-student-support";
+import { ADMIN, PHONE, STUDENT, expect, test } from "../support";
+import { flowVideo } from "../video";
+
+const NAME = "Trần Minh Anh";
+const CLASS = "11A3";
+const PARENT = "0987654321";
+const POLICY = "26/11/HS/000123";
+const MB = "MB Bank";
+const TPB = "TPBank";
+
+// Camera nhìn nền tối trước rồi mới thấy mã: mã có ngay từ khung đầu thì hộp quét đóng trước khi người xem kịp nhìn.
+function delayedCamera(): string {
+  const source = readFileSync(qrCamera(`https://bank.mgst.com.vn/t/${VIDEO_SCHOOL.id}`));
+  const headerEnd = source.indexOf("\n") + 1;
+  const frame = source.subarray(headerEnd, headerEnd + (source.length - headerEnd) / 2);
+  const dark = Buffer.from(frame);
+  dark.fill(70, "FRAME\n".length, "FRAME\n".length + 640 * 480);
+  const file = join(tmpdir(), "mgi-video-qr.y4m");
+  writeFileSync(
+    file,
+    Buffer.concat([
+      source.subarray(0, headerEnd),
+      ...Array.from({ length: 6 }, () => dark),
+      ...Array.from({ length: 40 }, () => frame),
+    ]),
+  );
+  return file;
+}
+
+const camera = cameraOptions(delayedCamera());
+test.use({
+  ...PHONE,
+  baseURL: STUDENT,
+  video: flowVideo(390, 844),
+  permissions: [...camera.permissions, "clipboard-read", "clipboard-write"],
+  launchOptions: { ...camera.launchOptions, slowMo: 300 },
+});
+
+const look = (page: Page, ms = 1500) => page.waitForTimeout(ms);
+const card = (page: Page, title: string, description: string) =>
+  page.screencast.showChapter(title, { description, duration: 3000 });
+const show = async (target: Locator) => {
+  await target.evaluate((el) => el.scrollIntoView({ behavior: "smooth", block: "center" }));
+  await look(target.page(), 1000);
+};
+
+async function ok(res: Awaited<ReturnType<APIRequestContext["post"]>>) {
+  expect(res.ok(), await res.text()).toBe(true);
+  return res;
+}
+
+test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
+  const panel = page.getByRole("tabpanel");
+  const tab = (name: string) => page.getByRole("tab", { name: new RegExp(name) });
+  const staff = await playwright.request.newContext({
+    baseURL: ADMIN,
+    extraHTTPHeaders: { Origin: ADMIN },
+  });
+  await ok(
+    await staff.post("/api/admin/login", {
+      data: { username: VIDEO_USERS.admin.username, password: VIDEO_PASSWORD },
+    }),
+  );
+
+  async function submitPhotos(code: string) {
+    const bank = VIDEO_CODES.find((c) => c.bank === code)!;
+    const file = {
+      name: "man-hinh.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(await bankScreen({ name: "TRAN MINH ANH", code: bank.code }, "png")),
+    };
+    for (const slot of guides.find((g) => g.code === code)!.slots!) {
+      const input = panel.getByLabel(`${slot.name}: chọn ảnh`, { exact: true });
+      await input.evaluate((el) =>
+        el.closest("li")!.scrollIntoView({ behavior: "smooth", block: "center" }),
+      );
+      await input.setInputFiles(file);
+      await expect(
+        panel.getByLabel(`${slot.name}: chọn lại`, { exact: true }).first(),
+      ).toBeAttached({ timeout: 30_000 });
+    }
+  }
+
+  await test.step("Mở web, bấm Quét mã QR", async () => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Chưa có trường" })).toBeVisible();
+    await page.getByRole("button", { name: "Quét mã QR" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Thông tin" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.getByText(VIDEO_SCHOOL.name)).toBeVisible();
+  });
+
+  await test.step("Khai họ tên, lớp, SĐT phụ huynh", async () => {
+    await page.getByLabel("Họ và tên", { exact: true }).pressSequentially(NAME, { delay: 40 });
+    await page.getByLabel("Lớp").pressSequentially(CLASS, { delay: 40 });
+    await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT, { delay: 40 });
+  });
+
+  await test.step("Chọn ngân hàng đã có tài khoản", async () => {
+    await page.getByRole("checkbox", { name: /VPBank/ }).check();
+  });
+
+  await test.step("Đọc điều khoản, bấm Đồng ý", async () => {
+    await page.getByRole("button", { name: "điều khoản xử lý dữ liệu cá nhân" }).click();
+    await look(page, 2000);
+    await page.getByRole("dialog").getByRole("button", { name: "Đồng ý" }).click();
+    await expect(page.getByRole("checkbox", { name: "Đồng ý" })).toBeChecked();
+    await page.getByRole("button", { name: "Tiếp tục" }).click();
+  });
+
+  await test.step("Xem thông tin ngân hàng", async () => {
+    await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
+    // Nút bước 1 ở đầu trang cũng tên Thông tin, nút của ngân hàng có aria-describedby.
+    await page.locator('button[aria-label="Thông tin"][aria-describedby]').first().click();
+    const info = page.getByRole("dialog", { name: MB });
+    await look(page);
+    await info.getByRole("tab", { name: "Hướng dẫn" }).click();
+    await look(page);
+    await info.getByRole("button", { name: "Đóng" }).first().click();
+    await expect(info).toHaveCount(0);
+  });
+
+  await test.step("Chọn hai ngân hàng muốn mở", async () => {
+    for (const name of [MB, TPB])
+      await page
+        .getByRole("button", { name: new RegExp(name) })
+        .filter({ has: page.locator("img") })
+        .click();
+    await expect(page.getByText("Đã chọn 2.")).toBeVisible();
+    await look(page);
+    await page.getByRole("button", { name: "Tiếp tục" }).click();
+    await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
+  });
+
+  await test.step("MB Bank: đọc hướng dẫn, sao chép mã giới thiệu", async () => {
+    await expect(tab(MB)).toHaveAttribute("aria-selected", "true");
+    await look(page, 2000);
+    const copy = panel.getByRole("button", { name: "Sao chép" });
+    await show(copy);
+    await copy.click();
+    await expect(panel.getByText("Đã sao chép")).toBeVisible();
+    await look(page);
+  });
+
+  await test.step("Bấm Quét QR code, mở tài khoản trong app ngân hàng", async () => {
+    // Trang ngân hàng mở ở tab mới, ngoài khung quay; chặn lại để lượt quay không gọi ra ngoài.
+    await page
+      .context()
+      .route("https://www.mbbank.com.vn/**", (r) =>
+        r.fulfill({ contentType: "text/html", body: "" }),
+      );
+    const [popup] = await Promise.all([
+      page.context().waitForEvent("page"),
+      panel.getByRole("link", { name: "Quét QR code" }).click(),
+    ]);
+    await popup.close();
+    await card(page, "Mở tài khoản trong app ngân hàng", "Chụp màn hình từng bước để nộp ảnh.");
+  });
+
+  await test.step("Xem ảnh mẫu", async () => {
+    const sample = panel.getByRole("button", { name: /Xem ảnh mẫu/ }).first();
+    await show(sample);
+    await sample.click();
+    const viewer = page.getByRole("dialog", { name: /Ảnh mẫu/ });
+    await expect(viewer.getByRole("img")).toBeVisible();
+    await look(page);
+    await viewer.getByRole("button", { name: "Đóng" }).click();
+  });
+
+  await test.step("MB Bank: chọn ảnh cho từng khung", async () => {
+    await submitPhotos("MB");
+  });
+
+  await test.step("Đủ ảnh thì bấm Gửi kiểm tra", async () => {
+    await look(page);
+    await confirmSend(page);
+    await expect(tab(MB)).toContainText("đã gửi");
+  });
+
+  await test.step("TPBank: chọn ảnh cho từng khung, bấm Gửi kiểm tra", async () => {
+    await expect(tab(TPB)).toHaveAttribute("aria-selected", "true");
+    await submitPhotos("TPB");
+    await look(page);
+    await confirmSend(page);
+  });
+
+  await test.step("Nhập tài khoản nhận quà 20.000 đồng", async () => {
+    const gift = page.getByRole("dialog", { name: /Nhận 20\.000/ });
+    await expect(gift).toBeVisible({ timeout: 10_000 });
+    await gift.getByLabel("Số tài khoản").pressSequentially("1000547611", { delay: 40 });
+    await look(page);
+    await gift.getByRole("button", { name: "Nhận quà" }).click();
+    await expect(gift).toHaveCount(0);
+  });
+
+  await test.step("Chờ nhân viên kiểm tra", async () => {
+    await expect(page.getByRole("heading", { name: `${NAME} - ${CLASS}` })).toBeVisible();
+    await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
+    await look(page, 2500);
+  });
+
+  await test.step("Nhân viên đánh dấu Đạt, mã gửi tới Zalo phụ huynh", async () => {
+    const token = await page.evaluate(() => localStorage.getItem("mgi.token"));
+    const me = await page.request.get(`${STUDENT}/api/customers/me`, {
+      headers: { Origin: STUDENT, Authorization: `Bearer ${token}` },
+    });
+    const banks: { id: string }[] = (await me.json()).banks;
+    for (const b of banks)
+      await ok(
+        await staff.post(`/api/admin/customer-banks/${b.id}/review`, {
+          data: { result: "passed", expected: "pending" },
+        }),
+      );
+    await card(
+      page,
+      "Nhân viên kiểm tra ảnh",
+      "Hai ngân hàng Đạt. Mã voucher gửi tới Zalo phụ huynh.",
+    );
+  });
+
+  const region = page.getByRole("region", { name: "Bảo hiểm PVI" });
+  await test.step("Mở lại web: hai ngân hàng Đạt, có mã voucher", async () => {
+    await page.reload();
+    await expect(page.getByText("Đạt", { exact: true })).toHaveCount(2);
+    await look(page, 2000);
+    await show(region);
+    await look(page);
+  });
+
+  await test.step("Sao chép tin nhắn có mã voucher", async () => {
+    await region.getByRole("button", { name: "Sao chép" }).click();
+    await expect(region.getByText("Đã sao chép")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Mã voucher: /);
+    await look(page);
+  });
+
+  await test.step("Mở Zalo OA, dán và gửi tin nhắn", async () => {
+    const link = region.getByRole("link", { name: "Mở Zalo OA" });
+    await show(link);
+    await link.hover();
+    await look(page);
+    await card(page, "Dán và gửi trong Zalo OA", "Tin nhắn có mã là xác nhận mua bảo hiểm.");
+  });
+
+  const list = await staff.get(`/api/admin/vouchers?q=${encodeURIComponent(NAME)}`);
+  const voucherId: string = (await list.json()).rows[0].id;
+  await test.step("Nhân viên xác nhận mua", async () => {
+    await ok(
+      await staff.post(`/api/admin/vouchers/${voucherId}/confirm`, {
+        data: {
+          messageAt: new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 16),
+          messageSender: "Trần Thị Hoa",
+          messageText: "Tôi xác nhận mua bảo hiểm PVI.",
+        },
+      }),
+    );
+    await card(page, "Nhân viên xác nhận mua", "Nhân viên đọc tin nhắn rồi tạo bảo hiểm.");
+  });
+
+  await test.step("Mở lại web: Đang tạo bảo hiểm", async () => {
+    await page.reload();
+    await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
+    await show(region);
+    await look(page, 2500);
+  });
+
+  await test.step("Nhân viên tạo bảo hiểm, tải giấy chứng nhận lên", async () => {
+    const start = new Date(Date.now() + 31 * 3600 * 1000).toISOString().slice(0, 10);
+    const created = await ok(
+      await staff.post(`/api/admin/vouchers/${voucherId}/insurance`, {
+        data: {
+          product: "student",
+          startDate: start,
+          fullName: NAME,
+          className: CLASS,
+        },
+      }),
+    );
+    const { id } = await created.json();
+    await ok(await staff.post(`/api/admin/insurance/${id}/take`));
+    const [y, m, d] = start.split("-");
+    const photo = await certificateScreen("Tai nạn học sinh", [
+      ["Số giấy chứng nhận", POLICY],
+      ["Họ tên học sinh", NAME],
+      ["Lớp", CLASS],
+      ["Trường", VIDEO_SCHOOL.name],
+      ["Thời hạn", `${d}/${m}/${y} - ${d}/${m}/${Number(y) + 1}`],
+    ]);
+    await ok(
+      await staff.post(`/api/admin/insurance/${id}/finish`, {
+        multipart: {
+          policyNumber: POLICY,
+          file: { name: "gcn.webp", mimeType: "image/webp", buffer: Buffer.from(photo) },
+        },
+      }),
+    );
+    await card(page, "Nhân viên tạo bảo hiểm", "Giấy chứng nhận hiện trên web và gửi qua Zalo.");
+  });
+
+  await test.step("Mở lại web: xem giấy chứng nhận bảo hiểm", async () => {
+    await page.reload();
+    await expect(page.getByText("Đã có bảo hiểm")).toBeVisible();
+    const image = page.getByRole("img", { name: `Giấy chứng nhận ${POLICY}` });
+    await expect(image).toHaveJSProperty("complete", true, { timeout: 20_000 });
+    await show(page.getByText(POLICY, { exact: true }));
+    await look(page);
+    await show(image);
+    await look(page, 2500);
+  });
+
+  await test.step("Bấm Tải ảnh để lưu giấy chứng nhận", async () => {
+    const link = page.getByRole("link", { name: "Tải ảnh" });
+    await show(link);
+    const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+    expect(download.suggestedFilename()).toMatch(/\.(webp|jpe?g|png)$/);
+    await look(page, 2000);
+  });
+  await staff.dispose();
+});

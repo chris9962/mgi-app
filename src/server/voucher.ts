@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { removeDiacritics } from "@/lib/text";
 
-// Bỏ 0, O, 1, I, L: phụ huynh đọc mã từ SMS rồi gõ lại trên app PVI.
+// Bỏ 0, O, 1, I, L: phụ huynh đọc mã từ tin Zalo rồi nhắn lại.
 export const VOUCHER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 export type VoucherInput = {

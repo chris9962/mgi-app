@@ -1,6 +1,7 @@
 # Image của mgi-bank, chép cách làm của mgst-app. Dựng từng tầng một bằng --target, không dựng song song trên máy chủ:
 #   docker build --target runner -t mgi-bank-app:new .          app, bun server.js của Next standalone
-#   docker build --target sms-worker -t mgi-bank-sms:new .      worker SMS
+#   docker build --target zalo-worker -t mgi-bank-zalo:new .    worker Zalo
+#   docker build --target pvi-worker -t mgi-bank-pvi:new .      worker PVI, poppler-utils
 #   docker build --target photo-check -t mgi-bank-photo:new .   worker kiểm ảnh, Python OCR
 # Tầng app đứng cuối file: quên --target thì vẫn ra app, không ra worker.
 # Image không chứa .env.local, migration hay script vận hành: máy chủ truyền env bằng --env-file, chạy migrate từ repo.
@@ -21,8 +22,8 @@ ENV DATABASE_URL=postgres://build:build@127.0.0.1:5432/build
 # Không dùng RUN --mount=type=cache: máy chủ FPT có thể thiếu buildx, builder cổ điển từ chối cú pháp đó.
 RUN bun run build
 
-# Worker SMS: nghe kênh sms_messages. Nền alpine như app, chỉ cần gói production.
-FROM oven/bun:1.3-alpine AS sms-worker
+# Worker Zalo: nghe kênh zalo_messages. Nền alpine như app, chỉ cần gói production.
+FROM oven/bun:1.3-alpine AS zalo-worker
 WORKDIR /app
 # Alpine không mang bảng múi giờ: thiếu tzdata thì ENV TZ vô tác dụng, log in giờ UTC.
 RUN apk add --no-cache tzdata
@@ -31,10 +32,26 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 RUN bun install --frozen-lockfile --production
 COPY tsconfig.json ./
 COPY src ./src
-COPY scripts/sms-worker.ts ./scripts/
+COPY scripts/zalo-worker.ts ./scripts/
 ENV TZ=Asia/Ho_Chi_Minh
 USER bun
-ENTRYPOINT ["bun", "scripts/sms-worker.ts"]
+ENTRYPOINT ["bun", "scripts/zalo-worker.ts"]
+
+# Worker PVI: nghe kênh pvi_new_order. pdftoppm của poppler-utils đổi giấy chứng nhận PDF sang ảnh.
+FROM oven/bun:1.3-alpine AS pvi-worker
+WORKDIR /app
+# PDF của PVI không nhúng phông Arial, Times New Roman cho phần dữ liệu. Alpine không có phông nào nên poppler bỏ trắng số hợp đồng, biển số, thời hạn (mgst-app đo 2026-09-10).
+# ttf-liberation cùng số đo với hai phông đó, font-noto có dấu tiếng Việt.
+RUN apk add --no-cache tzdata poppler-utils ttf-liberation font-noto
+COPY package.json bun.lock ./
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+RUN bun install --frozen-lockfile --production
+COPY tsconfig.json ./
+COPY src ./src
+COPY scripts/pvi-worker.ts ./scripts/
+ENV TZ=Asia/Ho_Chi_Minh
+USER bun
+ENTRYPOINT ["bun", "scripts/pvi-worker.ts"]
 
 # Worker kiểm ảnh: PaddleOCR dò vùng, VietOCR đọc chữ. Nền debian vì torch và paddle chỉ có bánh xe glibc.
 # Lần dựng đầu tải khoảng 1,5 GB gói và model; các lần sau Docker giữ cache tầng Python, chỉ dựng lại mã nguồn.

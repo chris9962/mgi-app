@@ -11,11 +11,11 @@ import {
   referralCodeSchools,
   referralCodes,
   schools,
-  smsMessages,
   userManagedBanks,
   userPermissions,
   users,
   vouchers,
+  zaloMessages,
 } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/auth/password";
 import { newCustomerToken } from "../src/server/customers";
@@ -35,7 +35,7 @@ type Spec = {
   createdAt?: Date;
   banks?: { bank: 1 | 2; status: BankStatus; note?: string }[];
   voucher?: { code: string; issuedAt: Date };
-  sms?: { status: "failed" | "sent"; at: Date; error?: string };
+  zalo?: { status: "failed" | "sent"; at: Date; error?: string };
 };
 
 // Trạng thái hồ sơ suy từ các dòng ngân hàng như luồng thật: còn dòng chờ là Chờ kiểm tra, mọi dòng đã đánh dấu là Đã kiểm tra.
@@ -143,7 +143,7 @@ export async function seedBusiness(adminId: string) {
               ]
             : [{ bank: 1, status: "passed" }],
         voucher: { code: B.bPageVoucher(n), issuedAt: at },
-        sms: { status: "failed", at },
+        zalo: { status: "failed", at },
       };
     }),
     ...Array.from({ length: B.B_WAIT_COUNT }, (_, i): Spec => {
@@ -164,7 +164,7 @@ export async function seedBusiness(adminId: string) {
       createdAt: new Date("2026-10-31T16:30:00Z"),
       banks: [{ bank: 2, status: "passed" }],
       voucher: { code: B.B_LATE_VOUCHER, issuedAt: new Date("2026-10-31T16:45:00Z") },
-      sms: { status: "sent", at: new Date("2026-10-31T16:50:00Z") },
+      zalo: { status: "sent", at: new Date("2026-10-31T16:50:00Z") },
     },
     {
       id: B.B_IDS.early,
@@ -216,7 +216,7 @@ export async function seedBusiness(adminId: string) {
       fullName: B.B_NAMES.only2,
       n: 208,
       banks: [{ bank: 2, status: "pending" }],
-      sms: { status: "failed", at: new Date("2026-10-25T03:00:00Z") },
+      zalo: { status: "failed", at: new Date("2026-10-25T03:00:00Z") },
     },
     {
       id: B.B_IDS.both,
@@ -268,7 +268,7 @@ export async function seedBusiness(adminId: string) {
       n: 218,
       banks: [{ bank: 1, status: "passed" }],
       voucher: { code: "ZZBIEN-BGL-10A1-CCCC", issuedAt: new Date("2026-10-26T03:00:00Z") },
-      sms: { status: "failed", at: new Date("2026-10-26T03:00:00Z") },
+      zalo: { status: "failed", at: new Date("2026-10-26T03:00:00Z") },
     },
     {
       id: B.B_IDS.resendTabs,
@@ -276,7 +276,7 @@ export async function seedBusiness(adminId: string) {
       n: 219,
       banks: [{ bank: 1, status: "passed" }],
       voucher: { code: "ZZBIEN-BGHT-10A1-DDDD", issuedAt: new Date("2026-10-26T04:00:00Z") },
-      sms: { status: "failed", at: new Date("2026-10-26T04:00:00Z") },
+      zalo: { status: "failed", at: new Date("2026-10-26T04:00:00Z") },
     },
     // Hồ sơ cho ca đồng thời mới: ngày tạo cũ hơn các hồ sơ không ghi ngày, không đẩy hồ sơ khác ra khỏi trang 1 khi tìm "bien".
     {
@@ -314,7 +314,7 @@ export async function seedBusiness(adminId: string) {
       createdAt: new Date("2026-10-22T03:04:00Z"),
       banks: [{ bank: 1, status: "passed" }],
       voucher: { code: "ZZBIEN-BLD-10A1-HHHH", issuedAt: new Date("2026-10-22T04:00:00Z") },
-      sms: { status: "failed", at: new Date("2026-10-22T04:00:00Z"), error: B.B_LONG_SMS_ERROR },
+      zalo: { status: "failed", at: new Date("2026-10-22T04:00:00Z"), error: B.B_LONG_ZALO_ERROR },
     },
     {
       id: B.B_IDS.lostBank,
@@ -322,7 +322,7 @@ export async function seedBusiness(adminId: string) {
       n: 227,
       createdAt: new Date("2026-10-22T03:05:00Z"),
       banks: [{ bank: 2, status: "pending" }],
-      sms: { status: "failed", at: new Date("2026-10-22T04:00:00Z") },
+      zalo: { status: "failed", at: new Date("2026-10-22T04:00:00Z") },
     },
     // n từ 250: 230 tới 246 đã là số của hồ sơ Chờ Kiểm.
     {
@@ -393,17 +393,16 @@ export async function seedBusiness(adminId: string) {
       await db
         .insert(vouchers)
         .values({ customerId: s.id, code: s.voucher.code, issuedAt: s.voucher.issuedAt });
-    if (s.sms)
-      await db.insert(smsMessages).values({
+    if (s.zalo)
+      await db.insert(zaloMessages).values({
         customerId: s.id,
         kind: "voucher",
         toPhone: B.bParentPhone(s.n),
-        body: "ZZE2E",
-        status: s.sms.status,
-        attempts: s.sms.status === "failed" ? 3 : 1,
-        error: s.sms.status === "failed" ? (s.sms.error ?? "Nhà mạng từ chối số này") : "",
-        sentAt: s.sms.status === "sent" ? s.sms.at : null,
-        createdAt: s.sms.at,
+        status: s.zalo.status,
+        attempts: s.zalo.status === "failed" ? 3 : 1,
+        error: s.zalo.status === "failed" ? (s.zalo.error ?? "SĐT không có tài khoản Zalo") : "",
+        sentAt: s.zalo.status === "sent" ? s.zalo.at : null,
+        createdAt: s.zalo.at,
       });
   }
 

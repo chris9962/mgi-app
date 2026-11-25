@@ -1,0 +1,224 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
+import { Select } from "@/components/ui/Select";
+import { TextField } from "@/components/ui/TextField";
+import type { ApiResult } from "@/lib/api";
+import { formatDay, vietnamDay } from "@/lib/dates";
+import {
+  DEFAULT_VEHICLE_TYPE,
+  INSURANCE_PRODUCTS,
+  policyEndDate,
+  PRODUCT_LABEL,
+  vehicleTypeLabel,
+  type InsuranceProduct,
+} from "@/lib/insurance";
+import { InsuranceOrderForm } from "@/lib/insuranceForm";
+import { isDay } from "@/lib/urlParams";
+
+export type OrderFormState = {
+  product: InsuranceProduct;
+  startDate: string;
+  fullName: string;
+  className: string;
+  parentPhone: string;
+  address: string;
+  dob: string;
+  licensePlate: string;
+  vehicleType: string;
+  chassisNumber: string;
+  engineNumber: string;
+  householdSize: string;
+};
+
+const FIELDS: Record<InsuranceProduct, (keyof OrderFormState)[]> = {
+  motorbike: [
+    "fullName",
+    "parentPhone",
+    "address",
+    "licensePlate",
+    "vehicleType",
+    "chassisNumber",
+    "engineNumber",
+  ],
+  electric: ["fullName", "parentPhone", "address", "dob", "householdSize"],
+  student: ["fullName", "className"],
+};
+
+export function OrderDialog({
+  title,
+  submitLabel,
+  initial,
+  schoolName,
+  fixedProduct = false,
+  onSubmit,
+  onClose,
+}: {
+  title: string;
+  submitLabel: string;
+  initial: OrderFormState;
+  schoolName: string;
+  fixedProduct?: boolean;
+  // Trả kết quả gọi máy chủ; thành công thì nơi gọi tự đóng hộp.
+  onSubmit: (body: unknown) => Promise<ApiResult<unknown>>;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
+  const [overlap, setOverlap] = useState("");
+  const [pending, setPending] = useState(false);
+  const set = (patch: Partial<OrderFormState>) => {
+    setOverlap("");
+    setValues((v) => ({ ...v, ...patch }));
+  };
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = {
+      ...Object.fromEntries(
+        (["product", "startDate", ...FIELDS[values.product]] as const).map((k) => [k, values[k]]),
+      ),
+      ...(overlap ? { acceptOverlap: true } : {}),
+    };
+    const parsed = InsuranceOrderForm.safeParse(body);
+    if (!parsed.success)
+      return setErrors(
+        Object.fromEntries(
+          parsed.error.issues.toReversed().map((i) => [String(i.path[0]), i.message]),
+        ),
+      );
+    setErrors({});
+    setFormError("");
+    setPending(true);
+    const r = await onSubmit(body);
+    setPending(false);
+    if (r.ok) return;
+    if (r.field === "acceptOverlap") setOverlap(r.message);
+    else if (r.field) setErrors({ [r.field]: r.message });
+    else setFormError(r.message);
+  }
+
+  const text = (
+    key: Exclude<keyof OrderFormState, "product">,
+    label: string,
+    rest: React.InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
+    <TextField
+      label={label}
+      value={values[key]}
+      onChange={(e) => set({ [key]: e.target.value })}
+      error={errors[key]}
+      {...rest}
+    />
+  );
+  const pair = "grid grid-cols-2 items-start gap-3 narrow:grid-cols-1";
+
+  return (
+    <Dialog
+      open
+      title={title}
+      onClose={onClose}
+      dismissible={!pending}
+      footer={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" form={formId} disabled={pending}>
+            {overlap ? `Vẫn ${submitLabel.toLowerCase()}` : submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+        <Select
+          label="Loại bảo hiểm"
+          value={values.product}
+          disabled={fixedProduct}
+          onChange={(e) => {
+            setErrors({});
+            set({ product: e.target.value as InsuranceProduct });
+          }}
+          options={INSURANCE_PRODUCTS.map((p) => ({ value: p, label: PRODUCT_LABEL[p] }))}
+          data-autofocus={fixedProduct ? undefined : true}
+        />
+        <div className={pair}>
+          <TextField
+            type="date"
+            label="Ngày bắt đầu"
+            min={vietnamDay()}
+            value={values.startDate}
+            onChange={(e) => set({ startDate: e.target.value })}
+            error={errors.startDate}
+            data-autofocus={fixedProduct ? true : undefined}
+          />
+          <TextField
+            label="Ngày kết thúc"
+            readOnly
+            value={isDay(values.startDate) ? formatDay(policyEndDate(values.startDate)) : ""}
+          />
+        </div>
+        {values.product === "student" ? (
+          <>
+            <div className={pair}>
+              {text("fullName", "Họ tên học sinh")}
+              {text("className", "Lớp")}
+            </div>
+            <TextField label="Trường" readOnly value={schoolName} />
+          </>
+        ) : (
+          <>
+            <div className={pair}>
+              {text("fullName", "Họ tên học sinh")}
+              {text("parentPhone", "SĐT phụ huynh", { inputMode: "numeric" })}
+            </div>
+            {text("address", "Địa chỉ")}
+          </>
+        )}
+        {values.product === "motorbike" && (
+          <>
+            <div className={pair}>
+              {text("licensePlate", "Biển số xe")}
+              <Select
+                label="Loại xe"
+                value={values.vehicleType}
+                onChange={(e) => set({ vehicleType: e.target.value })}
+                error={errors.vehicleType}
+                options={[
+                  { value: DEFAULT_VEHICLE_TYPE, label: vehicleTypeLabel(DEFAULT_VEHICLE_TYPE) },
+                ]}
+              />
+            </div>
+            {overlap && (
+              <p
+                role="alert"
+                className="rounded-[10px] border border-warn px-3 py-2 text-sm text-warn-ink"
+              >
+                {overlap}
+              </p>
+            )}
+            <div className={pair}>
+              {text("chassisNumber", "Số khung (không bắt buộc)")}
+              {text("engineNumber", "Số máy (không bắt buộc)")}
+            </div>
+          </>
+        )}
+        {values.product === "electric" && (
+          <div className={pair}>
+            {text("dob", "Ngày sinh", { type: "date", max: vietnamDay() })}
+            {text("householdSize", "Số thành viên trong hộ", { inputMode: "numeric" })}
+          </div>
+        )}
+        {formError && (
+          <p role="alert" className="text-[12.5px] text-danger">
+            {formError}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
+}

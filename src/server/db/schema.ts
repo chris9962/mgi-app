@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   inet,
   integer,
@@ -38,13 +39,25 @@ export const customerBankStatus = pgEnum("customer_bank_status", [
 ]);
 export const reviewResult = pgEnum("review_result", ["passed", "failed"]);
 export const photoCheckStatus = pgEnum("photo_check_status", ["pending", "done", "failed"]);
-export const smsStatus = pgEnum("sms_status", ["queued", "sent", "failed"]);
 export const userRole = pgEnum("user_role", ["admin", "manager", "staff"]);
+export const zaloStatus = pgEnum("zalo_status", ["queued", "sent", "failed"]);
+export const smsStatus = pgEnum("sms_status", ["queued", "sent", "failed"]);
 export const permission = pgEnum("permission", [
   "manage_banks",
   "export_excel",
   "schools",
   "vouchers",
+  "insurance",
+]);
+export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
+export const insuranceOrderStatus = pgEnum("insurance_order_status", [
+  "queued",
+  "creating",
+  "awaiting_certificate",
+  "manual_queued",
+  "manual_progress",
+  "done",
+  "cancelled",
 ]);
 
 /* Danh mục hành chính */
@@ -261,6 +274,9 @@ export const customers = pgTable(
     nameSearch: text("name_search").notNull(),
     className: text("class_name").notNull(),
     parentPhone: text("parent_phone").notNull(),
+    // Học sinh không khai hai ô này ở B1; nhân viên nhập lúc tặng bảo hiểm.
+    address: text("address").notNull().default(""),
+    dob: date("dob"),
     status: customerStatus("status").notNull().default("new"),
     tokenHash: text("token_hash").notNull().unique(),
     submittedAt: at("submitted_at"),
@@ -350,7 +366,7 @@ export const proofPhotos = pgTable(
   ],
 );
 
-/* Hậu kiểm, voucher, SMS */
+/* Hậu kiểm, voucher, tin Zalo */
 
 export const reviewEvents = pgTable(
   "review_events",
@@ -399,13 +415,14 @@ export const photoChecks = pgTable(
   ],
 );
 
+// Code không đọc bảng này từ migration 0018. Bảng ở lại để container cũ chạy được khi deploy.sh tự lùi; lượt deploy sau mới xoá.
 export const smsMessages = pgTable(
   "sms_messages",
   {
     id: id(),
     customerId: uuid("customer_id")
       .notNull()
-      .references(() => customers.id),
+      .references(() => customers.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     toPhone: text("to_phone").notNull(),
     body: text("body").notNull(),
@@ -420,20 +437,156 @@ export const smsMessages = pgTable(
     uniqueIndex("sms_messages_customer_kind").on(t.customerId, t.kind),
     index("sms_messages_queue").on(t.status, t.createdAt),
     check("sms_messages_attempts_range", sql`${t.attempts} between 0 and 3`),
-    // Một học sinh một tin theo unique (customer_id, kind): kind lạ sẽ lọt qua unique đó.
     check("sms_messages_kind", sql`${t.kind} in ('voucher')`),
   ],
 );
 
-export const vouchers = pgTable("vouchers", {
-  id: id(),
-  code: text("code").notNull().unique(),
-  customerId: uuid("customer_id")
-    .notNull()
-    .unique()
-    .references(() => customers.id),
-  issuedAt: at("issued_at").notNull().defaultNow(),
+export const zaloMessages = pgTable(
+  "zalo_messages",
+  {
+    id: id(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    kind: text("kind").notNull(),
+    toPhone: text("to_phone").notNull(),
+    status: zaloStatus("status").notNull().default("queued"),
+    attempts: smallint("attempts").notNull().default(0),
+    providerMessageId: text("provider_message_id"),
+    error: text("error").notNull().default(""),
+    triedAt: at("tried_at"),
+    sentAt: at("sent_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("zalo_messages_customer_kind").on(t.customerId, t.kind),
+    index("zalo_messages_queue").on(t.status, t.createdAt),
+    check("zalo_messages_attempts_range", sql`${t.attempts} between 0 and 3`),
+    // Một học sinh một tin theo unique (customer_id, kind): kind lạ sẽ lọt qua unique đó.
+    check("zalo_messages_kind", sql`${t.kind} in ('voucher')`),
+  ],
+);
+
+// Zalo đổi refresh token sau mỗi lượt làm mới, nên token phải nằm trong DB, không nằm trong .env. Bảng chỉ có một dòng.
+export const zaloTokens = pgTable(
+  "zalo_tokens",
+  {
+    id: smallint("id").primaryKey().default(1),
+    accessToken: text("access_token").notNull(),
+    refreshToken: text("refresh_token").notNull(),
+    expiresAt: at("expires_at").notNull(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
+  },
+  (t) => [check("zalo_tokens_single_row", sql`${t.id} = 1`)],
+);
+
+export const vouchers = pgTable(
+  "vouchers",
+  {
+    id: id(),
+    code: text("code").notNull().unique(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .unique()
+      .references(() => customers.id),
+    issuedAt: at("issued_at").notNull().defaultNow(),
+    // Bằng chứng học sinh hoặc phụ huynh chủ động mua: tin nhắn tới Zalo OA và nhân viên đã đọc tin đó.
+    confirmedAt: at("confirmed_at"),
+    confirmedBy: uuid("confirmed_by").references(() => users.id),
+    messageAt: at("message_at"),
+    messageText: text("message_text").notNull().default(""),
+    messageSender: text("message_sender").notNull().default(""),
+  },
+  (t) => [
+    check(
+      "vouchers_confirm_complete",
+      sql`(${t.confirmedAt} is null) = (${t.messageAt} is null) and (${t.confirmedAt} is null) = (${t.confirmedBy} is null)`,
+    ),
+  ],
+);
+
+/* Bảo hiểm PVI tặng học sinh */
+
+export const insuranceOrders = pgTable(
+  "insurance_orders",
+  {
+    id: id(),
+    code: text("code").notNull().unique(),
+    voucherId: uuid("voucher_id")
+      .notNull()
+      .references(() => vouchers.id),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    product: insuranceProduct("product").notNull(),
+    // Chép phí và hồ sơ lúc tạo: đổi phí hay sửa hồ sơ sau đó không viết lại đơn đã gửi PVI.
+    fee: integer("fee").notNull(),
+    sumInsured: integer("sum_insured").notNull(),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    status: insuranceOrderStatus("status").notNull().default("queued"),
+    fullName: text("full_name").notNull(),
+    className: text("class_name").notNull(),
+    schoolName: text("school_name").notNull(),
+    phone: text("phone").notNull(),
+    address: text("address").notNull().default(""),
+    dob: date("dob"),
+    licensePlate: text("license_plate").notNull().default(""),
+    vehicleType: text("vehicle_type").notNull().default(""),
+    chassisNumber: text("chassis_number").notNull().default(""),
+    engineNumber: text("engine_number").notNull().default(""),
+    householdSize: smallint("household_size").notNull().default(0),
+    policyNumber: text("policy_number").notNull().default(""),
+    // Số in trên giấy của đơn điện, khác policy_number; đơn xe máy in serial_number.
+    policyGcn: text("policy_gcn").notNull().default(""),
+    serialNumber: text("serial_number").notNull().default(""),
+    certificateKey: text("certificate_key"),
+    // Khác null: PVI đã nhận hoặc có thể đã nhận đơn, nên không sửa được dữ liệu của đơn nữa.
+    pviSentAt: at("pvi_sent_at"),
+    pviAttempts: smallint("pvi_attempts").notNull().default(0),
+    certificateAttempts: integer("certificate_attempts").notNull().default(0),
+    certificateCheckedAt: at("certificate_checked_at"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    handledBy: uuid("handled_by").references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // Một mã voucher một đơn còn hiệu lực; huỷ đơn rồi mới tạo đơn khác.
+    uniqueIndex("insurance_orders_one_per_voucher")
+      .on(t.voucherId)
+      .where(sql`${t.status} <> 'cancelled'`),
+    index("insurance_orders_customer").on(t.customerId),
+    index("insurance_orders_status").on(t.status, t.createdAt),
+    index("insurance_orders_newest").on(t.createdAt, t.id),
+    check("insurance_orders_dates", sql`${t.endDate} > ${t.startDate}`),
+  ],
+);
+
+// Lấy số lớn nhất từ bảng đơn thì xoá hồ sơ có đơn mới nhất là số đó bị cấp lần hai.
+export const insuranceOrderCounters = pgTable("insurance_order_counters", {
+  month: text("month").primaryKey(),
+  last: integer("last").notNull(),
 });
+
+export const insuranceOrderEvents = pgTable(
+  "insurance_order_events",
+  {
+    id: serialId(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => insuranceOrders.id, { onDelete: "cascade" }),
+    fromStatus: insuranceOrderStatus("from_status"),
+    toStatus: insuranceOrderStatus("to_status").notNull(),
+    // null: worker tự chuyển.
+    userId: uuid("user_id").references(() => users.id),
+    note: text("note").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [index("insurance_order_events_order").on(t.orderId, t.createdAt)],
+);
 
 /* Hệ thống */
 

@@ -22,6 +22,13 @@ test("nhóm Nghiệp vụ có trang Ngân hàng ngay dưới Hồ sơ học sinh
     ["/customers", "Hồ sơ học sinh"],
     ["/customer-banks", "Ngân hàng"],
   ]);
-  expect(work({ ...staff, role: "manager", managedBankIds: [] })).toEqual(work(staff));
+  expect(work({ ...staff, role: "manager", managedBankIds: [] })?.slice(0, 2)).toEqual(work(staff));
   expect(work({ ...staff, managedBankIds: [] })).toBeUndefined();
+});
+
+test("trang Bảo hiểm chỉ hiện cho người có quyền Bảo hiểm", () => {
+  const hrefs = (user: SessionUser) => menuFor(user).flatMap((g) => g.items.map((i) => i.href));
+  expect(hrefs({ ...staff, permissions: ["insurance"] })).toContain("/insurance");
+  expect(hrefs({ ...staff, permissions: ["vouchers"] })).not.toContain("/insurance");
+  expect(hrefs({ ...staff, role: "manager" })).toContain("/insurance");
 });

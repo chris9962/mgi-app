@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
+import path from "node:path";
 import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import {
@@ -8,12 +9,12 @@ import {
   customerBanks,
   customerExistingBanks,
   customers,
+  insuranceOrders,
   proofPhotos,
   referralCodeMonths,
   referralCodeSchools,
   referralCodes,
   schools,
-  smsMessages,
   vouchers,
 } from "./db/schema";
 import { s3PhotoStore, type PhotoStore } from "./customerPhotos";
@@ -23,9 +24,10 @@ import { hashToken } from "./auth/session";
 import { publicSchool } from "./schools";
 import { getSettings } from "./settings";
 import { giftState } from "./gift";
-import { INSURANCE_PRODUCTS, type StudentInsurance } from "@/lib/insurance";
+import { certificateNo, PRODUCT_LABEL } from "@/lib/insurance";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
+import { renderConfirmMessage } from "@/lib/settingsForm";
 import { maskPhone, plain } from "@/lib/text";
 import type {
   CustomerFormValues,
@@ -33,6 +35,7 @@ import type {
   CustomerSelfEditValues,
 } from "@/lib/customerForm";
 import type { StudentBank, StudentBankInfo, StudentState } from "@/lib/studentState";
+import { voucherState } from "@/lib/voucherState";
 
 export type Customer = typeof customers.$inferSelect;
 
@@ -646,16 +649,7 @@ export async function studentState(
     }
   }
   const done = status === "pending_review" || status === "reviewed";
-  const [voucher] = done
-    ? await db
-        .select({ smsSentAt: smsMessages.sentAt })
-        .from(vouchers)
-        .leftJoin(
-          smsMessages,
-          and(eq(smsMessages.customerId, vouchers.customerId), eq(smsMessages.kind, "voucher")),
-        )
-        .where(eq(vouchers.customerId, customer.id))
-    : [];
+  const voucher = done ? await studentVoucher(customer.id, settings.confirmMessage, store) : null;
   const [reviewed] =
     status === "reviewed"
       ? await db
@@ -674,28 +668,60 @@ export async function studentState(
     submittedAt: customer.submittedAt?.toISOString() ?? null,
     reviewedAt: reviewed?.at ? new Date(reviewed.at).toISOString() : null,
     parentPhone: maskPhone(customer.parentPhone),
-    voucher: voucher ? { smsSentAt: voucher.smsSentAt?.toISOString() ?? null } : null,
+    voucher,
     eligibleBanks,
     existingBanks,
     banks: chosen,
     zaloUrl: settings.zaloUrl,
-    pviAppUrl: settings.pviAppUrl,
-    // Bảo hiểm chỉ mời khi đã có voucher, tức có ngân hàng Đạt; chưa duyệt thì chưa mua được.
-    insurance: voucher ? insuranceOf(settings) : [],
+    zaloOaUrl: settings.zaloOaUrl,
     thanksText: settings.thanksText,
     gift: await giftState(customer.id),
   };
 }
 
-// Sản phẩm có link mới hiện ở màn Kết quả.
-function insuranceOf(s: Awaited<ReturnType<typeof getSettings>>): StudentInsurance[] {
-  const fields = {
-    student: ["insuranceStudentUrl", "insuranceStudentGuide"],
-    moto: ["insuranceMotoUrl", "insuranceMotoGuide"],
-    electric: ["insuranceElectricUrl", "insuranceElectricGuide"],
-  } as const;
-  return INSURANCE_PRODUCTS.flatMap((p) => {
-    const [url, guide] = fields[p.key];
-    return s[url] ? [{ key: p.key, name: p.name, url: s[url], guide: s[guide] }] : [];
-  });
+// Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành; đơn huỷ thì web quay lại trạng thái xác nhận mua.
+async function studentVoucher(
+  customerId: string,
+  confirmMessage: string,
+  store: PhotoStore,
+): Promise<StudentState["voucher"]> {
+  const [row] = await db
+    .select({
+      code: vouchers.code,
+      confirmedAt: vouchers.confirmedAt,
+      order: {
+        code: insuranceOrders.code,
+        status: insuranceOrders.status,
+        product: insuranceOrders.product,
+        policyNumber: insuranceOrders.policyNumber,
+        policyGcn: insuranceOrders.policyGcn,
+        serialNumber: insuranceOrders.serialNumber,
+        certificateKey: insuranceOrders.certificateKey,
+      },
+    })
+    .from(vouchers)
+    .leftJoin(
+      insuranceOrders,
+      and(eq(insuranceOrders.voucherId, vouchers.id), ne(insuranceOrders.status, "cancelled")),
+    )
+    .where(eq(vouchers.customerId, customerId));
+  if (!row) return null;
+  const { order } = row;
+  return {
+    code: row.code,
+    state: voucherState(row.confirmedAt, order?.status),
+    message: renderConfirmMessage(confirmMessage, row.code),
+    certificate:
+      order?.status === "done" && order.certificateKey
+        ? {
+            product: PRODUCT_LABEL[order.product],
+            number: certificateNo(order),
+            url: await store.signGet(order.certificateKey),
+            downloadUrl: await store.signGet(
+              order.certificateKey,
+              `${order.code}${path.extname(order.certificateKey)}`,
+            ),
+          }
+        : null,
+  };
 }

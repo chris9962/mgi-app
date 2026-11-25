@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { TEST_NAME, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { bankPhotoSlots, customerBanks, customers, photoChecks } from "../../src/server/db/schema";
+import {
+  bankPhotoSlots,
+  customerBanks,
+  customers,
+  photoChecks,
+  vouchers,
+} from "../../src/server/db/schema";
 import { hashToken } from "../../src/server/auth/session";
 import { createBank } from "../../src/server/banks";
 import { createCode } from "../../src/server/referralCodes";
@@ -9,6 +15,7 @@ import { createSchool } from "../../src/server/schools";
 import { BankForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
+
 import { plain } from "../../src/lib/text";
 import type { SessionUser } from "../../src/lib/types";
 
@@ -146,4 +153,26 @@ export async function addPhotoCheck(
   await db
     .insert(photoChecks)
     .values({ customerBankId, status: "done", passed, total, createdAt, checkedAt: createdAt });
+}
+
+export async function insertVoucher(customerId: string, confirmedBy?: string) {
+  const at = new Date("2026-11-20T03:00:00Z");
+  const [row] = await db
+    .insert(vouchers)
+    .values({
+      customerId,
+      code: `ZZTEST-${randomUUID().slice(0, 12).toUpperCase()}`,
+      issuedAt: at,
+      ...(confirmedBy
+        ? {
+            confirmedAt: at,
+            confirmedBy,
+            messageAt: at,
+            messageSender: "Phụ huynh",
+            messageText: "Tôi xác nhận mua",
+          }
+        : {}),
+    })
+    .returning();
+  return row;
 }

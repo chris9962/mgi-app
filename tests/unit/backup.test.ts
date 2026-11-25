@@ -110,12 +110,14 @@ describe("khôi phục đè", () => {
   test("container phải dừng trước khi khôi phục đè lấy theo tên container DB: production và bản test không lẫn nhau", () => {
     expect(appContainersFor("mgi-bank-db")).toEqual([
       "mgi-bank-app",
-      "mgi-bank-sms",
+      "mgi-bank-zalo",
+      "mgi-bank-pvi",
       "mgi-bank-photo",
     ]);
     expect(appContainersFor("mgi-bank-test-db")).toEqual([
       "mgi-bank-test-app",
-      "mgi-bank-test-sms",
+      "mgi-bank-test-zalo",
+      "mgi-bank-test-pvi",
       "mgi-bank-test-photo",
     ]);
   });

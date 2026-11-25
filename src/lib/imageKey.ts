@@ -1,4 +1,4 @@
-export const FOLDERS = ["samples", "qr", "logos", "proofs"] as const;
+export const FOLDERS = ["samples", "qr", "logos", "proofs", "certificates"] as const;
 export type Folder = (typeof FOLDERS)[number];
 
 // Ảnh chứng minh của học sinh chỉ đi qua route của học sinh; trang quản lý chỉ tải ảnh mẫu, ảnh QR và logo ngân hàng.

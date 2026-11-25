@@ -29,3 +29,10 @@ export function formatDate(value: Date | string): string {
   const p = parts(value);
   return `${p.day}/${p.month}/${p.year}`;
 }
+
+// Ngày theo giờ Việt Nam dạng YYYY-MM-DD; máy chủ chạy UTC nên toISOString trần lệch ngày từ 0 tới 7 giờ sáng.
+export const vietnamDay = (now = new Date()): string =>
+  new Date(now.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+// Cột date của Postgres là YYYY-MM-DD, không đi vòng qua Date để khỏi lệch múi giờ.
+export const formatDay = (day: string): string => day.split("-").reverse().join("/");

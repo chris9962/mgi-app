@@ -8,14 +8,14 @@ import type { Customer } from "./customers";
 export type PhotoStore = {
   put: (bytes: Uint8Array) => Promise<PutResult>;
   remove: (key: string) => Promise<void>;
-  signGet: (key: string) => Promise<string>;
+  signGet: (key: string, downloadName?: string) => Promise<string>;
 };
 
 // Học sinh ở lâu trên B3 trong lúc mở tài khoản ở app ngân hàng; link xem ảnh sống 1 giờ, web lấy link mới mỗi lần quay lại.
 export const s3PhotoStore: PhotoStore = {
   put: (bytes) => putImage(bytes, "proofs"),
   remove: deleteImage,
-  signGet: (key) => presignGet(key, 3600),
+  signGet: (key, downloadName) => presignGet(key, 3600, downloadName),
 };
 
 type Fail = { ok: false; message: string; status: 400 | 404 | 409; field?: string };

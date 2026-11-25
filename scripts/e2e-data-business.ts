@@ -45,8 +45,8 @@ export const B_LONG_NAME = exactly(
 export const B_LONG_CLASS = "12CHUYENTOANTINHOCAB";
 export const B_UNBROKEN_NAME = exactly("BiênTênLiềnKhôngDấuCách", 100);
 export const B_UNBROKEN_NOTE = exactly("GhiChúLiềnKhôngCóDấuCách", 1000);
-// Worker SMS lưu tới 500 ký tự lỗi của nhà mạng.
-export const B_LONG_SMS_ERROR = exactly("LỗiNhàMạngTrảVềKhôngCóDấuCách", 500);
+// Worker Zalo lưu tới 500 ký tự lỗi của Zalo.
+export const B_LONG_ZALO_ERROR = exactly("LỗiZaloTrảVềKhôngCóDấuCách", 500);
 export const B_XSS = "Biên <script>alert(1)</script>";
 export const B_QUOTES = `Biên "Kép" 'Đơn' 50% a_b \\ x`;
 export const B_EMOJI = "Biên 😀 Emoji Ðức";
