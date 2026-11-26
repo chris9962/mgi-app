@@ -57,7 +57,8 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
   return (
     <>
       <TopBar title={`Đơn ${o.code}`} />
-      <main className="grid items-start gap-4 p-6 lg:grid-cols-2">
+      {/* Giấy chứng nhận trải hai hàng bên phải. Hàng cuối 1fr nhận phần cao dư của nó, để Dòng thời gian luôn sát dưới Thông tin đơn. */}
+      <main className="grid items-start gap-4 p-6 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
         <BackLink href="/insurance">Bảo hiểm</BackLink>
         <Card
           title="Thông tin đơn"
@@ -122,26 +123,28 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
             </div>
           )}
         </Card>
-        <Card
-          title="Giấy chứng nhận"
-          icon={<FileBadge size={17} aria-hidden />}
-          action={
-            o.certificateKey ? (
-              <a
-                href={`/api/admin/insurance/${o.id}/certificate?download=1`}
-                className="inline-flex items-center gap-1.5 text-sm text-link hover:underline"
-              >
-                <Download size={16} aria-hidden />
-                Tải ảnh
-              </a>
-            ) : undefined
-          }
-        >
-          <InfoList items={[["Số giấy chứng nhận", o.certificateNo || muted("Chưa có")]]} />
-          {o.certificateKey && (
-            <CertificateImage orderId={o.id} alt={`Giấy chứng nhận của ${o.fullName}`} />
-          )}
-        </Card>
+        <div className="min-w-0 lg:row-span-2">
+          <Card
+            title="Giấy chứng nhận"
+            icon={<FileBadge size={17} aria-hidden />}
+            action={
+              o.certificateKey ? (
+                <a
+                  href={`/api/admin/insurance/${o.id}/certificate?download=1`}
+                  className="inline-flex items-center gap-1.5 text-sm text-link hover:underline"
+                >
+                  <Download size={16} aria-hidden />
+                  Tải ảnh
+                </a>
+              ) : undefined
+            }
+          >
+            <InfoList items={[["Số giấy chứng nhận", o.certificateNo || muted("Chưa có")]]} />
+            {o.certificateKey && (
+              <CertificateImage orderId={o.id} alt={`Giấy chứng nhận của ${o.fullName}`} />
+            )}
+          </Card>
+        </div>
         <Card title="Dòng thời gian" icon={<History size={17} aria-hidden />}>
           <ol className="flex flex-col divide-y divide-line">
             {o.events.map((e) => (
