@@ -1,4 +1,4 @@
-import { count, eq, inArray } from "drizzle-orm";
+import { asc, count, eq, inArray } from "drizzle-orm";
 import { db } from "./db/client";
 import { banks, customers, giftClaims, schools, vouchers } from "./db/schema";
 import { writeAudit } from "./audit";
@@ -75,12 +75,14 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
           .from(giftClaims)
           .innerJoin(banks, eq(banks.id, giftClaims.bankId))
           .where(inArray(giftClaims.customerId, ids))
+          .orderBy(asc(giftClaims.createdAt), asc(giftClaims.id))
       : [],
   ]);
-  const giftOf = new Map(gifts.map((g) => [g.customerId, g]));
+  const giftsOf = new Map<string, typeof gifts>();
+  for (const g of gifts) giftsOf.set(g.customerId, [...(giftsOf.get(g.customerId) ?? []), g]);
   return joinCustomerRows(rows, bankRows, codes).map((r) => ({
     ...r,
-    gift: giftOf.get(r.id) ?? null,
+    gifts: giftsOf.get(r.id) ?? [],
   }));
 }
 
@@ -153,15 +155,16 @@ const customerColumns = (maxSlot: number): ExcelColumn<CustomerExportRow>[] => [
     header: "TK NHẬN QUÀ",
     width: 28,
     type: "text",
-    value: (r) => (r.gift ? `${r.gift.bankName} ${r.gift.accountNumber}` : ""),
+    value: (r) => r.gifts.map((g) => `${g.bankName} ${g.accountNumber}`).join("; "),
   },
   {
     group: "QUÀ 20K",
     groupColor: EXCEL_GROUP_COLORS.points,
     header: "CHUYỂN QUÀ",
     width: 17,
-    value: (r) => (r.gift ? (r.gift.paidAt ? formatDateTime(r.gift.paidAt) : "Chờ chuyển") : ""),
-    total: (rows) => rows.filter((r) => r.gift?.paidAt).length,
+    value: (r) =>
+      r.gifts.map((g) => (g.paidAt ? formatDateTime(g.paidAt) : "Chờ chuyển")).join("; "),
+    total: (rows) => rows.reduce((n, r) => n + r.gifts.filter((g) => g.paidAt).length, 0),
   },
 ];
 

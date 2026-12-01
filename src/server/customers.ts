@@ -675,11 +675,11 @@ export async function studentState(
     zaloUrl: settings.zaloUrl,
     zaloOaUrl: settings.zaloOaUrl,
     thanksText: settings.thanksText,
-    gift: await giftState(customer.id),
+    gifts: await giftState(customer.id),
   };
 }
 
-// Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành; đơn huỷ thì web quay lại trạng thái xác nhận mua.
+// Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành; đơn huỷ thì web hiện lại hướng dẫn nhắn Zalo OA.
 async function studentVoucher(
   customerId: string,
   confirmMessage: string,
@@ -688,7 +688,6 @@ async function studentVoucher(
   const [row] = await db
     .select({
       code: vouchers.code,
-      confirmedAt: vouchers.confirmedAt,
       order: {
         code: insuranceOrders.code,
         status: insuranceOrders.status,
@@ -709,7 +708,7 @@ async function studentVoucher(
   const { order } = row;
   return {
     code: row.code,
-    state: voucherState(row.confirmedAt, order?.status),
+    state: voucherState(order?.status),
     message: renderConfirmMessage(confirmMessage, row.code),
     certificate:
       order?.status === "done" && order.certificateKey

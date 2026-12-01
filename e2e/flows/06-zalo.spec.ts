@@ -54,9 +54,9 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo l
     await note(page, ["Gửi tin cho Đặng Văn Lỗi Số:", ...logLines(out, "[zalo-e2e]")], 4000);
   });
 
-  await test.step("Tin Zalo lỗi: sidebar đếm tin lỗi, bảng ghi lỗi và 3/3 lần gửi", async () => {
+  await test.step("Tin Zalo lỗi: sidebar không có số, bảng ghi lỗi và 3/3 lần gửi", async () => {
     await page.reload();
-    await expect(page.getByRole("link", { name: /Tin Zalo lỗi/ })).toContainText("tin lỗi");
+    await expect(page.getByRole("link", { name: /^Tin Zalo lỗi/ })).toHaveText("Tin Zalo lỗi");
     await openMenu(page, "Tin Zalo lỗi");
     await search(page, "Họ tên, SĐT…", "dang van loi so");
     const row = page.getByRole("row", { name: new RegExp(REFUSED.fullName) });

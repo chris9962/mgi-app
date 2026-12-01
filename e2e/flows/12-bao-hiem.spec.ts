@@ -21,9 +21,7 @@ const FIXED = "Lý Thị Bảo Hiễm";
 const POLICY = "26/09/05/0420";
 
 // Đơn tai nạn học sinh đi đường làm tay nên flow không gọi PVI. Đơn xe máy chỉ dừng ở Chờ tạo: worker PVI không chạy trong e2e.
-test("Flow 12: xác nhận mua, tặng bảo hiểm, làm tay, học sinh thấy giấy chứng nhận", async ({
-  page,
-}) => {
+test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng nhận", async ({ page }) => {
   await loginAs(page, "zz_e2e_admin");
   const student = await apiStudent(
     page,
@@ -41,33 +39,11 @@ test("Flow 12: xác nhận mua, tặng bảo hiểm, làm tay, học sinh thấy
     await page.goto(`${ADMIN}/vouchers`);
   });
 
-  await test.step("Mã mới cấp chưa có nút Tặng bảo hiểm; nhân viên xác nhận mua", async () => {
+  await test.step("Mã mới cấp có nút Tặng bảo hiểm, không có nút Xác nhận mua", async () => {
     await search(page, "Mã voucher, họ tên, SĐT phụ huynh…", "ly thi bao hiem");
     await expect(row).toContainText("Đã cấp");
-    await expect(page.getByRole("button", { name: /^Tặng bảo hiểm/ })).toHaveCount(0);
-    await page.getByRole("button", { name: `Xác nhận mua cho ${NAME}` }).click();
-    await dialog.getByRole("button", { name: "Xác nhận mua" }).click();
-    await expect(dialog.getByLabel("Giờ nhận tin")).toHaveAccessibleDescription(
-      "Nhập giờ nhận tin",
-    );
-    await dialog
-      .getByLabel("Giờ nhận tin")
-      .fill(new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 16));
-    await dialog.getByLabel("Tên Zalo người nhắn").fill("Nguyễn Lan");
-    await dialog.getByLabel("Nội dung tin").fill("Tôi xác nhận mua bảo hiểm PVI");
-    await dialog.getByRole("button", { name: "Xác nhận mua" }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(row).toContainText("Đã xác nhận mua");
-  });
-
-  await test.step("Học sinh thấy Đang tạo bảo hiểm, không còn bước nhắn tin", async () => {
-    await page.goto(`${STUDENT}/`);
-    await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Sao chép tin nhắn, dán vào Zalo OA và gửi" }),
-    ).toHaveCount(0);
-    await page.goto(`${ADMIN}/vouchers`);
-    await search(page, "Mã voucher, họ tên, SĐT phụ huynh…", "ly thi bao hiem");
+    await expect(row.getByRole("button", { name: /^Xác nhận mua/ })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: `Tặng bảo hiểm cho ${NAME}` })).toBeVisible();
   });
 
   await test.step("Tặng bảo hiểm: ô có sẵn điền từ hồ sơ, ô thiếu bắt buộc nhập", async () => {
@@ -84,6 +60,16 @@ test("Flow 12: xác nhận mua, tặng bảo hiểm, làm tay, học sinh thấy
     await dialog.getByLabel("Họ tên học sinh").fill(FIXED);
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(row).toContainText("Đang tạo bảo hiểm");
+  });
+
+  await test.step("Học sinh thấy Đang tạo bảo hiểm, không còn bước nhắn tin", async () => {
+    await page.goto(`${STUDENT}/`);
+    await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Sao chép tin nhắn, dán vào Zalo OA và gửi" }),
+    ).toHaveCount(0);
+    await page.goto(`${ADMIN}/vouchers`);
   });
 
   await test.step("Đơn ở trang Bảo hiểm: nhận làm tay, nhập giấy chứng nhận", async () => {

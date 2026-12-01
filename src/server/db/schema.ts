@@ -494,30 +494,15 @@ export const zaloTokens = pgTable(
   (t) => [check("zalo_tokens_single_row", sql`${t.id} = 1`)],
 );
 
-export const vouchers = pgTable(
-  "vouchers",
-  {
-    id: id(),
-    code: text("code").notNull().unique(),
-    customerId: uuid("customer_id")
-      .notNull()
-      .unique()
-      .references(() => customers.id),
-    issuedAt: at("issued_at").notNull().defaultNow(),
-    // Bằng chứng học sinh hoặc phụ huynh chủ động mua: tin nhắn tới Zalo OA và nhân viên đã đọc tin đó.
-    confirmedAt: at("confirmed_at"),
-    confirmedBy: uuid("confirmed_by").references(() => users.id),
-    messageAt: at("message_at"),
-    messageText: text("message_text").notNull().default(""),
-    messageSender: text("message_sender").notNull().default(""),
-  },
-  (t) => [
-    check(
-      "vouchers_confirm_complete",
-      sql`(${t.confirmedAt} is null) = (${t.messageAt} is null) and (${t.confirmedAt} is null) = (${t.confirmedBy} is null)`,
-    ),
-  ],
-);
+export const vouchers = pgTable("vouchers", {
+  id: id(),
+  code: text("code").notNull().unique(),
+  customerId: uuid("customer_id")
+    .notNull()
+    .unique()
+    .references(() => customers.id),
+  issuedAt: at("issued_at").notNull().defaultNow(),
+});
 
 /* Bảo hiểm PVI tặng học sinh */
 
@@ -636,7 +621,6 @@ export const giftClaims = pgTable(
     id: id(),
     customerId: uuid("customer_id")
       .notNull()
-      .unique()
       .references(() => customers.id, { onDelete: "cascade" }),
     bankId: uuid("bank_id")
       .notNull()
@@ -647,5 +631,8 @@ export const giftClaims = pgTable(
     paidAt: at("paid_at"),
     paidBy: uuid("paid_by").references(() => users.id),
   },
-  (t) => [check("gift_claims_account_number_format", sql`${t.accountNumber} ~ '^[0-9]{6,20}$'`)],
+  (t) => [
+    uniqueIndex("gift_claims_customer_bank").on(t.customerId, t.bankId),
+    check("gift_claims_account_number_format", sql`${t.accountNumber} ~ '^[0-9]{6,20}$'`),
+  ],
 );

@@ -1,7 +1,7 @@
 import { can, canManageAnyBank } from "@/lib/permissions";
 import type { SessionUser } from "@/lib/types";
 
-export type MenuItem = { href: string; label: string; exact?: boolean; badge?: number };
+export type MenuItem = { href: string; label: string; exact?: boolean };
 type MenuEntry = MenuItem & { allow: (user: SessionUser) => boolean };
 export type MenuGroup = { key: string; label: string; items: MenuItem[] };
 
@@ -13,6 +13,8 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
     items: [
       { href: "/customers", label: "Hồ sơ học sinh", allow: (u) => can(u, "customers") },
       { href: "/customer-banks", label: "Ngân hàng", allow: (u) => can(u, "customers") },
+      { href: "/vouchers", label: "Mã voucher", allow: (u) => can(u, "vouchers") },
+      { href: "/insurance", label: "Bảo hiểm", allow: (u) => can(u, "insurance") },
     ],
   },
   {
@@ -22,8 +24,6 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
       { href: "/schools", label: "Trường", allow: (u) => can(u, "schools") },
       { href: "/banks", label: "Ngân hàng", exact: true, allow: canManageAnyBank },
       { href: "/banks/codes", label: "Mã giới thiệu", allow: canManageAnyBank },
-      { href: "/vouchers", label: "Mã voucher", allow: (u) => can(u, "vouchers") },
-      { href: "/insurance", label: "Bảo hiểm", allow: (u) => can(u, "insurance") },
     ],
   },
   {
@@ -42,12 +42,11 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
   },
 ];
 
-// badges: số hiện cạnh mục menu theo href, ví dụ số tin Zalo lỗi trong phạm vi người xem.
-export const menuFor = (user: SessionUser, badges: Record<string, number> = {}): MenuGroup[] =>
+export const menuFor = (user: SessionUser): MenuGroup[] =>
   MENU.map((g) => ({
     key: g.key,
     label: g.label,
     items: g.items
       .filter((i) => i.allow(user))
-      .map(({ href, label, exact }) => ({ href, label, exact, badge: badges[href] || undefined })),
+      .map(({ href, label, exact }) => ({ href, label, exact })),
   })).filter((g) => g.items.length);

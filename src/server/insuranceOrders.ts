@@ -166,7 +166,8 @@ export async function createOrder(
   ip: string | null,
   now = new Date(),
 ): Promise<{ ok: true; id: string } | Fail> {
-  if (!can(actor, "insurance")) return FORBIDDEN;
+  // Người trực Zalo OA chỉ có quyền Quản lý voucher: đọc tin nhắn mua xong tạo đơn luôn.
+  if (!can(actor, "insurance") && !can(actor, "vouchers")) return FORBIDDEN;
   return db.transaction(async (tx) => {
     const [target] = await tx
       .select({ customerId: vouchers.customerId })
@@ -174,13 +175,6 @@ export async function createOrder(
       .where(eq(vouchers.id, voucherId));
     const profile = target ? await lockProfile(tx, target.customerId) : null;
     if (!profile) return NO_VOUCHER;
-    const [voucher] = await tx
-      .select({ confirmedAt: vouchers.confirmedAt })
-      .from(vouchers)
-      .where(eq(vouchers.id, voucherId))
-      .for("update");
-    if (!voucher) return NO_VOUCHER;
-    if (!voucher.confirmedAt) return fail("Mã này chưa xác nhận mua.", 409);
     const [current] = await tx
       .select({ code: insuranceOrders.code })
       .from(insuranceOrders)

@@ -58,7 +58,7 @@ async function queuedOrder() {
     status: "reviewed",
     banks: [{ key: "A", status: "passed" }],
   });
-  const v = await insertVoucher(c.id, seller.id);
+  const v = await insertVoucher(c.id);
   const r = await createOrder(
     seller,
     v.id,

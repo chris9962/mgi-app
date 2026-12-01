@@ -21,12 +21,7 @@ import {
   toManual,
   updateOrder,
 } from "../../src/server/insuranceOrders";
-import {
-  getOrder,
-  listOrders,
-  manualQueuedCount,
-  orderCertificate,
-} from "../../src/server/insuranceList";
+import { getOrder, listOrders, orderCertificate } from "../../src/server/insuranceList";
 import { listVouchers } from "../../src/server/vouchers";
 import { type InsuranceProduct } from "../../src/lib/insurance";
 import { InsuranceOrderForm } from "../../src/lib/insuranceForm";
@@ -65,18 +60,18 @@ const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) =>
   return InsuranceOrderForm.parse({ ...base, ...own, ...patch });
 };
 
-async function confirmed(fullName = "Bhds Trần Minh Anh") {
+async function issued(fullName = "Bhds Trần Minh Anh") {
   const c = await insertCustomer(p, {
     fullName,
     parentPhone: "0987654321",
     status: "reviewed",
     banks: [{ key: "A", status: "passed" }],
   });
-  const v = await insertVoucher(c.id, seller.id);
+  const v = await insertVoucher(c.id);
   return { customerId: c.id, voucherId: v.id, code: v.code, rows: c.rows };
 }
 async function ordered(product: InsuranceProduct = "motorbike") {
-  const c = await confirmed();
+  const c = await issued();
   const r = await createOrder(seller, c.voucherId, form(product), null, now);
   if (!r.ok) throw new Error(r.message);
   return { ...c, id: r.id };
@@ -142,7 +137,7 @@ describe("Tặng bảo hiểm", () => {
       status: "pending_review",
       banks: [{ key: "A", status: "pending" }],
     });
-    const v = await insertVoucher(c.id, seller.id);
+    const v = await insertVoucher(c.id);
     const r = await createOrder(
       seller,
       v.id,
@@ -173,19 +168,10 @@ describe("Tặng bảo hiểm", () => {
     ).toBe("Bhds Sai Tên");
   });
 
-  test("chưa xác nhận mua, đã có đơn, ngày quá khứ, không quyền đều bị từ chối và không đổi hồ sơ", async () => {
-    const c = await insertCustomer(p, {
-      fullName: "Bhds Chưa Xác Nhận",
-      status: "reviewed",
-      banks: [{ key: "A", status: "passed" }],
-    });
-    const raw = await insertVoucher(c.id);
-    expect(await createOrder(seller, raw.id, form("motorbike"), null, now)).toMatchObject({
-      status: 409,
-    });
-    expect((await customerRow(c.id)).fullName).toBe("Bhds Chưa Xác Nhận");
-    const v = await confirmed("Bhds Giữ Nguyên");
-    expect(await createOrder(noRight, v.voucherId, form("motorbike"), null, now)).toMatchObject({
+  test("không quyền, ngày quá khứ, đã có đơn đều bị từ chối và không đổi hồ sơ; quyền Quản lý voucher tạo được đơn", async () => {
+    const nobody = await makeActor("baohiem_nobody", "staff", ["schools"]);
+    const v = await issued("Bhds Giữ Nguyên");
+    expect(await createOrder(nobody, v.voucherId, form("motorbike"), null, now)).toMatchObject({
       status: 403,
     });
     expect(
@@ -207,20 +193,20 @@ describe("Tặng bảo hiểm", () => {
       ),
     ).toMatchObject({ status: 400, message: "Ngày kết thúc không được sau 06/06/2079." });
     expect((await customerRow(v.customerId)).fullName).toBe("Bhds Giữ Nguyên");
-    expect((await createOrder(seller, v.voucherId, form("student"), null, now)).ok).toBe(true);
+    expect((await createOrder(noRight, v.voucherId, form("student"), null, now)).ok).toBe(true);
     expect(await createOrder(seller, v.voucherId, form("student"), null, now)).toMatchObject({
       status: 409,
     });
   });
 
   test("hai người cùng bấm Tạo đơn một mã: chỉ một đơn; nhiều mã cùng lúc không trùng mã đơn", async () => {
-    const v = await confirmed();
+    const v = await issued();
     const same = await Promise.all([
       createOrder(seller, v.voucherId, form("motorbike"), null, now),
       createOrder(p.manager, v.voucherId, form("motorbike"), null, now),
     ]);
     expect(same.filter((r) => r.ok)).toHaveLength(1);
-    const many = await Promise.all(Array.from({ length: 5 }, () => confirmed()));
+    const many = await Promise.all(Array.from({ length: 5 }, () => issued()));
     const made = await Promise.all(
       many.map((m) => createOrder(seller, m.voucherId, form("student"), null, now)),
     );
@@ -232,7 +218,7 @@ describe("Tặng bảo hiểm", () => {
     expect(await cancelOrder(seller, o.id, "Phụ huynh đổi loại", null)).toEqual({ ok: true });
     expect((await createOrder(seller, o.voucherId, form("student"), null, now)).ok).toBe(true);
     const row = (await listVouchers(seller, parseVoucherFilters({ q: o.code }), 1)).rows[0];
-    expect([row.state, row.order?.product]).toEqual(["confirmed", "student"]);
+    expect([row.state, row.order?.product]).toEqual(["ordered", "student"]);
   });
 });
 
@@ -242,7 +228,7 @@ describe("trùng biển số", () => {
 
   test("cùng biển số chồng ngày thì hỏi lại, chấp nhận thì tạo được; nối ngày, biển khác, đơn huỷ thì không hỏi", async () => {
     const number = "84B2-10001";
-    const [a, b, c, d, e] = await Promise.all(Array.from({ length: 5 }, () => confirmed()));
+    const [a, b, c, d, e] = await Promise.all(Array.from({ length: 5 }, () => issued()));
     const first = await createOrder(seller, a.voucherId, moto(number), null, now);
     if (!first.ok) throw new Error(first.message);
     const { code } = await orderRow(first.id);
@@ -277,7 +263,7 @@ describe("trùng biển số", () => {
 
   test("sửa đơn: đổi sang biển số trùng thì hỏi lại; đơn không trùng với chính nó, sửa ô khác không hỏi", async () => {
     const [x, y] = ["84B2-20001", "84B2-20002"];
-    const [a, b] = await Promise.all([confirmed(), confirmed()]);
+    const [a, b] = await Promise.all([issued(), issued()]);
     await createOrder(seller, a.voucherId, moto(x), null, now);
     const mine = await createOrder(seller, b.voucherId, moto(y), null, now);
     if (!mine.ok) throw new Error(mine.message);
@@ -410,22 +396,15 @@ describe("Trang Bảo hiểm", () => {
     expect([d.voucherCode, d.createdByName]).toEqual([o.code, seller.fullName]);
     expect(d.events.map((e) => e.toStatus)).toEqual(["manual_queued", "queued"]);
   });
-
-  test("số trên sidebar đếm đơn Chờ làm tay", async () => {
-    const before = await manualQueuedCount(seller);
-    await ordered("student");
-    expect(await manualQueuedCount(seller)).toBe(before + 1);
-    expect(await manualQueuedCount(noRight)).toBe(0);
-  });
 });
 
 describe("web học sinh và xoá hồ sơ", () => {
   const voucherOf = async (customerId: string) =>
     (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).voucher!;
 
-  test("đã xác nhận thì chờ; Hoàn thành mới hiện ảnh và số; huỷ thì trở lại chờ", async () => {
+  test("có đơn thì chờ; Hoàn thành mới hiện ảnh và số; huỷ đơn thì mã về Đã cấp", async () => {
     const o = await ordered();
-    expect(await voucherOf(o.customerId)).toMatchObject({ state: "confirmed", certificate: null });
+    expect(await voucherOf(o.customerId)).toMatchObject({ state: "ordered", certificate: null });
     await set(o.id, {
       status: "done",
       serialNumber: "SERI-1",
@@ -440,7 +419,7 @@ describe("web học sinh và xoá hồ sơ", () => {
       },
     });
     await cancelOrder(seller, o.id, "Sai thông tin", null);
-    expect(await voucherOf(o.customerId)).toMatchObject({ state: "confirmed", certificate: null });
+    expect(await voucherOf(o.customerId)).toMatchObject({ state: "issued", certificate: null });
   });
 
   test("hồ sơ còn đơn chưa huỷ thì không xoá được; huỷ rồi thì xoá cả đơn và ảnh giấy", async () => {

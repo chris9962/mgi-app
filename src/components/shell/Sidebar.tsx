@@ -51,11 +51,6 @@ const ITEM_ICON: Record<string, LucideIcon | undefined> = {
   "/ops": Activity,
 };
 
-const BADGE_LABEL: Record<string, string | undefined> = {
-  "/insurance": "đơn chờ làm tay",
-  "/zalo": "tin lỗi",
-};
-
 // Số đo mục menu tài khoản chép .item của AccountMenu.module.css bên mgst-app.
 const ACCOUNT_ITEM =
   "flex w-full items-center justify-between gap-3 rounded-md px-3 py-[9px] text-left text-[13.5px] leading-[1.55] hover:bg-text/7 focus-visible:-outline-offset-2";
@@ -238,19 +233,6 @@ export function Sidebar({
                               />
                             )}
                             {item.label}
-                            {item.badge !== undefined && (
-                              <span
-                                className={clsx(
-                                  "ml-auto min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-semibold",
-                                  active
-                                    ? "bg-card text-accent-ink"
-                                    : "bg-danger-soft text-danger-ink",
-                                )}
-                              >
-                                {item.badge}
-                                <span className="sr-only"> {BADGE_LABEL[item.href]}</span>
-                              </span>
-                            )}
                           </Link>
                         </li>
                       );

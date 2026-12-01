@@ -155,23 +155,13 @@ export async function addPhotoCheck(
     .values({ customerBankId, status: "done", passed, total, createdAt, checkedAt: createdAt });
 }
 
-export async function insertVoucher(customerId: string, confirmedBy?: string) {
-  const at = new Date("2026-11-20T03:00:00Z");
+export async function insertVoucher(customerId: string) {
   const [row] = await db
     .insert(vouchers)
     .values({
       customerId,
       code: `ZZTEST-${randomUUID().slice(0, 12).toUpperCase()}`,
-      issuedAt: at,
-      ...(confirmedBy
-        ? {
-            confirmedAt: at,
-            confirmedBy,
-            messageAt: at,
-            messageSender: "Phụ huynh",
-            messageText: "Tôi xác nhận mua",
-          }
-        : {}),
+      issuedAt: new Date("2026-11-20T03:00:00Z"),
     })
     .returning();
   return row;

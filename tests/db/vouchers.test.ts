@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { auditLog, vouchers, zaloMessages } from "../../src/server/db/schema";
+import { insuranceOrders, vouchers, zaloMessages } from "../../src/server/db/schema";
 import { cancelOrder, createOrder } from "../../src/server/insuranceOrders";
-import { confirmPurchase, listVouchers, PAGE_SIZE, undoPurchase } from "../../src/server/vouchers";
+import { listVouchers, PAGE_SIZE } from "../../src/server/vouchers";
 import { InsuranceOrderForm } from "../../src/lib/insuranceForm";
 import { parseVoucherFilters } from "../../src/lib/voucherFilters";
 import type { SessionUser } from "../../src/lib/types";
@@ -87,15 +87,9 @@ describe("Trang Mã voucher", () => {
   });
 });
 
-describe("Xác nhận mua", () => {
+describe("trạng thái mã", () => {
   const now = new Date("2026-11-25T08:00:00Z");
-  const values = (patch: Partial<Parameters<typeof confirmPurchase>[2]> = {}) => ({
-    messageAt: new Date("2026-11-25T07:30:00Z"),
-    messageSender: "Nguyễn Lan",
-    messageText: "Tôi xác nhận mua",
-    ...patch,
-  });
-  async function fresh(fullName = "Vchconfirm Trần Minh Anh") {
+  async function fresh(fullName: string) {
     const c = await insertCustomer(p, {
       fullName,
       status: "reviewed",
@@ -103,113 +97,34 @@ describe("Xác nhận mua", () => {
     });
     return insertVoucher(c.id);
   }
-
-  test("lưu bằng chứng, người xác nhận, ghi audit; bấm lần hai báo đã xác nhận và giữ bằng chứng cũ", async () => {
-    const v = await fresh();
-    expect(await confirmPurchase(holder, v.id, values(), null, now)).toEqual({ ok: true });
-    expect(
-      await confirmPurchase(holder, v.id, values({ messageSender: "Người khác" }), null, now),
-    ).toMatchObject({ ok: false, status: 409 });
-    const [row] = await db.select().from(vouchers).where(eq(vouchers.id, v.id));
-    expect([row.confirmedBy, row.confirmedAt, row.messageSender, row.messageText]).toEqual([
-      holder.id,
-      now,
-      "Nguyễn Lan",
-      "Tôi xác nhận mua",
-    ]);
-    expect(
-      await db
-        .select()
-        .from(auditLog)
-        .where(and(eq(auditLog.action, "confirm_purchase"), eq(auditLog.targetId, v.id))),
-    ).toHaveLength(1);
-  });
-
-  test("giờ nhận tin ở tương lai hoặc trước lúc cấp mã bị từ chối; không quyền 403; mã lạ 404", async () => {
-    const v = await fresh();
-    const at = (iso: string) => values({ messageAt: new Date(iso) });
-    for (const bad of ["2026-11-25T08:01:00Z", "2026-11-20T02:59:00Z"])
-      expect([bad, await confirmPurchase(holder, v.id, at(bad), null, now)]).toMatchObject([
-        bad,
-        { ok: false, status: 400, field: "messageAt" },
-      ]);
-    expect(await confirmPurchase(other, v.id, values(), null, now)).toMatchObject({ status: 403 });
-    expect(
-      await confirmPurchase(holder, "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f", values(), null, now),
-    ).toMatchObject({ status: 404 });
-    // Ô nhập chỉ có tới phút: tin cùng phút với lúc cấp mã vẫn hợp lệ.
-    expect(await confirmPurchase(holder, v.id, at("2026-11-20T03:00:00Z"), null, now)).toEqual({
-      ok: true,
-    });
-  });
-
-  test("hai nhân viên cùng bấm: chỉ một người ghi được", async () => {
-    const v = await fresh();
-    const results = await Promise.all([
-      confirmPurchase(holder, v.id, values({ messageSender: "Một" }), null, now),
-      confirmPurchase(p.manager, v.id, values({ messageSender: "Hai" }), null, now),
-    ]);
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
-  });
-
-  test("bỏ xác nhận: mã về Đã cấp, xoá bằng chứng, audit giữ bằng chứng cũ; xác nhận lại được", async () => {
-    const v = await fresh();
-    expect(await undoPurchase(holder, v.id, null)).toMatchObject({ status: 409 });
-    await confirmPurchase(holder, v.id, values(), null, now);
-    expect(await undoPurchase(other, v.id, null)).toMatchObject({ status: 403 });
-    expect(await undoPurchase(holder, v.id, null)).toEqual({ ok: true });
-    const [row] = await db.select().from(vouchers).where(eq(vouchers.id, v.id));
-    expect([
-      row.confirmedAt,
-      row.confirmedBy,
-      row.messageAt,
-      row.messageText,
-      row.messageSender,
-    ]).toEqual([null, null, null, "", ""]);
-    const [log] = await db
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "undo_purchase"), eq(auditLog.targetId, v.id)));
-    expect((log.detail as { before: unknown }).before).toMatchObject({
-      confirmedBy: holder.id,
-      messageSender: "Nguyễn Lan",
-      messageText: "Tôi xác nhận mua",
-    });
-    expect(await confirmPurchase(holder, v.id, values(), null, now)).toEqual({ ok: true });
-    expect(await undoPurchase(holder, "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f", null)).toMatchObject({
-      status: 404,
-    });
-  });
-
-  test("bỏ xác nhận: mã còn đơn thì từ chối, huỷ đơn rồi thì được", async () => {
-    const v = await fresh();
-    const seller = await makeActor("voucher_undo", "staff", ["vouchers", "insurance"]);
-    await confirmPurchase(holder, v.id, values(), null, now);
-    const order = await createOrder(
-      seller,
-      v.id,
+  const order = async (voucherId: string, fullName: string) => {
+    const r = await createOrder(
+      holder,
+      voucherId,
       InsuranceOrderForm.parse({
         product: "student",
         startDate: "2026-11-26",
-        fullName: "Vchconfirm Trần Minh Anh",
+        fullName,
         className: "11A3",
       }),
       null,
       now,
     );
-    if (!order.ok) throw new Error(order.message);
-    expect(await undoPurchase(holder, v.id, null)).toMatchObject({
-      status: 409,
-      message: expect.stringMatching(/^Mã này đã có đơn DH-/),
-    });
-    await cancelOrder(seller, order.id, "Nhầm", null);
-    expect(await undoPurchase(holder, v.id, null)).toEqual({ ok: true });
-  });
+    if (!r.ok) throw new Error(r.message);
+    return r.id;
+  };
 
-  test("lọc theo trạng thái và tin Zalo; SĐT, địa chỉ chỉ trả cho người có quyền Bảo hiểm", async () => {
+  test("lọc theo trạng thái và tin Zalo; huỷ đơn thì mã về Đã cấp; mọi người xem được Mã voucher nhận SĐT, địa chỉ", async () => {
     const issued = await fresh("Vchstate Đã Cấp");
-    const confirmed = await fresh("Vchstate Đã Xác Nhận");
-    await confirmPurchase(holder, confirmed.id, values(), null, now);
+    const ordered = await fresh("Vchstate Đang Tạo");
+    const insured = await fresh("Vchstate Đã Có");
+    const cancelled = await fresh("Vchstate Đã Huỷ");
+    await order(ordered.id, "Vchstate Đang Tạo");
+    await db
+      .update(insuranceOrders)
+      .set({ status: "done" })
+      .where(eq(insuranceOrders.id, await order(insured.id, "Vchstate Đã Có")));
+    await cancelOrder(p.manager, await order(cancelled.id, "Vchstate Đã Huỷ"), "Nhầm", null);
     await db.insert(zaloMessages).values({
       customerId: issued.customerId,
       kind: "voucher",
@@ -217,12 +132,20 @@ describe("Xác nhận mua", () => {
       status: "failed",
       attempts: 3,
     });
-    expect(await codes(holder, { q: "vchstate", state: "issued" })).toEqual([issued.code]);
-    expect(await codes(holder, { q: "vchstate", state: "confirmed" })).toEqual([confirmed.code]);
-    expect(await codes(holder, { q: "vchstate", state: "insured" })).toEqual([]);
+    const sorted = async (state: string) => (await codes(holder, { q: "vchstate", state })).sort();
+    expect(await sorted("issued")).toEqual([issued.code, cancelled.code].sort());
+    expect(await sorted("ordered")).toEqual([ordered.code]);
+    expect(await sorted("insured")).toEqual([insured.code]);
     expect(await codes(holder, { q: "vchstate", zalo: "failed" })).toEqual([issued.code]);
-    const seller = await makeActor("voucher_seller", "staff", ["vouchers", "insurance"]);
-    expect((await list(holder, { q: "vchstate" })).rows.map((r) => r.info)).toEqual([null, null]);
-    expect((await list(seller, { q: "vchstate" })).rows[0].info).not.toBeNull();
+    const states = Object.fromEntries(
+      (await list(holder, { q: "vchstate" })).rows.map((r) => [r.code, r.state]),
+    );
+    expect(states).toEqual({
+      [issued.code]: "issued",
+      [ordered.code]: "ordered",
+      [insured.code]: "insured",
+      [cancelled.code]: "issued",
+    });
+    expect((await list(holder, { q: "vchstate" })).rows.every((r) => r.info !== null)).toBe(true);
   });
 });

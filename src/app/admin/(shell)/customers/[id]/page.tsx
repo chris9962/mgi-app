@@ -17,6 +17,7 @@ import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { SendVoucherButton } from "@/components/zalo/SendVoucherButton";
 import { formatDateTime, formatDay } from "@/lib/dates";
+import { giftAmountLabel } from "@/lib/giftForm";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/text";
 import { requirePage } from "@/server/auth/current";
@@ -238,50 +239,63 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           <BankCard key={b.id} bank={b} customer={c} canDelete={canDelete} />
         ))}
         <Card
-          title="Quà 20.000 đồng"
+          title={`Quà ${giftAmountLabel(Math.max(1, c.gifts.length))}`}
           icon={<Gift size={17} aria-hidden />}
           meta="Từ ngân hàng thứ hai"
           action={
-            c.gift.claim?.paidAt ? (
-              <StatusTag tone="ok">Đã chuyển</StatusTag>
-            ) : c.gift.claim ? (
-              <StatusTag tone="progress">Chờ chuyển</StatusTag>
-            ) : c.gift.eligible ? (
-              <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
-            ) : (
-              <StatusTag tone="neutral">Chưa đủ 2 ngân hàng</StatusTag>
-            )
+            c.gifts.length ? undefined : <StatusTag tone="neutral">Chưa đủ 2 ngân hàng</StatusTag>
           }
         >
-          {c.gift.claim && (
-            <div className="flex flex-col gap-4">
-              <InfoList
-                items={[
-                  ["Ngân hàng nhận", c.gift.claim.bankName],
-                  [
-                    "Số tài khoản",
-                    <span key="n" className="font-mono font-semibold">
-                      {c.gift.claim.accountNumber}
-                    </span>,
-                  ],
-                  ["Chủ tài khoản", c.gift.claim.accountName],
-                  ["Khai lúc", formatDateTime(c.gift.claim.createdAt)],
-                  ...(c.gift.claim.paidAt
-                    ? ([
+          {c.gifts.length > 0 && (
+            <ul className="flex flex-col divide-y divide-line">
+              {c.gifts.map((g) => (
+                <li key={g.bankId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong>{g.bankName}</strong>
+                    {g.claim?.paidAt ? (
+                      <StatusTag tone="ok">Đã chuyển</StatusTag>
+                    ) : g.claim ? (
+                      <StatusTag tone="progress">Chờ chuyển</StatusTag>
+                    ) : (
+                      <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
+                    )}
+                  </div>
+                  {g.claim && (
+                    <InfoList
+                      items={[
+                        ["Ngân hàng nhận", g.claim.bankName],
                         [
-                          "Chuyển lúc",
-                          `${formatDateTime(c.gift.claim.paidAt)}${c.gift.claim.paidBy ? ` bởi ${c.gift.claim.paidBy}` : ""}`,
+                          "Số tài khoản",
+                          <span key="n" className="font-mono font-semibold">
+                            {g.claim.accountNumber}
+                          </span>,
                         ],
-                      ] as [string, React.ReactNode][])
-                    : []),
-                ]}
-              />
-              {!c.gift.claim.paidAt && can(user, "vouchers") && (
-                <div className="flex justify-end">
-                  <GiftPaidButton customerId={c.id} fullName={c.fullName} />
-                </div>
-              )}
-            </div>
+                        ["Chủ tài khoản", g.claim.accountName],
+                        ["Khai lúc", formatDateTime(g.claim.createdAt)],
+                        ...(g.claim.paidAt
+                          ? ([
+                              [
+                                "Chuyển lúc",
+                                `${formatDateTime(g.claim.paidAt)}${g.claim.paidBy ? ` bởi ${g.claim.paidBy}` : ""}`,
+                              ],
+                            ] as [string, React.ReactNode][])
+                          : []),
+                      ]}
+                    />
+                  )}
+                  {g.claim && !g.claim.paidAt && can(user, "vouchers") && (
+                    <div className="flex justify-end">
+                      <GiftPaidButton
+                        customerId={c.id}
+                        claimId={g.claim.id}
+                        fullName={c.fullName}
+                        bankName={g.claim.bankName}
+                      />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
         </Card>
         <Card

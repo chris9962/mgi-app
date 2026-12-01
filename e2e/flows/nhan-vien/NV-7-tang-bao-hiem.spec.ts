@@ -23,7 +23,6 @@ const codes: Record<string, string> = {};
 const look = (page: Page, ms = 1500) => page.waitForTimeout(ms);
 const card = (page: Page, title: string, description: string) =>
   page.screencast.showChapter(title, { description, duration: 3000 });
-const vietnamNow = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 16);
 
 // Dựng hồ sơ trước khi trang mở: tải ảnh mất vài giây, nằm trong test thì video có đoạn trắng.
 test.beforeAll(async ({ playwright }) => {
@@ -60,20 +59,6 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
     await look(page);
   }
 
-  async function confirmPurchase(name: string, sender: string) {
-    await page.getByRole("button", { name: `Xác nhận mua cho ${name}` }).click();
-    await dialog.getByLabel("Giờ nhận tin").fill(vietnamNow());
-    await dialog.getByLabel("Tên Zalo người nhắn").pressSequentially(sender, { delay: 40 });
-    await dialog
-      .getByLabel("Nội dung tin")
-      .fill(`Tôi xác nhận mua bảo hiểm PVI. Mã voucher: ${codes[name]}`);
-    await look(page);
-    await dialog.getByRole("button", { name: "Xác nhận mua" }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(row(name)).toContainText("Đã xác nhận mua");
-    await look(page);
-  }
-
   const openOrder = async (name: string) => {
     await row(name).getByRole("link", { name: "Xem đơn" }).click();
     await page.waitForURL(/\/insurance\//);
@@ -101,10 +86,6 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
 
   await test.step("Nhập mã voucher vào ô tìm, bấm Enter", async () => {
     await findCode(BIKE.fullName);
-  });
-
-  await test.step("Bấm Xác nhận mua, nhập giờ nhận tin, tên Zalo, nội dung tin", async () => {
-    await confirmPurchase(BIKE.fullName, "Trần Thị Hoa");
   });
 
   await test.step("Bấm Tặng bảo hiểm, chọn loại bảo hiểm", async () => {
@@ -166,10 +147,9 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
     ]);
   });
 
-  await test.step("Bảo hiểm tai nạn học sinh: nhập mã, xác nhận mua", async () => {
+  await test.step("Bảo hiểm tai nạn học sinh: nhập mã", async () => {
     await openMenu(page, "Mã voucher");
     await findCode(ACCIDENT.fullName);
-    await confirmPurchase(ACCIDENT.fullName, "Phạm Văn Long");
   });
 
   await test.step("Bấm Tặng bảo hiểm: họ tên, lớp, trường có sẵn", async () => {

@@ -267,28 +267,9 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
 
   const list = await staff.get(`/api/admin/vouchers?q=${encodeURIComponent(NAME)}`);
   const voucherId: string = (await list.json()).rows[0].id;
-  await test.step("Nhân viên xác nhận mua", async () => {
-    await ok(
-      await staff.post(`/api/admin/vouchers/${voucherId}/confirm`, {
-        data: {
-          messageAt: new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 16),
-          messageSender: "Trần Thị Hoa",
-          messageText: "Tôi xác nhận mua bảo hiểm PVI.",
-        },
-      }),
-    );
-    await card(page, "Nhân viên xác nhận mua", "Nhân viên đọc tin nhắn rồi tạo bảo hiểm.");
-  });
-
-  await test.step("Mở lại web: Đang tạo bảo hiểm", async () => {
-    await page.reload();
-    await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
-    await show(region);
-    await look(page, 2500);
-  });
-
-  await test.step("Nhân viên tạo bảo hiểm, tải giấy chứng nhận lên", async () => {
-    const start = new Date(Date.now() + 31 * 3600 * 1000).toISOString().slice(0, 10);
+  const start = new Date(Date.now() + 31 * 3600 * 1000).toISOString().slice(0, 10);
+  let orderId = "";
+  await test.step("Nhân viên tạo đơn bảo hiểm", async () => {
     const created = await ok(
       await staff.post(`/api/admin/vouchers/${voucherId}/insurance`, {
         data: {
@@ -299,8 +280,19 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
         },
       }),
     );
-    const { id } = await created.json();
-    await ok(await staff.post(`/api/admin/insurance/${id}/take`));
+    orderId = (await created.json()).id;
+    await card(page, "Nhân viên tạo đơn bảo hiểm", "Nhân viên đọc tin nhắn rồi tạo đơn.");
+  });
+
+  await test.step("Mở lại web: Đang tạo bảo hiểm", async () => {
+    await page.reload();
+    await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
+    await show(region);
+    await look(page, 2500);
+  });
+
+  await test.step("Nhân viên tải giấy chứng nhận lên", async () => {
+    await ok(await staff.post(`/api/admin/insurance/${orderId}/take`));
     const [y, m, d] = start.split("-");
     const photo = await certificateScreen("Tai nạn học sinh", [
       ["Số giấy chứng nhận", POLICY],
@@ -310,14 +302,18 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
       ["Thời hạn", `${d}/${m}/${y} - ${d}/${m}/${Number(y) + 1}`],
     ]);
     await ok(
-      await staff.post(`/api/admin/insurance/${id}/finish`, {
+      await staff.post(`/api/admin/insurance/${orderId}/finish`, {
         multipart: {
           policyNumber: POLICY,
           file: { name: "gcn.webp", mimeType: "image/webp", buffer: Buffer.from(photo) },
         },
       }),
     );
-    await card(page, "Nhân viên tạo bảo hiểm", "Giấy chứng nhận hiện trên web và gửi qua Zalo.");
+    await card(
+      page,
+      "Nhân viên tải giấy chứng nhận lên",
+      "Giấy chứng nhận hiện trên web và gửi qua Zalo.",
+    );
   });
 
   await test.step("Mở lại web: xem giấy chứng nhận bảo hiểm", async () => {

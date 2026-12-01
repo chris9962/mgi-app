@@ -59,14 +59,15 @@ export type StudentState = {
   zaloUrl: string;
   zaloOaUrl: string;
   thanksText: string;
-  gift: StudentGift;
+  gifts: StudentGift[];
 };
 
-// Quà 20.000 đồng: đủ điều kiện khi đã gửi kiểm tra từ 2 ngân hàng; claim là tài khoản học sinh đã khai.
+// Quà 20.000 đồng của một ngân hàng từ ngân hàng thứ 2; claim là tài khoản học sinh đã khai.
 export type StudentGift = {
-  eligible: boolean;
-  banks: { id: string; name: string }[];
+  bankId: string;
+  bankName: string;
   claim: {
+    bankId: string;
     bankName: string;
     accountNumber: string;
     accountName: string;

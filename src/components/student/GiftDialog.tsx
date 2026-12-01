@@ -4,22 +4,24 @@ import { Gift } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
-import { GIFT_AMOUNT, GiftForm } from "@/lib/giftForm";
+import { GiftForm, giftAmountLabel } from "@/lib/giftForm";
 import { studentApi } from "@/lib/studentApi";
 import type { StudentGift } from "@/lib/studentState";
+import { BankLogo } from "./parts";
 
-export const GIFT_LABEL = `${GIFT_AMOUNT.toLocaleString("vi-VN")} đồng`;
+export const GIFT_LABEL = giftAmountLabel();
 
-// Mở từ ngân hàng thứ hai được tặng 20.000 đồng: học sinh khai tài khoản nhận, chuyển vào một ngân hàng đã gửi kiểm tra.
+// Quà của một ngân hàng chuyển vào chính ngân hàng đó: học sinh chỉ khai số tài khoản và tên chủ tài khoản.
 export function GiftDialog({
   gift,
+  logoUrl,
   fullName,
   onClose,
   onSaved,
 }: {
   gift: StudentGift;
+  logoUrl: string | null;
   fullName: string;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -32,15 +34,18 @@ export function GiftDialog({
     event.preventDefault();
     const f = new FormData(event.currentTarget);
     const raw = {
-      bankId: f.get("bankId"),
+      bankId: gift.bankId,
       accountNumber: f.get("accountNumber"),
       accountName: f.get("accountName"),
     };
     const parsed = GiftForm.safeParse(raw);
-    if (!parsed.success)
-      return setErrors(
-        Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])),
+    if (!parsed.success) {
+      const fieldErrors = Object.fromEntries(
+        parsed.error.issues.map((i) => [String(i.path[0]), i.message]),
       );
+      setFormError(fieldErrors.bankId ?? "");
+      return setErrors(fieldErrors);
+    }
     setErrors({});
     setFormError("");
     setPending(true);
@@ -52,7 +57,9 @@ export function GiftDialog({
         await onSaved();
         return onClose();
       }
-      return r.field ? setErrors({ [r.field]: r.message }) : setFormError(r.message);
+      return r.field && r.field !== "bankId"
+        ? setErrors({ [r.field]: r.message })
+        : setFormError(r.message);
     }
     await onSaved();
     onClose();
@@ -77,22 +84,25 @@ export function GiftDialog({
     >
       <p className="flex items-center gap-3 rounded-2xl bg-accent-soft/60 px-4 py-3 text-[15px] leading-snug font-medium text-accent-ink">
         <Gift size={22} aria-hidden className="flex-none" />
-        Mở từ ngân hàng thứ hai được tặng {GIFT_LABEL}.
+        Mở từ ngân hàng thứ hai, mỗi ngân hàng được tặng {GIFT_LABEL}.
       </p>
       <form id="gift-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-        <Select
-          label="Chuyển vào tài khoản ngân hàng"
-          name="bankId"
-          options={gift.banks.map((b) => ({ value: b.id, label: b.name }))}
-          error={errors.bankId}
-          data-autofocus
-        />
+        <dl className="flex flex-col gap-1.5">
+          <dt className="text-[13px] text-text-2">Chuyển vào tài khoản ngân hàng</dt>
+          <dd className="flex items-center gap-3">
+            <span className="w-[72px] flex-none">
+              <BankLogo src={logoUrl} />
+            </span>
+            <span className="min-w-0 text-base font-semibold wrap-anywhere">{gift.bankName}</span>
+          </dd>
+        </dl>
         <TextField
           name="accountNumber"
           label="Số tài khoản"
           inputMode="numeric"
           autoComplete="off"
           error={errors.accountNumber}
+          data-autofocus
         />
         <TextField
           name="accountName"

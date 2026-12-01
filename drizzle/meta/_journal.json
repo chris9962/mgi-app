@@ -141,6 +141,20 @@
       "when": 1795621107543,
       "tag": "0019_release_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796102298376,
+      "tag": "0020_drop_voucher_confirm",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796105820066,
+      "tag": "0021_gift_per_bank",
+      "breakpoints": true
     }
   ]
 }

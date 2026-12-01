@@ -81,7 +81,7 @@ export type CustomerDetail = {
     attempts: number;
     error: string;
   } | null;
-  gift: { eligible: boolean; claim: GiftDetail };
+  gifts: GiftDetail;
   canEdit: boolean;
   banks: DetailBank[];
 };
@@ -227,7 +227,7 @@ export async function getCustomerDetail(
     duplicates,
     voucher: voucher ?? null,
     zalo: zalo ?? null,
-    gift: await giftDetail(id),
+    gifts: await giftDetail(id),
     canEdit: !voucher,
     banks: rows.map((r) => {
       const managed = mineIds.includes(r.id);

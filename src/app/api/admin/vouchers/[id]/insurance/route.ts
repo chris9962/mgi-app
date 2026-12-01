@@ -6,7 +6,7 @@ import { createOrder } from "@/server/insuranceOrders";
 import { InsuranceOrderForm } from "@/lib/insuranceForm";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApi(request, "insurance");
+  const auth = await requireApi(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!isUuid(id)) return notFound();

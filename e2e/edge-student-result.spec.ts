@@ -81,7 +81,8 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await withZaloOa(page, oaUrl);
   await onDevice(page, device(SCHOOL.long, s));
   await page.goto("/");
-  await expect(page.getByText(/^Kiểm tra xong \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)).toBeVisible();
+  await expect(banks(page)).toBeVisible();
+  await expect(page.getByText(/kiểm tra xong|Đã gửi/i)).toHaveCount(0);
   await expect(banks(page).getByText(/^(✓\s*)?Đạt$/)).toHaveCount(1);
   await expect(banks(page).getByText("Không đạt", { exact: true })).toHaveCount(1);
   await expect(page.getByText(/gọi cho phụ huynh/)).toHaveCount(0);

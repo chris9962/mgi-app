@@ -68,7 +68,6 @@ export async function openMenu(page: Page, label: string, group?: string) {
   const scope = group
     ? nav.getByRole("listitem").filter({ has: page.getByRole("button", { name: group }) })
     : nav;
-  // Mục Tin Zalo lỗi kèm số tin lỗi sau tên, nên khớp phần đầu tên mục.
   await scope.getByRole("link", { name: new RegExp(`^${label}`) }).click();
   await page.waitForLoadState("networkidle");
 }

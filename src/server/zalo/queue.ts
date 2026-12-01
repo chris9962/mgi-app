@@ -222,15 +222,6 @@ export async function listZalo(
   return { rows, total, page: safePage };
 }
 
-export async function failedZaloCount(actor: SessionUser): Promise<number> {
-  const [{ n }] = await db
-    .select({ n: count() })
-    .from(zaloMessages)
-    .innerJoin(customers, eq(customers.id, zaloMessages.customerId))
-    .where(and(eq(zaloMessages.status, "failed"), scopeOf(actor)));
-  return n;
-}
-
 // Gửi lại đặt attempts về 0: check của DB chỉ cho tối đa 3 lần, không đặt lại thì worker không gửi được nữa.
 export async function resendZalo(
   actor: SessionUser,

@@ -1,0 +1,2 @@
+ALTER TABLE "gift_claims" DROP CONSTRAINT "gift_claims_customer_id_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "gift_claims_customer_bank" ON "gift_claims" USING btree ("customer_id","bank_id");

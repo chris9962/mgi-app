@@ -176,12 +176,3 @@ export async function certificateJpeg(key: string): Promise<Uint8Array<ArrayBuff
     await sharp(image).flatten({ background: "#fff" }).jpeg({ quality: 90 }).toBuffer(),
   );
 }
-
-export async function manualQueuedCount(actor: SessionUser): Promise<number> {
-  if (!can(actor, "insurance")) return 0;
-  const [{ n }] = await db
-    .select({ n: count() })
-    .from(insuranceOrders)
-    .where(eq(insuranceOrders.status, "manual_queued"));
-  return n;
-}

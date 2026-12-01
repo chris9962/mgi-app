@@ -11,8 +11,6 @@ import { Pager } from "@/components/ui/Pager";
 import { SearchBox } from "@/components/ui/SearchBox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { UrlFilters, type FilterDef } from "@/components/ui/UrlFilters";
-import { ConfirmPurchaseButton } from "@/components/vouchers/ConfirmPurchaseButton";
-import { UndoPurchaseButton } from "@/components/vouchers/UndoPurchaseButton";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { can, customerScope } from "@/lib/permissions";
 import {
@@ -30,7 +28,7 @@ export const metadata = { title: "Mã voucher" };
 const ZALO_TONE: Record<ZaloStatus, Tone> = { failed: "danger", queued: "progress", sent: "ok" };
 const STATE_TONE: Record<VoucherState, Tone> = {
   issued: "neutral",
-  confirmed: "progress",
+  ordered: "progress",
   insured: "ok",
 };
 
@@ -195,10 +193,7 @@ export default async function VouchersPage({
                   </td>
                   <td>
                     <div className={rowActions}>
-                      {v.state === "issued" && (
-                        <ConfirmPurchaseButton id={v.id} code={v.code} fullName={v.fullName} />
-                      )}
-                      {v.state === "confirmed" && !v.order && v.info && (
+                      {!v.order && (
                         <GiftInsuranceButton
                           voucherId={v.id}
                           student={{
@@ -208,9 +203,6 @@ export default async function VouchersPage({
                             ...v.info,
                           }}
                         />
-                      )}
-                      {v.state === "confirmed" && !v.order && (
-                        <UndoPurchaseButton id={v.id} code={v.code} fullName={v.fullName} />
                       )}
                       {v.order && gives && (
                         <Link

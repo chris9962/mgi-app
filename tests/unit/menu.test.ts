@@ -32,3 +32,21 @@ test("trang Bảo hiểm chỉ hiện cho người có quyền Bảo hiểm", ()
   expect(hrefs({ ...staff, permissions: ["vouchers"] })).not.toContain("/insurance");
   expect(hrefs({ ...staff, role: "manager" })).toContain("/insurance");
 });
+
+test("Mã voucher và Bảo hiểm nằm trong nhóm Nghiệp vụ, sau Ngân hàng; Cấu hình dữ liệu chỉ còn trang cấu hình", () => {
+  const admin: SessionUser = { ...staff, role: "admin", managedBankIds: [] };
+  expect(work(admin)).toEqual([
+    ["/customers", "Hồ sơ học sinh"],
+    ["/customer-banks", "Ngân hàng"],
+    ["/vouchers", "Mã voucher"],
+    ["/insurance", "Bảo hiểm"],
+  ]);
+  expect(
+    menuFor(admin)
+      .find((g) => g.key === "data")
+      ?.items.map((i) => i.href),
+  ).toEqual(["/schools", "/banks", "/banks/codes"]);
+  expect(work({ ...staff, managedBankIds: [], permissions: ["vouchers"] })).toEqual([
+    ["/vouchers", "Mã voucher"],
+  ]);
+});

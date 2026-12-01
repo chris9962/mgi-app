@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
 
-// Quà 20.000 đồng từ ngân hàng thứ hai (feedback 2026-11-16). Học sinh khai tài khoản nhận; nhân viên chuyển và đánh dấu trên trang quản lý.
+// Quà 20.000 đồng cho mỗi ngân hàng từ ngân hàng thứ hai (feedback 2026-11-16, 2026-12-01). Học sinh khai tài khoản nhận; nhân viên chuyển và đánh dấu trên trang quản lý.
 export const GIFT_AMOUNT = 20_000;
-export const GIFT_MIN_BANKS = 2;
+
+export const giftAmountLabel = (count = 1) =>
+  `${(GIFT_AMOUNT * count).toLocaleString("vi-VN")} đồng`;
 
 const BAD = "Dữ liệu không hợp lệ.";
 
@@ -29,3 +31,5 @@ export const GiftForm = z.object(
   { error: BAD },
 );
 export type GiftFormValues = z.output<typeof GiftForm>;
+
+export const GiftPaidForm = z.object({ claimId: z.uuid({ error: BAD }) }, { error: BAD });

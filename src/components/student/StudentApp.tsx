@@ -15,7 +15,7 @@ import { BanksFull, ChooseBanks, NoBank } from "./ChooseBanks";
 import { GiftDialog } from "./GiftDialog";
 import { InfoForm } from "./InfoForm";
 import { OpenAccount } from "./OpenAccount";
-import { Result } from "./Result";
+import { Result, logoOf } from "./Result";
 import { QrScanner } from "./QrScanner";
 
 type Screen =
@@ -111,8 +111,8 @@ export function StudentApp({ linkId }: { linkId?: string }) {
   const backHandle = useRef<((step: 1 | 2) => void) | null>(null);
   // Màn Kết quả bấm Mở thêm ngân hàng: về bước 2 chọn trong số ngân hàng còn lại.
   const [adding, setAdding] = useState(false);
-  // Hộp khai tài khoản nhận quà 20.000 đồng: mở ngay sau khi gửi ngân hàng thứ hai, hay từ màn Kết quả.
-  const [giftOpen, setGiftOpen] = useState(false);
+  // Hộp khai tài khoản nhận quà 20.000 đồng: mở ngay sau khi gửi từ ngân hàng thứ hai (quà đầu tiên còn trống), hay từ nút Nhận quà của một ngân hàng.
+  const [giftFor, setGiftFor] = useState<GiftTarget | null>(null);
 
   // Đồng bộ với localStorage và máy chủ lúc mở web: máy giữ trường và token, máy chủ giữ hồ sơ.
   useEffect(() => {
@@ -330,8 +330,8 @@ export function StudentApp({ linkId }: { linkId?: string }) {
               lastStep.current = 2;
               setAdding(true);
             }}
-            giftOpen={giftOpen}
-            onGift={setGiftOpen}
+            giftFor={giftFor}
+            onGift={setGiftFor}
             onChange={(notice) => go(undefined, notice)}
             onEdit={() => editInfo(screen.state.school.id)}
           />
@@ -340,13 +340,15 @@ export function StudentApp({ linkId }: { linkId?: string }) {
   }
 }
 
+type GiftTarget = "next" | { bankId: string };
+
 type ProfileProps = {
   state: StudentState;
   notice?: string;
   adding: boolean;
   onAddMore: () => void;
-  giftOpen: boolean;
-  onGift: (open: boolean) => void;
+  giftFor: GiftTarget | null;
+  onGift: (target: GiftTarget | null) => void;
   onChange: (notice?: string) => Promise<void>;
   onEdit: () => Promise<string | null>;
 };
@@ -358,7 +360,7 @@ function Profile({
   notice,
   adding,
   onAddMore,
-  giftOpen,
+  giftFor,
   onGift,
   onChange,
   onEdit,
@@ -366,16 +368,21 @@ function Profile({
   const { status } = state.customer;
   if (!state.school.active && (status === "new" || status === "no_bank"))
     return <AppHead title="Trường đã đóng" subtitle={state.school.name} />;
-  const gift = giftOpen && state.gift.eligible && !state.gift.claim && (
+  const giftTarget =
+    giftFor &&
+    state.gifts.find((g) => !g.claim && (giftFor === "next" || g.bankId === giftFor.bankId));
+  const gift = giftTarget && (
     <GiftDialog
-      gift={state.gift}
+      key={giftTarget.bankId}
+      gift={giftTarget}
+      logoUrl={logoOf(state)(giftTarget.bankId)}
       fullName={state.customer.fullName}
-      onClose={() => onGift(false)}
+      onClose={() => onGift(null)}
       onSaved={() => onChange()}
     />
   );
-  // Gửi xong ngân hàng thứ hai thì hỏi tài khoản nhận quà ngay.
-  const onSubmitted = (submitted: number) => submitted >= 2 && onGift(true);
+  // Gửi xong từ ngân hàng thứ hai thì hỏi tài khoản nhận quà ngay.
+  const onSubmitted = (submitted: number) => submitted >= 2 && onGift("next");
   switch (status) {
     case "new":
       if (!state.eligibleBanks.length) return <BanksFull state={state} onEdit={onEdit} />;
@@ -435,7 +442,7 @@ function Profile({
             onAddMore={
               state.school.active && state.eligibleBanks.length > 0 ? onAddMore : undefined
             }
-            onGift={() => onGift(true)}
+            onGift={(bankId) => onGift({ bankId })}
             holdThanks={Boolean(gift)}
           />
           {gift}

@@ -122,13 +122,15 @@ describe("ảnh học sinh", () => {
     expect(bank({ foundedYear: "1850" }).success).toBe(false);
     expect(bank({ appName: "x".repeat(101) }).success).toBe(false);
   });
-  test("trang quản lý không tải ảnh vào thư mục proofs", () => {
+  test("trang quản lý không tải ảnh vào thư mục proofs và releases", () => {
     expect(ADMIN_FOLDERS).not.toContain("proofs");
+    expect(ADMIN_FOLDERS).not.toContain("releases");
   });
-  test("route đọc ảnh của trang quản lý chỉ đọc ảnh mẫu, ảnh QR và logo, ảnh học sinh chờ kiểm quyền theo ngân hàng", () => {
+  test("route đọc ảnh của trang quản lý chỉ đọc ảnh mẫu, ảnh QR, logo và ảnh bản cập nhật, ảnh học sinh chờ kiểm quyền theo ngân hàng", () => {
     expect(isAdminImageKey(`samples/2026-11-05/${UUID}.jpg`)).toBe(true);
     expect(isAdminImageKey(`qr/2026-11-05/${UUID}.png`)).toBe(true);
     expect(isAdminImageKey(`logos/2026-11-05/${UUID}.webp`)).toBe(true);
+    expect(isAdminImageKey(`releases/2026-11-05/${UUID}.webp`)).toBe(true);
     expect(isAdminImageKey(`proofs/2026-11-05/${UUID}.webp`)).toBe(false);
     expect(isAdminImageKey("../x")).toBe(false);
   });

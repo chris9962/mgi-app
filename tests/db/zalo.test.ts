@@ -7,7 +7,6 @@ import { db, pool } from "../../src/server/db/client";
 import { auditLog, zaloMessages, zaloTokens } from "../../src/server/db/schema";
 import { zaloPhone, type TemplateMessage } from "../../src/server/zalo/api";
 import {
-  failedZaloCount,
   inSendingHours,
   listZalo,
   queuedZaloIds,
@@ -389,9 +388,6 @@ describe("Trang Tin Zalo lỗi", () => {
     ]);
     expect(await names(p.manager, { q: "zalolist", status: "all" })).toHaveLength(3);
     expect(await names(p.manager, { q: "zalolist vo kim" })).toEqual(["Zalolist Võ Kim Ngân"]);
-    const before = await failedZaloCount(staffB);
-    await queued("Zalolist Thêm", "B", "failed", 3);
-    expect(await failedZaloCount(staffB)).toBe(before + 1);
   });
 });
 
