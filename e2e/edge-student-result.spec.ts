@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BANK, SCHOOL } from "../scripts/e2e-data-student";
+import { DEFAULT_THANKS_TEXT } from "../src/lib/settingsForm";
 import {
   PHONE,
+  STUDENT,
   apiCreate,
   apiPhotos,
   apiPick,
@@ -13,6 +15,8 @@ import {
   expectNoSideScroll,
   info,
   onDevice,
+  confirmSend,
+  thanksDialog,
   withEdgeData,
   withZalo,
   withZaloOa,
@@ -134,4 +138,52 @@ test("F8 khối Zalo ở màn hết lượt, màn không có ngân hàng phù h�
     await expectInsideBox(zalo, ":scope > *");
     await expectNoSideScroll(page);
   }
+});
+
+test("F9 máy tới màn Kết quả lần đầu: lời cảm ơn mở, màn không còn khung cảm ơn; bấm Đóng rồi tải lại thì không mở lại", async ({
+  page,
+  request,
+}) => {
+  const s = await submitted(request, "Cảm Ơn Lần Đầu");
+  await onDevice(page, device(SCHOOL.long, s, false));
+  await page.goto("/");
+  const thanks = thanksDialog(page);
+  await expect(thanks).toBeVisible();
+  await expectInsideScreen(page, thanks.getByRole("button", { name: "Đóng" }));
+  await thanks.getByRole("button", { name: "Đóng" }).last().click();
+  await expect(thanks).toHaveCount(0);
+  await expect(page.getByText(DEFAULT_THANKS_TEXT)).toHaveCount(0);
+  await expectNoSideScroll(page);
+
+  await page.reload();
+  await expect(banks(page).getByRole("listitem")).toHaveCount(2);
+  await expect(thanks).toHaveCount(0);
+});
+
+test("F10 gửi ngân hàng thứ hai rồi tới màn Kết quả: hộp Nhận quà mở trước, lời cảm ơn mở sau khi đóng hộp quà; Esc cũng tính là đã đóng", async ({
+  page,
+  request,
+}) => {
+  const s = await apiCreate(request, SCHOOL.long, info("Quà Rồi Cảm Ơn"));
+  await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
+  await apiPhotos(request, s);
+  const [first] = (await s.me()).banks;
+  const sent = await request.post(`${STUDENT}/api/customers/me/banks/${first.id}/submit`, {
+    headers: s.auth,
+  });
+  expect(sent.status(), await sent.text()).toBe(200);
+  await onDevice(page, device(SCHOOL.long, s, false));
+  await page.goto("/");
+  await confirmSend(page);
+  const gift = page.getByRole("dialog", { name: /Nhận 20\.000/ });
+  await expect(gift).toBeVisible();
+  await expect(thanksDialog(page)).toHaveCount(0);
+  await gift.getByRole("button", { name: "Để sau" }).click();
+  await expect(thanksDialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(thanksDialog(page)).toHaveCount(0);
+
+  await page.reload();
+  await expect(banks(page).getByRole("listitem")).toHaveCount(2);
+  await expect(thanksDialog(page)).toHaveCount(0);
 });

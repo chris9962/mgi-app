@@ -1,23 +1,17 @@
 "use client";
 
-import {
-  ClipboardCheck,
-  Clock,
-  Download,
-  ExternalLink,
-  Gift,
-  HeartHandshake,
-  ShieldCheck,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { ClipboardCheck, Clock, Download, ExternalLink, Gift, ShieldCheck } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { QrPreview } from "@/components/settings/QrPreview";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
+import { markThanksSeen, thanksSeen } from "@/lib/studentDevice";
 import type { CustomerBankStatus, StudentState, StudentVoucher } from "@/lib/studentState";
 import { CopyButton } from "./CopyButton";
 import { GIFT_LABEL } from "./GiftDialog";
 import { AppHead, Bottom, ZaloBox } from "./parts";
+import { ThanksDialog } from "./ThanksDialog";
 
 const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
   selected: { label: "Đang tạo", tone: "neutral" },
@@ -166,15 +160,20 @@ function GiftCard({ gift, onGift }: { gift: StudentState["gift"]; onGift: () => 
   );
 }
 
+// holdThanks: hộp Nhận quà đang mở thì lời cảm ơn chờ, mở sau khi hộp quà đóng.
 export function Result({
   state,
   onAddMore,
   onGift,
+  holdThanks,
 }: {
   state: StudentState;
   onAddMore?: () => void;
   onGift: () => void;
+  holdThanks: boolean;
 }) {
+  const customerId = state.customer.id;
+  const [thanksOpen, setThanksOpen] = useState(() => !thanksSeen(localStorage, customerId));
   return (
     <>
       <AppHead title={`${state.customer.fullName} - ${state.customer.className}`} />
@@ -208,11 +207,14 @@ export function Result({
       </ul>
       <GiftCard gift={state.gift} onGift={onGift} />
       {state.voucher && <VoucherCard voucher={state.voucher} zaloOaUrl={state.zaloOaUrl} />}
-      {state.thanksText && (
-        <p className="mt-5 flex items-center gap-3 rounded-2xl bg-accent-soft/60 px-4 py-3.5 text-[15px] leading-snug font-medium text-accent-ink">
-          <HeartHandshake size={22} aria-hidden className="flex-none" />
-          {state.thanksText}
-        </p>
+      {thanksOpen && !holdThanks && state.thanksText && (
+        <ThanksDialog
+          text={state.thanksText}
+          onClose={() => {
+            markThanksSeen(localStorage, customerId);
+            setThanksOpen(false);
+          }}
+        />
       )}
       <Bottom>
         {onAddMore && (

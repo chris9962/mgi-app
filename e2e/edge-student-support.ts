@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import QRCode from "qrcode";
+import { DEFAULT_THANKS_TEXT } from "../src/lib/settingsForm";
 
 export const STUDENT = "http://bank.localhost:3100";
 export const ORIGIN = { Origin: STUDENT };
@@ -118,16 +119,19 @@ export async function onDevice(page: Page, store: Record<string, string>) {
     ({ origin, store, flag }) => {
       if (location.origin !== origin || sessionStorage.getItem(flag)) return;
       sessionStorage.setItem(flag, "1");
-      for (const k of ["mgi.schoolId", "mgi.customerId", "mgi.token"]) localStorage.removeItem(k);
+      for (const k of ["mgi.schoolId", "mgi.customerId", "mgi.token", "mgi.thanksSeen"])
+        localStorage.removeItem(k);
       for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v);
     },
     { origin: STUDENT, store, flag: `zz-e2e-device-${deviceSeq}` },
   );
 }
 
-export const device = (schoolId: string, s?: ApiStudent) => ({
+// seenThanks: test không kiểm lời cảm ơn thì coi như đã đóng, modal không chặn thao tác trên màn Kết quả.
+export const device = (schoolId: string, s?: ApiStudent, seenThanks = true) => ({
   "mgi.schoolId": schoolId,
   ...(s ? { "mgi.customerId": s.id, "mgi.token": s.token } : {}),
+  ...(s && seenThanks ? { "mgi.thanksSeen": s.id } : {}),
 });
 
 export async function fillInfo(page: Page, who: Info) {
@@ -312,6 +316,16 @@ export async function dismissGift(page: Page) {
   await gift.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
   if (await gift.count()) await gift.getByRole("button", { name: "Để sau" }).click();
   await expect(gift).toHaveCount(0);
+  await dismissThanks(page);
+}
+
+export const thanksDialog = (page: Page) => page.getByRole("dialog", { name: DEFAULT_THANKS_TEXT });
+// Máy tới màn Kết quả lần đầu thì lời cảm ơn mở, sau hộp quà nếu có: test không kiểm lời cảm ơn thì đóng.
+export async function dismissThanks(page: Page) {
+  const thanks = thanksDialog(page);
+  await thanks.waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});
+  if (await thanks.count()) await thanks.getByRole("button", { name: "Đóng" }).last().click();
+  await expect(thanks).toHaveCount(0);
 }
 
 export const PHONE_ERROR = "SĐT phải có 10 số, bắt đầu bằng 0.";

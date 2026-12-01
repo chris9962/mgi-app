@@ -23,6 +23,8 @@ type Props = {
   width?: number;
   dismissible?: boolean;
   fullscreen?: boolean;
+  // bare: hộp tự trình bày toàn bộ nội dung (lời cảm ơn), không có hàng tiêu đề và nút X; title chỉ làm tên hộp cho trình đọc màn hình.
+  bare?: boolean;
 };
 
 export function Dialog({
@@ -34,6 +36,7 @@ export function Dialog({
   width = 560,
   dismissible = true,
   fullscreen = false,
+  bare = false,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -85,7 +88,8 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby={titleId}
+      aria-labelledby={bare ? undefined : titleId}
+      aria-label={bare ? title : undefined}
       onCancel={(e) => {
         // Huỷ hộp chọn file hay chọn lại đúng file cũ cũng phát `cancel` từ ô file và nổi lên tới đây; chỉ Esc phát trên chính thẻ dialog.
         if (e.target !== e.currentTarget) return;
@@ -110,24 +114,26 @@ export function Dialog({
           : "m-auto max-h-[calc(100dvh-64px)] max-w-[calc(100vw-32px)] rounded-[14px]",
       )}
     >
-      <div className="flex flex-none items-center gap-3 px-5 pt-[18px] pb-3">
-        <h2
-          id={titleId}
-          className="min-w-0 flex-1 text-[19px] leading-[1.12] font-semibold tracking-[-0.015em] wrap-anywhere"
-        >
-          {title}
-        </h2>
-        {dismissible && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            className="-my-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full text-text-2 hover:bg-surface hover:text-text"
+      {!bare && (
+        <div className="flex flex-none items-center gap-3 px-5 pt-[18px] pb-3">
+          <h2
+            id={titleId}
+            className="min-w-0 flex-1 text-[19px] leading-[1.12] font-semibold tracking-[-0.015em] wrap-anywhere"
           >
-            <X size={18} aria-hidden />
-          </button>
-        )}
-      </div>
+            {title}
+          </h2>
+          {dismissible && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng"
+              className="-my-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full text-text-2 hover:bg-surface hover:text-text"
+            >
+              <X size={18} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Hộp không có hàng nút thì nội dung tự chừa đáy bằng đệm của hàng nút. */}
         <div

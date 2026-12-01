@@ -109,7 +109,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         <Card title="QR kết bạn Zalo" icon={<QrCode size={17} aria-hidden />}>
           {qr("zaloUrl", "QR kết bạn Zalo", "Link Zalo")}
         </Card>
-        <Card title="Lời cảm ơn cuối màn Kết quả" icon={<HeartHandshake size={17} aria-hidden />}>
+        <Card title="Lời cảm ơn ở màn Kết quả" icon={<HeartHandshake size={17} aria-hidden />}>
           {textarea("thanksText", "Nội dung", 2, "Để trống thì dùng câu mặc định")}
         </Card>
       </div>

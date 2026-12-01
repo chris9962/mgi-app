@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
 
-export const DEFAULT_THANKS_TEXT = "Cảm ơn các bạn tham gia chương trình khuyến học của tỉnh.";
+export const DEFAULT_THANKS_TEXT =
+  "Cám ơn bạn đã đồng hành cùng Chương trình Chuyển đổi số (thanh toán không dùng tiền mặt)";
 export const DEFAULT_CONFIRM_MESSAGE = "Tôi xác nhận mua bảo hiểm PVI. Mã voucher: {MA_VOUCHER}";
 
 export const renderConfirmMessage = (template: string, code: string) =>

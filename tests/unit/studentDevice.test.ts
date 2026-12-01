@@ -5,7 +5,9 @@ import {
   saveProfile,
   saveSchool,
   clearProfile,
+  markThanksSeen,
   schoolIdInLink,
+  thanksSeen,
 } from "../../src/lib/studentDevice";
 
 const A = "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
@@ -90,5 +92,24 @@ describe("dữ liệu trên máy", () => {
     const s = memory();
     s.setItem("mgi.schoolId", "../x");
     expect(readDevice(s).schoolId).toBeNull();
+  });
+});
+
+describe("lời cảm ơn ở màn Kết quả", () => {
+  test("máy chưa đóng lời cảm ơn của hồ sơ thì hiện", () => {
+    expect(thanksSeen(memory(), "c1")).toBe(false);
+  });
+
+  test("đóng một lần thì hồ sơ đó không hiện lại", () => {
+    const s = memory();
+    markThanksSeen(s, "c1");
+    expect(thanksSeen(s, "c1")).toBe(true);
+  });
+
+  test("đổi trường khai hồ sơ mới trên cùng máy thì hồ sơ mới vẫn hiện", () => {
+    const s = memory();
+    markThanksSeen(s, "c1");
+    clearProfile(s);
+    expect(thanksSeen(s, "c2")).toBe(false);
   });
 });

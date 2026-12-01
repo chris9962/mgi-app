@@ -156,6 +156,8 @@ export async function useStudentDevice(page: Page, s: Student) {
         "mgi.schoolId": E2E_STUDENT_SCHOOL_ID,
         "mgi.customerId": s.id,
         "mgi.token": s.token,
+        // Flow này không quay lời cảm ơn: modal không che màn Kết quả.
+        "mgi.thanksSeen": s.id,
       },
     },
   );

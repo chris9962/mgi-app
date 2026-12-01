@@ -1,6 +1,11 @@
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const KEY = { schoolId: "mgi.schoolId", customerId: "mgi.customerId", token: "mgi.token" } as const;
+const KEY = {
+  schoolId: "mgi.schoolId",
+  customerId: "mgi.customerId",
+  token: "mgi.token",
+  thanksSeen: "mgi.thanksSeen",
+} as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const isSchoolId = (v: string | null | undefined): v is string =>
@@ -29,6 +34,13 @@ export function clearProfile(store: Store) {
   store.removeItem(KEY.customerId);
   store.removeItem(KEY.token);
 }
+
+// Lưu id hồ sơ đã đóng lời cảm ơn: đổi trường khai hồ sơ mới trên cùng máy thì hồ sơ mới vẫn thấy lời cảm ơn.
+export const thanksSeen = (store: Store, customerId: string) =>
+  store.getItem(KEY.thanksSeen) === customerId;
+
+export const markThanksSeen = (store: Store, customerId: string) =>
+  store.setItem(KEY.thanksSeen, customerId);
 
 const SCHOOL_LINK =
   /\/t\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;

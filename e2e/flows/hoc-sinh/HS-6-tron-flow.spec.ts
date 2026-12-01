@@ -11,7 +11,7 @@ import {
   VIDEO_SCHOOL,
   VIDEO_USERS,
 } from "../../../scripts/video-data";
-import { cameraOptions, confirmSend, qrCamera } from "../../edge-student-support";
+import { cameraOptions, confirmSend, qrCamera, thanksDialog } from "../../edge-student-support";
 import { ADMIN, PHONE, STUDENT, expect, test } from "../support";
 import { flowVideo } from "../video";
 
@@ -206,6 +206,14 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await look(page);
     await gift.getByRole("button", { name: "Nhận quà" }).click();
     await expect(gift).toHaveCount(0);
+  });
+
+  await test.step("Đóng lời cảm ơn", async () => {
+    const thanks = thanksDialog(page);
+    await expect(thanks).toBeVisible();
+    await look(page);
+    await thanks.getByRole("button", { name: "Đóng" }).last().click();
+    await expect(thanks).toHaveCount(0);
   });
 
   await test.step("Chờ nhân viên kiểm tra", async () => {
