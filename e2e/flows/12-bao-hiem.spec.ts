@@ -63,7 +63,9 @@ test("Flow 12: xác nhận mua, tặng bảo hiểm, làm tay, học sinh thấy
   await test.step("Học sinh thấy Đang tạo bảo hiểm, không còn bước nhắn tin", async () => {
     await page.goto(`${STUDENT}/`);
     await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Sao chép tin nhắn" })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Sao chép tin nhắn, dán vào Zalo OA và gửi" }),
+    ).toHaveCount(0);
     await page.goto(`${ADMIN}/vouchers`);
     await search(page, "Mã voucher, họ tên, SĐT phụ huynh…", "ly thi bao hiem");
   });

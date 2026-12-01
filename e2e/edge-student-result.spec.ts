@@ -70,7 +70,7 @@ test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng
   ).toBeVisible();
 });
 
-test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối Bảo hiểm PVI có mã, câu nhắn và QR Zalo OA, không có câu nhân viên gọi cho phụ huynh", async ({
+test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối Bảo hiểm PVI có mã, dòng hướng dẫn, câu nhắn, nút Sao chép và mở Zalo OA, không có QR, không có câu nhân viên gọi cho phụ huynh", async ({
   page,
   request,
 }) => {
@@ -87,12 +87,15 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await expect(page.getByText(/gọi cho phụ huynh/)).toHaveCount(0);
   const insurance = page.getByRole("region", { name: "Bảo hiểm PVI" });
   await expect(insurance.getByText(/ZZE2E-HSB/).first()).toBeVisible();
-  await expect(insurance.getByRole("button", { name: "Sao chép" })).toBeVisible();
-  await expect(insurance.getByRole("img", { name: "QR mở Zalo OA" })).toBeVisible();
-  const open = insurance.getByRole("link", { name: "Mở Zalo OA" });
+  await expect(
+    insurance.getByRole("heading", { name: "Sao chép tin nhắn, dán vào Zalo OA và gửi" }),
+  ).toBeVisible();
+  const open = insurance.getByRole("link", { name: "Sao chép và mở Zalo OA" });
   await expect(open).toHaveAttribute("href", oaUrl);
   await expect(open).toHaveAttribute("target", "_blank");
   await expectInsideScreen(page, open);
+  await expect(insurance.getByRole("img")).toHaveCount(0);
+  await expectInsideBox(insurance, "a, button");
   await expectNoSideScroll(page);
   await expectInsideBox(banks(page).getByRole("listitem"), ":scope > *");
 
@@ -101,11 +104,12 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await expect(page.getByRole("button", { name: "Gửi kiểm tra" })).toHaveCount(0);
 });
 
-test("F8 khối Zalo ở màn hết lượt, màn không có ngân hàng phù hợp và màn kết quả: nằm gọn trong khổ 390 px", async ({
+test("F8 nút Zalo nổi ở màn hết lượt, màn không có ngân hàng phù hợp và màn kết quả: hộp Hỗ trợ qua Zalo nằm gọn trong khổ 390 px", async ({
   page,
   request,
 }) => {
-  await withZalo(page, `https://zalo.me/g/${"zzhsbnhomzalohotrohocsinh".repeat(4)}`);
+  const zaloUrl = `https://zalo.me/g/${"zzhsbnhomzalohotrohocsinh".repeat(4)}`;
+  await withZalo(page, zaloUrl);
   const screens: [string, ApiStudent, string][] = [
     [
       SCHOOL.empty,
@@ -131,12 +135,22 @@ test("F8 khối Zalo ở màn hết lượt, màn không có ngân hàng phù h�
     await onDevice(page, device(school, s));
     await page.goto("/");
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
-    const zalo = page.getByRole("link", { name: /Zalo/ });
-    await expect(zalo.getByRole("img", { name: "QR kết bạn Zalo" })).toBeVisible();
-    await expect(zalo).toHaveAttribute("target", "_blank");
-    await expectInsideScreen(page, zalo);
-    await expectInsideBox(zalo, ":scope > *");
+    await expect(page.getByText("Liên hệ hỗ trợ qua Zalo")).toHaveCount(0);
+    const support = page.getByRole("button", { name: "Hỗ trợ qua Zalo" });
+    await expectInsideScreen(page, support);
+    await support.click();
+    const dialog = page.getByRole("dialog", { name: "Hỗ trợ qua Zalo" });
+    const { fullName, className } = (await s.me()).customer;
+    await expect(dialog.getByText(`${fullName} - ${className}`)).toBeVisible();
+    const open = dialog.getByRole("link", { name: "Sao chép và mở Zalo" });
+    await expect(open).toHaveAttribute("href", zaloUrl);
+    await expect(open).toHaveAttribute("target", "_blank");
+    await expect(dialog.getByRole("img")).toHaveCount(0);
+    await expectInsideScreen(page, dialog);
+    await expectInsideBox(dialog, "a, button");
     await expectNoSideScroll(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
   }
 });
 

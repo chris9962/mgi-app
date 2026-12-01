@@ -1,17 +1,17 @@
 "use client";
 
-import { ClipboardCheck, Clock, Download, ExternalLink, Gift, ShieldCheck } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { QrPreview } from "@/components/settings/QrPreview";
+import { ClipboardCheck, Clock, Download, Gift, ShieldCheck } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
 import { markThanksSeen, thanksSeen } from "@/lib/studentDevice";
 import type { CustomerBankStatus, StudentState, StudentVoucher } from "@/lib/studentState";
-import { CopyButton } from "./CopyButton";
 import { GIFT_LABEL } from "./GiftDialog";
-import { AppHead, Bottom, ZaloBox } from "./parts";
+import { AppHead, Bottom } from "./parts";
+import { SupportButton } from "./SupportButton";
 import { ThanksDialog } from "./ThanksDialog";
+import { ZaloCopyOpen } from "./ZaloCopyOpen";
 
 const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
   selected: { label: "Đang tạo", tone: "neutral" },
@@ -20,49 +20,16 @@ const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
   failed: { label: "Không đạt", tone: "danger" },
 };
 
-function Step({ n, title, children }: { n: number; title: string; children?: ReactNode }) {
+function BuyGuide({ message, zaloOaUrl }: { message: string; zaloOaUrl: string }) {
   return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden
-        className="grid size-7 flex-none place-items-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent-ink"
-      >
-        {n}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
-        <h3 className="text-[15px] font-semibold">{title}</h3>
-        {children}
-      </div>
-    </li>
-  );
-}
-
-function BuySteps({ message, zaloOaUrl }: { message: string; zaloOaUrl: string }) {
-  return (
-    <ol className="flex flex-col gap-4">
-      <Step n={1} title="Sao chép tin nhắn">
-        {/* Không chép được bằng nút thì một cú bấm chọn hết câu để chép tay. */}
-        <p className="w-full rounded-xl bg-surface px-3.5 py-2.5 text-sm leading-relaxed wrap-anywhere select-all">
-          {message}
-        </p>
-        <CopyButton value={message} />
-      </Step>
-      <Step n={2} title="Mở Zalo OA">
-        <div className="flex items-center gap-3">
-          <QrPreview value={zaloOaUrl} label="QR mở Zalo OA" />
-          <a
-            href={zaloOaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90"
-          >
-            <ExternalLink size={16} aria-hidden />
-            Mở Zalo OA
-          </a>
-        </div>
-      </Step>
-      <Step n={3} title="Dán và gửi" />
-    </ol>
+    <div className="flex flex-col gap-2">
+      <h3 className="text-[15px] font-semibold">Sao chép tin nhắn, dán vào Zalo OA và gửi</h3>
+      {/* Không chép được bằng nút thì một cú bấm chọn hết câu để chép tay. */}
+      <p className="w-full rounded-xl bg-surface px-3.5 py-2.5 text-sm leading-relaxed wrap-anywhere select-all">
+        {message}
+      </p>
+      <ZaloCopyOpen url={zaloOaUrl} text={message} label="Sao chép và mở Zalo OA" />
+    </div>
   );
 }
 
@@ -98,7 +65,7 @@ function VoucherCard({ voucher, zaloOaUrl }: { voucher: StudentVoucher; zaloOaUr
         </strong>
       </div>
       {voucher.state === "issued" && zaloOaUrl && (
-        <BuySteps message={voucher.message} zaloOaUrl={zaloOaUrl} />
+        <BuyGuide message={voucher.message} zaloOaUrl={zaloOaUrl} />
       )}
       {certificate && (
         <>
@@ -222,8 +189,8 @@ export function Result({
             Mở thêm ngân hàng
           </Button>
         )}
-        <ZaloBox url={state.zaloUrl} />
       </Bottom>
+      <SupportButton state={state} />
     </>
   );
 }

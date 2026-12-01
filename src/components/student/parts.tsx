@@ -3,7 +3,6 @@ import { Check, Landmark } from "lucide-react";
 import { createContext, use, useImperativeHandle, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { BRAND_SHORT } from "@/lib/brand";
-import { QrPreview } from "@/components/settings/QrPreview";
 
 export function BankLogo({ src }: { src: string | null }) {
   if (!src)
@@ -182,21 +181,6 @@ export function EndBlock({
       <Heading className="text-lg font-semibold">{title}</Heading>
       {hint && <p className="text-sm text-text-2">{hint}</p>}
     </div>
-  );
-}
-
-export function ZaloBox({ url, text = "Liên hệ hỗ trợ qua Zalo" }: { url: string; text?: string }) {
-  if (!url) return null;
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-sm hover:bg-surface"
-    >
-      <QrPreview value={url} label="QR kết bạn Zalo" size={56} />
-      <span className="text-sm text-text-2">{text}</span>
-    </a>
   );
 }
 

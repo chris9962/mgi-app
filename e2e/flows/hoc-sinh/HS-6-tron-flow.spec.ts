@@ -250,17 +250,17 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await look(page);
   });
 
-  await test.step("Sao chép tin nhắn có mã voucher", async () => {
-    await region.getByRole("button", { name: "Sao chép" }).click();
+  await test.step("Sao chép tin nhắn có mã voucher và mở Zalo OA, dán và gửi", async () => {
+    // Zalo OA mở ở tab mới, ngoài khung quay; chặn lại để lượt quay không gọi ra ngoài.
+    await page
+      .context()
+      .route("https://zalo.me/**", (r) => r.fulfill({ contentType: "text/html", body: "" }));
+    const link = region.getByRole("link", { name: "Sao chép và mở Zalo OA" });
+    await show(link);
+    const [popup] = await Promise.all([page.context().waitForEvent("page"), link.click()]);
+    await popup.close();
     await expect(region.getByText("Đã sao chép")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Mã voucher: /);
-    await look(page);
-  });
-
-  await test.step("Mở Zalo OA, dán và gửi tin nhắn", async () => {
-    const link = region.getByRole("link", { name: "Mở Zalo OA" });
-    await show(link);
-    await link.hover();
     await look(page);
     await card(page, "Dán và gửi trong Zalo OA", "Tin nhắn có mã là xác nhận mua bảo hiểm.");
   });

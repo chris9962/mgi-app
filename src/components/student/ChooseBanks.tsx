@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { studentApi } from "@/lib/studentApi";
 import type { StudentBankInfo, StudentState } from "@/lib/studentState";
 import { BankInfoDialog } from "./BankInfoDialog";
-import { AppHead, BankLogo, Bottom, EndBlock, useStepBack, useStepNav, ZaloBox } from "./parts";
+import { AppHead, BankLogo, Bottom, EndBlock, useStepBack, useStepNav } from "./parts";
+import { SupportButton } from "./SupportButton";
 
 const pickedMark = (
   <span className="anim-pop absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-accent text-on-accent ring-2 ring-bg">
@@ -169,9 +170,7 @@ export function NoBank({ state, onEdit }: { state: StudentState; onEdit: Edit })
         title="Không có ngân hàng nào phù hợp"
         hint="Đã có tài khoản ở tất cả ngân hàng trong chương trình."
       />
-      <Bottom>
-        <ZaloBox url={state.zaloUrl} text="Khai nhầm ngân hàng đã có: liên hệ hỗ trợ qua Zalo" />
-      </Bottom>
+      <SupportButton state={state} />
     </>
   );
 }
@@ -181,9 +180,7 @@ export function BanksFull({ state, onEdit }: { state: StudentState; onEdit: Edit
     <>
       <EditHead onEdit={onEdit} school={state.school.name} />
       <EndBlock mark title="Ngân hàng đã hết lượt trong tháng này" />
-      <Bottom>
-        <ZaloBox url={state.zaloUrl} />
-      </Bottom>
+      <SupportButton state={state} />
     </>
   );
 }
