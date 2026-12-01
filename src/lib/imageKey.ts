@@ -1,4 +1,4 @@
-export const FOLDERS = ["samples", "qr", "logos", "proofs", "certificates"] as const;
+export const FOLDERS = ["samples", "qr", "logos", "proofs", "certificates", "releases"] as const;
 export type Folder = (typeof FOLDERS)[number];
 
 // Ảnh chứng minh của học sinh chỉ đi qua route của học sinh; trang quản lý chỉ tải ảnh mẫu, ảnh QR và logo ngân hàng.
@@ -16,7 +16,7 @@ export const isImageKey = (key: string, folder?: Folder): boolean =>
 
 // Ảnh học sinh chỉ người quản ngân hàng của dòng đó được xem: route chung của trang quản lý không đọc thư mục proofs.
 export const isAdminImageKey = (key: string): boolean =>
-  ADMIN_FOLDERS.some((f) => isImageKey(key, f));
+  [...ADMIN_FOLDERS, "releases" as const].some((f) => isImageKey(key, f));
 
 // Ảnh mẫu, ảnh QR và logo hiện cho học sinh trên mọi trình duyệt; Chrome và Android không hiện được HEIC.
 // Ảnh học sinh giữ HEIC gốc khi máy chủ không đổi được sang WebP: nhân viên vẫn có ảnh để xem.

@@ -1,6 +1,6 @@
 {
   "name": "mgi-bank",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3100",
@@ -13,6 +13,7 @@
     "db:generate": "bun --env-file=.env.local x drizzle-kit generate",
     "db:migrate": "bun --env-file=.env.local scripts/db-migrate.ts",
     "db:seed": "bun --env-file=.env.local scripts/db-seed.ts",
+    "db:announce-release": "bun --env-file=.env.local scripts/db-announce-release.ts",
     "db:create-admin": "bun --env-file=.env.local scripts/db-create-admin.ts",
     "test": "bun test tests/auth tests/config tests/unit",
     "test:db": "bun --env-file=.env.local test tests/db",

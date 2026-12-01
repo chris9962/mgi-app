@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { ReleaseGate } from "@/components/releases/ReleaseGate";
 import { MOBILE_QUERY } from "@/lib/breakpoints";
 import { BottomNav } from "./BottomNav";
 import { bottomNavItems } from "./bottomNavItems";
@@ -13,11 +14,13 @@ export function AppShell({
   groups,
   fullName,
   title,
+  version,
   children,
 }: {
   groups: MenuGroup[];
   fullName: string;
   title: string;
+  version: string;
   children: ReactNode;
 }) {
   // So cả chuỗi lọc: Quay lại từ ?status=new về trang không lọc cũng là chuyển trang.
@@ -56,6 +59,7 @@ export function AppShell({
         groups={groups}
         fullName={fullName}
         title={title}
+        version={version}
         mobileOpen={menuOpen}
         onMobileClose={closeMenu}
       />
@@ -72,6 +76,7 @@ export function AppShell({
         onOpenMenu={() => setOpenedAt(location)}
         moreRef={more}
       />
+      <ReleaseGate />
     </div>
   );
 }

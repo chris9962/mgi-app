@@ -141,6 +141,20 @@ export const auditLog = pgTable(
   (t) => [index("audit_log_target").on(t.targetId, t.createdAt)],
 );
 
+// Mỗi bản cập nhật đã gửi, mỗi người một dòng. Nội dung bản nằm ở src/lib/releases.
+export const releaseNotices = pgTable(
+  "release_notices",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    releaseId: text("release_id").notNull(),
+    readAt: at("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.releaseId] })],
+);
+
 /* Ngân hàng, mã giới thiệu, trường */
 
 export const banks = pgTable("banks", {

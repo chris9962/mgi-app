@@ -76,11 +76,19 @@ type Props = {
   groups: MenuGroup[];
   fullName: string;
   title: string;
+  version: string;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
 };
 
-export function Sidebar({ groups, fullName, title, mobileOpen = false, onMobileClose }: Props) {
+export function Sidebar({
+  groups,
+  fullName,
+  title,
+  version,
+  mobileOpen = false,
+  onMobileClose,
+}: Props) {
   // Proxy rewrite sang /admin; bỏ tiền tố này nếu có để so với đường dẫn công khai.
   const pathname = (usePathname() ?? "/").replace(/^\/admin(?=\/|$)/, "") || "/";
   const router = useRouter();
@@ -309,6 +317,14 @@ export function Sidebar({ groups, fullName, title, mobileOpen = false, onMobileC
               </span>
             </button>
           </div>
+          <Link
+            href="/releases"
+            onClick={onMobileClose}
+            aria-label={`Bản cập nhật v${version}`}
+            className="mt-1.5 inline-block rounded-md px-3 text-[11px] leading-6 text-sidebar-ink-2 hover:text-link focus-visible:-outline-offset-2"
+          >
+            v{version}
+          </Link>
         </div>
       </nav>
       {/* Ngoài nav: ngăn trượt đóng thì nav ẩn (invisible), hộp thoại nằm trong sẽ ẩn theo. */}

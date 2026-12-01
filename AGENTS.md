@@ -49,6 +49,23 @@ Mỗi kế hoạch giai đoạn có mục "Việc để lại" của review trư
 - Chữ trên màn hình: không câu giải thích, không xưng "Bạn" (test `tests/unit/copy.test.ts`), hộp xác nhận chỉ một câu hỏi,
   không dấu gạch ngang dài, không dấu chấm giữa. Ngày dạng 05/11/2026, giờ Việt Nam.
 
+## Viết release note
+
+Nội dung nằm ở `src/lib/releases/index.ts`, bản mới nhất đứng đầu. Cách viết chép từ `../mgst-app/AGENTS.md` mục 11.
+Test `tests/unit/releases.test.ts` kiểm id, version, tên bản và câu chữ.
+
+- Danh sách thay đổi: đọc commit mà container `mgi-bank-app` trên máy chủ đang chạy (SSH khi chủ dự án cho phép trong lượt đó),
+  rồi lấy các commit từ commit đó tới `main`. Không lấy từ ghi chú hay trí nhớ, không thêm thay đổi của lượt deploy trước.
+- Bỏ: đổi màu, dời nút, sửa cách đếm một ô số, trang Vận hành, worker, code đã revert, file chưa commit.
+  Trang nào chỉ chỉnh giao diện thì ghi đúng một dòng `Cập nhật lại giao diện.`
+- Mỗi dòng vài chữ, nói người dùng làm được gì mới và ở trang nào. Không viết "Trước đây", không giải thích cách hoạt động,
+  không chép công thức hay tiêu chí kỹ thuật. `summary` là một câu.
+- `id` là ngày của bản, mỗi ngày một bản. Bản viết buổi tối thì đề xuất ngày sau rồi hỏi chủ dự án.
+- Mục về một trang thì gắn `visibleTo` bằng đúng điều kiện `allow` của trang đó ở `src/components/shell/menu.ts`.
+- Nâng `version` trong `package.json` cùng lúc: tăng `y` khi có tính năng mới, tăng `z` khi chỉ sửa lỗi.
+- Ảnh của `steps` là WebP trên S3, khoá `releases/<YYYY-MM-DD>/<uuid>.webp`, tải lên mọi bucket sẽ chạy bản đó. Không để ảnh trong `public/`.
+- Web học sinh không có release note. Gửi cho nhân viên sau khi deploy: `docs/deploy.md` mục 7.
+
 ## Test và commit
 
 - `bun run test` (unit, không cần DB), `bun test:db` (DB local, dữ liệu test tiền tố `zz_test_` / `ZZTEST `, dọn ở `tests/db/helpers.ts`),

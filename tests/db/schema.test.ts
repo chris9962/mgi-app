@@ -23,6 +23,7 @@ const TABLES = [
   "referral_code_months",
   "referral_code_schools",
   "referral_codes",
+  "release_notices",
   "review_events",
   "schools",
   "sessions",

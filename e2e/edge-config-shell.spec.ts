@@ -18,7 +18,7 @@ const menuHrefs = async (page: Page) => {
   return sidebar(page)
     .locator("a[href]")
     .evaluateAll((links) =>
-      links.map((a) => a.getAttribute("href")).filter((h) => h !== "/profile"),
+      links.map((a) => a.getAttribute("href")).filter((h) => h !== "/profile" && h !== "/releases"),
     );
 };
 

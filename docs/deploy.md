@@ -299,6 +299,15 @@ Cập nhật bản mới dùng đúng ba lệnh đầu mục này. Worker và jo
 
 `deploy/lib.sh` là phần dùng chung của các script trên: đọc `.env.local`, đổi địa chỉ DB cho container, cờ `docker run` chung. Không chạy trực tiếp.
 
+Deploy xong, nếu bản này có mục mới trong `src/lib/releases/index.ts` thì gửi bản cập nhật cho nhân viên. Dòng `Database:` phải là `127.0.0.1:5436/mgibank`. Lệnh gửi xong thì mọi tài khoản đang hoạt động thấy hộp thoại trong vòng một phút. Bản đã gửi thì lệnh không gửi lại.
+
+```bash
+cd /opt/mgi-bank
+unset DATABASE_URL
+bun run db:announce-release -- --dry-run   # xem số tài khoản sắp nhận
+bun run db:announce-release
+```
+
 Dọn sau khi chắc bản mới ổn:
 
 ```bash

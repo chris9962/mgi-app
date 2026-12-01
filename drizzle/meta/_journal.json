@@ -134,6 +134,13 @@
       "when": 1795617721555,
       "tag": "0018_voucher_zalo_insurance",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795621107543,
+      "tag": "0019_release_notices",
+      "breakpoints": true
     }
   ]
 }
