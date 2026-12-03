@@ -1,5 +1,6 @@
 import { MessageSquareText } from "lucide-react";
 import Link from "next/link";
+import { DeleteZaloButton } from "@/components/zalo/DeleteZaloButton";
 import { ResendButton } from "@/components/zalo/ResendButton";
 import { TopBar } from "@/components/shell/TopBar";
 import { Card } from "@/components/ui/Card";
@@ -148,6 +149,7 @@ export default async function ZaloPage({
                     {m.status === "failed" && (
                       <ResendButton id={m.id} fullName={m.fullName} toPhone={m.toPhone} />
                     )}
+                    {m.status === "queued" && <DeleteZaloButton id={m.id} fullName={m.fullName} />}
                   </td>
                 </tr>
               ))}

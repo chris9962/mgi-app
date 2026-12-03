@@ -218,6 +218,39 @@ export async function staleZaloCount(actor: SessionUser): Promise<number> {
 }
 
 // Tin thuộc phạm vi người xem khi hồ sơ của tin nằm trong phạm vi đó.
+// Không skip locked: worker giữ khoá dòng trong lúc gọi Zalo, nên Xoá chờ worker xong rồi đọc lại trạng thái.
+export async function deleteZalo(
+  actor: SessionUser,
+  id: string,
+  ip: string | null,
+): Promise<{ ok: true } | Fail> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        status: zaloMessages.status,
+        customerId: zaloMessages.customerId,
+        toPhone: zaloMessages.toPhone,
+      })
+      .from(zaloMessages)
+      .innerJoin(customers, eq(customers.id, zaloMessages.customerId))
+      .where(and(eq(zaloMessages.id, id), scopeOf(actor)))
+      .for("update", { of: zaloMessages });
+    if (!row) return fail("Không tìm thấy tin Zalo.", 404);
+    if (row.status === "sent") return fail("Tin đã gửi.", 409);
+    if (row.status !== "queued") return fail("Tin không còn ở trạng thái Đang gửi.", 409);
+    await tx.delete(zaloMessages).where(eq(zaloMessages.id, id));
+    await writeAudit(tx, {
+      userId: actor.id,
+      action: "delete_zalo",
+      targetType: "zalo_messages",
+      targetId: id,
+      detail: { customerId: row.customerId, toPhone: row.toPhone },
+      ip,
+    });
+    return { ok: true as const };
+  });
+}
+
 const scopeOf = (actor: SessionUser) => customerWhere(actor, parseCustomerFilters({}));
 
 export type ZaloRow = {
