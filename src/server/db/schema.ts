@@ -546,9 +546,8 @@ export const insuranceOrders = pgTable(
     pviAttempts: smallint("pvi_attempts").notNull().default(0),
     certificateAttempts: integer("certificate_attempts").notNull().default(0),
     certificateCheckedAt: at("certificate_checked_at"),
-    createdBy: uuid("created_by")
-      .notNull()
-      .references(() => users.id),
+    // Null: học sinh tự lấy bảo hiểm ở web học sinh bằng mã voucher nhận qua Zalo.
+    createdBy: uuid("created_by").references(() => users.id),
     handledBy: uuid("handled_by").references(() => users.id),
     createdAt: createdAt(),
     updatedAt: at("updated_at").notNull().defaultNow(),

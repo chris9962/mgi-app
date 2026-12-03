@@ -1,9 +1,12 @@
 "use client";
 
+import { clsx } from "clsx";
+import { ClipboardPaste } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { AddressField } from "@/components/ui/AddressField";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { Field, inputClass } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import type { ApiResult } from "@/lib/api";
@@ -16,7 +19,7 @@ import {
   vehicleTypeLabel,
   type InsuranceProduct,
 } from "@/lib/insurance";
-import { InsuranceOrderForm } from "@/lib/insuranceForm";
+import { ClaimInsuranceForm, InsuranceOrderForm } from "@/lib/insuranceForm";
 import { isDay } from "@/lib/urlParams";
 
 export type OrderFormState = {
@@ -54,6 +57,8 @@ export function OrderDialog({
   initial,
   schoolName,
   fixedProduct = false,
+  forStudent = false,
+  suggestAddress,
   onSubmit,
   onClose,
 }: {
@@ -62,12 +67,16 @@ export function OrderDialog({
   initial: OrderFormState;
   schoolName: string;
   fixedProduct?: boolean;
+  // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy chỉ hỏi biển số.
+  forStudent?: boolean;
+  suggestAddress?: (q: string) => Promise<string[]>;
   // Trả kết quả gọi máy chủ; thành công thì nơi gọi tự đóng hộp.
   onSubmit: (body: unknown) => Promise<ApiResult<unknown>>;
   onClose: () => void;
 }) {
   const formId = useId();
   const [values, setValues] = useState(initial);
+  const [voucherCode, setVoucherCode] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [overlap, setOverlap] = useState("");
@@ -84,13 +93,15 @@ export function OrderDialog({
         (["product", "startDate", ...FIELDS[values.product]] as const).map((k) => [k, values[k]]),
       ),
       ...(overlap ? { acceptOverlap: true } : {}),
+      ...(forStudent ? { voucherCode } : {}),
     };
-    const parsed = InsuranceOrderForm.safeParse(body);
-    if (!parsed.success)
+    const issues = [
+      ...(InsuranceOrderForm.safeParse(body).error?.issues ?? []),
+      ...((forStudent && ClaimInsuranceForm.safeParse(body).error?.issues) || []),
+    ];
+    if (issues.length)
       return setErrors(
-        Object.fromEntries(
-          parsed.error.issues.toReversed().map((i) => [String(i.path[0]), i.message]),
-        ),
+        Object.fromEntries(issues.toReversed().map((i) => [String(i.path[0]), i.message])),
       );
     setErrors({});
     setFormError("");
@@ -117,6 +128,19 @@ export function OrderDialog({
     />
   );
   const pair = "grid grid-cols-2 items-start gap-3 narrow:grid-cols-1";
+  const voucherId = `${formId}-voucher`;
+
+  // Trình duyệt trong app Zalo hay chặn đọc bộ nhớ tạm: học sinh vẫn gõ hoặc giữ ô để dán tay.
+  async function pasteVoucherCode() {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) return setErrors((e) => ({ ...e, voucherCode: "Bộ nhớ tạm không có mã." }));
+      setVoucherCode(text);
+      setErrors((e) => ({ ...e, voucherCode: "" }));
+    } catch {
+      setErrors((e) => ({ ...e, voucherCode: "Không đọc được bộ nhớ tạm. Gõ mã vào ô." }));
+    }
+  }
 
   return (
     <Dialog
@@ -183,10 +207,12 @@ export function OrderDialog({
               onChange={(address) => set({ address })}
               error={errors.address}
               placeholder="Gõ để tìm Xã, Tỉnh"
+              suggest={suggestAddress}
             />
           </>
         )}
-        {values.product === "motorbike" && (
+        {values.product === "motorbike" && forStudent && text("licensePlate", "Biển số xe")}
+        {values.product === "motorbike" && !forStudent && (
           <>
             <div className={pair}>
               {text("licensePlate", "Biển số xe")}
@@ -219,6 +245,36 @@ export function OrderDialog({
             {text("dob", "Ngày sinh", { type: "date", max: vietnamDay() })}
             {text("householdSize", "Số thành viên trong hộ", { inputMode: "numeric" })}
           </div>
+        )}
+        {forStudent && (
+          <Field id={voucherId} label="Mã voucher" error={errors.voucherCode}>
+            <div className="flex gap-2">
+              <input
+                id={voucherId}
+                value={voucherCode}
+                onChange={(e) => {
+                  setVoucherCode(e.target.value);
+                  setErrors((er) => ({ ...er, voucherCode: "" }));
+                }}
+                placeholder="Mã trong tin Zalo"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                aria-invalid={errors.voucherCode ? true : undefined}
+                aria-describedby={errors.voucherCode ? `${voucherId}-error` : undefined}
+                className={clsx(inputClass, "min-w-0 flex-1 font-mono")}
+              />
+              <Button
+                variant="secondary"
+                disabled={pending}
+                onClick={pasteVoucherCode}
+                className="flex-none"
+              >
+                <ClipboardPaste size={16} aria-hidden />
+                Dán
+              </Button>
+            </div>
+          </Field>
         )}
         {formError && (
           <p role="alert" className="text-[12.5px] text-danger">

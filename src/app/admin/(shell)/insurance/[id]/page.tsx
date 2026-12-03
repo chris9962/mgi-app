@@ -182,10 +182,14 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
                 "Tạo lúc",
                 <span key="created">
                   {formatDateTime(o.createdAt)} bởi{" "}
-                  <UserLink
-                    user={{ id: o.createdBy, fullName: o.createdByName }}
-                    linked={linkUsers}
-                  />
+                  {o.createdBy && o.createdByName ? (
+                    <UserLink
+                      user={{ id: o.createdBy, fullName: o.createdByName }}
+                      linked={linkUsers}
+                    />
+                  ) : (
+                    "Học sinh"
+                  )}
                 </span>,
               ],
               [
@@ -263,6 +267,8 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
                   {formatDateTime(e.createdAt)} -{" "}
                   {e.userId && e.userName ? (
                     <UserLink user={{ id: e.userId, fullName: e.userName }} linked={linkUsers} />
+                  ) : !e.fromStatus && !o.createdBy ? (
+                    "Học sinh"
                   ) : (
                     "Hệ thống"
                   )}

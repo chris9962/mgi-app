@@ -75,10 +75,12 @@ export type StudentGift = {
   } | null;
 };
 
-// message: câu học sinh sao chép rồi nhắn tới Zalo OA. certificate chỉ có khi PVI đã cấp giấy.
+export type StudentZaloStatus = "waiting" | "sent" | "failed";
+
+// Không có mã voucher: mã chỉ đi qua tin Zalo của phụ huynh. issuing là dòng đang cấp của đơn chưa xong. certificate chỉ có khi PVI đã cấp giấy.
 export type StudentVoucher = {
-  code: string;
   state: VoucherState;
-  message: string;
+  zalo: { status: StudentZaloStatus; phone: string; sentAt: string | null };
+  issuing: string | null;
   certificate: { product: string; number: string; url: string; downloadUrl: string } | null;
 };

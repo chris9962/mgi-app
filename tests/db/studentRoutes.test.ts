@@ -11,6 +11,8 @@ import { POST as createRoute } from "../../src/app/api/customers/route";
 import { POST as reserveRoute } from "../../src/app/api/customers/me/banks/route";
 import { POST as photosRoute } from "../../src/app/api/customers/me/photos/route";
 import { GET as meRoute } from "../../src/app/api/customers/me/route";
+import { POST as insuranceRoute } from "../../src/app/api/customers/me/insurance/route";
+import { GET as addressesRoute } from "../../src/app/api/addresses/route";
 
 const SITE = `http://${process.env.STUDENT_HOST ?? "bank.localhost"}:3100`;
 let token: string;
@@ -220,5 +222,57 @@ describe("route nộp ảnh nhận multipart", () => {
       ),
     );
     expect(res.status).toBe(409);
+  });
+});
+
+describe("route Lấy bảo hiểm và gợi ý địa chỉ của học sinh", () => {
+  const order = {
+    product: "student",
+    startDate: "2099-01-01",
+    fullName: "Học Sinh Route",
+    className: "10A1",
+  };
+
+  test("thiếu token thì 401; trang khác thì 403; thiếu mã voucher thì 400 đúng ô", async () => {
+    expect((await insuranceRoute(req("/api/customers/me/insurance", { body: order }))).status).toBe(
+      401,
+    );
+    expect(
+      (
+        await insuranceRoute(
+          req("/api/customers/me/insurance", {
+            origin: "https://evil.example",
+            auth: `Bearer ${token}`,
+            body: order,
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    const res = await insuranceRoute(
+      req("/api/customers/me/insurance", { auth: `Bearer ${token}`, body: order }),
+    );
+    expect([res.status, await res.json()]).toEqual([
+      400,
+      { message: "Nhập mã voucher", field: "voucherCode" },
+    ]);
+  });
+
+  test("hồ sơ chưa có mã voucher thì 409", async () => {
+    const res = await insuranceRoute(
+      req("/api/customers/me/insurance", {
+        auth: `Bearer ${token}`,
+        body: { ...order, voucherCode: "ZZTEST-ABC" },
+      }),
+    );
+    expect([res.status, (await res.json()).message]).toEqual([409, "Hồ sơ chưa có mã voucher."]);
+  });
+
+  test("gợi ý địa chỉ cần token của hồ sơ", async () => {
+    const url = `${SITE}/api/addresses?q=${encodeURIComponent("tan phu dong nai")}`;
+    expect((await addressesRoute(new Request(url))).status).toBe(401);
+    const res = await addressesRoute(
+      new Request(url, { headers: { Authorization: `Bearer ${token}` } }),
+    );
+    expect(await res.json()).toContain("Xã Tân Phú, Tỉnh Đồng Nai");
   });
 });

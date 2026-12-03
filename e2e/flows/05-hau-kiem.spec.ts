@@ -108,6 +108,7 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
         .filter({ hasText: /Đạt$/ }),
     ).toHaveCount(2);
     const card = page.getByRole("region", { name: "Bảo hiểm PVI" });
-    await expect(card.getByText(voucher, { exact: true })).toBeVisible();
+    await expect(card.getByText(/^Mã voucher sẽ gửi qua Zalo số /)).toBeVisible();
+    await expect(card.getByText(voucher)).toHaveCount(0);
   });
 });

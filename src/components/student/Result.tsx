@@ -1,11 +1,23 @@
 "use client";
 
-import { Clock, Download, Gift, Plus, ShieldCheck } from "lucide-react";
+import {
+  BookOpen,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  Download,
+  Gift,
+  LoaderCircle,
+  Plus,
+  ShieldCheck,
+  ShieldPlus,
+} from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
 import { giftAmountLabel } from "@/lib/giftForm";
+import { formatPhone } from "@/lib/text";
 import { markThanksSeen, thanksSeen } from "@/lib/studentDevice";
 import type {
   CustomerBankStatus,
@@ -13,11 +25,12 @@ import type {
   StudentState,
   StudentVoucher,
 } from "@/lib/studentState";
+import { ClaimInsuranceDialog } from "./ClaimInsuranceDialog";
 import { GIFT_LABEL } from "./GiftDialog";
 import { AppHead, BankLogo } from "./parts";
 import { SupportButton } from "./SupportButton";
 import { ThanksDialog } from "./ThanksDialog";
-import { ZaloCopyOpen } from "./ZaloCopyOpen";
+import { VoucherGuideDialog } from "./VoucherGuideDialog";
 
 const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
   selected: { label: "Đang tạo", tone: "neutral" },
@@ -26,21 +39,38 @@ const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
   failed: { label: "Không đạt", tone: "danger" },
 };
 
-function BuyGuide({ message, zaloOaUrl }: { message: string; zaloOaUrl: string }) {
+function ZaloLine({ zalo }: { zalo: StudentVoucher["zalo"] }) {
+  const phone = formatPhone(zalo.phone);
+  const [Icon, tone, text] =
+    zalo.status === "sent"
+      ? [
+          CircleCheck,
+          "text-ok-ink",
+          `Đã gửi mã voucher qua Zalo số ${phone}${zalo.sentAt ? ` lúc ${formatDateTime(zalo.sentAt)}` : ""}`,
+        ]
+      : zalo.status === "failed"
+        ? [CircleAlert, "text-danger", `Không gửi được mã voucher qua Zalo số ${phone}`]
+        : [Clock, "text-text-2", `Mã voucher sẽ gửi qua Zalo số ${phone}`];
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-[15px] font-semibold">Sao chép tin nhắn, dán vào Zalo OA và gửi</h3>
-      {/* Không chép được bằng nút thì một cú bấm chọn hết câu để chép tay. */}
-      <p className="w-full rounded-xl bg-surface px-3.5 py-2.5 text-sm leading-relaxed wrap-anywhere select-all">
-        {message}
-      </p>
-      <ZaloCopyOpen url={zaloOaUrl} text={message} label="Sao chép và mở Zalo OA" />
-    </div>
+    <p className="flex gap-2.5 text-sm leading-relaxed">
+      <Icon size={18} aria-hidden className={`mt-px flex-none ${tone}`} />
+      {text}
+    </p>
   );
 }
 
-function VoucherCard({ voucher, zaloOaUrl }: { voucher: StudentVoucher; zaloOaUrl: string }) {
-  const { certificate } = voucher;
+// Mã voucher không hiện trên web: mã chỉ đi qua tin Zalo của phụ huynh, học sinh lấy mã ở đó rồi bấm Lấy bảo hiểm.
+function VoucherCard({
+  voucher,
+  onGuide,
+  onClaim,
+}: {
+  voucher: StudentVoucher;
+  onGuide: () => void;
+  onClaim: () => void;
+}) {
+  const { certificate, zalo } = voucher;
+  const issued = voucher.state === "issued";
   return (
     <section
       aria-labelledby="voucher-title"
@@ -51,10 +81,15 @@ function VoucherCard({ voucher, zaloOaUrl }: { voucher: StudentVoucher; zaloOaUr
           <ShieldCheck size={18} aria-hidden className="text-accent-ink" />
           {certificate ? certificate.product : "Bảo hiểm PVI"}
         </h2>
-        {voucher.state === "ordered" && (
-          <StatusTag size="md" tone="progress">
-            Đang tạo bảo hiểm
-          </StatusTag>
+        {issued && zalo.status !== "failed" && (
+          <button
+            type="button"
+            onClick={onGuide}
+            aria-label="Hướng dẫn lấy mã voucher"
+            className="grid size-10 place-items-center rounded-[10px] bg-accent-soft text-accent-ink hover:bg-accent-soft/70"
+          >
+            <BookOpen size={19} aria-hidden />
+          </button>
         )}
         {voucher.state === "insured" && (
           <StatusTag size="md" tone="ok">
@@ -62,19 +97,25 @@ function VoucherCard({ voucher, zaloOaUrl }: { voucher: StudentVoucher; zaloOaUr
           </StatusTag>
         )}
       </div>
-      <div className="flex flex-col gap-0.5">
-        <span className="text-[13px] text-text-2">
-          {certificate ? "Số giấy chứng nhận" : "Mã voucher"}
-        </span>
-        <strong className="font-mono text-lg break-all select-all">
-          {certificate ? certificate.number : voucher.code}
-        </strong>
-      </div>
-      {voucher.state === "issued" && zaloOaUrl && (
-        <BuyGuide message={voucher.message} zaloOaUrl={zaloOaUrl} />
+      {issued && <ZaloLine zalo={zalo} />}
+      {issued && zalo.status === "sent" && (
+        <Button large block onClick={onClaim}>
+          <ShieldPlus size={18} aria-hidden />
+          Lấy bảo hiểm
+        </Button>
+      )}
+      {voucher.issuing && (
+        <p className="flex items-center gap-2.5 rounded-xl bg-accent-soft/50 px-3.5 py-3 text-[15px] font-semibold text-accent-ink">
+          <LoaderCircle size={20} aria-hidden className="flex-none motion-safe:animate-spin" />
+          {voucher.issuing}
+        </p>
       )}
       {certificate && (
         <>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[13px] text-text-2">Số giấy chứng nhận</span>
+            <strong className="font-mono text-lg break-all select-all">{certificate.number}</strong>
+          </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- link S3 có hạn, next/image không tải được */}
           <img
             src={certificate.url}
@@ -166,15 +207,18 @@ export function Result({
   state,
   onAddMore,
   onGift,
+  onChange,
   holdThanks,
 }: {
   state: StudentState;
   onAddMore?: () => void;
   onGift: (bankId: string) => void;
+  onChange: () => Promise<void>;
   holdThanks: boolean;
 }) {
   const customerId = state.customer.id;
   const [thanksOpen, setThanksOpen] = useState(() => !thanksSeen(localStorage, customerId));
+  const [insurance, setInsurance] = useState<"guide" | "claim" | null>(null);
   return (
     <>
       <AppHead title={`${state.customer.fullName} - ${state.customer.className}`} />
@@ -218,7 +262,30 @@ export function Result({
         </button>
       )}
       <GiftCard gifts={state.gifts} logoOf={logoOf(state)} onGift={onGift} />
-      {state.voucher && <VoucherCard voucher={state.voucher} zaloOaUrl={state.zaloOaUrl} />}
+      {state.voucher && (
+        <VoucherCard
+          voucher={state.voucher}
+          onGuide={() => setInsurance("guide")}
+          onClaim={() => setInsurance("claim")}
+        />
+      )}
+      {insurance === "guide" && (
+        <VoucherGuideDialog zaloOaUrl={state.zaloOaUrl} onClose={() => setInsurance(null)} />
+      )}
+      {/* Đóng hộp thì tải lại: nhân viên có thể vừa tạo đơn từ tin Zalo của phụ huynh. */}
+      {insurance === "claim" && (
+        <ClaimInsuranceDialog
+          state={state}
+          onClose={() => {
+            setInsurance(null);
+            void onChange();
+          }}
+          onCreated={async () => {
+            await onChange();
+            setInsurance(null);
+          }}
+        />
+      )}
       {thanksOpen && !holdThanks && state.thanksText && (
         <ThanksDialog
           text={state.thanksText}

@@ -9,12 +9,14 @@ import {
   insuranceOrderEvents,
   insuranceOrders,
   photoChecks,
+  zaloMessages,
 } from "../../src/server/db/schema";
 import { deleteCustomer } from "../../src/server/customerDelete";
 import { getCustomerDetail } from "../../src/server/customerDetail";
 import { studentState } from "../../src/server/customers";
 import {
   cancelOrder,
+  claimInsurance,
   createOrder,
   finishOrder,
   recreateOrder,
@@ -612,5 +614,115 @@ describe("Đặt trạng thái đơn bằng tay", () => {
       message: "Đơn đang ở trạng thái này rồi.",
     });
     expect((await orderRow(o.id)).status).toBe("manual_queued");
+  });
+});
+
+describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo", () => {
+  const claim = async (customerId: string, code: string, values = form("student")) =>
+    claimInsurance(await customerRow(customerId), code, values, null, now);
+  const voucherOf = async (customerId: string) =>
+    (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).voucher!;
+
+  test("mã đúng thì app tạo đơn ngay; đơn không có người tạo, dòng thời gian ghi Học sinh tạo đơn", async () => {
+    const c = await issued();
+    const r = await claim(
+      c.customerId,
+      ` ${c.code.toLowerCase()} `,
+      form("motorbike", { licensePlate: "84B1-99001" }),
+    );
+    if (!r.ok) throw new Error(r.message);
+    const o = await orderRow(r.id);
+    expect([o.status, o.createdBy, o.voucherId, o.product]).toEqual([
+      "queued",
+      null,
+      c.voucherId,
+      "motorbike",
+    ]);
+    const [e] = await db
+      .select()
+      .from(insuranceOrderEvents)
+      .where(eq(insuranceOrderEvents.orderId, r.id));
+    expect([e.toStatus, e.userId, e.note]).toEqual(["queued", null, "Học sinh tạo đơn"]);
+    const [a] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "create_insurance_order"), eq(auditLog.targetId, r.id)));
+    expect([a.userId, (a.detail as { by: string }).by]).toEqual([null, "student"]);
+    const d = (await getOrder(p.manager, r.id))!;
+    expect([d.createdBy, d.createdByName]).toEqual([null, null]);
+  });
+
+  test("mã sai hoặc mã của hồ sơ khác thì không tạo đơn; hồ sơ chưa có mã thì báo chưa có", async () => {
+    const c = await issued();
+    const other = await issued();
+    const wrong = {
+      ok: false as const,
+      status: 400 as const,
+      message: "Mã voucher không đúng.",
+      field: "voucherCode",
+    };
+    expect(await claim(c.customerId, "ZZTEST-SAI")).toEqual(wrong);
+    expect(await claim(c.customerId, other.code)).toEqual(wrong);
+    const bare = await insertCustomer(p, { fullName: "Bhds Chưa Có Mã", status: "reviewed" });
+    expect(await claim(bare.id, c.code)).toMatchObject({
+      status: 409,
+      message: "Hồ sơ chưa có mã voucher.",
+    });
+  });
+
+  test("nhân viên đã tạo đơn từ tin Zalo thì học sinh nhận lỗi mã đã có đơn", async () => {
+    const o = await ordered("student");
+    const { code } = await orderRow(o.id);
+    expect(await claim(o.customerId, o.code)).toMatchObject({
+      status: 409,
+      message: `Mã này đã có đơn ${code}.`,
+    });
+  });
+
+  test("biển số đã có bảo hiểm còn hiệu lực: học sinh không tạo được, lỗi không nêu đơn của người khác", async () => {
+    await ordered("motorbike");
+    const c = await issued();
+    expect(await claim(c.customerId, c.code, form("motorbike"))).toEqual({
+      ok: false,
+      status: 400,
+      message: "Biển số này đã có bảo hiểm còn hiệu lực.",
+      field: "licensePlate",
+    });
+  });
+
+  test("web học sinh không nhận mã voucher, chỉ nhận trạng thái tin Zalo và dòng đang cấp của đơn", async () => {
+    const c = await issued();
+    const state = await studentState(await customerRow(c.customerId), "2026-11", fakeStore().store);
+    expect(JSON.stringify(state)).not.toContain(c.code);
+    expect(state.voucher).toEqual({
+      state: "issued",
+      zalo: { status: "waiting", phone: "0987654321", sentAt: null },
+      issuing: null,
+      certificate: null,
+    });
+    const sentAt = new Date("2026-11-25T03:30:00Z");
+    const [m] = await db
+      .insert(zaloMessages)
+      .values({
+        customerId: c.customerId,
+        kind: "voucher",
+        toPhone: "0911222333",
+        status: "sent",
+        sentAt,
+      })
+      .returning();
+    expect((await voucherOf(c.customerId)).zalo).toEqual({
+      status: "sent",
+      phone: "0911222333",
+      sentAt: sentAt.toISOString(),
+    });
+    await db.update(zaloMessages).set({ status: "failed" }).where(eq(zaloMessages.id, m.id));
+    expect((await voucherOf(c.customerId)).zalo.status).toBe("failed");
+    const r = await claim(c.customerId, c.code, form("electric"));
+    if (!r.ok) throw new Error(r.message);
+    expect(await voucherOf(c.customerId)).toMatchObject({
+      state: "ordered",
+      issuing: "Đang cấp bảo hiểm tai nạn hộ sử dụng điện",
+    });
   });
 });

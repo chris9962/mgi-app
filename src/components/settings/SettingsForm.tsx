@@ -1,6 +1,6 @@
 "use client";
 
-import { HeartHandshake, MessageSquareText, QrCode, Send } from "lucide-react";
+import { HeartHandshake, QrCode, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -10,15 +10,12 @@ import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import {
-  renderConfirmMessage,
   SettingsForm as Schema,
   VOUCHER_VALID_UNIT_LABEL,
   VOUCHER_VALID_UNITS,
   type SettingsValues,
 } from "@/lib/settingsForm";
 import { QrPreview } from "./QrPreview";
-
-const SAMPLE_CODE = "PVI-KX-000000-0000";
 
 export function SettingsForm({ initial }: { initial: SettingsValues }) {
   const router = useRouter();
@@ -111,24 +108,6 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         </Card>
         <Card title="Zalo OA nhận tin xác nhận mua" icon={<QrCode size={17} aria-hidden />}>
           {qr("zaloOaUrl", "QR mở Zalo OA", "Link Zalo OA")}
-        </Card>
-        <Card title="Tin nhắn xác nhận mua" icon={<MessageSquareText size={17} aria-hidden />}>
-          <div className="flex flex-col gap-3">
-            {textarea("confirmMessage", "Mẫu tin nhắn", 2)}
-            <div>
-              <button
-                type="button"
-                onClick={() => set("confirmMessage")(`${values.confirmMessage}{MA_VOUCHER}`)}
-                className="rounded-full border border-line bg-surface px-2.5 py-1 font-mono text-xs hover:border-accent"
-                aria-label="Thêm MA_VOUCHER vào mẫu"
-              >
-                {"{MA_VOUCHER}"}
-              </button>
-            </div>
-            <p className="rounded-[10px] bg-panel p-3 text-[13px] leading-5 wrap-anywhere">
-              {renderConfirmMessage(values.confirmMessage, SAMPLE_CODE)}
-            </p>
-          </div>
         </Card>
         <Card title="QR kết bạn Zalo" icon={<QrCode size={17} aria-hidden />}>
           {qr("zaloUrl", "QR kết bạn Zalo", "Link Zalo")}

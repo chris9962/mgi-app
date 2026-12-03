@@ -1,0 +1,1 @@
+ALTER TABLE "insurance_orders" ALTER COLUMN "created_by" DROP NOT NULL;

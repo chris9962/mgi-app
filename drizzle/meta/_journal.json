@@ -162,6 +162,13 @@
       "when": 1796304154202,
       "tag": "0022_insurance_status_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796306297537,
+      "tag": "0023_insurance_order_by_student",
+      "breakpoints": true
     }
   ]
 }

@@ -33,9 +33,13 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
   const row = page.getByRole("row", { name: new RegExp(NAME) });
   const dialog = page.getByRole("dialog");
 
-  await test.step("Học sinh thấy mã, chưa có bảo hiểm", async () => {
+  await test.step("Học sinh thấy mã voucher sẽ gửi qua Zalo, chưa có bảo hiểm", async () => {
     await page.goto(`${STUDENT}/`);
-    await expect(page.getByRole("region", { name: "Bảo hiểm PVI" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Bảo hiểm PVI" })
+        .getByText(/^Mã voucher sẽ gửi qua Zalo số /),
+    ).toBeVisible();
     await page.goto(`${ADMIN}/vouchers`);
   });
 
@@ -62,12 +66,13 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
     await expect(row).toContainText("Chờ làm tay");
   });
 
-  await test.step("Học sinh thấy Đang tạo bảo hiểm, không còn bước nhắn tin", async () => {
+  await test.step("Học sinh thấy Đang cấp bảo hiểm tai nạn học sinh, không còn nút Lấy bảo hiểm", async () => {
     await page.goto(`${STUDENT}/`);
-    await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
+    const card = page.getByRole("region", { name: "Bảo hiểm PVI" });
     await expect(
-      page.getByRole("heading", { name: "Sao chép tin nhắn, dán vào Zalo OA và gửi" }),
-    ).toHaveCount(0);
+      card.getByText("Đang cấp bảo hiểm tai nạn học sinh", { exact: true }),
+    ).toBeVisible();
+    await expect(card.getByRole("button", { name: "Lấy bảo hiểm" })).toHaveCount(0);
     await page.goto(`${ADMIN}/vouchers`);
   });
 

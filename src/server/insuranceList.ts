@@ -143,7 +143,7 @@ export async function getOrder(actor: SessionUser, id: string) {
     })
     .from(insuranceOrders)
     .innerJoin(vouchers, eq(vouchers.id, insuranceOrders.voucherId))
-    .innerJoin(creator, eq(creator.id, insuranceOrders.createdBy))
+    .leftJoin(creator, eq(creator.id, insuranceOrders.createdBy))
     .leftJoin(handler, eq(handler.id, insuranceOrders.handledBy))
     .where(eq(insuranceOrders.id, id));
   if (!row) return null;

@@ -5,6 +5,11 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Field, inputClass } from "./Field";
 import { useFloatingList } from "./useFloatingList";
 
+async function adminSuggest(q: string): Promise<string[]> {
+  const res = await fetch(`/api/admin/addresses?q=${encodeURIComponent(q)}`).catch(() => null);
+  return res?.ok ? await res.json() : [];
+}
+
 // Chép AddressField của mgst-app: chữ gõ tay là giá trị lưu, gợi ý chỉ điền hộ. Combobox thì ngược lại, rời ô là bỏ chữ gõ dở.
 export function AddressField({
   label,
@@ -12,12 +17,14 @@ export function AddressField({
   onChange,
   error,
   placeholder,
+  suggest = adminSuggest,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
   placeholder?: string;
+  suggest?: (q: string) => Promise<string[]>;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -35,8 +42,7 @@ export function AddressField({
     latest.current = q;
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
-      const res = await fetch(`/api/admin/addresses?q=${encodeURIComponent(q)}`).catch(() => null);
-      const next: string[] = res?.ok ? await res.json() : [];
+      const next = await suggest(q);
       // Kết quả về sau khi ô mất focus hay sau lần gõ mới thì bỏ.
       if (latest.current === q && focused.current) {
         setRows(next);

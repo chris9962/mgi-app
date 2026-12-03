@@ -443,6 +443,7 @@ function Profile({
               state.school.active && state.eligibleBanks.length > 0 ? onAddMore : undefined
             }
             onGift={(bankId) => onGift({ bankId })}
+            onChange={() => onChange()}
             holdThanks={Boolean(gift)}
           />
           {gift}

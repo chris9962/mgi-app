@@ -170,6 +170,47 @@ export async function createOrder(
 ): Promise<{ ok: true; id: string } | Fail> {
   // Người trực Zalo OA chỉ có quyền Quản lý voucher: đọc tin nhắn mua xong tạo đơn luôn.
   if (!can(actor, "insurance") && !can(actor, "vouchers")) return FORBIDDEN;
+  return insertOrder(actor.id, voucherId, values, ip, now, replaces);
+}
+
+const PLATE_TAKEN = fail("Biển số này đã có bảo hiểm còn hiệu lực.", 400, "licensePlate");
+const sameCode = (code: string) => code.replace(/\s+/g, "").toUpperCase();
+
+// Mã voucher chỉ đi qua tin Zalo của phụ huynh: học sinh nhập đúng mã của hồ sơ mới tự tạo được đơn.
+export async function claimInsurance(
+  customer: { id: string },
+  voucherCode: string,
+  values: InsuranceOrderValues,
+  ip: string | null,
+  now = new Date(),
+): Promise<{ ok: true; id: string } | Fail> {
+  const [voucher] = await db
+    .select({ id: vouchers.id, code: vouchers.code })
+    .from(vouchers)
+    .where(eq(vouchers.customerId, customer.id));
+  if (!voucher) return fail("Hồ sơ chưa có mã voucher.", 409);
+  if (sameCode(voucherCode) !== sameCode(voucher.code))
+    return fail("Mã voucher không đúng.", 400, "voucherCode");
+  // Trùng biển số thì nhân viên xem lại trước khi tạo hợp đồng thứ hai; lỗi không nêu đơn và tên của người khác.
+  const r = await insertOrder(
+    null,
+    voucher.id,
+    values.product === "motorbike" ? { ...values, acceptOverlap: false } : values,
+    ip,
+    now,
+  );
+  return !r.ok && r.field === "acceptOverlap" ? PLATE_TAKEN : r;
+}
+
+// by null: học sinh tự lấy bảo hiểm ở web học sinh, đơn không có tài khoản người tạo.
+async function insertOrder(
+  by: string | null,
+  voucherId: string,
+  values: InsuranceOrderValues,
+  ip: string | null,
+  now: Date,
+  replaces?: string,
+): Promise<{ ok: true; id: string } | Fail> {
   return db.transaction(async (tx) => {
     const [target] = await tx
       .select({ customerId: vouchers.customerId })
@@ -202,22 +243,30 @@ export async function createOrder(
         voucherId,
         customerId: profile.id,
         status,
-        createdBy: actor.id,
+        createdBy: by,
       })
       .returning({ id: insuranceOrders.id });
     await tx.insert(insuranceOrderEvents).values({
       orderId: order.id,
       toStatus: status,
-      userId: actor.id,
-      note: replaces ? `Cấp lại cho đơn ${replaces}` : "Tạo đơn",
+      userId: by,
+      note: replaces ? `Cấp lại cho đơn ${replaces}` : by ? "Tạo đơn" : "Học sinh tạo đơn",
     });
     if (status === "queued") await notifyPvi(tx, order.id);
     await writeAudit(tx, {
-      userId: actor.id,
+      userId: by,
       action: replaces ? "recreate_insurance_order" : "create_insurance_order",
       targetType: "insurance_orders",
       targetId: order.id,
-      detail: { code, voucherId, customerId: profile.id, values, profile: profileChange, replaces },
+      detail: {
+        code,
+        voucherId,
+        customerId: profile.id,
+        values,
+        profile: profileChange,
+        replaces,
+        ...(by ? {} : { by: "student" }),
+      },
       ip,
     });
     return { ok: true as const, id: order.id };

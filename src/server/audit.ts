@@ -5,7 +5,8 @@ import { auditLog } from "./db/schema";
 type Executor = Pick<typeof db, "insert">;
 
 export type AuditEntry = {
-  userId: string;
+  // null: học sinh thao tác ở web học sinh, không có tài khoản.
+  userId: string | null;
   action: string;
   targetType: string;
   targetId: string;

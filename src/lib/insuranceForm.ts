@@ -75,6 +75,11 @@ export const CancelOrderForm = z.object(
   { error: "Nhập lý do huỷ" },
 );
 
+export const ClaimInsuranceForm = z.object(
+  { voucherCode: requiredLine("Nhập mã voucher", 50) },
+  { error: "Nhập mã voucher" },
+);
+
 export const SetOrderStatusForm = z.object({
   from: z.enum(ORDER_STATUSES),
   to: z.enum(ORDER_STATUSES),

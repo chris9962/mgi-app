@@ -16,6 +16,7 @@ import {
   referralCodes,
   schools,
   vouchers,
+  zaloMessages,
 } from "./db/schema";
 import { s3PhotoStore, type PhotoStore } from "./customerPhotos";
 import { syncCustomerStatus } from "./customerStatus";
@@ -24,10 +25,9 @@ import { hashToken } from "./auth/session";
 import { publicSchool } from "./schools";
 import { getSettings } from "./settings";
 import { giftState } from "./gift";
-import { certificateNo, PRODUCT_LABEL } from "@/lib/insurance";
+import { certificateNo, PRODUCT_ISSUING, PRODUCT_LABEL } from "@/lib/insurance";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
-import { renderConfirmMessage } from "@/lib/settingsForm";
 import { maskPhone, plain } from "@/lib/text";
 import type {
   CustomerFormValues,
@@ -36,6 +36,7 @@ import type {
 } from "@/lib/customerForm";
 import type { StudentBank, StudentBankInfo, StudentState } from "@/lib/studentState";
 import { voucherState } from "@/lib/voucherState";
+import { ZALO_KIND_VOUCHER } from "@/lib/zaloFilters";
 
 export type Customer = typeof customers.$inferSelect;
 
@@ -649,7 +650,7 @@ export async function studentState(
     }
   }
   const done = status === "pending_review" || status === "reviewed";
-  const voucher = done ? await studentVoucher(customer.id, settings.confirmMessage, store) : null;
+  const voucher = done ? await studentVoucher(customer, store) : null;
   const [reviewed] =
     status === "reviewed"
       ? await db
@@ -679,15 +680,20 @@ export async function studentState(
   };
 }
 
-// Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành; đơn huỷ thì web hiện lại hướng dẫn nhắn Zalo OA.
+const ZALO_STATUS = { queued: "waiting", sent: "sent", failed: "failed" } as const;
+
+// Mã voucher chỉ đi qua tin Zalo của phụ huynh nên không có trong dữ liệu trả về web. Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành.
 async function studentVoucher(
-  customerId: string,
-  confirmMessage: string,
+  customer: Customer,
   store: PhotoStore,
 ): Promise<StudentState["voucher"]> {
   const [row] = await db
     .select({
-      code: vouchers.code,
+      zalo: {
+        status: zaloMessages.status,
+        toPhone: zaloMessages.toPhone,
+        sentAt: zaloMessages.sentAt,
+      },
       order: {
         code: insuranceOrders.code,
         status: insuranceOrders.status,
@@ -703,13 +709,26 @@ async function studentVoucher(
       insuranceOrders,
       and(eq(insuranceOrders.voucherId, vouchers.id), ne(insuranceOrders.status, "cancelled")),
     )
-    .where(eq(vouchers.customerId, customerId));
+    .leftJoin(
+      zaloMessages,
+      and(
+        eq(zaloMessages.customerId, vouchers.customerId),
+        eq(zaloMessages.kind, ZALO_KIND_VOUCHER),
+      ),
+    )
+    .where(eq(vouchers.customerId, customer.id));
   if (!row) return null;
-  const { order } = row;
+  const { order, zalo } = row;
+  const state = voucherState(order?.status);
   return {
-    code: row.code,
-    state: voucherState(order?.status),
-    message: renderConfirmMessage(confirmMessage, row.code),
+    state,
+    // Nhân viên xoá tin Đang gửi thì hồ sơ không còn tin: web vẫn báo mã sẽ gửi qua Zalo.
+    zalo: {
+      status: zalo ? ZALO_STATUS[zalo.status] : "waiting",
+      phone: zalo?.toPhone ?? customer.parentPhone,
+      sentAt: zalo?.status === "sent" ? (zalo.sentAt?.toISOString() ?? null) : null,
+    },
+    issuing: order && state === "ordered" ? PRODUCT_ISSUING[order.product] : null,
     certificate:
       order?.status === "done" && order.certificateKey
         ? {

@@ -304,9 +304,12 @@ describe("Màn kết quả", () => {
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     const state = await studentState(row, MONTH, fakeStore().store);
     expect(state.banks.map((b) => b.status)).toEqual(["passed", "failed"]);
-    const code = `ZZTEST-${c.id.slice(0, 8)}`;
-    expect(state.voucher).toMatchObject({ code, state: "issued", certificate: null });
-    expect(state.voucher!.message).toContain(code);
+    expect(state.voucher).toMatchObject({
+      state: "issued",
+      zalo: { status: "waiting" },
+      certificate: null,
+    });
+    expect(JSON.stringify(state)).not.toContain(`ZZTEST-${c.id.slice(0, 8)}`);
     expect(state.reviewedAt).toBe(reviewedAt.toISOString());
   });
 });

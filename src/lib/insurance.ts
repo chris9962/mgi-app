@@ -8,6 +8,11 @@ export const PRODUCT_LABEL: Record<InsuranceProduct, string> = {
   electric: "Bảo hiểm tai nạn hộ sử dụng điện 1 năm",
   student: "Bảo hiểm tai nạn học sinh 1 năm",
 };
+export const PRODUCT_ISSUING: Record<InsuranceProduct, string> = {
+  motorbike: "Đang cấp bảo hiểm xe máy bắt buộc",
+  electric: "Đang cấp bảo hiểm tai nạn hộ sử dụng điện",
+  student: "Đang cấp bảo hiểm tai nạn học sinh",
+};
 export const PRODUCT_SHORT: Record<InsuranceProduct, string> = {
   motorbike: "Xe máy",
   electric: "Tai nạn điện",

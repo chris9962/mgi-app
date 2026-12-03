@@ -355,6 +355,24 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
       code: `ZZE2E-HSB-${customerId.slice(0, 8)}`,
       customerId: await hsbCustomer(customerId),
     }),
+  // Trạng thái tin Zalo có mã voucher (queued, sent, failed): e2e không chạy worker Zalo, không gửi tin thật.
+  zalo: async (customerId, status) => {
+    const id = await hsbCustomer(customerId);
+    const [c] = await db
+      .select({ phone: s.customers.parentPhone })
+      .from(s.customers)
+      .where(eq(s.customers.id, id));
+    const now = new Date();
+    const set = {
+      status: status as "queued" | "sent" | "failed",
+      sentAt: status === "sent" ? now : null,
+      triedAt: now,
+    };
+    await db
+      .insert(s.zaloMessages)
+      .values({ customerId: id, kind: "voucher", toPhone: c.phone, attempts: 1, ...set })
+      .onConflictDoUpdate({ target: [s.zaloMessages.customerId, s.zaloMessages.kind], set });
+  },
   // Kết quả hậu kiểm theo thứ tự vị trí ngân hàng, ví dụ "passed,failed".
   review: async (customerId, results) => {
     const id = await hsbCustomer(customerId);

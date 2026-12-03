@@ -14,6 +14,7 @@ import {
   PASSWORD,
   WARD,
 } from "./edge-config-support";
+import { DEFAULT_CONFIRM_MESSAGE } from "../src/lib/settingsForm";
 
 const ID = "00000000-0000-4000-8000-00000000c0de";
 const WRITES: [string, string][] = [
@@ -144,7 +145,6 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
   await open(admin, "/settings");
   const before = {
     zaloTemplateId: await admin.getByLabel("Mã mẫu tin ZBS").inputValue(),
-    confirmMessage: await admin.getByLabel("Mẫu tin nhắn").inputValue(),
     zaloUrl: await admin.getByLabel("Link Zalo", { exact: true }).inputValue(),
     zaloOaUrl: await admin.getByLabel("Link Zalo OA").inputValue(),
     thanksText: await admin.getByLabel("Nội dung").inputValue(),
@@ -153,6 +153,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
   };
   const settings = {
     ...before,
+    confirmMessage: DEFAULT_CONFIRM_MESSAGE,
     zaloUrl: "https://zalo.me/abc",
     zaloOaUrl: "https://zalo.me/oa",
   };

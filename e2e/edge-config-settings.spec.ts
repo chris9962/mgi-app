@@ -4,14 +4,12 @@ import { api, apiLogin, asUser, createUser, open, pageScroll, PHONE } from "./ed
 type Settings = {
   zaloTemplateId: string;
   zaloOaUrl: string;
-  confirmMessage: string;
   zaloUrl: string;
   thanksText: string;
   voucherValidFor: string;
   voucherValidUnit: string;
 };
 
-const template = (page: Page) => page.getByLabel("Mẫu tin nhắn");
 const zalo = (page: Page) => page.getByLabel("Link Zalo", { exact: true });
 const save = (page: Page) => page.getByRole("button", { name: "Lưu cấu hình" }).click();
 const zaloCard = (page: Page) => page.getByRole("region", { name: "QR kết bạn Zalo" });
@@ -22,7 +20,6 @@ async function current(page: Page): Promise<Settings> {
   return {
     zaloTemplateId: await page.getByLabel("Mã mẫu tin ZBS").inputValue(),
     zaloOaUrl: await page.getByLabel("Link Zalo OA").inputValue(),
-    confirmMessage: await template(page).inputValue(),
     zaloUrl: await zalo(page).inputValue(),
     thanksText: await page.getByLabel("Nội dung").inputValue(),
     voucherValidFor: await page.getByLabel("Hạn dùng voucher").inputValue(),
@@ -35,39 +32,25 @@ async function restore(page: Page, before: Settings) {
   expect(r.status, JSON.stringify(r.body)).toBe(204);
 }
 
-test("Cài đặt: mẫu tin nhắn xuống dòng, tab, ký tự điều khiển, trống, biến lạ, ngoặc lẻ, thiếu MA_VOUCHER đều báo lỗi đúng nghĩa, lỗi gắn vào ô; lưu được rồi gõ sai thì không còn câu Đã lưu", async ({
+test("Cài đặt: trang không có ô Mẫu tin nhắn; API vẫn báo lỗi mẫu xuống dòng, tab, ký tự điều khiển, trống, biến lạ, ngoặc lẻ, thiếu MA_VOUCHER", async ({
   page,
 }) => {
   await apiLogin(page, "zz_e2e_admin");
   const before = await current(page);
-  try {
-    await template(page).fill("Tôi mua bảo hiểm 😀 {MA_VOUCHER}");
-    await save(page);
-    await expect(page.getByRole("status")).toHaveText("Đã lưu cấu hình.");
-
-    for (const [bad, msg] of [
-      ["Dòng một\nDòng hai {MA_VOUCHER}", "Mẫu tin nhắn viết trên một dòng"],
-      ["Có\ttab {MA_VOUCHER}", "Có ký tự không hợp lệ"],
-      ["Có \u0001 {MA_VOUCHER}", "Có ký tự không hợp lệ"],
-      ["", "Nhập mẫu tin nhắn"],
-      ["    ", "Nhập mẫu tin nhắn"],
-      ["{MAVOUCHER} {MA_VOUCHER}", "Mẫu tin nhắn có biến không có thật: {MAVOUCHER}"],
-      ["{} {MA_VOUCHER}", "Mẫu tin nhắn có biến không có thật: {}"],
-      ["{ {MA_VOUCHER}", "Mẫu tin nhắn có dấu ngoặc { } lẻ"],
-      ["Tôi mua bảo hiểm", "Mẫu tin nhắn phải có {MA_VOUCHER}"],
-    ]) {
-      await template(page).fill(bad);
-      await save(page);
-      await expect(page.getByText(msg, { exact: true }), JSON.stringify(bad)).toBeVisible();
-      await expect(page.getByRole("status")).toHaveCount(0);
-      await expect(template(page), JSON.stringify(bad)).toHaveAccessibleDescription(
-        new RegExp(`${msg.replace(/[{}]/g, "\\$&")}$`),
-      );
-      const r = await api(page, "PATCH", "/api/admin/settings", { ...before, confirmMessage: bad });
-      expect([bad, r.status, (r.body as { message?: string }).message]).toEqual([bad, 400, msg]);
-    }
-  } finally {
-    await restore(page, before);
+  await expect(page.getByLabel("Mẫu tin nhắn")).toHaveCount(0);
+  for (const [bad, msg] of [
+    ["Dòng một\nDòng hai {MA_VOUCHER}", "Mẫu tin nhắn viết trên một dòng"],
+    ["Có\ttab {MA_VOUCHER}", "Có ký tự không hợp lệ"],
+    ["Có \u0001 {MA_VOUCHER}", "Có ký tự không hợp lệ"],
+    ["", "Nhập mẫu tin nhắn"],
+    ["    ", "Nhập mẫu tin nhắn"],
+    ["{MAVOUCHER} {MA_VOUCHER}", "Mẫu tin nhắn có biến không có thật: {MAVOUCHER}"],
+    ["{} {MA_VOUCHER}", "Mẫu tin nhắn có biến không có thật: {}"],
+    ["{ {MA_VOUCHER}", "Mẫu tin nhắn có dấu ngoặc { } lẻ"],
+    ["Tôi mua bảo hiểm", "Mẫu tin nhắn phải có {MA_VOUCHER}"],
+  ]) {
+    const r = await api(page, "PATCH", "/api/admin/settings", { ...before, confirmMessage: bad });
+    expect([bad, r.status, (r.body as { message?: string }).message]).toEqual([bad, 400, msg]);
   }
 });
 

@@ -12,7 +12,7 @@ import {
   VIDEO_USERS,
 } from "../../../scripts/video-data";
 import { cameraOptions, confirmSend, qrCamera, thanksDialog } from "../../edge-student-support";
-import { ADMIN, PHONE, STUDENT, expect, test } from "../support";
+import { ADMIN, PHONE, STUDENT, expect, test, videoWorkers } from "../support";
 import { flowVideo } from "../video";
 
 const NAME = "Trần Minh Anh";
@@ -234,6 +234,8 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
           data: { result: "passed", expected: "pending" },
         }),
       );
+    // Worker Zalo giả trên DB video: tin chuyển sang Đã gửi, không gửi tin thật.
+    videoWorkers();
     await card(
       page,
       "Nhân viên kiểm tra ảnh",
@@ -242,51 +244,49 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   });
 
   const region = page.getByRole("region", { name: "Bảo hiểm PVI" });
-  await test.step("Mở lại web: hai ngân hàng Đạt, có mã voucher", async () => {
+  await test.step("Mở lại web: hai ngân hàng Đạt, mã voucher đã gửi qua Zalo", async () => {
     await page.reload();
     await expect(page.getByText("Đạt", { exact: true })).toHaveCount(2);
+    await expect(region.getByText(/^Đã gửi mã voucher qua Zalo số /)).toBeVisible();
     await look(page, 2000);
     await show(region);
     await look(page);
   });
 
-  await test.step("Sao chép tin nhắn có mã voucher và mở Zalo OA, dán và gửi", async () => {
-    // Zalo OA mở ở tab mới, ngoài khung quay; chặn lại để lượt quay không gọi ra ngoài.
-    await page
-      .context()
-      .route("https://zalo.me/**", (r) => r.fulfill({ contentType: "text/html", body: "" }));
-    const link = region.getByRole("link", { name: "Sao chép và mở Zalo OA" });
-    await show(link);
-    const [popup] = await Promise.all([page.context().waitForEvent("page"), link.click()]);
-    await popup.close();
-    await expect(region.getByText("Đã sao chép")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Mã voucher: /);
-    await look(page);
-    await card(page, "Dán và gửi trong Zalo OA", "Tin nhắn có mã là xác nhận mua bảo hiểm.");
+  await test.step("Bấm icon sách: cách lấy mã voucher trong Zalo", async () => {
+    await region.getByRole("button", { name: "Hướng dẫn lấy mã voucher" }).click();
+    const guide = page.getByRole("dialog", { name: "Lấy mã voucher trong Zalo" });
+    await expect(guide.getByRole("link", { name: "Mở Zalo OA" })).toBeVisible();
+    await look(page, 2500);
+    await guide.getByRole("button", { name: "Đóng" }).click();
   });
 
-  const list = await staff.get(`/api/admin/vouchers?q=${encodeURIComponent(NAME)}`);
-  const voucherId: string = (await list.json()).rows[0].id;
+  const vouchers = async () =>
+    (await (await staff.get(`/api/admin/vouchers?q=${encodeURIComponent(NAME)}`)).json()).rows[0];
+  const { code } = await vouchers();
   const start = new Date(Date.now() + 31 * 3600 * 1000).toISOString().slice(0, 10);
   let orderId = "";
-  await test.step("Nhân viên tạo đơn bảo hiểm", async () => {
-    const created = await ok(
-      await staff.post(`/api/admin/vouchers/${voucherId}/insurance`, {
-        data: {
-          product: "student",
-          startDate: start,
-          fullName: NAME,
-          className: CLASS,
-        },
-      }),
-    );
-    orderId = (await created.json()).id;
-    await card(page, "Nhân viên tạo đơn bảo hiểm", "Nhân viên đọc tin nhắn rồi tạo đơn.");
+  await test.step("Bấm Lấy bảo hiểm, chọn bảo hiểm học sinh, dán mã voucher từ Zalo", async () => {
+    await region.getByRole("button", { name: "Lấy bảo hiểm" }).click();
+    const dialog = page.getByRole("dialog", { name: "Lấy bảo hiểm" });
+    await dialog
+      .getByLabel("Loại bảo hiểm")
+      .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
+    await look(page);
+    // Học sinh chép mã trong tin Zalo; lượt quay ghi mã vào bộ nhớ tạm thay bước đó.
+    await page.evaluate((c) => navigator.clipboard.writeText(c), code);
+    await dialog.getByRole("button", { name: "Dán" }).click();
+    await expect(dialog.getByLabel("Mã voucher")).toHaveValue(code);
+    await look(page);
+    await dialog.getByRole("button", { name: "Lấy bảo hiểm" }).click();
+    await expect(dialog).toHaveCount(0);
+    orderId = (await vouchers()).order.id;
   });
 
-  await test.step("Mở lại web: Đang tạo bảo hiểm", async () => {
-    await page.reload();
-    await expect(page.getByText("Đang tạo bảo hiểm")).toBeVisible();
+  await test.step("Thẻ Bảo hiểm PVI: Đang cấp bảo hiểm tai nạn học sinh", async () => {
+    await expect(
+      region.getByText("Đang cấp bảo hiểm tai nạn học sinh", { exact: true }),
+    ).toBeVisible();
     await show(region);
     await look(page, 2500);
   });
