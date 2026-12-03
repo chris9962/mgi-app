@@ -7,6 +7,8 @@ type Settings = {
   confirmMessage: string;
   zaloUrl: string;
   thanksText: string;
+  voucherValidFor: string;
+  voucherValidUnit: string;
 };
 
 const template = (page: Page) => page.getByLabel("Mẫu tin nhắn");
@@ -23,6 +25,8 @@ async function current(page: Page): Promise<Settings> {
     confirmMessage: await template(page).inputValue(),
     zaloUrl: await zalo(page).inputValue(),
     thanksText: await page.getByLabel("Nội dung").inputValue(),
+    voucherValidFor: await page.getByLabel("Hạn dùng voucher").inputValue(),
+    voucherValidUnit: await page.getByLabel("Đơn vị").inputValue(),
   };
 }
 

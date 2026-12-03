@@ -148,6 +148,8 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     zaloUrl: await admin.getByLabel("Link Zalo", { exact: true }).inputValue(),
     zaloOaUrl: await admin.getByLabel("Link Zalo OA").inputValue(),
     thanksText: await admin.getByLabel("Nội dung").inputValue(),
+    voucherValidFor: await admin.getByLabel("Hạn dùng voucher").inputValue(),
+    voucherValidUnit: await admin.getByLabel("Đơn vị").inputValue(),
   };
   const settings = {
     ...before,

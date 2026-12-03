@@ -22,6 +22,13 @@ const url = z
   .refine(noControlChar, { message: CONTROL_CHAR_MESSAGE, abort: true })
   .max(URL_MAX, `Link tối đa ${URL_MAX} ký tự`);
 
+export const VOUCHER_VALID_UNITS = ["year", "month"] as const;
+export type VoucherValidUnit = (typeof VOUCHER_VALID_UNITS)[number];
+export const VOUCHER_VALID_UNIT_LABEL: Record<VoucherValidUnit, string> = {
+  year: "Năm",
+  month: "Tháng",
+};
+
 // Biến gõ sai như {MAVOUCHER} không được thay, học sinh sao chép nguyên chữ {MAVOUCHER}: chặn từ lúc lưu mẫu.
 const unknownField = (template: string): string | null => {
   const rest = template.replaceAll("{MA_VOUCHER}", "");
@@ -66,5 +73,11 @@ export const SettingsForm = z.object({
     .refine(noControlChar, CONTROL_CHAR_MESSAGE)
     .transform((v) => v || DEFAULT_THANKS_TEXT)
     .default(DEFAULT_THANKS_TEXT),
+  voucherValidFor: z
+    .string()
+    .trim()
+    .regex(/^[1-9][0-9]?$/, "Hạn dùng là số từ 1 tới 99")
+    .default("1"),
+  voucherValidUnit: z.enum(VOUCHER_VALID_UNITS, { error: "Chọn năm hoặc tháng" }).default("year"),
 });
 export type SettingsValues = z.output<typeof SettingsForm>;

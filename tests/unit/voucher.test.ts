@@ -4,9 +4,11 @@ import {
   classPart,
   nameInitials,
   voucherCode,
+  voucherExpiry,
   VOUCHER_ALPHABET,
   type VoucherInput,
 } from "../../src/server/voucher";
+import { formatDate } from "../../src/lib/dates";
 
 const base: VoucherInput = {
   customerId: "8f2c0000-0000-4000-8000-000000000001",
@@ -102,5 +104,24 @@ describe("mã voucher", () => {
 
   test("bảng chữ không có 0, O, 1, I, L", () => {
     for (const ch of "0O1IL") expect(VOUCHER_ALPHABET).not.toContain(ch);
+  });
+});
+
+describe("hạn dùng voucher", () => {
+  // 00:30 ngày 01/12/2026 giờ Việt Nam: cộng theo ngày giờ Việt Nam, không theo UTC.
+  const issued = new Date("2026-11-30T17:30:00Z");
+  const expiry = (at: Date, count: number, unit: "year" | "month") =>
+    formatDate(voucherExpiry(at, { count, unit }));
+
+  test("cộng theo lịch: 1 năm ra cùng ngày năm sau, 6 tháng ra cùng ngày tháng thứ 6", () => {
+    expect(expiry(issued, 1, "year")).toBe("01/12/2027");
+    expect(expiry(issued, 2, "year")).toBe("01/12/2028");
+    expect(expiry(issued, 6, "month")).toBe("01/06/2027");
+    expect(expiry(issued, 13, "month")).toBe("01/01/2028");
+  });
+
+  test("tháng nhận không có ngày đó thì lấy ngày cuối tháng", () => {
+    expect(expiry(new Date("2027-01-31T03:00:00Z"), 1, "month")).toBe("28/02/2027");
+    expect(expiry(new Date("2028-02-29T03:00:00Z"), 1, "year")).toBe("28/02/2029");
   });
 });

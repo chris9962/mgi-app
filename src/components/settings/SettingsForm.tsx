@@ -6,11 +6,14 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, inputClass } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import {
   renderConfirmMessage,
   SettingsForm as Schema,
+  VOUCHER_VALID_UNIT_LABEL,
+  VOUCHER_VALID_UNITS,
   type SettingsValues,
 } from "@/lib/settingsForm";
 import { QrPreview } from "./QrPreview";
@@ -77,13 +80,34 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Tin Zalo gửi mã voucher" icon={<Send size={17} aria-hidden />}>
-          <TextField
-            label="Mã mẫu tin ZBS"
-            inputMode="numeric"
-            value={values.zaloTemplateId}
-            onChange={(e) => set("zaloTemplateId")(e.target.value)}
-            error={errors.zaloTemplateId}
-          />
+          <div className="flex flex-col gap-3">
+            <TextField
+              label="Mã mẫu tin ZBS"
+              inputMode="numeric"
+              value={values.zaloTemplateId}
+              onChange={(e) => set("zaloTemplateId")(e.target.value)}
+              error={errors.zaloTemplateId}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <TextField
+                label="Hạn dùng voucher"
+                inputMode="numeric"
+                value={values.voucherValidFor}
+                onChange={(e) => set("voucherValidFor")(e.target.value)}
+                error={errors.voucherValidFor}
+              />
+              <Select
+                label="Đơn vị"
+                value={values.voucherValidUnit}
+                onChange={(e) => set("voucherValidUnit")(e.target.value)}
+                error={errors.voucherValidUnit}
+                options={VOUCHER_VALID_UNITS.map((u) => ({
+                  value: u,
+                  label: VOUCHER_VALID_UNIT_LABEL[u],
+                }))}
+              />
+            </div>
+          </div>
         </Card>
         <Card title="Zalo OA nhận tin xác nhận mua" icon={<QrCode size={17} aria-hidden />}>
           {qr("zaloOaUrl", "QR mở Zalo OA", "Link Zalo OA")}

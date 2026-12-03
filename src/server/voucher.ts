@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import type { VoucherValidUnit } from "@/lib/settingsForm";
 import { removeDiacritics } from "@/lib/text";
 
 // Bỏ 0, O, 1, I, L: phụ huynh đọc mã từ tin Zalo rồi nhắn lại.
@@ -64,11 +65,19 @@ export function voucherCode(input: VoucherInput, secret: string, attempt = 0): s
   return [...parts, check].join("-");
 }
 
-// Hạn dùng in trên tin Zalo, tính từ ngày cấp mã.
-export const VOUCHER_VALID_DAYS = 30;
+export type VoucherValidity = { count: number; unit: VoucherValidUnit };
 
-export const voucherExpiry = (issuedAt: Date): Date =>
-  new Date(issuedAt.getTime() + VOUCHER_VALID_DAYS * 24 * 3600 * 1000);
+const VIETNAM_OFFSET_MS = 7 * 3600 * 1000;
+
+// Cộng theo lịch giờ Việt Nam để năm nhuận không làm lệch ngày; tháng nhận ngắn hơn thì lấy ngày cuối tháng.
+export function voucherExpiry(issuedAt: Date, validity: VoucherValidity): Date {
+  const local = new Date(issuedAt.getTime() + VIETNAM_OFFSET_MS);
+  const year = local.getUTCFullYear();
+  const month = local.getUTCMonth() + validity.count * (validity.unit === "year" ? 12 : 1);
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  local.setUTCFullYear(year, month, Math.min(local.getUTCDate(), lastDay));
+  return new Date(local.getTime() - VIETNAM_OFFSET_MS);
+}
 
 // Đọc mỗi lần gọi: thiếu khoá thì nghiệp vụ từ chối cấp voucher thay vì sinh mã bằng khoá rỗng.
 export const voucherSecret = (): string | null => process.env.VOUCHER_SECRET || null;

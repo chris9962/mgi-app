@@ -47,6 +47,20 @@ describe("cài đặt khác", () => {
     expect(parse({ zaloTemplateId: "ABC" }).success).toBe(false);
   });
 
+  test("hạn dùng voucher: mặc định 1 năm, số nguyên từ 1 tới 99, đơn vị năm hoặc tháng", () => {
+    expect(parse({}).data).toMatchObject({ voucherValidFor: "1", voucherValidUnit: "year" });
+    expect(parse({ voucherValidFor: " 6 ", voucherValidUnit: "month" }).data).toMatchObject({
+      voucherValidFor: "6",
+      voucherValidUnit: "month",
+    });
+    for (const bad of ["0", "100", "1.5", "-1", "", "a"])
+      expect([bad, messages({ voucherValidFor: bad })]).toEqual([
+        bad,
+        ["Hạn dùng là số từ 1 tới 99"],
+      ]);
+    expect(messages({ voucherValidUnit: "day" })).toEqual(["Chọn năm hoặc tháng"]);
+  });
+
   test("link Zalo OA phải là http(s), không dấu cách, tối đa 500 ký tự", () => {
     expect(parse({ zaloOaUrl: "zalo.me/oa" }).success).toBe(false);
     expect(parse({ zaloOaUrl: "javascript:alert(1)" }).success).toBe(false);

@@ -1,5 +1,5 @@
 import { getSettings } from "../settings";
-import { voucherExpiry } from "../voucher";
+import { voucherExpiry, type VoucherValidity } from "../voucher";
 import { postTemplate, readZaloConfig, type TemplateMessage, type TemplateResponse } from "./api";
 import { accessToken } from "./token";
 import { formatDate } from "@/lib/dates";
@@ -22,13 +22,16 @@ export type ZaloResult =
 export type ZaloSender = (message: VoucherMessage) => Promise<ZaloResult>;
 
 // Tên biến phải khớp tên biến trong mẫu ZBS đã duyệt, xem docs/zalo-oa.md.
-export const templateData = (m: VoucherMessage): Record<string, string> => ({
+export const templateData = (
+  m: VoucherMessage,
+  validity: VoucherValidity,
+): Record<string, string> => ({
   student_name: m.fullName,
   class_name: m.className,
   join_date: formatDate(m.joinedAt),
   voucher_code: m.code,
   start_date: formatDate(m.issuedAt),
-  end_date: formatDate(voucherExpiry(m.issuedAt)),
+  end_date: formatDate(voucherExpiry(m.issuedAt, validity)),
 });
 
 const TOKEN_INVALID = -124;
@@ -80,12 +83,12 @@ const tokenFailed = (e: unknown): ZaloResult => ({
 });
 
 export const zaloSender =
-  (templateId: string, deps: Deps): ZaloSender =>
+  (templateId: string, validity: VoucherValidity, deps: Deps): ZaloSender =>
   async (m) => {
     const message = {
       phone: m.toPhone,
       templateId,
-      data: templateData(m),
+      data: templateData(m, validity),
       trackingId: m.id,
     };
     const first = await deps.token().catch(tokenFailed);
@@ -101,8 +104,9 @@ export const zaloSender =
 export async function prepareZalo(): Promise<ZaloReady> {
   const config = readZaloConfig();
   if (!config) return { ok: false, reason: "Thiếu ZALO_APP_ID hoặc ZALO_APP_SECRET." };
-  const { zaloTemplateId } = await getSettings();
+  const { zaloTemplateId, voucherValidFor, voucherValidUnit } = await getSettings();
   if (!zaloTemplateId) return { ok: false, reason: "Trang Cài đặt chưa có mã mẫu tin ZBS." };
+  const validity = { count: Number(voucherValidFor), unit: voucherValidUnit };
   const token = (stale?: string) => accessToken(config, { stale });
   try {
     // Gọi cả khi hàng chờ rỗng: OA không gửi tin lâu ngày thì refresh token hết hạn.
@@ -110,5 +114,8 @@ export async function prepareZalo(): Promise<ZaloReady> {
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : String(e) };
   }
-  return { ok: true, send: zaloSender(zaloTemplateId, { token, post: postTemplate }) };
+  return {
+    ok: true,
+    send: zaloSender(zaloTemplateId, validity, { token, post: postTemplate }),
+  };
 }

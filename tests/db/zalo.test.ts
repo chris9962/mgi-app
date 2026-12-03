@@ -195,6 +195,7 @@ describe("worker Zalo", () => {
 });
 
 describe("lệnh gọi Zalo", () => {
+  const YEAR = { count: 1, unit: "year" } as const;
   const message = {
     id: "m1",
     toPhone: "0987654321",
@@ -206,16 +207,17 @@ describe("lệnh gọi Zalo", () => {
     issuedAt: new Date("2026-11-30T17:30:00Z"),
   };
 
-  test("SĐT đổi sang dạng 84, tham số mẫu tin đúng 6 tên, ngày dạng dd/mm/yyyy", () => {
+  test("SĐT đổi sang dạng 84, tham số mẫu tin đúng 6 tên, ngày dạng dd/mm/yyyy, hạn dùng theo Cài đặt", () => {
     expect(zaloPhone("0987654321")).toBe("84987654321");
-    expect(templateData(message)).toEqual({
+    expect(templateData(message, YEAR)).toEqual({
       student_name: "Trần Minh Anh",
       class_name: "11A3",
       join_date: "25/11/2026",
       voucher_code: "ZZ-1",
       start_date: "01/12/2026",
-      end_date: "31/12/2026",
+      end_date: "01/12/2027",
     });
+    expect(templateData(message, { count: 6, unit: "month" }).end_date).toBe("01/06/2027");
   });
 
   test("mã lỗi Zalo phân ra lỗi người nhận, lỗi OA, lỗi tạm thời", () => {
@@ -233,7 +235,7 @@ describe("lệnh gọi Zalo", () => {
   test("Zalo báo token sai thì làm mới một lần rồi gửi lại", async () => {
     const tokens: (string | undefined)[] = [];
     const used: string[] = [];
-    const send = zaloSender("204817", {
+    const send = zaloSender("204817", YEAR, {
       token: async (stale) => (tokens.push(stale), stale ? "moi" : "cu"),
       post: async (token, m: TemplateMessage) => {
         used.push(`${token}|${m.templateId}|${m.trackingId}`);
@@ -248,7 +250,7 @@ describe("lệnh gọi Zalo", () => {
   });
 
   test("không lấy được token thì tính là lỗi của OA", async () => {
-    const send = zaloSender("1", {
+    const send = zaloSender("1", YEAR, {
       token: () => Promise.reject(new Error("Không làm mới được token Zalo: x")),
       post: async () => ({ code: 0, message: "", messageId: null }),
     });

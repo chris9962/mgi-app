@@ -16,6 +16,8 @@ export const KEY: Record<keyof SettingsValues, string> = {
   confirmMessage: "confirm_message",
   zaloUrl: "zalo_url",
   thanksText: "thanks_text",
+  voucherValidFor: "voucher_valid_for",
+  voucherValidUnit: "voucher_valid_unit",
 };
 export const DEFAULTS: SettingsValues = {
   zaloTemplateId: "",
@@ -23,6 +25,8 @@ export const DEFAULTS: SettingsValues = {
   confirmMessage: DEFAULT_CONFIRM_MESSAGE,
   zaloUrl: "",
   thanksText: DEFAULT_THANKS_TEXT,
+  voucherValidFor: "1",
+  voucherValidUnit: "year",
 };
 const FIELDS = Object.keys(KEY) as (keyof SettingsValues)[];
 

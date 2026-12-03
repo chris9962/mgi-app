@@ -22,6 +22,8 @@ test("Flow 8: Quản trị sửa mẫu tin nhắn xác nhận, link Zalo, link Z
     zaloUrl: await zalo.inputValue(),
     zaloOaUrl: await oa.inputValue(),
     thanksText: await page.getByLabel("Nội dung").inputValue(),
+    voucherValidFor: await page.getByLabel("Hạn dùng voucher").inputValue(),
+    voucherValidUnit: await page.getByLabel("Đơn vị").inputValue(),
   };
 
   try {

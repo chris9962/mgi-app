@@ -19,7 +19,7 @@ Cảnh báo: chưa ai gửi thử bằng OA thật. Địa chỉ API, tên trư�
 | `join_date` | Ngày học sinh nộp hồ sơ lần đầu | Ngày dạng dd/mm/yyyy |
 | `voucher_code` | Mã voucher | 30 ký tự |
 | `start_date` | Ngày app cấp mã voucher | Ngày dạng dd/mm/yyyy |
-| `end_date` | Ngày cấp mã cộng `VOUCHER_VALID_DAYS` ngày, hằng số ở `src/server/voucher.ts` | Ngày dạng dd/mm/yyyy |
+| `end_date` | Ngày cấp mã cộng ô Hạn dùng voucher ở trang Cài đặt, mặc định 1 năm | Ngày dạng dd/mm/yyyy |
 
 Tên tham số khác sáu tên trên thì Zalo từ chối mọi tin. Tên nằm ở `templateData` trong `src/server/zalo/send.ts`.
 Ngày tính theo giờ Việt Nam. Ở app, họ tên dài tối đa 100 ký tự, lớp tối đa 20 ký tự. Họ tên dài hơn 30 ký tự thì Zalo trả -1121, tin vào trang Tin Zalo lỗi.
@@ -28,7 +28,7 @@ Ngày tính theo giờ Việt Nam. Ở app, họ tên dài tối đa 100 ký t�
 
 1. Thêm `ZALO_APP_ID` và `ZALO_APP_SECRET` vào `.env.local`.
 2. Nạp token: `bun run zalo:token`, dán refresh token lấy ở trang quản lý ứng dụng Zalo. Script đọc từ bàn phím để token không nằm trong lịch sử lệnh.
-3. Vào Cài đặt, điền Mã mẫu tin ZBS, Link Zalo OA và Mẫu tin nhắn xác nhận.
+3. Vào Cài đặt, điền Mã mẫu tin ZBS, Hạn dùng voucher, Link Zalo OA và Mẫu tin nhắn xác nhận.
 4. Chạy worker: `bun run zalo:worker`, hoặc `deploy/worker-zalo.sh` trên máy chủ.
 
 Thiếu bước 1, 2 hoặc mã mẫu thì worker vẫn chạy, ghi lý do vào log và để tin nằm chờ. Thiếu Link Zalo OA thì web học sinh hiện mã nhưng không hiện hướng dẫn nhắn tin.

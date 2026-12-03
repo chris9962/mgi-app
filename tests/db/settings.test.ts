@@ -14,6 +14,8 @@ const EMPTY = {
   confirmMessage: DEFAULT_CONFIRM_MESSAGE,
   zaloUrl: "",
   thanksText: DEFAULT_THANKS_TEXT,
+  voucherValidFor: "1",
+  voucherValidUnit: "year" as const,
 };
 let admin: SessionUser;
 let manager: SessionUser;
@@ -48,6 +50,8 @@ describe("cài đặt", () => {
       confirmMessage: "Tôi mua bảo hiểm, mã {MA_VOUCHER}",
       zaloUrl: "https://zalo.me/0900000000",
       thanksText: "Cảm ơn",
+      voucherValidFor: "6",
+      voucherValidUnit: "month" as const,
     };
     expect((await saveSettings(admin, values)).ok).toBe(true);
     expect(await getSettings()).toEqual(values);
