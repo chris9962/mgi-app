@@ -1,7 +1,6 @@
 import { and, asc, eq, gt, lt, ne, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import {
-  customerBanks,
   customers,
   insuranceOrderCounters,
   insuranceOrderEvents,
@@ -10,7 +9,6 @@ import {
   vouchers,
 } from "./db/schema";
 import { writeAudit } from "./audit";
-import { writeCustomerInfo, type CustomerInfoPatch } from "./customerDetail";
 import { removeQuietly, type PhotoStore } from "./customerPhotos";
 import type { Tx } from "./photoChecks";
 import { deleteImage, putImage } from "./storage";
@@ -66,16 +64,6 @@ const lockOrder = async (tx: Tx, id: string): Promise<Order | null> => {
   return row ?? null;
 };
 
-const profilePatch = (v: InsuranceOrderValues): CustomerInfoPatch =>
-  v.product === "student"
-    ? { fullName: v.fullName, className: v.className }
-    : {
-        fullName: v.fullName,
-        parentPhone: v.parentPhone,
-        address: v.address,
-        ...(v.product === "electric" ? { dob: v.dob } : {}),
-      };
-
 // Học sinh là người thụ hưởng nên đơn đứng tên học sinh. Ô mà loại bảo hiểm không hỏi thì để trống.
 const orderColumns = (v: InsuranceOrderValues, profile: Profile) => ({
   product: v.product,
@@ -94,24 +82,6 @@ const orderColumns = (v: InsuranceOrderValues, profile: Profile) => ({
   chassisNumber: v.product === "motorbike" ? v.chassisNumber : "",
   engineNumber: v.product === "motorbike" ? v.engineNumber : "",
 });
-
-// Phụ huynh báo thông tin sai thì nhân viên sửa ngay ở hộp này; hồ sơ phải khớp đơn nên ghi lại cả hai.
-async function applyToProfile(tx: Tx, profile: Profile, values: InsuranceOrderValues) {
-  const patch = profilePatch(values);
-  const changed = (Object.keys(patch) as (keyof CustomerInfoPatch)[]).filter(
-    (k) => patch[k] !== profile[k],
-  );
-  if (!changed.length) return null;
-  const rows = await tx
-    .select()
-    .from(customerBanks)
-    .where(eq(customerBanks.customerId, profile.id));
-  await writeCustomerInfo(tx, profile, rows, patch);
-  return {
-    before: Object.fromEntries(changed.map((k) => [k, profile[k]])),
-    after: Object.fromEntries(changed.map((k) => [k, patch[k]])),
-  };
-}
 
 async function nextCode(tx: Tx, now: Date): Promise<string> {
   const month = vietnamDay(now).slice(2, 7).replace("-", "");
@@ -232,7 +202,6 @@ async function insertOrder(
     const overlap = await plateOverlap(tx, values, endDate);
     if (overlap) return overlap;
 
-    const profileChange = await applyToProfile(tx, profile, values);
     const code = await nextCode(tx, now);
     const status: OrderStatus = hasPviApi(values.product) ? "queued" : "manual_queued";
     const [order] = await tx
@@ -263,7 +232,6 @@ async function insertOrder(
         voucherId,
         customerId: profile.id,
         values,
-        profile: profileChange,
         replaces,
         ...(by ? {} : { by: "student" }),
       },
@@ -345,7 +313,6 @@ export async function updateOrder(
     const overlap = moved ? await plateOverlap(tx, values, columns.endDate, id) : null;
     if (overlap) return overlap;
 
-    const profileChange = await applyToProfile(tx, profile, values);
     await tx
       .update(insuranceOrders)
       .set({ ...columns, updatedAt: now })
@@ -367,7 +334,6 @@ export async function updateOrder(
           Object.keys(columns).map((k) => [k, order[k as keyof typeof columns]]),
         ),
         after: columns,
-        profile: profileChange,
       },
       ip,
     });

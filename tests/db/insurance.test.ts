@@ -135,7 +135,7 @@ describe("Tặng bảo hiểm", () => {
     ]);
   });
 
-  test("ô đã sửa trong hộp ghi lại vào hồ sơ; đổi họ tên thì xếp lại lượt kiểm ảnh của dòng chưa Đạt", async () => {
+  test("ô đã sửa trong hộp chỉ ghi vào đơn; hồ sơ và lượt kiểm ảnh giữ nguyên", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bhds Sai Tên",
       parentPhone: "0987000000",
@@ -150,27 +150,29 @@ describe("Tặng bảo hiểm", () => {
       null,
       now,
     );
-    expect(r.ok).toBe(true);
-    const row = await customerRow(c.id);
-    expect([row.fullName, row.nameSearch, row.parentPhone, row.address, row.dob]).toEqual([
+    if (!r.ok) throw new Error(r.message);
+    const o = await orderRow(r.id);
+    expect([o.fullName, o.phone, o.address, o.dob]).toEqual([
       "Bhds Đúng Tên",
-      "bhds dung ten",
       "0987654321",
       "12 Lê Lợi",
       "2009-05-01",
     ]);
+    const row = await customerRow(c.id);
+    expect([row.fullName, row.parentPhone, row.address, row.dob]).toEqual([
+      "Bhds Sai Tên",
+      "0987000000",
+      "",
+      null,
+    ]);
     expect(
       await db.select().from(photoChecks).where(eq(photoChecks.customerBankId, c.rows.A)),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
     const [a] = await db
       .select()
       .from(auditLog)
-      .where(
-        and(eq(auditLog.action, "create_insurance_order"), eq(auditLog.targetId, r.ok ? r.id : "")),
-      );
-    expect(
-      (a.detail as { profile: { before: { fullName: string } } }).profile.before.fullName,
-    ).toBe("Bhds Sai Tên");
+      .where(and(eq(auditLog.action, "create_insurance_order"), eq(auditLog.targetId, r.id)));
+    expect(a.detail).not.toHaveProperty("profile");
   });
 
   test("không quyền, ngày quá khứ, đã có đơn đều bị từ chối và không đổi hồ sơ; quyền Quản lý voucher tạo được đơn", async () => {
@@ -345,14 +347,14 @@ describe("trùng biển số", () => {
 });
 
 describe("thao tác trên đơn", () => {
-  test("sửa đơn ghi lại đơn và hồ sơ; đã gửi PVI, đổi loại, đơn Đang tạo thì từ chối", async () => {
+  test("sửa đơn chỉ ghi vào đơn, hồ sơ giữ nguyên; đã gửi PVI, đổi loại, đơn Đang tạo thì từ chối", async () => {
     const o = await ordered();
+    const profile = await customerRow(o.customerId);
     const edit = form("motorbike", { licensePlate: "84B1-99999", address: "20 Trần Phú" });
     expect(await updateOrder(seller, o.id, edit, null, now)).toEqual({ ok: true });
-    expect([
-      (await orderRow(o.id)).licensePlate,
-      (await customerRow(o.customerId)).address,
-    ]).toEqual(["84B1-99999", "20 Trần Phú"]);
+    const row = await orderRow(o.id);
+    expect([row.licensePlate, row.address]).toEqual(["84B1-99999", "20 Trần Phú"]);
+    expect(await customerRow(o.customerId)).toEqual(profile);
     expect(await updateOrder(seller, o.id, form("student"), null, now)).toMatchObject({
       status: 409,
     });
@@ -650,6 +652,27 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     expect([a.userId, (a.detail as { by: string }).by]).toEqual([null, "student"]);
     const d = (await getOrder(p.manager, r.id))!;
     expect([d.createdBy, d.createdByName]).toEqual([null, null]);
+  });
+
+  test("học sinh sửa họ tên, SĐT phụ huynh trong hộp: đơn giữ ô đã sửa, hồ sơ giữ nguyên", async () => {
+    const c = await issued();
+    const profile = await customerRow(c.customerId);
+    const r = await claim(
+      c.customerId,
+      c.code,
+      form("motorbike", {
+        fullName: "Bhds Tên Khác",
+        parentPhone: "0911000111",
+        licensePlate: "84B1-99002",
+      }),
+    );
+    if (!r.ok) throw new Error(r.message);
+    const o = await orderRow(r.id);
+    expect([o.fullName, o.phone]).toEqual(["Bhds Tên Khác", "0911000111"]);
+    expect(await customerRow(c.customerId)).toEqual(profile);
+    expect(
+      await db.select().from(photoChecks).where(eq(photoChecks.customerBankId, c.rows.A)),
+    ).toHaveLength(0);
   });
 
   test("mã sai hoặc mã của hồ sơ khác thì không tạo đơn; hồ sơ chưa có mã thì báo chưa có", async () => {

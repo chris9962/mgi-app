@@ -323,12 +323,12 @@ export async function lockCustomer(tx: Tx, actor: SessionUser, id: string) {
   return { customer: c, rows };
 }
 
-export type CustomerInfoPatch = Partial<
+type CustomerInfoPatch = Partial<
   Pick<typeof customers.$inferSelect, "fullName" | "className" | "parentPhone" | "address" | "dob">
 >;
 
-// Gọi sau khi đã khoá dòng hồ sơ. Form sửa thông tin và hộp Tặng bảo hiểm cùng đi qua đây.
-export async function writeCustomerInfo(
+// Gọi sau khi đã khoá dòng hồ sơ.
+async function writeCustomerInfo(
   tx: Tx,
   before: { id: string; fullName: string },
   rows: { id: string; bankId: string; status: CustomerBankStatus }[],
