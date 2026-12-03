@@ -105,6 +105,20 @@ describe("mã voucher", () => {
   test("bảng chữ không có 0, O, 1, I, L", () => {
     for (const ch of "0O1IL") expect(VOUCHER_ALPHABET).not.toContain(ch);
   });
+
+  test("mã dài hơn 30 ký tự thì cắt bớt phần lớp cho đủ 30 ký tự", () => {
+    const code = voucherCode(
+      {
+        ...base,
+        schoolName: "THPT Nguyễn Văn Linh",
+        fullName: "Tôn Nữ Hoàng Phương Thảo",
+        className: "10CHUYENTIENGANH1",
+      },
+      SECRET,
+    );
+    expect(code).toHaveLength(30);
+    expect(code).toMatch(/^NVL-TNHPT-10CHUYENTIENGAN-[A-Z0-9]{4}$/);
+  });
 });
 
 describe("hạn dùng voucher", () => {

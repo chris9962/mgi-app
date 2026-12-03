@@ -22,7 +22,8 @@ Cảnh báo: chưa ai gửi thử bằng OA thật. Địa chỉ API, tên trư�
 | `end_date` | Ngày cấp mã cộng ô Hạn dùng voucher ở trang Cài đặt, mặc định 1 năm | Ngày dạng dd/mm/yyyy |
 
 Tên tham số khác sáu tên trên thì Zalo từ chối mọi tin. Tên nằm ở `templateData` trong `src/server/zalo/send.ts`.
-Ngày tính theo giờ Việt Nam. Ở app, họ tên dài tối đa 100 ký tự, lớp tối đa 20 ký tự. Họ tên dài hơn 30 ký tự thì Zalo trả -1121, tin vào trang Tin Zalo lỗi.
+Ngày tính theo giờ Việt Nam. Ở app, họ tên dài tối đa 100 ký tự, lớp tối đa 20 ký tự. Họ tên dài hơn 30 ký tự thì app cắt ở chỗ hết từ trước khi gửi.
+Mã voucher cấp từ 2026-12-03 dài tối đa 30 ký tự: mã dài hơn thì app cắt bớt phần lớp. Mã cấp trước ngày đó có thể dài hơn 30 ký tự. Zalo trả -1121 cho các mã đó, tin vào trang Tin Zalo lỗi.
 
 ## 2. Việc phải làm ở app
 
@@ -31,7 +32,7 @@ Ngày tính theo giờ Việt Nam. Ở app, họ tên dài tối đa 100 ký t�
 3. Vào Cài đặt, điền Mã mẫu tin ZBS, Hạn dùng voucher, Link Zalo OA và Mẫu tin nhắn xác nhận.
 4. Chạy worker: `bun run zalo:worker`, hoặc `deploy/worker-zalo.sh` trên máy chủ.
 
-Thiếu bước 1, 2 hoặc mã mẫu thì worker vẫn chạy, ghi lý do vào log và để tin nằm chờ. Thiếu Link Zalo OA thì web học sinh hiện mã nhưng không hiện hướng dẫn nhắn tin.
+Thiếu bước 1, 2 hoặc mã mẫu thì worker vẫn chạy và để tin nằm chờ. Worker ghi lý do vào log và database. Trang Tin Zalo lỗi hiện lý do và giờ bắt đầu dừng. Thiếu Link Zalo OA thì web học sinh hiện mã nhưng không hiện hướng dẫn nhắn tin.
 
 Cảnh báo: bản sao database giữ cả token. Hai máy dùng chung một refresh token thì máy làm mới sau bị Zalo từ chối, vì refresh token dùng một lần. Máy local và bản test không được nạp token của OA thật.
 
@@ -40,8 +41,10 @@ Cảnh báo: bản sao database giữ cả token. Hai máy dùng chung một ref
 - Worker chỉ gửi từ 06:00 tới trước 22:00 giờ Việt Nam.
 - Nhân viên đánh dấu Đạt lần đầu thì app cấp mã và tạo một tin Đang chờ.
 - Lỗi riêng của một người nhận, ví dụ SĐT không có Zalo: tin sang Lỗi ngay, không thử lại, không gửi SMS thay.
-- Lỗi tạm thời, gồm mất mạng: worker dừng vòng, 30 giây sau thử lại. Mỗi tin thử tối đa 3 lần, rồi sang Lỗi.
-- Lỗi của OA, mẫu tin hoặc hạn mức: worker dừng vòng, không trừ lượt thử của tin nào, 30 giây sau thử lại.
+- Lỗi tạm thời, gồm mất mạng: worker dừng vòng. Lần thử thứ 2 cách lần đầu 2 phút, lần thứ 3 cách lần thứ 2 là 10 phút. Hết 3 lần thì tin sang Lỗi.
+- Lỗi của OA, mẫu tin hoặc hạn mức: worker dừng vòng, không trừ lượt thử của tin nào, 30 giây sau thử lại. Trang Tin Zalo lỗi hiện lý do.
+- Mã -1471, -1472: người nhận đã nhận đủ số tin Hậu mãi trong tháng hoặc trong ngày. Tin sang Lỗi ngay.
+- Trang Tin Zalo lỗi hiện số tin Đang gửi quá 1 giờ. Số này báo ra cả khi worker không chạy.
 - Tin vừa thử không được thì xuống cuối hàng, các tin sau được gửi trước.
 - Nhân viên sửa SĐT rồi bấm Gửi lại ở trang Tin Zalo lỗi. Gửi lại đặt số lần thử về 0.
 

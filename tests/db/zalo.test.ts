@@ -1,19 +1,24 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db, pool } from "../../src/server/db/client";
-import { auditLog, zaloMessages, zaloTokens } from "../../src/server/db/schema";
+import { auditLog, settings, zaloMessages, zaloTokens } from "../../src/server/db/schema";
 import { zaloPhone, type TemplateMessage } from "../../src/server/zalo/api";
 import {
+  clearZaloStop,
   inSendingHours,
   listZalo,
   queuedZaloIds,
   queueVoucherZalo,
+  recordZaloStop,
   resendZalo,
   runZaloQueue,
   sendOneZalo,
+  staleZaloCount,
+  ZALO_STOP_KEY,
+  zaloStop,
 } from "../../src/server/zalo/queue";
 import { resultOf, templateData, zaloSender, type ZaloSender } from "../../src/server/zalo/send";
 import { accessToken, NO_TOKEN, storeToken } from "../../src/server/zalo/token";
@@ -61,13 +66,22 @@ const fails =
   (scope: "recipient" | "channel" | "temporary"): ZaloSender =>
   async () => ({ ok: false, scope, error: "Zalo từ chối" });
 
+// Giữ lý do dừng thật của DB local: test và worker chạy trong test đều ghi đè dòng này.
+let savedStop: (typeof settings.$inferSelect)[] = [];
+
 beforeAll(async () => {
   await cleanTestUsers();
+  savedStop = await db.select().from(settings).where(eq(settings.key, ZALO_STOP_KEY));
+  await clearZaloStop();
   p = await setupProgram("zalo", ["A", "B"]);
   staffA = await makeActor("zalo_staff_a", "staff", [], [p.bank.A]);
   staffB = await makeActor("zalo_staff_b", "staff", [], [p.bank.B]);
 });
-afterAll(cleanTestUsers);
+afterAll(async () => {
+  await clearZaloStop();
+  if (savedStop.length) await db.insert(settings).values(savedStop);
+  await cleanTestUsers();
+});
 
 describe("worker Zalo", () => {
   test("gửi tin queued: nhận đủ họ tên, lớp, mã, ngày nộp hồ sơ, ngày cấp mã; sang sent, ghi giờ gửi và mã tin", async () => {
@@ -130,7 +144,7 @@ describe("worker Zalo", () => {
     const first = await queued("Zalopause Một", "P", "queued", 0, other);
     const second = await queued("Zalopause Hai", "P", "queued", 0, other);
     const t = await runZaloQueue(fails("channel"), [other.schoolId]);
-    expect([t.paused, t.sent, t.failed]).toEqual([1, 0, 0]);
+    expect([t.paused, t.sent, t.failed, t.pausedBy]).toEqual([1, 0, 0, "Zalo từ chối"]);
     for (const m of [first, second]) {
       const row = await messageRow(m.id);
       expect([row.status, row.attempts]).toEqual(["queued", 0]);
@@ -167,6 +181,23 @@ describe("worker Zalo", () => {
       () => calls > 0,
     );
     expect(calls).toBe(1);
+  });
+
+  test("lỗi tạm thời: lần thử thứ hai cách lần đầu 2 phút, lần thứ ba cách lần hai 10 phút", async () => {
+    const m = await queued();
+    const due = async (attempts: number, minutesAgo: number) => {
+      await db
+        .update(zaloMessages)
+        .set({ attempts, triedAt: new Date(Date.now() - minutesAgo * 60_000) })
+        .where(eq(zaloMessages.id, m.id));
+      return (await queuedZaloIds(1000)).includes(m.id);
+    };
+    expect([await due(1, 1), await due(1, 3), await due(2, 9), await due(2, 11)]).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
   });
 
   test("hai worker cùng lấy một tin: chỉ một bên gửi", async () => {
@@ -218,6 +249,28 @@ describe("lệnh gọi Zalo", () => {
       end_date: "01/12/2027",
     });
     expect(templateData(message, { count: 6, unit: "month" }).end_date).toBe("01/06/2027");
+  });
+
+  test("họ tên dài hơn 30 ký tự thì cắt ở chỗ hết từ", () => {
+    const name = (fullName: string) => templateData({ ...message, fullName }, YEAR).student_name;
+    expect(name("Tôn Nữ Hoàng Phương Thảo Nguyên")).toBe("Tôn Nữ Hoàng Phương Thảo");
+    expect(name(`${"A".repeat(30)} B`)).toBe("A".repeat(30));
+    expect(name("A".repeat(31))).toBe("A".repeat(30));
+    expect(name("A".repeat(30))).toBe("A".repeat(30));
+  });
+
+  test("-1471, -1472: người nhận đã đủ số tin Hậu mãi, tin sang Lỗi ngay", () => {
+    const of = (code: number) => resultOf({ code, message: "x", messageId: null });
+    expect(of(-1471)).toEqual({
+      ok: false,
+      scope: "recipient",
+      error: "Người nhận đã nhận đủ số tin Hậu mãi trong tháng",
+    });
+    expect(of(-1472)).toEqual({
+      ok: false,
+      scope: "recipient",
+      error: "Người nhận đã nhận đủ số tin Hậu mãi trong ngày",
+    });
   });
 
   test("mã lỗi Zalo phân ra lỗi người nhận, lỗi OA, lỗi tạm thời", () => {
@@ -382,6 +435,34 @@ describe("Gửi lại và gửi mã cấp trước khi có kênh Zalo", () => {
   });
 });
 
+describe("Worker Zalo dừng gửi", () => {
+  test("ghi lý do dừng; cùng lý do thì giữ giờ bắt đầu; gửi lại được thì xoá", async () => {
+    expect(await zaloStop()).toBeNull();
+    await recordZaloStop("Thiếu mã mẫu");
+    const first = await zaloStop();
+    expect(first?.reason).toBe("Thiếu mã mẫu");
+    await new Promise((r) => setTimeout(r, 20));
+    await recordZaloStop("Thiếu mã mẫu");
+    expect(await zaloStop()).toEqual(first);
+    await recordZaloStop("Token hết hạn");
+    const second = await zaloStop();
+    expect([second?.reason, second!.since > first!.since]).toEqual(["Token hết hạn", true]);
+    await clearZaloStop();
+    expect(await zaloStop()).toBeNull();
+  });
+
+  test("đếm tin Đang gửi quá 1 giờ trong phạm vi người xem", async () => {
+    const oldA = await queued("Zalostale Một", "A");
+    const oldB = await queued("Zalostale Hai", "B");
+    await queued("Zalostale Ba", "A");
+    await db
+      .update(zaloMessages)
+      .set({ createdAt: new Date(Date.now() - 2 * 3600_000) })
+      .where(inArray(zaloMessages.id, [oldA.id, oldB.id]));
+    expect([await staleZaloCount(staffA), await staleZaloCount(staffB)]).toEqual([1, 1]);
+  });
+});
+
 describe("Trang Tin Zalo lỗi", () => {
   test("mặc định chỉ tin lỗi trong phạm vi người xem; số trên sidebar đếm cùng phạm vi", async () => {
     await queued("Zalolist Phạm Thu Hà", "A", "failed", 3);
@@ -421,13 +502,17 @@ describe("worker Zalo chỉ gửi tin của trường được chỉ", () => {
     ]);
   });
 
-  test("thiếu ứng dụng Zalo thì worker thoát mã 0, tin vẫn chờ, không trừ lượt", async () => {
+  test("thiếu ứng dụng Zalo thì worker thoát mã 0, tin vẫn chờ, không trừ lượt, ghi lý do dừng", async () => {
     const mine = await queued("Zaloworker Lan Anh");
     expect(await exited(worker("--mot-vong", `--truong=${p.schoolId}`))).toBe(0);
     expect([(await messageRow(mine.id)).status, (await messageRow(mine.id)).attempts]).toEqual([
       "queued",
       0,
     ]);
+    // Ngoài 06:00 tới 22:00 worker không chạy vòng gửi nên không ghi lý do.
+    expect((await zaloStop())?.reason).toBe(
+      inSendingHours(new Date()) ? "Thiếu ZALO_APP_ID hoặc ZALO_APP_SECRET." : undefined,
+    );
   }, 30_000);
 
   test("cờ --truong sai thì thoát lỗi", async () => {

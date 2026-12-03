@@ -39,15 +39,19 @@ export const abbreviate = (name: string): string => {
 
 export const classPart = (className: string): string => letters(className);
 
+const CHECK_LENGTH = 4;
+// Mẫu tin Zalo 674969 nhận mã tối đa 30 ký tự, dài hơn thì Zalo từ chối cả tin.
+const CODE_MAX = 30;
+
 // Ký tự kiểm là HMAC của dữ liệu không in trên mã (id, tỉnh, xã, tên trường đầy đủ) và 3 phần chữ: người ngoài không tự tạo được mã hợp lệ.
 // attempt > 0 khi mã đã có người dùng: thêm số lượt vào thông điệp để ra ký tự kiểm khác, vẫn tính lại được.
 export function voucherCode(input: VoucherInput, secret: string, attempt = 0): string {
   if (!secret) throw new Error("Thiếu VOUCHER_SECRET, không sinh được mã voucher.");
-  const parts = [
-    abbreviate(input.schoolName),
-    nameInitials(input.fullName),
-    classPart(input.className),
-  ];
+  const school = abbreviate(input.schoolName);
+  const name = nameInitials(input.fullName);
+  const fixed = `${school}-${name}--`.length + CHECK_LENGTH;
+  // Lớp là phần duy nhất dài tới 20 ký tự nên chỉ cắt phần lớp.
+  const parts = [school, name, classPart(input.className).slice(0, Math.max(1, CODE_MAX - fixed))];
   const message = [
     input.customerId,
     input.provinceCode,
@@ -58,7 +62,7 @@ export function voucherCode(input: VoucherInput, secret: string, attempt = 0): s
   ].join("\n");
   let n = createHmac("sha256", secret).update(message).digest().readBigUInt64BE(0);
   let check = "";
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < CHECK_LENGTH; i++) {
     check += VOUCHER_ALPHABET[Number(n % BigInt(VOUCHER_ALPHABET.length))];
     n /= BigInt(VOUCHER_ALPHABET.length);
   }

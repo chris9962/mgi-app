@@ -21,12 +21,22 @@ export type ZaloResult =
   | { ok: false; scope: ZaloFailScope; error: string };
 export type ZaloSender = (message: VoucherMessage) => Promise<ZaloResult>;
 
+// Mẫu 674969 nhận mỗi tham số chữ tối đa 30 ký tự, dài hơn thì Zalo từ chối cả tin. App cho họ tên tới 100 ký tự.
+const PARAM_MAX = 30;
+
+// Cắt ở chỗ hết từ để tên trên tin không bị cụt giữa chữ.
+const fitParam = (s: string): string => {
+  if (s.length <= PARAM_MAX) return s;
+  const space = s.lastIndexOf(" ", PARAM_MAX);
+  return space > 0 ? s.slice(0, space) : s.slice(0, PARAM_MAX);
+};
+
 // Tên biến phải khớp tên biến trong mẫu ZBS đã duyệt, xem docs/zalo-oa.md.
 export const templateData = (
   m: VoucherMessage,
   validity: VoucherValidity,
 ): Record<string, string> => ({
-  student_name: m.fullName,
+  student_name: fitParam(m.fullName),
   class_name: m.className,
   join_date: formatDate(m.joinedAt),
   voucher_code: m.code,
@@ -49,12 +59,14 @@ const RECIPIENT: Record<number, string> = {
   [-139]: "Người nhận từ chối loại tin này",
   [-140]: "Người nhận không đủ điều kiện nhận tin",
   [-141]: "Người nhận từ chối tin của OA",
+  [-1471]: "Người nhận đã nhận đủ số tin Hậu mãi trong tháng",
+  [-1472]: "Người nhận đã nhận đủ số tin Hậu mãi trong ngày",
 };
 
 const CHANNEL = new Set([
   -101, -102, -103, -104, -105, -106, -109, -111, -112, -1122, -113, -115, -117, -120, -1202, -121,
   -122, -124, -125, -126, -127, -131, -133, -135, -1351, -136, -137, -138, -144, -1441, -145, -146,
-  -147, -1471,
+  -147,
 ]);
 
 export function resultOf(r: TemplateResponse): ZaloResult {

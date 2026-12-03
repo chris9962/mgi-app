@@ -1,6 +1,12 @@
 import { Client } from "pg";
 import { pool } from "../src/server/db/client";
-import { inSendingHours, runZaloQueue, ZALO_CHANNEL } from "../src/server/zalo/queue";
+import {
+  clearZaloStop,
+  inSendingHours,
+  recordZaloStop,
+  runZaloQueue,
+  ZALO_CHANNEL,
+} from "../src/server/zalo/queue";
 import { prepareZalo } from "../src/server/zalo/send";
 import { schoolsFlag } from "../src/server/workerFlags";
 
@@ -12,19 +18,25 @@ const schoolIds = schoolsFlag(process.argv);
 let running: Promise<void> | null = null;
 let again = false;
 let stopping = false;
-let lastReason = "";
+// null: chưa biết trạng thái trong DB, vòng đầu sau khi khởi động luôn ghi hoặc xoá lý do dừng.
+let lastReason: string | null = null;
+
+// Quét 30 giây một lần: chỉ ghi lý do khi nó đổi, không ghi lặp vào log và DB.
+async function report(reason: string) {
+  if (reason === lastReason) return;
+  if (reason) {
+    console.error(`[zalo-worker] chưa gửi được: ${reason}`);
+    await recordZaloStop(reason);
+  } else await clearZaloStop();
+  lastReason = reason;
+}
 
 async function round() {
   if (!inSendingHours(new Date())) return;
   const ready = await prepareZalo();
-  if (!ready.ok) {
-    // Quét 30 giây một lần: chỉ ghi lý do khi nó đổi, không ghi lặp vào log.
-    if (ready.reason !== lastReason) console.error(`[zalo-worker] chưa gửi được: ${ready.reason}`);
-    lastReason = ready.reason;
-    return;
-  }
-  lastReason = "";
+  if (!ready.ok) return report(ready.reason);
   const t = await runZaloQueue(ready.send, schoolIds, () => stopping);
+  await report(t.pausedBy);
   if (t.sent || t.retry || t.failed || t.paused)
     console.log(
       `[zalo-worker] gửi ${t.sent}, chờ thử lại ${t.retry}, lỗi ${t.failed}, Zalo đang chặn ${t.paused}`,

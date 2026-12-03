@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, like, lt, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/client";
-import { customers, schools, vouchers, zaloMessages } from "../db/schema";
+import { customers, schools, settings, vouchers, zaloMessages } from "../db/schema";
 import { writeAudit } from "../audit";
 import { customerWhere } from "../customerList";
 import type { Tx } from "../photoChecks";
@@ -44,6 +44,14 @@ export async function queueVoucherMessage(
   return message.id;
 }
 
+// Phút chờ trước lần thử thứ 2 và thứ 3 sau lỗi tạm thời: mạng đứt vài phút không làm tin hết lượt thử.
+export const RETRY_DELAY_MINUTES = [2, 10];
+
+const retryDue = or(
+  eq(zaloMessages.attempts, 0),
+  sql`${zaloMessages.triedAt} <= now() - (array[${sql.raw(RETRY_DELAY_MINUTES.join(","))}])[${zaloMessages.attempts}] * interval '1 minute'`,
+);
+
 // Tin vừa thử xong xuống cuối hàng: một tin Zalo luôn từ chối không giữ các tin sau nó.
 export async function queuedZaloIds(limit = 20, schoolIds?: string[]): Promise<string[]> {
   const rows = await db
@@ -53,6 +61,7 @@ export async function queuedZaloIds(limit = 20, schoolIds?: string[]): Promise<s
       and(
         eq(zaloMessages.status, "queued"),
         lt(zaloMessages.attempts, MAX_ATTEMPTS),
+        retryDue,
         customersOfSchools(zaloMessages.customerId, schoolIds),
       ),
     )
@@ -131,26 +140,81 @@ export async function sendOneZalo(id: string, send: ZaloSender): Promise<SendOut
   });
 }
 
+export type QueueTally = Record<SendOutcome, number> & { pausedBy: string };
+
 // Một vòng của worker: mỗi tin đang chờ gửi một lần. Zalo chặn cả OA hoặc mạng hỏng thì dừng vòng: tin còn lại không mất lượt thử.
 export async function runZaloQueue(
   send: ZaloSender,
   schoolIds?: string[],
   stopped = () => false,
-): Promise<Record<SendOutcome, number>> {
-  const tally: Record<SendOutcome, number> = {
+): Promise<QueueTally> {
+  const tally: QueueTally = {
     sent: 0,
     retry: 0,
     failed: 0,
     paused: 0,
     skipped: 0,
+    pausedBy: "",
   };
   for (const id of await queuedZaloIds(20, schoolIds)) {
     if (stopped()) break;
     const outcome = await sendOneZalo(id, send);
     tally[outcome] += 1;
+    if (outcome === "paused") {
+      const [row] = await db
+        .select({ error: zaloMessages.error })
+        .from(zaloMessages)
+        .where(eq(zaloMessages.id, id));
+      tally.pausedBy = row?.error ?? "";
+    }
     if (outcome === "paused" || outcome === "retry") break;
   }
   return tally;
+}
+
+// Lý do worker dừng gửi nằm ở bảng settings để trang Tin Zalo lỗi hiện ra; giờ bắt đầu dừng nằm ở updated_at.
+export const ZALO_STOP_KEY = "zalo_worker_stop";
+
+// Worker khởi động lại thì ghi lại lý do cũ: cùng lý do thì giữ giờ bắt đầu dừng.
+export async function recordZaloStop(reason: string) {
+  await db
+    .insert(settings)
+    .values({ key: ZALO_STOP_KEY, value: reason })
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: {
+        value: reason,
+        updatedAt: sql`case when ${settings.value} = excluded.value then ${settings.updatedAt} else now() end`,
+      },
+    });
+}
+
+export async function clearZaloStop() {
+  await db.delete(settings).where(eq(settings.key, ZALO_STOP_KEY));
+}
+
+export async function zaloStop(): Promise<{ reason: string; since: Date } | null> {
+  const [row] = await db
+    .select({ reason: sql<string>`${settings.value} #>> '{}'`, since: settings.updatedAt })
+    .from(settings)
+    .where(eq(settings.key, ZALO_STOP_KEY));
+  return row ?? null;
+}
+
+// Worker không chạy thì không ghi được lý do dừng: số tin chờ lâu vẫn báo ra.
+export async function staleZaloCount(actor: SessionUser): Promise<number> {
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(zaloMessages)
+    .innerJoin(customers, eq(customers.id, zaloMessages.customerId))
+    .where(
+      and(
+        scopeOf(actor),
+        eq(zaloMessages.status, "queued"),
+        sql`${zaloMessages.createdAt} < now() - interval '1 hour'`,
+      ),
+    );
+  return total;
 }
 
 // Tin thuộc phạm vi người xem khi hồ sơ của tin nằm trong phạm vi đó.
