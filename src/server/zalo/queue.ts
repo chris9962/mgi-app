@@ -79,12 +79,12 @@ export async function sendOneZalo(id: string, send: ZaloSender): Promise<SendOut
         attempts: zaloMessages.attempts,
         fullName: customers.fullName,
         className: customers.className,
-        schoolName: schools.name,
         code: vouchers.code,
+        submittedAt: customers.submittedAt,
+        issuedAt: vouchers.issuedAt,
       })
       .from(zaloMessages)
       .innerJoin(customers, eq(customers.id, zaloMessages.customerId))
-      .innerJoin(schools, eq(schools.id, customers.schoolId))
       .innerJoin(vouchers, eq(vouchers.customerId, customers.id))
       .where(
         and(
@@ -95,7 +95,8 @@ export async function sendOneZalo(id: string, send: ZaloSender): Promise<SendOut
       )
       .for("update", { of: zaloMessages, skipLocked: true });
     if (!row) return "skipped";
-    const { attempts: before, ...message } = row;
+    const { attempts: before, submittedAt, ...rest } = row;
+    const message = { ...rest, joinedAt: submittedAt ?? rest.issuedAt };
     const result: ZaloResult = await send(message).catch((e: unknown) => ({
       ok: false as const,
       scope: "temporary" as const,

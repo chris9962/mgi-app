@@ -63,5 +63,11 @@ export function voucherCode(input: VoucherInput, secret: string, attempt = 0): s
   return [...parts, check].join("-");
 }
 
+// Hạn dùng in trên tin Zalo, tính từ ngày cấp mã.
+export const VOUCHER_VALID_DAYS = 30;
+
+export const voucherExpiry = (issuedAt: Date): Date =>
+  new Date(issuedAt.getTime() + VOUCHER_VALID_DAYS * 24 * 3600 * 1000);
+
 // Đọc mỗi lần gọi: thiếu khoá thì nghiệp vụ từ chối cấp voucher thay vì sinh mã bằng khoá rỗng.
 export const voucherSecret = (): string | null => process.env.VOUCHER_SECRET || null;

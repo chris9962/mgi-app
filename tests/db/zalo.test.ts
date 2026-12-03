@@ -31,11 +31,12 @@ async function queued(
   attempts = 0,
   program = p,
 ) {
+  const submittedAt = new Date();
   const c = await insertCustomer(program, {
     fullName,
     parentPhone: "0987654321",
     status: "reviewed",
-    submittedAt: new Date(),
+    submittedAt,
     banks: [{ key: bank, status: "passed" }],
   });
   const voucher = await insertVoucher(c.id);
@@ -50,7 +51,7 @@ async function queued(
       error: status === "failed" ? "SĐT không có tài khoản Zalo" : "",
     })
     .returning();
-  return { ...row, code: voucher.code };
+  return { ...row, code: voucher.code, submittedAt, issuedAt: voucher.issuedAt };
 }
 
 const messageRow = async (id: string) =>
@@ -69,7 +70,7 @@ beforeAll(async () => {
 afterAll(cleanTestUsers);
 
 describe("worker Zalo", () => {
-  test("gửi tin queued: nhận đủ họ tên, lớp, trường, mã; sang sent, ghi giờ gửi và mã tin", async () => {
+  test("gửi tin queued: nhận đủ họ tên, lớp, mã, ngày nộp hồ sơ, ngày cấp mã; sang sent, ghi giờ gửi và mã tin", async () => {
     const m = await queued();
     expect(await queuedZaloIds(1000)).toContain(m.id);
     const sent: unknown[] = [];
@@ -85,8 +86,9 @@ describe("worker Zalo", () => {
         toPhone: "0987654321",
         fullName: "Zalods Trần Minh Anh",
         className: "11A3",
-        schoolName: p.schoolName,
         code: m.code,
+        joinedAt: m.submittedAt,
+        issuedAt: m.issuedAt,
       },
     ]);
     const row = await messageRow(m.id);
@@ -198,17 +200,21 @@ describe("lệnh gọi Zalo", () => {
     toPhone: "0987654321",
     fullName: "Trần Minh Anh",
     className: "11A3",
-    schoolName: "THPT Nguyễn Du",
     code: "ZZ-1",
+    joinedAt: new Date("2026-11-25T03:00:00Z"),
+    // 00:30 ngày 2026-12-01 giờ Việt Nam: ngày trên tin phải theo giờ Việt Nam, không theo UTC.
+    issuedAt: new Date("2026-11-30T17:30:00Z"),
   };
 
-  test("SĐT đổi sang dạng 84, tham số mẫu tin đúng 4 tên", () => {
+  test("SĐT đổi sang dạng 84, tham số mẫu tin đúng 6 tên, ngày dạng dd/mm/yyyy", () => {
     expect(zaloPhone("0987654321")).toBe("84987654321");
     expect(templateData(message)).toEqual({
       student_name: "Trần Minh Anh",
       class_name: "11A3",
-      school_name: "THPT Nguyễn Du",
+      join_date: "25/11/2026",
       voucher_code: "ZZ-1",
+      start_date: "01/12/2026",
+      end_date: "31/12/2026",
     });
   });
 

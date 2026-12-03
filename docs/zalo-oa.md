@@ -10,17 +10,19 @@ Cảnh báo: chưa ai gửi thử bằng OA thật. Địa chỉ API, tên trư�
 
 1. Xác thực Zalo OA của công ty. OA chưa xác thực không gửi được tin mẫu.
 2. Tạo ứng dụng ở Zalo for Developers, nối ứng dụng với OA.
-3. Gửi duyệt một mẫu tin ZBS có đúng bốn tham số:
+3. Gửi duyệt một mẫu tin ZBS có đúng sáu tham số. Zalo duyệt mẫu 674969 ngày 2026-12-02:
 
-| Tham số | Nội dung |
-|---|---|
-| `student_name` | Họ tên học sinh |
-| `class_name` | Lớp |
-| `school_name` | Tên trường |
-| `voucher_code` | Mã voucher |
+| Tham số | Nội dung | Giới hạn của mẫu 674969 |
+|---|---|---|
+| `student_name` | Họ tên học sinh | 30 ký tự |
+| `class_name` | Lớp | 30 ký tự |
+| `join_date` | Ngày học sinh nộp hồ sơ lần đầu | Ngày dạng dd/mm/yyyy |
+| `voucher_code` | Mã voucher | 30 ký tự |
+| `start_date` | Ngày app cấp mã voucher | Ngày dạng dd/mm/yyyy |
+| `end_date` | Ngày cấp mã cộng `VOUCHER_VALID_DAYS` ngày, hằng số ở `src/server/voucher.ts` | Ngày dạng dd/mm/yyyy |
 
-Tên tham số khác bốn tên trên thì Zalo từ chối mọi tin. Tên nằm ở `templateData` trong `src/server/zalo/send.ts`.
-Mẫu tin đặt độ dài tối đa cho từng tham số. Ở app, họ tên dài tối đa 100 ký tự, lớp tối đa 20 ký tự, tên trường không có giới hạn. Người đăng ký mẫu phải xin mức đủ cho tên trường dài nhất đang có. Zalo trả -1121 thì tin vào trang Tin Zalo lỗi.
+Tên tham số khác sáu tên trên thì Zalo từ chối mọi tin. Tên nằm ở `templateData` trong `src/server/zalo/send.ts`.
+Ngày tính theo giờ Việt Nam. Ở app, họ tên dài tối đa 100 ký tự, lớp tối đa 20 ký tự. Họ tên dài hơn 30 ký tự thì Zalo trả -1121, tin vào trang Tin Zalo lỗi.
 
 ## 2. Việc phải làm ở app
 
@@ -49,3 +51,13 @@ Mạng đứt sau khi Zalo đã nhận tin thì worker không biết và gửi l
 
 - Webhook nhận tin phụ huynh nhắn tới OA. Nhân viên đọc tin ở trang quản lý OA rồi bấm Xác nhận mua ở trang Mã voucher.
 - Khung giờ gửi theo loại tin: Zalo có thể đặt khung hẹp hơn cho mẫu tin thuộc loại quảng cáo. Xem `docs/2026-11-13-quy-dinh-gui-sms-va-zalo.md`.
+
+## 5. Phí gửi tin
+
+Zalo tính phí theo loại tin, không theo cách gửi. Giá đọc trên trang Zalo ngày 2026-11-27. Chi tiết ở mục 7 của `docs/2026-11-27-gui-tin-zalo-oa.md`.
+
+| Loại tin | Cách gửi | Phí |
+|---|---|---|
+| Tin theo mẫu đã duyệt, gửi tới SĐT. Tin voucher của app thuộc loại này | API, hoặc công cụ chiến dịch của ZBS | 400 đ/tin, chưa thuế GTGT |
+| Tin chat nội dung tự do, trong 48 giờ kể từ lần cuối người đó tương tác với OA | Chat tay ở trang quản lý OA, hoặc API | Miễn phí, không giới hạn số tin |
+| Tin chat nội dung tự do, sau 48 giờ | Chat tay ở trang quản lý OA, hoặc API | Gói Tăng trưởng có sẵn 500 tin mỗi tháng. Hết 500 tin thì 55 đ/tin |

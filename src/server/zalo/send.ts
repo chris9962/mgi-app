@@ -1,14 +1,17 @@
 import { getSettings } from "../settings";
+import { voucherExpiry } from "../voucher";
 import { postTemplate, readZaloConfig, type TemplateMessage, type TemplateResponse } from "./api";
 import { accessToken } from "./token";
+import { formatDate } from "@/lib/dates";
 
 export type VoucherMessage = {
   id: string;
   toPhone: string;
   fullName: string;
   className: string;
-  schoolName: string;
   code: string;
+  joinedAt: Date;
+  issuedAt: Date;
 };
 
 // recipient: số này không nhận được tin, thử lại cũng vậy. channel: OA, mẫu tin hoặc hạn mức đang chặn mọi tin. temporary: thử lại được.
@@ -22,8 +25,10 @@ export type ZaloSender = (message: VoucherMessage) => Promise<ZaloResult>;
 export const templateData = (m: VoucherMessage): Record<string, string> => ({
   student_name: m.fullName,
   class_name: m.className,
-  school_name: m.schoolName,
+  join_date: formatDate(m.joinedAt),
   voucher_code: m.code,
+  start_date: formatDate(m.issuedAt),
+  end_date: formatDate(voucherExpiry(m.issuedAt)),
 });
 
 const TOKEN_INVALID = -124;
