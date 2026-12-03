@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { AddressField } from "@/components/ui/AddressField";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Select } from "@/components/ui/Select";
@@ -176,7 +177,13 @@ export function OrderDialog({
               {text("fullName", "Họ tên học sinh")}
               {text("parentPhone", "SĐT phụ huynh", { inputMode: "numeric" })}
             </div>
-            {text("address", "Địa chỉ")}
+            <AddressField
+              label="Địa chỉ"
+              value={values.address}
+              onChange={(address) => set({ address })}
+              error={errors.address}
+              placeholder="Gõ để tìm Xã, Tỉnh"
+            />
           </>
         )}
         {values.product === "motorbike" && (

@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 export function Card({
   title,
   icon,
+  logo,
   meta,
   action,
   children,
 }: {
   title: string;
   icon?: ReactNode;
+  logo?: ReactNode;
   meta?: ReactNode;
   action?: ReactNode;
   children?: ReactNode;
@@ -19,14 +21,15 @@ export function Card({
       className="flex min-w-0 flex-col gap-[13.2px] rounded-[14px] border border-line bg-card p-[17.6px] shadow-card"
     >
       <header className="flex flex-wrap items-center gap-2.5">
-        {icon && (
-          <span
-            aria-hidden
-            className="grid size-[30px] flex-none place-items-center rounded-md bg-chip-bg text-chip-ink"
-          >
-            {icon}
-          </span>
-        )}
+        {logo ??
+          (icon && (
+            <span
+              aria-hidden
+              className="grid size-[30px] flex-none place-items-center rounded-md bg-chip-bg text-chip-ink"
+            >
+              {icon}
+            </span>
+          ))}
         <h2 className="flex-1 text-[15px] leading-[1.12] font-semibold tracking-[-0.015em]">
           {title}
         </h2>

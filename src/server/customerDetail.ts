@@ -52,6 +52,7 @@ export type DetailBank = {
   slot: number;
   bankId: string;
   name: string;
+  logoKey: string | null;
   status: CustomerBankStatus;
   referralCode: string;
   managers: { id: string; fullName: string }[];
@@ -121,6 +122,7 @@ export async function getCustomerDetail(
       slot: customerBanks.slot,
       bankId: customerBanks.bankId,
       name: banks.name,
+      logoKey: banks.logoKey,
       status: customerBanks.status,
       referralCode: customerBanks.referralCode,
       reviewerId: customerBanks.reviewedBy,

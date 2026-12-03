@@ -7,6 +7,7 @@ import { db } from "../../src/server/db/client";
 import {
   auditLog,
   bankPhotoSlots,
+  banks,
   customerBanks,
   customers,
   photoChecks,
@@ -86,6 +87,17 @@ describe("chi tiết hồ sơ", () => {
     ]);
     const all = (await getCustomerDetail(p.manager, c.id))!;
     expect(all.banks.map((b) => b.photos.map((ph) => ph.id))).toEqual([[c.photoA], [c.photoB]]);
+  });
+
+  test("mỗi ngân hàng kèm khoá logo ở bảng banks, chưa có logo thì null", async () => {
+    const logo = "logos/2026-12-03/3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f.webp";
+    await db.update(banks).set({ logoKey: logo }).where(eq(banks.id, p.bank.A));
+    const c = await submitted();
+    const d = (await getCustomerDetail(p.manager, c.id))!;
+    expect(d.banks.map((b) => [b.slot, b.logoKey])).toEqual([
+      [1, logo],
+      [2, null],
+    ]);
   });
 
   test("ngân hàng người xem không quản không trả ghi chú nội bộ và kết quả xác thực ảnh", async () => {

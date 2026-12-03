@@ -126,7 +126,22 @@ function BankCard({
     </>
   );
   return (
-    <Card title={bank.name} icon={<Landmark size={17} aria-hidden />} meta={meta} action={action}>
+    <Card
+      title={bank.name}
+      icon={<Landmark size={17} aria-hidden />}
+      logo={
+        bank.logoKey ? (
+          // eslint-disable-next-line @next/next/no-img-element -- route kiểm đăng nhập rồi chuyển sang link S3 có hạn, next/image không tải được
+          <img
+            src={`/api/admin/images?key=${encodeURIComponent(bank.logoKey)}`}
+            alt=""
+            className="h-[30px] w-20 flex-none rounded-md bg-white object-contain ring-1 ring-line"
+          />
+        ) : undefined
+      }
+      meta={meta}
+      action={action}
+    >
       {bank.managed && (
         <div className="flex flex-col gap-5">
           <BankPhotoGrid
