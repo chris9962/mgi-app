@@ -28,7 +28,7 @@ import { giftState } from "./gift";
 import { certificateNo, PRODUCT_ISSUING, PRODUCT_LABEL } from "@/lib/insurance";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
-import { maskPhone, plain } from "@/lib/text";
+import { plain } from "@/lib/text";
 import type {
   CustomerFormValues,
   CustomerSelfEditInput,
@@ -261,7 +261,6 @@ async function existingBankIds(ex: Executor, customerId: string): Promise<Set<st
   return new Set(rows.map((r) => r.id));
 }
 
-// Thông tin đầy đủ chỉ trả trước khi gửi kiểm tra; gửi rồi thì web chỉ còn thấy SĐT đã che.
 export async function ownCustomerInfo(
   customer: Customer,
 ): Promise<{ ok: true; info: CustomerSelfEditInput } | Fail> {
@@ -668,7 +667,7 @@ export async function studentState(
     school,
     submittedAt: customer.submittedAt?.toISOString() ?? null,
     reviewedAt: reviewed?.at ? new Date(reviewed.at).toISOString() : null,
-    parentPhone: maskPhone(customer.parentPhone),
+    parentPhone: customer.parentPhone,
     voucher,
     eligibleBanks,
     existingBanks,

@@ -32,7 +32,7 @@ export function ClaimInsuranceDialog({
         startDate: defaultStartDate(),
         fullName: state.customer.fullName,
         className: state.customer.className,
-        parentPhone: state.voucher?.zalo.phone ?? "",
+        parentPhone: state.parentPhone,
         address: "",
         dob: "",
         licensePlate: "",

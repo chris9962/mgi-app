@@ -262,7 +262,7 @@ describe("Gửi kiểm tra từng ngân hàng (chốt 2026-11-17)", () => {
 });
 
 describe("Màn kết quả", () => {
-  test("chờ kiểm tra: trạng thái từng ngân hàng, thời điểm gửi, SĐT phụ huynh đã che, chưa có voucher", async () => {
+  test("chờ kiểm tra: trạng thái từng ngân hàng, thời điểm gửi, SĐT phụ huynh của hồ sơ, chưa có voucher", async () => {
     const c = await student();
     await put(c, "A", "A1");
     await put(c, "A", "A2");
@@ -275,7 +275,7 @@ describe("Màn kết quả", () => {
       [2, "pending", 0, 0],
     ]);
     expect(state.submittedAt).toBe(row.submittedAt!.toISOString());
-    expect(state.parentPhone).toMatch(/^0987 •••• \d{3}$/);
+    expect(state.parentPhone).toBe(row.parentPhone);
     expect([state.voucher, state.reviewedAt]).toEqual([null, null]);
   });
 
