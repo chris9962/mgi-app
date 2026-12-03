@@ -35,7 +35,7 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
     key: "system",
     label: "Hệ thống",
     items: [
-      { href: "/zalo", label: "Tin Zalo lỗi", allow: (u) => can(u, "customers") },
+      { href: "/zalo", label: "Tin Zalo", allow: (u) => can(u, "customers") },
       { href: "/settings", label: "Cài đặt", allow: (u) => can(u, "system") },
       { href: "/ops", label: "Vận hành hệ thống", allow: (u) => can(u, "system") },
     ],

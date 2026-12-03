@@ -114,7 +114,7 @@ describe("trạng thái mã", () => {
     return r.id;
   };
 
-  test("lọc theo trạng thái và tin Zalo; huỷ đơn thì mã về Đã cấp; mọi người xem được Mã voucher nhận SĐT, địa chỉ", async () => {
+  test("lọc theo trạng thái và tin Zalo; huỷ đơn thì mã về Chưa có bảo hiểm; mọi người xem được Mã voucher nhận SĐT, địa chỉ", async () => {
     const issued = await fresh("Vchstate Đã Cấp");
     const ordered = await fresh("Vchstate Đang Tạo");
     const insured = await fresh("Vchstate Đã Có");

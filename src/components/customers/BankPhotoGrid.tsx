@@ -35,11 +35,12 @@ export function BankPhotoGrid({
 
   return (
     <>
-      <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+      {/* Subgrid: tên ảnh cùng hàng chung chiều cao, tên dài xuống dòng không đẩy ô ảnh lệch khỏi ô bên cạnh. */}
+      <ul className="grid gap-x-3 gap-y-1.5 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
         {slots.map((s) => (
-          <li key={s.id}>
-            <figure className="flex flex-col gap-1.5">
-              <figcaption className="text-[13px] text-text-2">{s.name}</figcaption>
+          <li key={s.id} className="row-span-3 grid grid-rows-subgrid">
+            <figure className="row-span-3 grid grid-rows-subgrid">
+              <figcaption className="self-end text-[13px] text-text-2">{s.name}</figcaption>
               {s.photo ? (
                 <button
                   type="button"
@@ -60,7 +61,7 @@ export function BankPhotoGrid({
                 </span>
               )}
               {s.photo?.uploadedBy && (
-                <span className="text-xs text-text-3">
+                <span className="pb-1.5 text-xs text-text-3">
                   Ảnh thay thế của <UserLink user={s.photo.uploadedBy} linked={linkUsers} />
                 </span>
               )}

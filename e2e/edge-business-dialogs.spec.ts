@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import * as B from "../scripts/e2e-data-business";
 import { closeContexts, loginAs, open } from "./edge-business-support";
 
-// Hộp thoại dùng chung (`src/components/ui/Dialog.tsx`) ở các trang ngoài nghiệp vụ; hộp của Trang 4 và Tin Zalo lỗi test ở file của trang đó.
+// Hộp thoại dùng chung (`src/components/ui/Dialog.tsx`) ở các trang ngoài nghiệp vụ; hộp của Trang 4 và Tin Zalo test ở file của trang đó.
 test.afterEach(closeContexts);
 
 const SAVE_FAILED = "Không lưu được. Thử lại sau ít phút.";

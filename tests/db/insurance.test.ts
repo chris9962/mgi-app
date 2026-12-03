@@ -473,7 +473,7 @@ describe("web học sinh và xoá hồ sơ", () => {
   const voucherOf = async (customerId: string) =>
     (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).voucher!;
 
-  test("có đơn thì chờ; Hoàn thành mới hiện ảnh và số; huỷ đơn thì mã về Đã cấp", async () => {
+  test("có đơn thì chờ; Hoàn thành mới hiện ảnh và số; huỷ đơn thì mã về Chưa có bảo hiểm", async () => {
     const o = await ordered();
     expect(await voucherOf(o.customerId)).toMatchObject({ state: "ordered", certificate: null });
     await set(o.id, {

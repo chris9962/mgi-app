@@ -1,4 +1,4 @@
-import { MessageSquareWarning } from "lucide-react";
+import { MessageSquareText } from "lucide-react";
 import Link from "next/link";
 import { ResendButton } from "@/components/zalo/ResendButton";
 import { TopBar } from "@/components/shell/TopBar";
@@ -20,7 +20,7 @@ import { formatPhone } from "@/lib/text";
 import { requirePage } from "@/server/auth/current";
 import { listZalo, MAX_ATTEMPTS, PAGE_SIZE, staleZaloCount, zaloStop } from "@/server/zalo/queue";
 
-export const metadata = { title: "Tin Zalo lỗi" };
+export const metadata = { title: "Tin Zalo" };
 
 const TONE: Record<ZaloStatus, Tone> = { failed: "danger", queued: "progress", sent: "ok" };
 
@@ -37,12 +37,12 @@ export default async function ZaloPage({
     zaloStop(),
     staleZaloCount(user),
   ]);
-  const status: Record<string, string> = f.status === "failed" ? {} : { status: f.status };
+  const status: Record<string, string> = f.status === "all" ? {} : { status: f.status };
 
   return (
     <>
       <TopBar
-        title="Tin Zalo lỗi"
+        title="Tin Zalo"
         actions={
           <>
             <SearchBox
@@ -53,20 +53,19 @@ export default async function ZaloPage({
             />
             <UrlFilters
               path="/zalo"
-              params={{ status: f.status, ...(f.q ? { q: f.q } : {}) }}
+              params={{ ...status, ...(f.q ? { q: f.q } : {}) }}
               defs={[
                 {
                   kind: "choice",
                   id: "status",
                   label: "Trạng thái",
                   key: "status",
-                  none: "all",
                   options: [
+                    { value: "", label: "Mọi trạng thái" },
                     ...Object.entries(ZALO_STATUS_LABEL).map(([value, label]) => ({
                       value,
                       label,
                     })),
-                    { value: "all", label: "Mọi trạng thái" },
                   ],
                 },
               ]}
@@ -111,7 +110,7 @@ export default async function ZaloPage({
         />
         <Card
           title="Tin Zalo"
-          icon={<MessageSquareWarning size={17} aria-hidden />}
+          icon={<MessageSquareText size={17} aria-hidden />}
           meta={`${total} tin`}
         >
           <DataTable caption="Tin Zalo, người nhận, lỗi, số lần gửi và trạng thái">
@@ -154,11 +153,7 @@ export default async function ZaloPage({
               ))}
               {!rows.length && (
                 <EmptyRow colSpan={8}>
-                  {f.q || (f.status !== "failed" && f.status !== "all")
-                    ? "Không có tin khớp bộ lọc."
-                    : f.status === "failed"
-                      ? "Không có tin lỗi."
-                      : "Chưa có tin nào."}
+                  {f.q || f.status !== "all" ? "Không có tin khớp bộ lọc." : "Chưa có tin nào."}
                 </EmptyRow>
               )}
             </tbody>

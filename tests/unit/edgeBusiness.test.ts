@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { parseCustomerFilters } from "../../src/lib/customerFilters";
 import { parseCustomerBankFilters } from "../../src/lib/customerBankFilters";
 import { parseVoucherFilters } from "../../src/lib/voucherFilters";
-import { parseZaloFilters } from "../../src/lib/zaloFilters";
+import { parseZaloFilters, zaloFilterQuery } from "../../src/lib/zaloFilters";
 import { containsPattern, SEARCH_MAX_LENGTH, searchTerms } from "../../src/server/search";
 
 describe("tham số URL của trang nghiệp vụ", () => {
@@ -12,6 +12,15 @@ describe("tham số URL của trang nghiệp vụ", () => {
     expect(parseVoucherFilters({ q: "zz\u0000" }).q).toBe("zz");
     expect(parseZaloFilters({ q: "\u0000" }).q).toBe("");
     expect(containsPattern("a\u0000b")).toBe("%ab%");
+  });
+
+  test("trang Tin Zalo mở sẵn Mọi trạng thái; trạng thái lạ cũng về Mọi trạng thái; URL chỉ ghi status khi đang lọc", () => {
+    expect([parseZaloFilters({}).status, parseZaloFilters({ status: "foo" }).status]).toEqual([
+      "all",
+      "all",
+    ]);
+    expect(zaloFilterQuery({ q: "", status: "all" })).toBe("");
+    expect(zaloFilterQuery({ q: "", status: "failed" })).toBe("status=failed");
   });
 
   test("ngày trước năm 1900 bị bỏ: 0001-01-01 lùi 7 giờ thành năm 0 mà Postgres không nhận", () => {

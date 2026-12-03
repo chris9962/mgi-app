@@ -172,7 +172,7 @@ export async function runZaloQueue(
   return tally;
 }
 
-// Lý do worker dừng gửi nằm ở bảng settings để trang Tin Zalo lỗi hiện ra; giờ bắt đầu dừng nằm ở updated_at.
+// Lý do worker dừng gửi nằm ở bảng settings để trang Tin Zalo hiện ra; giờ bắt đầu dừng nằm ở updated_at.
 export const ZALO_STOP_KEY = "zalo_worker_stop";
 
 // Worker khởi động lại thì ghi lại lý do cũ: cùng lý do thì giữ giờ bắt đầu dừng.

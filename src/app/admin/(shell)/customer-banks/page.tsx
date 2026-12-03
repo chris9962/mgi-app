@@ -217,7 +217,10 @@ export default async function CustomerBanksPage({
                 <tr key={r.id} className="align-top">
                   <td className="tabular-nums">{formatShortDateTime(r.createdAt)}</td>
                   <td>
-                    <Link href={`/customers/${r.customerId}`} className="text-link hover:underline">
+                    <Link
+                      href={`/customers/${r.customerId}?tab=banks`}
+                      className="text-link hover:underline"
+                    >
                       {r.bankName}
                     </Link>
                   </td>

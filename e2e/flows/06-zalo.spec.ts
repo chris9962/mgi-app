@@ -20,7 +20,7 @@ const SENT = { fullName: "Vũ Thị Gửi Được", className: "10a2", parentPh
 const REFUSED = { fullName: "Đặng Văn Lỗi Số", className: "10a2", parentPhone: "0977300400" };
 const FIXED_PHONE = "0977300499";
 
-test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo lỗi, sửa SĐT, Gửi lại", async ({
+test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo, sửa SĐT, Gửi lại", async ({
   page,
 }) => {
   await loginAs(page, "zz_e2e_admin");
@@ -54,10 +54,10 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo l
     await note(page, ["Gửi tin cho Đặng Văn Lỗi Số:", ...logLines(out, "[zalo-e2e]")], 4000);
   });
 
-  await test.step("Tin Zalo lỗi: sidebar không có số, bảng ghi lỗi và 3/3 lần gửi", async () => {
+  await test.step("Tin Zalo: sidebar không có số, bảng ghi lỗi và 3/3 lần gửi", async () => {
     await page.reload();
-    await expect(page.getByRole("link", { name: /^Tin Zalo lỗi/ })).toHaveText("Tin Zalo lỗi");
-    await openMenu(page, "Tin Zalo lỗi");
+    await expect(page.getByRole("link", { name: /^Tin Zalo/ })).toHaveText("Tin Zalo");
+    await openMenu(page, "Tin Zalo");
     await search(page, "Họ tên, SĐT…", "dang van loi so");
     const row = page.getByRole("row", { name: new RegExp(REFUSED.fullName) });
     await expect(row).toContainText("Zalo từ chối số này");
@@ -71,7 +71,9 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo l
     await dialog.getByLabel("SĐT nhận").fill("0977 300 499");
     await dialog.getByRole("button", { name: "Gửi lại" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("row", { name: new RegExp(REFUSED.fullName) })).toHaveCount(0);
+    await expect(page.getByRole("row", { name: new RegExp(REFUSED.fullName) })).toContainText(
+      "Đang gửi",
+    );
   });
 
   await test.step("Worker gửi lại tới số mới: tin sang Đã gửi", async () => {
@@ -82,8 +84,7 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo l
       ["Log của worker Zalo:", ...logLines(out, "[zalo-e2e]").map((l) => l.slice(0, 160))],
       4000,
     );
-    await page.getByRole("link", { name: "Bỏ lọc Trạng thái: Lỗi" }).click();
-    await page.waitForURL(/status=all/);
+    await page.reload();
     const row = page.getByRole("row", { name: new RegExp(REFUSED.fullName) });
     await expect(row).toContainText("Đã gửi");
     await expect(row).toContainText("0977 300 499");

@@ -1,7 +1,8 @@
 import type { OrderStatus } from "./insurance";
 
+// Mã nào trong danh sách cũng đã cấp; trạng thái chỉ nói mã đã có đơn bảo hiểm chưa (chủ dự án chốt 2026-12-03).
 export const VOUCHER_STATE_LABEL = {
-  issued: "Đã cấp",
+  issued: "Chưa có bảo hiểm",
   ordered: "Đang tạo bảo hiểm",
   insured: "Đã có bảo hiểm",
 } as const;

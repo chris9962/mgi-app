@@ -345,25 +345,25 @@ test.describe("Trang 12 Mã voucher", () => {
   });
 });
 
-test.describe("Tin Zalo lỗi", () => {
+test.describe("Tin Zalo", () => {
   const ZALO = "Tin Zalo";
   const resendDialog = (page: Page) => page.getByRole("dialog", { name: "Gửi lại tin Zalo" });
 
-  test("URL lạ không lỗi 500, trạng thái lạ về Lỗi; tìm nhiều từ, SĐT có dấu cách; 16 tin ra 15 và 1; Gửi lại dòng cuối của trang cuối thì về trang còn dòng", async ({
+  test("URL lạ không lỗi 500, trạng thái lạ về Mọi trạng thái; tìm nhiều từ, SĐT có dấu cách; 16 tin ra 15 và 1; Gửi lại dòng cuối của trang cuối thì về trang còn dòng", async ({
     browser,
   }) => {
     const page = await loginAs(browser, "zz_e2e_admin");
     for (const raw of ["q=%00", "q=bien%00", "status=foo", "page=999", "page=-1"])
       expect([raw, await open(page, `/zalo?${q("bien")}&${raw}`)]).toEqual([raw, 200]);
     await open(page, "/zalo?status=foo");
-    await expect(page.getByText("Trạng thái: Lỗi")).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Bỏ lọc Trạng thái/ })).toHaveCount(0);
 
     await open(page, `/zalo?${q("trang 07 bien")}`);
     await expect(meta(page, ZALO, "tin")).toHaveText("1 tin");
     await open(page, `/zalo?${q("0988 000 307")}`);
     await expect(meta(page, ZALO, "tin")).toHaveText("1 tin");
 
-    await open(page, `/zalo?${q("bien phan trang")}`);
+    await open(page, `/zalo?${q("bien phan trang")}&status=failed`);
     await expect(meta(page, ZALO, "tin")).toHaveText("16 tin");
     await expect(rows(page, ZALO)).toHaveCount(15);
     await pager(page).getByRole("link", { name: "Sau" }).click();
@@ -435,7 +435,7 @@ test.describe("Tin Zalo lỗi", () => {
     await box.fill("0977 123 456");
     await box.press("Enter");
     await expect(resendDialog(page)).toHaveCount(0);
-    await open(page, `/zalo?${q(B.B_NAMES.resend)}&status=all`);
+    await open(page, `/zalo?${q(B.B_NAMES.resend)}`);
     await expect(rows(page, ZALO)).toContainText("0977 123 456");
     await expect(rows(page, ZALO)).toContainText("Đang gửi");
     await expect(rows(page, ZALO)).toContainText("0/3");
@@ -471,7 +471,7 @@ test.describe("Tin Zalo lỗi", () => {
     const a = await loginAs(browser, "zz_e2e_admin");
     const b = await loginAs(browser, "zz_e2e_admin");
     for (const page of [a, b]) {
-      await open(page, `/zalo?${q(B.B_NAMES.resendTabs)}`);
+      await open(page, `/zalo?${q(B.B_NAMES.resendTabs)}&status=failed`);
       await page.getByRole("button", { name: `Gửi lại tin cho ${B.B_NAMES.resendTabs}` }).click();
     }
     await resendDialog(a).getByRole("button", { name: "Gửi lại" }).click();
@@ -515,7 +515,7 @@ test.describe("Tin Zalo lỗi", () => {
     expect(a.url()).not.toMatch(/^chrome-error:/);
   });
 
-  test("phạm vi và rỗng: Nhân viên không thấy và không Gửi lại được tin ngoài phạm vi; ngân hàng chưa có hồ sơ báo không có tin lỗi; lọc Đã gửi không khớp báo không có tin khớp bộ lọc", async ({
+  test("phạm vi và rỗng: Nhân viên không thấy và không Gửi lại được tin ngoài phạm vi; ngân hàng chưa có hồ sơ báo chưa có tin nào; lọc Lỗi, Đã gửi báo không có tin khớp bộ lọc", async ({
     browser,
   }) => {
     const admin = await loginAs(browser, "zz_e2e_admin");
@@ -544,10 +544,10 @@ test.describe("Tin Zalo lỗi", () => {
 
     const empty = await loginAs(browser, B.B_USER3);
     await open(empty, "/zalo");
-    await expect(empty.getByText("Không có tin lỗi.")).toBeVisible();
-    await open(empty, "/zalo?status=sent");
-    await expect(empty.getByText("Không có tin khớp bộ lọc.")).toBeVisible();
-    await open(empty, "/zalo?status=all");
     await expect(empty.getByText("Chưa có tin nào.")).toBeVisible();
+    for (const status of ["failed", "sent"]) {
+      await open(empty, `/zalo?status=${status}`);
+      await expect(empty.getByText("Không có tin khớp bộ lọc."), status).toBeVisible();
+    }
   });
 });

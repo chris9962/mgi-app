@@ -130,7 +130,14 @@ describe("xuất Excel trường và voucher", () => {
   test("voucher cần quyền Quản lý voucher và Xuất Excel", async () => {
     const r = await exportVouchers(voucherExporter, parseVoucherFilters({ q: "zzxuat" }), null);
     if (!r.ok) throw new Error(r.message);
-    expect(column(await sheet(r.bytes), "MÃ VOUCHER")).toEqual(["ZZXUAT-TMA-11A3-K7Q2"]);
+    const ws = await sheet(r.bytes);
+    expect(column(ws, "MÃ VOUCHER")).toEqual(["ZZXUAT-TMA-11A3-K7Q2"]);
+    // Cột ngày đứng đầu, ngay sau STT, như mọi bảng.
+    expect((ws.getRow(3).values as unknown[]).slice(1, 4)).toEqual([
+      "STT",
+      "NGÀY CẤP",
+      "MÃ VOUCHER",
+    ]);
     expect(await exportVouchers(exporterA, parseVoucherFilters({}), null)).toMatchObject({
       ok: false,
       status: 403,

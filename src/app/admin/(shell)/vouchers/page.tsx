@@ -140,14 +140,14 @@ export default async function VouchersPage({
       <main className="p-6">
         <FilterChips chips={chips} />
         <Card title="Mã voucher" icon={<TicketCheck size={17} aria-hidden />} meta={`${total} mã`}>
-          <DataTable caption="Mã voucher, học sinh, ngày cấp, tin Zalo và trạng thái đơn bảo hiểm">
+          <DataTable caption="Ngày cấp, mã voucher, học sinh, tin Zalo và trạng thái đơn bảo hiểm">
             <TableHead
               columns={[
+                "Ngày cấp",
                 "Mã voucher",
                 "Họ tên",
                 "Lớp",
                 "Trường",
-                "Ngày cấp",
                 "Tin Zalo",
                 "Trạng thái đơn bảo hiểm",
               ]}
@@ -155,6 +155,7 @@ export default async function VouchersPage({
             <tbody>
               {rows.map((v) => (
                 <tr key={v.id}>
+                  <td className="tabular-nums">{formatDateTime(v.issuedAt)}</td>
                   <td className="font-mono">{v.code}</td>
                   <td>
                     {linkNames ? (
@@ -170,7 +171,6 @@ export default async function VouchersPage({
                   </td>
                   <td>{v.className}</td>
                   <td>{v.schoolName}</td>
-                  <td className="tabular-nums">{formatDateTime(v.issuedAt)}</td>
                   <td>
                     {v.zaloStatus && (
                       <StatusTag tone={ZALO_TONE[v.zaloStatus]}>

@@ -8,7 +8,7 @@ import {
   ChevronDown,
   GraduationCap,
   Landmark,
-  MessageSquareWarning,
+  MessageSquareText,
   Palette,
   QrCode,
   School,
@@ -46,7 +46,7 @@ const ITEM_ICON: Record<string, LucideIcon | undefined> = {
   "/vouchers": Ticket,
   "/users": Users,
   "/insurance": ShieldCheck,
-  "/zalo": MessageSquareWarning,
+  "/zalo": MessageSquareText,
   "/settings": SlidersHorizontal,
   "/ops": Activity,
 };

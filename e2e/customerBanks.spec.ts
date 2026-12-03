@@ -93,6 +93,12 @@ test("Trang Ngân hàng: học sinh chọn 2 ngân hàng ra 2 dòng, lọc theo 
 
   await rowsOf(admin).nth(1).getByRole("link", { name: "ZZE2E HS TPBank" }).click();
   await expect(admin.getByRole("heading", { level: 1, name: STUDENT })).toBeVisible();
+  await expect(admin).toHaveURL(/\?tab=banks$/);
+  await expect(
+    admin
+      .getByRole("navigation", { name: "Hồ sơ học sinh" })
+      .getByRole("link", { name: "Ngân hàng" }),
+  ).toHaveAttribute("aria-current", "page");
 
   await admin.goto(`/customers?${QUERY}`);
   const table = admin.getByRole("region", { name: "Hồ sơ học sinh" });

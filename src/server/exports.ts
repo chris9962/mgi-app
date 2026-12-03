@@ -310,8 +310,8 @@ export async function exportSchools(
 const VOUCHER = { group: "VOUCHER", groupColor: EXCEL_GROUP_COLORS.gift };
 const VOUCHER_COLUMNS: ExcelColumn<VoucherRow>[] = [
   { ...VOUCHER, header: "STT", width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
-  { ...VOUCHER, header: "MÃ VOUCHER", width: 24, type: "text", value: (r) => r.code },
   { ...VOUCHER, header: "NGÀY CẤP", width: 17, value: (r) => formatDateTime(r.issuedAt) },
+  { ...VOUCHER, header: "MÃ VOUCHER", width: 24, type: "text", value: (r) => r.code },
   {
     ...VOUCHER,
     header: "TIN ZALO",

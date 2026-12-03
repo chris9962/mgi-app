@@ -463,19 +463,22 @@ describe("Worker Zalo dừng gửi", () => {
   });
 });
 
-describe("Trang Tin Zalo lỗi", () => {
-  test("mặc định chỉ tin lỗi trong phạm vi người xem; số trên sidebar đếm cùng phạm vi", async () => {
+describe("Trang Tin Zalo", () => {
+  test("mặc định mọi trạng thái trong phạm vi người xem; lọc Lỗi chỉ còn tin lỗi", async () => {
     await queued("Zalolist Phạm Thu Hà", "A", "failed", 3);
     await queued("Zalolist Võ Kim Ngân", "B", "failed", 3);
     await queued("Zalolist Nguyễn Gia Bảo", "A", "sent", 1);
     const names = async (actor: SessionUser, sp: Record<string, string>) =>
       (await listZalo(actor, parseZaloFilters(sp), 1)).rows.map((r) => r.fullName).sort();
-    expect(await names(staffA, { q: "zalolist" })).toEqual(["Zalolist Phạm Thu Hà"]);
-    expect(await names(p.manager, { q: "zalolist" })).toEqual([
+    expect(await names(staffA, { q: "zalolist" })).toEqual([
+      "Zalolist Nguyễn Gia Bảo",
+      "Zalolist Phạm Thu Hà",
+    ]);
+    expect(await names(p.manager, { q: "zalolist" })).toHaveLength(3);
+    expect(await names(p.manager, { q: "zalolist", status: "failed" })).toEqual([
       "Zalolist Phạm Thu Hà",
       "Zalolist Võ Kim Ngân",
     ]);
-    expect(await names(p.manager, { q: "zalolist", status: "all" })).toHaveLength(3);
     expect(await names(p.manager, { q: "zalolist vo kim" })).toEqual(["Zalolist Võ Kim Ngân"]);
   });
 });

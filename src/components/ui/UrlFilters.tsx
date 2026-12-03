@@ -9,7 +9,6 @@ import { FilterButton } from "./FilterButton";
 import { MultiSelect, type Option } from "./MultiSelect";
 
 export type FilterDef =
-  // none: giá trị nghĩa là không lọc, mặc định chuỗi rỗng; trang mở sẵn một bộ lọc thì khai giá trị khác, ví dụ "all".
   // multiple: chọn nhiều giá trị, ghép bằng dấu phẩy trên URL.
   | {
       kind: "choice";
@@ -17,7 +16,6 @@ export type FilterDef =
       label: string;
       key: string;
       options: { value: string; label: string }[];
-      none?: string;
       multiple?: boolean;
     }
   | { kind: "dates"; id: string; label: string; fromKey: string; toKey: string }
@@ -213,7 +211,7 @@ export function UrlFilters({
             [d.fromKey, ""],
             [d.toKey, ""],
           ]
-        : [[d.key, d.kind === "choice" ? (d.none ?? "") : ""]],
+        : [[d.key, ""]],
     ),
   );
   return (
@@ -244,7 +242,7 @@ export function UrlFilters({
             ? {
                 id: d.id,
                 label: d.label,
-                count: (params[d.key] ?? "") !== (d.none ?? "") ? 1 : 0,
+                count: params[d.key] ? 1 : 0,
                 content: (
                   <Choices def={d} value={params[d.key] ?? ""} onPick={(v) => go({ [d.key]: v })} />
                 ),
