@@ -34,6 +34,15 @@ describe("can", () => {
     expect(can(staff, "delete_customers")).toBe(false);
   });
 
+  test("Sửa trạng thái đơn bảo hiểm cấp riêng, không đi kèm quyền Bảo hiểm", () => {
+    const seller = { ...base, permissions: ["insurance" as const] };
+    const fixer = { ...base, permissions: ["insurance" as const, "insurance_status" as const] };
+    expect([can(seller, "insurance_status"), can(fixer, "insurance_status")]).toEqual([
+      false,
+      true,
+    ]);
+  });
+
   test("Nhân viên được giao ngân hàng thì vào được hồ sơ, chưa giao thì không", () => {
     expect(can(staff, "customers")).toBe(true);
     expect(can(base, "customers")).toBe(false);

@@ -48,6 +48,7 @@ export const permission = pgEnum("permission", [
   "schools",
   "vouchers",
   "insurance",
+  "insurance_status",
 ]);
 export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
 export const insuranceOrderStatus = pgEnum("insurance_order_status", [

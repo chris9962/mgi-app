@@ -22,6 +22,7 @@ import {
   policyEndDate,
   PRODUCT_PRICE,
   PVI_MAX_DATE,
+  statusLockedByPvi,
   type OrderAction,
   type OrderStatus,
 } from "@/lib/insurance";
@@ -361,6 +362,51 @@ async function move(
       targetType: "insurance_orders",
       targetId: id,
       detail: { code: order.code, before: order.status, after: m.to, note: m.note },
+      ip,
+    });
+    return { ok: true as const };
+  });
+}
+
+// Như mgst-app: công cụ gỡ đơn mắc, không đi theo bảng thao tác của từng trạng thái. Trang gửi kèm trạng thái đang xem để không ghi đè lượt đổi của worker hay người khác.
+export async function setOrderStatus(
+  actor: SessionUser,
+  id: string,
+  change: { from: OrderStatus; to: OrderStatus },
+  ip: string | null,
+): Promise<{ ok: true } | Fail> {
+  if (!can(actor, "insurance_status"))
+    return fail("Không có quyền Sửa trạng thái đơn bảo hiểm.", 403);
+  return db.transaction(async (tx) => {
+    const order = await lockOrder(tx, id);
+    if (!order) return NO_ORDER;
+    if (order.status !== change.from)
+      return fail("Đơn này vừa đổi trạng thái. Tải lại trang rồi thử lại.", 409);
+    if (change.to === order.status) return fail("Đơn đang ở trạng thái này rồi.", 409);
+    // Huỷ phải kèm lý do: đặt tay sang Huỷ đơn thì dòng thời gian mất lý do.
+    if (change.to === "cancelled") return fail("Huỷ đơn phải bấm nút Huỷ đơn để ghi lý do.", 409);
+    if (statusLockedByPvi({ ...order, pviSent: order.pviSentAt !== null }))
+      return fail("Đơn đã gửi PVI, không đổi bằng tay được. Huỷ rồi cấp lại.", 409);
+    if (change.to === "queued" && !hasPviApi(order.product))
+      return fail("Đơn này không gửi PVI, đặt về Chờ tạo thì không worker nào lấy đơn.", 409);
+    await tx
+      .update(insuranceOrders)
+      .set({ status: change.to, updatedAt: new Date() })
+      .where(eq(insuranceOrders.id, id));
+    await tx.insert(insuranceOrderEvents).values({
+      orderId: id,
+      fromStatus: order.status,
+      toStatus: change.to,
+      userId: actor.id,
+      note: "Đặt trạng thái bằng tay",
+    });
+    if (change.to === "queued") await notifyPvi(tx, id);
+    await writeAudit(tx, {
+      userId: actor.id,
+      action: "set_insurance_status",
+      targetType: "insurance_orders",
+      targetId: id,
+      detail: { code: order.code, before: order.status, after: change.to },
       ip,
     });
     return { ok: true as const };

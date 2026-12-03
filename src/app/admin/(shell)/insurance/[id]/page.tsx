@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { CertificateImage } from "@/components/insurance/CertificateImage";
 import { CertificateWait } from "@/components/insurance/CertificateWait";
 import { OrderActions } from "@/components/insurance/OrderActions";
+import { StatusOverride } from "@/components/insurance/StatusOverride";
 import { orderTag } from "@/components/insurance/orderView";
 import { AutoRefresh } from "@/components/ops/AutoRefresh";
 import { TopBar } from "@/components/shell/TopBar";
@@ -19,6 +20,7 @@ import {
   orderActions,
   ORDER_STATUS_LABEL,
   PRODUCT_LABEL,
+  statusLockedByPvi,
   vehicleTypeLabel,
   type OrderStatus,
 } from "@/lib/insurance";
@@ -98,6 +100,9 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
     pviSent,
     isHandler: o.handledBy === user.id,
   }).filter((a) => a !== "recreate" || !o.replacedBy);
+  const canSetStatus =
+    can(user, "insurance_status") &&
+    !statusLockedByPvi({ status: o.status, product: o.product, pviSent });
   // Hồ sơ chỉ mở được khi người xem thấy mọi hồ sơ, như trang Mã voucher.
   const linkName = can(user, "customers") && customerScope(user).all;
   const linkUsers = can(user, "users");
@@ -220,6 +225,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
               />
             </div>
           )}
+          {canSetStatus && <StatusOverride key={o.status} orderId={o.id} status={o.status} />}
         </Card>
         <div className="min-w-0 lg:row-span-2">
           <Card

@@ -3,7 +3,7 @@ import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
 import { customerInfo } from "./customerForm";
 import { vietnamDay } from "./dates";
 import { requiredLine } from "./formText";
-import { DEFAULT_VEHICLE_TYPE } from "./insurance";
+import { DEFAULT_VEHICLE_TYPE, ORDER_STATUSES } from "./insurance";
 import { isDay } from "./urlParams";
 
 const optionalLine = (max: number) =>
@@ -74,6 +74,11 @@ export const CancelOrderForm = z.object(
   { reason: requiredLine("Nhập lý do huỷ", 500) },
   { error: "Nhập lý do huỷ" },
 );
+
+export const SetOrderStatusForm = z.object({
+  from: z.enum(ORDER_STATUSES),
+  to: z.enum(ORDER_STATUSES),
+});
 
 export const FinishOrderForm = z.object({
   policyNumber: requiredLine("Nhập số giấy chứng nhận", 100),

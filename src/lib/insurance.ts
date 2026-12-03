@@ -75,6 +75,18 @@ export const orderActions = (order: {
         : true,
   );
 
+// Như mgst-app: PVI đã có hoặc có thể đã có hợp đồng, đặt tay sang trạng thái khác là app lệch với PVI. Sai thì huỷ rồi cấp lại.
+export const statusLockedByPvi = (order: {
+  status: OrderStatus;
+  product: InsuranceProduct;
+  pviSent: boolean;
+}): boolean =>
+  hasPviApi(order.product) &&
+  order.pviSent &&
+  (order.status === "creating" ||
+    order.status === "awaiting_certificate" ||
+    order.status === "done");
+
 // PVI lưu ngày vào cột smalldatetime: ngày kết thúc sau mốc này là PVI từ chối cả đơn (đơn mgst-app 2026-09-20).
 export const PVI_MAX_DATE = "2079-06-06";
 

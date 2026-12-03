@@ -19,6 +19,7 @@ import {
   finishOrder,
   recreateOrder,
   resendOrder,
+  setOrderStatus,
   takeOrder,
   toManual,
   updateOrder,
@@ -520,5 +521,96 @@ describe("web học sinh và xoá hồ sơ", () => {
         .where(eq(insuranceOrderEvents.orderId, o.id))
         .orderBy(desc(insuranceOrderEvents.id)),
     ).toEqual([]);
+  });
+});
+
+describe("Đặt trạng thái đơn bằng tay", () => {
+  let fixer: SessionUser;
+  beforeAll(async () => {
+    fixer = await makeActor("baohiem_fixer", "staff", ["insurance", "insurance_status"]);
+  });
+  const move = (id: string, from: string, to: string, actor = fixer) =>
+    setOrderStatus(actor, id, { from: from as never, to: to as never }, null);
+
+  test("đơn Chờ làm tay về Chờ tạo; dòng thời gian và nhật ký ghi lượt đặt tay", async () => {
+    const o = await ordered();
+    await set(o.id, { status: "manual_queued", pviSentAt: now });
+    expect(await move(o.id, "manual_queued", "queued")).toEqual({ ok: true });
+    expect((await orderRow(o.id)).status).toBe("queued");
+    const [e] = await db
+      .select()
+      .from(insuranceOrderEvents)
+      .where(eq(insuranceOrderEvents.orderId, o.id))
+      .orderBy(desc(insuranceOrderEvents.id))
+      .limit(1);
+    expect([e.fromStatus, e.toStatus, e.userId, e.note]).toEqual([
+      "manual_queued",
+      "queued",
+      fixer.id,
+      "Đặt trạng thái bằng tay",
+    ]);
+    const [a] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "set_insurance_status"), eq(auditLog.targetId, o.id)));
+    expect(a.detail).toMatchObject({ before: "manual_queued", after: "queued" });
+  });
+
+  test("chỉ người có quyền Sửa trạng thái đơn bảo hiểm đặt được", async () => {
+    const o = await ordered("student");
+    expect(await move(o.id, "manual_queued", "manual_progress", seller)).toMatchObject({
+      status: 403,
+    });
+    expect(await move(o.id, "manual_queued", "manual_progress", p.manager)).toEqual({ ok: true });
+  });
+
+  test("không đặt sang Huỷ đơn; đơn đã huỷ đặt về trạng thái khác được", async () => {
+    const o = await ordered("student");
+    expect(await move(o.id, "manual_queued", "cancelled")).toMatchObject({
+      status: 409,
+      message: "Huỷ đơn phải bấm nút Huỷ đơn để ghi lý do.",
+    });
+    await cancelOrder(seller, o.id, "Huỷ nhầm", null);
+    expect(await move(o.id, "cancelled", "manual_queued")).toEqual({ ok: true });
+  });
+
+  test("đơn đã gửi PVI ở Đang tạo, Đợi GCN, Hoàn thành thì khoá; đơn làm tay Hoàn thành vẫn đặt được", async () => {
+    const o = await ordered();
+    for (const status of ["creating", "awaiting_certificate", "done"] as const) {
+      await set(o.id, { status, pviSentAt: now });
+      expect([status, await move(o.id, status, "manual_queued")]).toEqual([
+        status,
+        {
+          ok: false,
+          status: 409,
+          message: "Đơn đã gửi PVI, không đổi bằng tay được. Huỷ rồi cấp lại.",
+          field: undefined,
+        },
+      ]);
+    }
+    const manual = await ordered("student");
+    await set(manual.id, { status: "done" });
+    expect(await move(manual.id, "done", "manual_progress")).toEqual({ ok: true });
+  });
+
+  test("bảo hiểm học sinh không đặt về Chờ tạo vì không có worker PVI lấy đơn", async () => {
+    const o = await ordered("student");
+    expect(await move(o.id, "manual_queued", "queued")).toMatchObject({
+      status: 409,
+      message: "Đơn này không gửi PVI, đặt về Chờ tạo thì không worker nào lấy đơn.",
+    });
+  });
+
+  test("trang đang xem trạng thái cũ hoặc chọn đúng trạng thái hiện tại thì từ chối", async () => {
+    const o = await ordered("student");
+    expect(await move(o.id, "manual_progress", "done")).toMatchObject({
+      status: 409,
+      message: "Đơn này vừa đổi trạng thái. Tải lại trang rồi thử lại.",
+    });
+    expect(await move(o.id, "manual_queued", "manual_queued")).toMatchObject({
+      status: 409,
+      message: "Đơn đang ở trạng thái này rồi.",
+    });
+    expect((await orderRow(o.id)).status).toBe("manual_queued");
   });
 });
