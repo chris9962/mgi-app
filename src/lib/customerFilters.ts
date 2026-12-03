@@ -3,8 +3,8 @@ import { dayRange, pickParam, queryOf, readDay, readParam, type Params } from ".
 
 export { dayRange };
 
+// Chủ dự án bỏ nhãn "Mới" ngày 2026-12-03: hồ sơ chưa chọn ngân hàng không có nhãn, không có trong bộ lọc, ô Excel để trống.
 export const CUSTOMER_STATUSES = [
-  "new",
   "banks_selected",
   "pending_review",
   "reviewed",
@@ -12,7 +12,7 @@ export const CUSTOMER_STATUSES = [
 ] as const satisfies readonly CustomerStatus[];
 
 export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = {
-  new: "Mới",
+  new: "",
   banks_selected: "Đã chọn ngân hàng",
   pending_review: "Chờ kiểm tra",
   reviewed: "Đã kiểm tra",

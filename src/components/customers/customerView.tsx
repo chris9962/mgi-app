@@ -29,6 +29,7 @@ export const bankTag = (status: CustomerBankStatus, long = false) => (
   </StatusTag>
 );
 
-export const customerTag = (status: CustomerStatus) => (
-  <StatusTag tone={CUSTOMER_TONE[status]}>{CUSTOMER_STATUS_LABEL[status]}</StatusTag>
-);
+export const customerTag = (status: CustomerStatus) =>
+  CUSTOMER_STATUS_LABEL[status] ? (
+    <StatusTag tone={CUSTOMER_TONE[status]}>{CUSTOMER_STATUS_LABEL[status]}</StatusTag>
+  ) : null;

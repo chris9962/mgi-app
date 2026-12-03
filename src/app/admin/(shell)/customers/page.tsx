@@ -9,6 +9,7 @@ import { FilterChips } from "@/components/ui/FilterChips";
 import { Pager } from "@/components/ui/Pager";
 import { SearchBox } from "@/components/ui/SearchBox";
 import { UrlFilters, type FilterDef } from "@/components/ui/UrlFilters";
+import { UserLinks } from "@/components/users/UserLink";
 import {
   CHECK_LABEL,
   CUSTOMER_STATUSES,
@@ -113,6 +114,7 @@ export default async function CustomersPage({
   const sp = await searchParams;
   const f = parseCustomerFilters(sp);
   const { rows, total, page } = await listCustomers(user, f, Number(sp.page) || 1);
+  const linkUsers = can(user, "users");
   const { q, ...rest } = f;
   const params = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== "")) as Record<
     string,
@@ -170,7 +172,7 @@ export default async function CustomersPage({
                   </td>
                   <td>
                     {c.reviewers.length ? (
-                      c.reviewers.join(", ")
+                      <UserLinks users={c.reviewers} linked={linkUsers} />
                     ) : (
                       <span className="text-text-3">Chưa kiểm</span>
                     )}

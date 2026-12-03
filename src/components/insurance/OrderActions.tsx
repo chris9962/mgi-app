@@ -1,7 +1,8 @@
 "use client";
 
+import { ClipboardPaste } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, inputClass } from "@/components/ui/Field";
@@ -9,11 +10,12 @@ import { TextField } from "@/components/ui/TextField";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { apiSend } from "@/lib/api";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
-import type { OrderAction } from "@/lib/insurance";
+import { defaultStartDate, type OrderAction } from "@/lib/insurance";
 import { CancelOrderForm, FinishOrderForm } from "@/lib/insuranceForm";
 import { OrderDialog, type OrderFormState } from "./OrderDialog";
 
 const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 // Đơn vừa đổi ở tab khác thì máy chủ trả 409: đóng hộp phải tải lại trang, các nút của trạng thái cũ không dùng được nữa.
 const isStale = (r: { status?: number }) => r.status === 409;
@@ -51,6 +53,66 @@ function FinishDialog({
   const fileId = useId();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  // blob: không tự thu hồi; ref giữ bản mới nhất cho lúc hộp đóng.
+  const previewRef = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    },
+    [],
+  );
+
+  const show = useCallback((file: File | null) => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = file ? URL.createObjectURL(file) : null;
+    setPreview(previewRef.current);
+    setErrors((e) => ({ ...e, file: "" }));
+  }, []);
+
+  // Ảnh dán đi vào chính ô chọn file: ô hiện tên file và form gửi ảnh như ảnh chọn từ máy.
+  const attach = useCallback(
+    (file: File) => {
+      if (!fileRef.current) return;
+      const list = new DataTransfer();
+      list.items.add(file);
+      fileRef.current.files = list.files;
+      show(file);
+    },
+    [show],
+  );
+
+  async function pasteFromClipboard() {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => IMAGE_TYPES.includes(t));
+        if (type)
+          return attach(
+            new File([await item.getType(type)], `giay-chung-nhan.${type.slice(6)}`, { type }),
+          );
+      }
+      setErrors((e) => ({ ...e, file: "Bộ nhớ tạm không có ảnh." }));
+    } catch {
+      setErrors((e) => ({ ...e, file: "Không đọc được bộ nhớ tạm. Bấm Ctrl + V để dán ảnh." }));
+    }
+  }
+
+  // Như trang chi tiết đơn của mgst-app: chụp màn hình xong bấm Ctrl + V ở đâu trong hộp cũng được. Đang gõ ô chữ mà bộ nhớ tạm có chữ thì để dán chữ.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.closest?.(
+        "input:not([type=file]), textarea",
+      );
+      if (typing && e.clipboardData?.getData("text")) return;
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => IMAGE_TYPES.includes(f.type));
+      if (!file) return;
+      e.preventDefault();
+      attach(file);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [attach]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,15 +172,31 @@ function FinishDialog({
           data-autofocus
         />
         <Field id={fileId} label="Ảnh giấy chứng nhận" error={errors.file}>
-          <input
-            id={fileId}
-            name="file"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-invalid={errors.file ? true : undefined}
-            aria-describedby={errors.file ? `${fileId}-error` : undefined}
-            className={inputClass}
-          />
+          <div className="flex gap-2">
+            <input
+              ref={fileRef}
+              id={fileId}
+              name="file"
+              type="file"
+              accept={IMAGE_TYPES.join(",")}
+              aria-invalid={errors.file ? true : undefined}
+              aria-describedby={errors.file ? `${fileId}-error` : undefined}
+              className={`${inputClass} min-w-0 flex-1`}
+              onChange={(e) => show(e.target.files?.[0] ?? null)}
+            />
+            <Button variant="secondary" disabled={pending} onClick={pasteFromClipboard}>
+              <ClipboardPaste size={16} aria-hidden />
+              Dán ảnh
+            </Button>
+          </div>
+          {preview && (
+            // eslint-disable-next-line @next/next/no-img-element -- blob: của ảnh chưa tải lên, next/image không đọc được
+            <img
+              src={preview}
+              alt="Ảnh vừa chọn"
+              className="max-h-56 w-auto self-start rounded-md border border-line"
+            />
+          )}
         </Field>
         {errors.form && (
           <p role="alert" className="text-[12.5px] text-danger">
@@ -237,6 +315,29 @@ export function OrderActions({
         <Button variant="danger" onClick={() => setOpen("cancel")}>
           Huỷ đơn
         </Button>
+      )}
+      {has("recreate") && <Button onClick={() => setOpen("recreate")}>Cấp lại</Button>}
+      {open === "recreate" && (
+        <OrderDialog
+          title="Cấp lại đơn"
+          submitLabel="Cấp lại"
+          initial={{
+            ...initial,
+            startDate:
+              initial.startDate < defaultStartDate() ? defaultStartDate() : initial.startDate,
+          }}
+          schoolName={schoolName}
+          fixedProduct
+          onSubmit={async (body) => {
+            const r = await apiSend("POST", `/api/admin/insurance/${order.id}/recreate`, body);
+            if (r.ok) {
+              close();
+              router.refresh();
+            }
+            return r;
+          }}
+          onClose={close}
+        />
       )}
       {open === "edit" && (
         <OrderDialog

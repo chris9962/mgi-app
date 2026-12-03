@@ -29,7 +29,7 @@ export type CustomerListRow = {
   submittedAt: Date | null;
   createdAt: Date;
   banks: ListBank[];
-  reviewers: string[];
+  reviewers: { id: string; fullName: string }[];
 };
 
 // Câu con ghi rõ "customers"."id": Drizzle in cột trần, "id" trong câu con sẽ trỏ nhầm sang bảng con.
@@ -111,6 +111,7 @@ export async function banksOf(actor: SessionUser, customerIds: string[]) {
       status: customerBanks.status,
       referralCode: customerBanks.referralCode,
       reviewedAt: customerBanks.reviewedAt,
+      reviewerId: customerBanks.reviewedBy,
       reviewer: users.fullName,
       check: sql<PhotoCheckCount | null>`(select case when lc.status = 'done' then json_build_object('passed', lc.passed, 'total', lc.total) end from ${latestCheck(CUSTOMER_BANK_ID)} lc)`,
     })
@@ -164,7 +165,15 @@ export async function listCustomers(
           managed,
           check,
         })),
-        reviewers: [...new Set(mine.flatMap((b) => (b.reviewer ? [b.reviewer] : [])))],
+        reviewers: [
+          ...new Map(
+            mine.flatMap((b) =>
+              b.reviewerId && b.reviewer
+                ? [[b.reviewerId, { id: b.reviewerId, fullName: b.reviewer }] as const]
+                : [],
+            ),
+          ).values(),
+        ],
       };
     }),
   };

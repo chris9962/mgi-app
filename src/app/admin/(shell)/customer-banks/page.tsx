@@ -10,6 +10,7 @@ import { Pager } from "@/components/ui/Pager";
 import { SearchBox } from "@/components/ui/SearchBox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { UrlFilters, type FilterDef } from "@/components/ui/UrlFilters";
+import { UserLink } from "@/components/users/UserLink";
 import {
   CHECK_LABEL,
   CUSTOMER_BANK_STATUSES,
@@ -104,6 +105,7 @@ export default async function CustomerBanksPage({
   const sp = await searchParams;
   const { filters: f, banks, schools } = await readCustomerBankFilters(user, sp);
   const { rows, total, page } = await listCustomerBanks(user, f, Number(sp.page) || 1);
+  const linkUsers = can(user, "users");
   const params = Object.fromEntries(new URLSearchParams(customerBankFilterQuery({ ...f, q: "" })));
   const filtering = Boolean(f.q) || Object.keys(params).some((k) => k !== "dir");
   const defs: FilterDef[] = [
@@ -231,7 +233,16 @@ export default async function CustomerBanksPage({
                   <td>
                     <CheckCell check={r.check} />
                   </td>
-                  <td>{r.reviewer ?? <span className="text-text-3">Chưa kiểm</span>}</td>
+                  <td>
+                    {r.reviewerId && r.reviewer ? (
+                      <UserLink
+                        user={{ id: r.reviewerId, fullName: r.reviewer }}
+                        linked={linkUsers}
+                      />
+                    ) : (
+                      <span className="text-text-3">Chưa kiểm</span>
+                    )}
+                  </td>
                 </tr>
               ))}
               {!rows.length && (

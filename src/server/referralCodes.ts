@@ -38,6 +38,7 @@ export type CodeRow = {
   holding: number;
   failed: number;
   status: CodeStatus;
+  createdById: string | null;
   createdByName: string | null;
   schools: { id: string; label: string }[];
 };
@@ -123,6 +124,7 @@ export async function listCodes(
       passed: countWhere(month, ["passed"]),
       holding: countWhere(month, ["selected", "pending"]),
       failed: countWhere(month, ["failed"]),
+      createdById: referralCodes.createdBy,
       createdByName: users.fullName,
     })
     .from(referralCodes)

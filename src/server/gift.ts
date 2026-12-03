@@ -43,6 +43,7 @@ const claimsOf = (ex: Executor, customerId: string) =>
       accountName: giftClaims.accountName,
       createdAt: giftClaims.createdAt,
       paidAt: giftClaims.paidAt,
+      paidById: giftClaims.paidBy,
       paidBy: users.fullName,
     })
     .from(giftClaims)

@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { customerFilterQuery, dayRange, parseCustomerFilters } from "../../src/lib/customerFilters";
+import {
+  CUSTOMER_STATUS_LABEL,
+  CUSTOMER_STATUSES,
+  customerFilterQuery,
+  dayRange,
+  parseCustomerFilters,
+} from "../../src/lib/customerFilters";
 
 describe("bộ lọc hồ sơ trên URL", () => {
   test("giá trị lạ bị bỏ, giá trị đúng giữ nguyên", () => {
@@ -35,7 +41,13 @@ describe("bộ lọc hồ sơ trên URL", () => {
     expect(parseCustomerFilters(new URLSearchParams("status=reviewed&q=nam")).status).toBe(
       "reviewed",
     );
-    expect(parseCustomerFilters({ status: ["new", "reviewed"] }).status).toBe("new");
+    expect(parseCustomerFilters({ status: ["reviewed", "new"] }).status).toBe("reviewed");
+  });
+
+  test("hồ sơ chưa chọn ngân hàng không có nhãn Mới và không lọc được", () => {
+    expect(parseCustomerFilters({ status: "new" }).status).toBe("");
+    expect(CUSTOMER_STATUSES).not.toContain("new");
+    expect(CUSTOMER_STATUS_LABEL.new).toBe("");
   });
 
   test("chuỗi query chỉ ghi bộ lọc đang bật", () => {

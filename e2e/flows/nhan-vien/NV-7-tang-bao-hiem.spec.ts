@@ -54,13 +54,17 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
     await look(page, 800);
     await box.press("Enter");
     await page.waitForURL(/[?&]q=/);
-    await expect(row(name)).toContainText("Đã cấp");
+    await expect(
+      row(name).getByRole("button", { name: `Tặng bảo hiểm cho ${name}` }),
+    ).toBeVisible();
     await expect(page.getByRole("row")).toHaveCount(2);
     await look(page);
   }
 
   const openOrder = async (name: string) => {
-    await row(name).getByRole("link", { name: "Xem đơn" }).click();
+    await row(name)
+      .getByRole("link", { name: /^Xem đơn bảo hiểm/ })
+      .click();
     await page.waitForURL(/\/insurance\//);
     await page.waitForLoadState("networkidle");
   };
@@ -119,7 +123,7 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
     await look(page);
   });
 
-  await test.step("Bấm Xem đơn: đơn Chờ tạo", async () => {
+  await test.step("Bấm nhãn Chờ tạo: mở đơn", async () => {
     await openOrder(BIKE.fullName);
     await expect(page.getByText("Chờ tạo").first()).toBeVisible();
     await look(page, 2000);
@@ -201,9 +205,9 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
     await look(page, 2500);
   });
 
-  await test.step("Mở Mã voucher: hai mã Đã có bảo hiểm", async () => {
+  await test.step("Mở Mã voucher: hai đơn Hoàn thành", async () => {
     await openMenu(page, "Mã voucher");
-    for (const s of [BIKE, ACCIDENT]) await expect(row(s.fullName)).toContainText("Đã có bảo hiểm");
+    for (const s of [BIKE, ACCIDENT]) await expect(row(s.fullName)).toContainText("Hoàn thành");
     await look(page, 2500);
   });
 });

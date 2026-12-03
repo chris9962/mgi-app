@@ -204,8 +204,8 @@ test("điện thoại: Quay lại chỉ đổi chuỗi lọc trên URL cũng đ�
   await page.goto("/customers");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Bộ lọc" }).click();
-  await page.getByRole("radio", { name: "Mới", exact: true }).check();
-  await expect(page).toHaveURL(/\/customers\?status=new$/);
+  await page.getByRole("radio", { name: "Đã chọn ngân hàng", exact: true }).check();
+  await expect(page).toHaveURL(/\/customers\?status=banks_selected$/);
   await page.getByRole("button", { name: "Xong" }).click();
   await bottomNav(page).getByRole("button", { name: "Thêm" }).click();
   await expect(sidebar(page)).toBeVisible();

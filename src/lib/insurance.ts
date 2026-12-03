@@ -42,10 +42,10 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   manual_queued: "Chờ làm tay",
   manual_progress: "Đang làm tay",
   done: "Hoàn thành",
-  cancelled: "Huỷ đơn",
+  cancelled: "Đơn đã huỷ",
 };
 
-export type OrderAction = "edit" | "take" | "resend" | "manual" | "finish" | "cancel";
+export type OrderAction = "edit" | "take" | "resend" | "manual" | "finish" | "cancel" | "recreate";
 
 const ACTIONS: Record<OrderStatus, OrderAction[]> = {
   queued: ["edit", "manual", "cancel"],
@@ -55,7 +55,8 @@ const ACTIONS: Record<OrderStatus, OrderAction[]> = {
   manual_queued: ["edit", "take", "resend", "cancel"],
   manual_progress: ["edit", "resend", "finish", "cancel"],
   done: ["cancel"],
-  cancelled: [],
+  // Đơn huỷ vì sai thông tin thì lập đơn mới từ chính nó, như mgst-app.
+  cancelled: ["recreate"],
 };
 
 // PVI đã nhận hoặc có thể đã nhận đơn (pviSent) thì không sửa được: dữ liệu ở app sẽ khác hợp đồng. Sai thì huỷ rồi tạo đơn khác.

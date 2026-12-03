@@ -165,6 +165,7 @@ export async function createOrder(
   values: InsuranceOrderValues,
   ip: string | null,
   now = new Date(),
+  replaces?: string,
 ): Promise<{ ok: true; id: string } | Fail> {
   // Người trực Zalo OA chỉ có quyền Quản lý voucher: đọc tin nhắn mua xong tạo đơn luôn.
   if (!can(actor, "insurance") && !can(actor, "vouchers")) return FORBIDDEN;
@@ -203,20 +204,47 @@ export async function createOrder(
         createdBy: actor.id,
       })
       .returning({ id: insuranceOrders.id });
-    await tx
-      .insert(insuranceOrderEvents)
-      .values({ orderId: order.id, toStatus: status, userId: actor.id, note: "Tạo đơn" });
+    await tx.insert(insuranceOrderEvents).values({
+      orderId: order.id,
+      toStatus: status,
+      userId: actor.id,
+      note: replaces ? `Cấp lại cho đơn ${replaces}` : "Tạo đơn",
+    });
     if (status === "queued") await notifyPvi(tx, order.id);
     await writeAudit(tx, {
       userId: actor.id,
-      action: "create_insurance_order",
+      action: replaces ? "recreate_insurance_order" : "create_insurance_order",
       targetType: "insurance_orders",
       targetId: order.id,
-      detail: { code, voucherId, customerId: profile.id, values, profile: profileChange },
+      detail: { code, voucherId, customerId: profile.id, values, profile: profileChange, replaces },
       ip,
     });
     return { ok: true as const, id: order.id };
   });
+}
+
+// Đơn mới cùng mã voucher nên chỉ cấp lại được khi mã chưa có đơn khác: createOrder kiểm trong transaction.
+export async function recreateOrder(
+  actor: SessionUser,
+  id: string,
+  values: InsuranceOrderValues,
+  ip: string | null,
+  now = new Date(),
+): Promise<{ ok: true; id: string } | Fail> {
+  if (!can(actor, "insurance")) return FORBIDDEN;
+  const [order] = await db
+    .select({
+      voucherId: insuranceOrders.voucherId,
+      code: insuranceOrders.code,
+      status: insuranceOrders.status,
+      product: insuranceOrders.product,
+    })
+    .from(insuranceOrders)
+    .where(eq(insuranceOrders.id, id));
+  if (!order) return NO_ORDER;
+  if (order.status !== "cancelled") return fail("Chỉ cấp lại được đơn đã huỷ.", 409);
+  if (values.product !== order.product) return fail("Cấp lại không đổi được loại bảo hiểm.", 409);
+  return createOrder(actor, order.voucherId, values, ip, now, order.code);
 }
 
 const blocked = (order: Order, action: OrderAction) =>

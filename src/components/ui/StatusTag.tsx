@@ -1,7 +1,7 @@
 import { clsx } from "clsx";
-import { Check, Minus, RefreshCw, TriangleAlert, X } from "lucide-react";
+import { Check, Hourglass, Minus, RefreshCw, TriangleAlert, X } from "lucide-react";
 
-export type Tone = "ok" | "neutral" | "danger" | "progress" | "warn";
+export type Tone = "ok" | "neutral" | "danger" | "progress" | "warn" | "pending";
 
 const TONE: Record<Tone, string> = {
   ok: "border-ok bg-ok-soft text-ok-ink",
@@ -9,6 +9,7 @@ const TONE: Record<Tone, string> = {
   danger: "border-danger bg-danger-soft text-danger-ink",
   progress: "border-accent-light bg-accent-soft text-accent-ink",
   warn: "border-warn text-warn-ink",
+  pending: "border-ok-ink text-ok-ink",
 };
 
 const MARK: Record<Tone, React.ReactNode> = {
@@ -17,16 +18,19 @@ const MARK: Record<Tone, React.ReactNode> = {
   danger: <X size={13} strokeWidth={3} />,
   progress: <RefreshCw size={12} strokeWidth={2.5} />,
   warn: <TriangleAlert size={12} />,
+  pending: <Hourglass size={12} strokeWidth={2.5} />,
 };
 
 // Web học sinh đọc trên điện thoại nên giữ cỡ md; trang quản lý dùng cỡ sm của mgst-app.
 export function StatusTag({
   tone,
   size = "sm",
+  icon,
   children,
 }: {
   tone: Tone;
   size?: "sm" | "md";
+  icon?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -40,7 +44,7 @@ export function StatusTag({
       )}
     >
       <span aria-hidden className="mr-[5px] inline-grid place-items-center leading-none">
-        {MARK[tone]}
+        {icon ?? MARK[tone]}
       </span>
       {children}
     </span>

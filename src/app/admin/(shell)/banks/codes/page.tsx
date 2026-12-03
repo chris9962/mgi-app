@@ -8,7 +8,8 @@ import { DataTable, EmptyRow, TableHead } from "@/components/ui/DataTable";
 import { MonthPicker } from "@/components/ui/MonthPicker";
 import { Pager } from "@/components/ui/Pager";
 import { StatusTag } from "@/components/ui/StatusTag";
-import { canManageAnyBank } from "@/lib/permissions";
+import { UserLink } from "@/components/users/UserLink";
+import { can, canManageAnyBank } from "@/lib/permissions";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
 import { readParam, type Params } from "@/lib/urlParams";
 import { requirePageWhere } from "@/server/auth/current";
@@ -63,6 +64,7 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
   const activeBanks = banks.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }));
   // Hộp Sửa khoá ô ngân hàng nhưng vẫn phải có ngân hàng đã tắt của mã trong danh sách, không thì ô hiện nhầm ngân hàng đầu.
   const allBanks = banks.map((b) => ({ id: b.id, name: b.name }));
+  const linkUsers = can(user, "users");
 
   return (
     <>
@@ -128,7 +130,14 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
                     )}
                   </td>
                   <td>{STATUS[c.status]}</td>
-                  <td>{c.createdByName ?? ""}</td>
+                  <td>
+                    {c.createdById && c.createdByName && (
+                      <UserLink
+                        user={{ id: c.createdById, fullName: c.createdByName }}
+                        linked={linkUsers}
+                      />
+                    )}
+                  </td>
                   <td>
                     <CodeActions
                       active={c.active}

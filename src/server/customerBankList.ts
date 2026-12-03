@@ -25,6 +25,7 @@ export type CustomerBankRow = {
   schoolName: string;
   parentPhone: string;
   createdAt: Date;
+  reviewerId: string | null;
   reviewer: string | null;
   reviewedAt: Date | null;
   check: BankCheck | null;
@@ -69,6 +70,7 @@ const rowColumns = {
   schoolName: schools.name,
   parentPhone: customers.parentPhone,
   createdAt: customers.createdAt,
+  reviewerId: customerBanks.reviewedBy,
   reviewer: users.fullName,
   reviewedAt: customerBanks.reviewedAt,
   check: sql<BankCheck | null>`(select json_build_object('status', lc.status, 'passed', lc.passed, 'total', lc.total) from ${latestCheck(CUSTOMER_BANK_ID)} lc)`,

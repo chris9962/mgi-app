@@ -7,6 +7,7 @@ import {
   customerBanks,
   customerExistingBanks,
   customers,
+  insuranceOrders,
   photoChecks,
   proofPhotos,
   schools,
@@ -21,6 +22,7 @@ import { giftDetail, type GiftDetail } from "./gift";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
 import { customerScope, reviewsBank } from "@/lib/permissions";
 import { parseCustomerFilters } from "@/lib/customerFilters";
+import type { InsuranceProduct, OrderStatus } from "@/lib/insurance";
 import { checkItems, type PhotoCheckView } from "@/lib/photoCheck";
 import { plain } from "@/lib/text";
 import type { CustomerEditValues } from "@/lib/customerForm";
@@ -40,6 +42,7 @@ const NOT_FOUND = fail("Không tìm thấy hồ sơ.", 404);
 export type DetailPhoto = {
   id: string;
   slotId: string;
+  uploaderId: string | null;
   uploadedBy: string | null;
   createdAt: Date;
 };
@@ -51,7 +54,8 @@ export type DetailBank = {
   name: string;
   status: CustomerBankStatus;
   referralCode: string;
-  managers: string[];
+  managers: { id: string; fullName: string }[];
+  reviewerId: string | null;
   reviewer: string | null;
   reviewedAt: Date | null;
   managed: boolean;
@@ -73,7 +77,8 @@ export type CustomerDetail = {
   lastSeenAt: Date | null;
   existingBanks: string[];
   duplicates: { id: string; fullName: string; schoolName: string }[];
-  voucher: { code: string; issuedAt: Date } | null;
+  voucher: { id: string; code: string; issuedAt: Date } | null;
+  insurance: { id: string; code: string; status: OrderStatus; product: InsuranceProduct } | null;
   zalo: {
     status: ZaloStatus;
     toPhone: string;
@@ -118,6 +123,7 @@ export async function getCustomerDetail(
       name: banks.name,
       status: customerBanks.status,
       referralCode: customerBanks.referralCode,
+      reviewerId: customerBanks.reviewedBy,
       reviewer: users.fullName,
       reviewedAt: customerBanks.reviewedAt,
       note: customerBanks.note,
@@ -132,11 +138,11 @@ export async function getCustomerDetail(
   const mine = rows.filter((r) => reviewsBank(actor, r.bankId));
   const mineIds = mine.map((r) => r.id);
   const bankIds = rows.map((r) => r.bankId);
-  const [managers, slots, photos, checks, existing, duplicates, [voucher], [zalo]] =
+  const [managers, slots, photos, checks, existing, duplicates, [voucher], [insurance], [zalo]] =
     await Promise.all([
       bankIds.length
         ? db
-            .select({ bankId: userManagedBanks.bankId, name: users.fullName })
+            .select({ bankId: userManagedBanks.bankId, id: users.id, fullName: users.fullName })
             .from(userManagedBanks)
             .innerJoin(users, and(eq(users.id, userManagedBanks.userId), eq(users.active, true)))
             .where(inArray(userManagedBanks.bankId, bankIds))
@@ -160,6 +166,7 @@ export async function getCustomerDetail(
               id: proofPhotos.id,
               customerBankId: proofPhotos.customerBankId,
               slotId: proofPhotos.slotId,
+              uploaderId: proofPhotos.uploadedBy,
               uploadedBy: uploader.fullName,
               createdAt: proofPhotos.createdAt,
             })
@@ -197,9 +204,19 @@ export async function getCustomerDetail(
         .orderBy(asc(customers.createdAt))
         .limit(10),
       db
-        .select({ code: vouchers.code, issuedAt: vouchers.issuedAt })
+        .select({ id: vouchers.id, code: vouchers.code, issuedAt: vouchers.issuedAt })
         .from(vouchers)
         .where(eq(vouchers.customerId, id)),
+      // Mã chỉ có một đơn chưa huỷ (insurance_orders_one_per_voucher); đơn huỷ hết thì tặng lại được.
+      db
+        .select({
+          id: insuranceOrders.id,
+          code: insuranceOrders.code,
+          status: insuranceOrders.status,
+          product: insuranceOrders.product,
+        })
+        .from(insuranceOrders)
+        .where(and(eq(insuranceOrders.customerId, id), ne(insuranceOrders.status, "cancelled"))),
       db
         .select({
           status: zaloMessages.status,
@@ -226,6 +243,7 @@ export async function getCustomerDetail(
     existingBanks: existing.map((e) => e.name),
     duplicates,
     voucher: voucher ?? null,
+    insurance: voucher ? (insurance ?? null) : null,
     zalo: zalo ?? null,
     gifts: await giftDetail(id),
     canEdit: !voucher,
@@ -236,6 +254,7 @@ export async function getCustomerDetail(
         .map((ph) => ({
           id: ph.id,
           slotId: ph.slotId,
+          uploaderId: ph.uploaderId,
           uploadedBy: ph.uploadedBy,
           createdAt: ph.createdAt,
         }));
@@ -243,7 +262,9 @@ export async function getCustomerDetail(
       return {
         ...r,
         managed,
-        managers: managers.filter((m) => m.bankId === r.bankId).map((m) => m.name),
+        managers: managers
+          .filter((m) => m.bankId === r.bankId)
+          .map(({ id, fullName }) => ({ id, fullName })),
         note: managed ? r.note : "",
         photos: current,
         // Khung đã bỏ vẫn hiện nếu còn ảnh đang dùng: ảnh đã nộp giữ tên khung.

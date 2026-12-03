@@ -1,8 +1,9 @@
-import { Gift, Landmark, MessageSquareText, ScanText, UserRound } from "lucide-react";
+import { Gift, Landmark, MessageSquareText, ScanText, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BankPhotoGrid } from "@/components/customers/BankPhotoGrid";
 import { CustomerEditButton } from "@/components/customers/CustomerEditButton";
+import { CUSTOMER_TABS, CustomerTabs } from "@/components/customers/CustomerTabs";
 import {
   DeleteCustomerBankButton,
   DeleteCustomerButton,
@@ -10,16 +11,22 @@ import {
 import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
 import { NoteButton, ReviewActions } from "@/components/customers/ReviewActions";
 import { bankTag, customerTag } from "@/components/customers/customerView";
+import { GiftInsuranceButton } from "@/components/insurance/GiftInsuranceButton";
+import { orderTag } from "@/components/insurance/orderView";
 import { TopBar } from "@/components/shell/TopBar";
 import { BackLink } from "@/components/ui/BackLink";
 import { Card } from "@/components/ui/Card";
 import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { StatusTag } from "@/components/ui/StatusTag";
+import { UserLink, UserLinks } from "@/components/users/UserLink";
 import { SendVoucherButton } from "@/components/zalo/SendVoucherButton";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { giftAmountLabel } from "@/lib/giftForm";
+import { ORDER_STATUS_LABEL, PRODUCT_LABEL } from "@/lib/insurance";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/text";
+import type { SessionUser } from "@/lib/types";
+import { pickParam, readParam, type Params } from "@/lib/urlParams";
 import { requirePage } from "@/server/auth/current";
 import { getCustomerDetail, type CustomerDetail, type DetailBank } from "@/server/customerDetail";
 import { isUuid } from "@/server/http/responses";
@@ -78,10 +85,12 @@ function BankCard({
   bank,
   customer,
   canDelete,
+  linkUsers,
 }: {
   bank: DetailBank;
   customer: CustomerDetail;
   canDelete: boolean;
+  linkUsers: boolean;
 }) {
   const actionBank = {
     id: bank.id,
@@ -91,13 +100,19 @@ function BankCard({
     slots: bank.slots.filter((s) => !s.removed).map((s) => ({ id: s.id, name: s.name })),
     photos: bank.photos.map((ph) => ph.id),
   };
-  const meta = [
-    `Ngân hàng ${bank.slot}`,
-    bank.referralCode && `Mã giới thiệu ${bank.referralCode}`,
-    bank.managers.length && `Người quản ${bank.managers.join(", ")}`,
-  ]
-    .filter(Boolean)
-    .join(" - ");
+  const meta = (
+    <>
+      {[`Ngân hàng ${bank.slot}`, bank.referralCode && `Mã giới thiệu ${bank.referralCode}`]
+        .filter(Boolean)
+        .join(" - ")}
+      {bank.managers.length > 0 && (
+        <>
+          {" - Người quản "}
+          <UserLinks users={bank.managers} linked={linkUsers} />
+        </>
+      )}
+    </>
+  );
   const action = (
     <>
       {bankTag(bank.status, true)}
@@ -118,9 +133,16 @@ function BankCard({
             slots={bank.slots.map((s) => ({
               id: s.id,
               name: s.name,
-              photo: s.photo && { id: s.photo.id, uploadedBy: s.photo.uploadedBy },
+              photo: s.photo && {
+                id: s.photo.id,
+                uploadedBy:
+                  s.photo.uploaderId && s.photo.uploadedBy
+                    ? { id: s.photo.uploaderId, fullName: s.photo.uploadedBy }
+                    : null,
+              },
             }))}
             fullName={customer.fullName}
+            linkUsers={linkUsers}
           />
           {bank.check && <PhotoCheck check={bank.check} />}
           <section aria-label="Ghi chú nội bộ" className="flex flex-col gap-1.5">
@@ -132,9 +154,13 @@ function BankCard({
               {bank.note || muted("Chưa có ghi chú")}
             </p>
           </section>
-          {bank.reviewer && bank.reviewedAt && (
+          {bank.reviewerId && bank.reviewer && bank.reviewedAt && (
             <p className="text-[13px] text-text-2">
-              {bank.reviewer} đánh dấu lúc {formatDateTime(bank.reviewedAt)}
+              <UserLink
+                user={{ id: bank.reviewerId, fullName: bank.reviewer }}
+                linked={linkUsers}
+              />{" "}
+              đánh dấu lúc {formatDateTime(bank.reviewedAt)}
             </p>
           )}
           <ReviewActions bank={actionBank} />
@@ -150,12 +176,91 @@ const ZALO_TAG = {
   failed: <StatusTag tone="danger">Lỗi</StatusTag>,
 };
 
-export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
+// Mã voucher cấp khi học sinh có ngân hàng đầu tiên, trước quà tiền từ ngân hàng thứ hai, nên khối này đứng đầu tab Quà tặng.
+function InsuranceCard({ c, user }: { c: CustomerDetail; user: SessionUser }) {
+  if (!c.voucher) return null;
+  const order = c.insurance;
+  // Như createOrder: người trực Zalo OA chỉ có quyền Quản lý voucher vẫn tặng được.
+  const canGive = can(user, "insurance") || can(user, "vouchers");
+  const canOpen = can(user, "insurance");
+  const action = order ? (
+    canOpen ? (
+      <Link
+        href={`/insurance/${order.id}`}
+        className="group inline-flex rounded-full"
+        aria-label={`Xem đơn bảo hiểm ${order.code}: ${ORDER_STATUS_LABEL[order.status]}`}
+      >
+        {orderTag(order.status, true)}
+      </Link>
+    ) : (
+      orderTag(order.status)
+    )
+  ) : canGive ? (
+    <GiftInsuranceButton
+      voucherId={c.voucher.id}
+      student={{
+        fullName: c.fullName,
+        className: c.className,
+        schoolName: c.schoolName,
+        parentPhone: c.parentPhone,
+        address: c.address,
+        dob: c.dob,
+      }}
+    />
+  ) : (
+    <StatusTag tone="neutral">Chưa tặng</StatusTag>
+  );
+  return (
+    <Card title="Bảo hiểm" icon={<ShieldCheck size={17} aria-hidden />} action={action}>
+      <InfoList
+        items={[
+          [
+            "Mã voucher",
+            <span key="v" className="font-mono">
+              {c.voucher.code}
+            </span>,
+          ],
+          ...(order
+            ? ([
+                [
+                  "Mã đơn",
+                  canOpen ? (
+                    <Link
+                      key="o"
+                      href={`/insurance/${order.id}`}
+                      className="font-mono text-link hover:underline"
+                    >
+                      {order.code}
+                    </Link>
+                  ) : (
+                    <span key="o" className="font-mono">
+                      {order.code}
+                    </span>
+                  ),
+                ],
+                ["Loại bảo hiểm", PRODUCT_LABEL[order.product]],
+              ] as InfoItem[])
+            : []),
+        ]}
+      />
+    </Card>
+  );
+}
+
+export default async function CustomerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Params>;
+}) {
   const user = await requirePage("customers");
   const { id } = await params;
   const c = isUuid(id) ? await getCustomerDetail(user, id) : null;
   if (!c) notFound();
+  const tab = pickParam(readParam(await searchParams, "tab"), CUSTOMER_TABS) || "info";
   const canDelete = can(user, "delete_customers");
+  const linkUsers = can(user, "users");
 
   const info: InfoItem[] = [
     ["Họ tên", c.fullName],
@@ -213,136 +318,172 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       {/* Họ tên, phụ huynh, ghi chú không dấu cách vẫn xuống dòng, không đẩy trang cuộn ngang. */}
       <main className="flex flex-col gap-4 p-6 wrap-anywhere">
         <BackLink href="/customers">Hồ sơ học sinh</BackLink>
-        <Card
-          title="Thông tin"
-          icon={<UserRound size={17} aria-hidden />}
-          action={customerTag(c.status)}
-        >
-          <InfoList items={info} />
-          {(c.canEdit || canDelete) && (
-            <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-              {c.canEdit && (
-                <CustomerEditButton
-                  customer={{
-                    id: c.id,
-                    fullName: c.fullName,
-                    className: c.className,
-                    parentPhone: c.parentPhone,
-                  }}
-                />
-              )}
-              {canDelete && <DeleteCustomerButton customerId={c.id} fullName={c.fullName} />}
-            </div>
-          )}
-        </Card>
-        {c.banks.map((b) => (
-          <BankCard key={b.id} bank={b} customer={c} canDelete={canDelete} />
-        ))}
-        <Card
-          title={`Quà ${giftAmountLabel(Math.max(1, c.gifts.length))}`}
-          icon={<Gift size={17} aria-hidden />}
-          meta="Từ ngân hàng thứ hai"
-          action={
-            c.gifts.length ? undefined : <StatusTag tone="neutral">Chưa đủ 2 ngân hàng</StatusTag>
-          }
-        >
-          {c.gifts.length > 0 && (
-            <ul className="flex flex-col divide-y divide-line">
-              {c.gifts.map((g) => (
-                <li key={g.bankId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <strong>{g.bankName}</strong>
-                    {g.claim?.paidAt ? (
-                      <StatusTag tone="ok">Đã chuyển</StatusTag>
-                    ) : g.claim ? (
-                      <StatusTag tone="progress">Chờ chuyển</StatusTag>
-                    ) : (
-                      <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
+        <CustomerTabs customerId={c.id} current={tab} />
+        {tab === "info" && (
+          <Card
+            title="Thông tin"
+            icon={<UserRound size={17} aria-hidden />}
+            action={customerTag(c.status)}
+          >
+            <InfoList items={info} />
+            {(c.canEdit || canDelete) && (
+              <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                {c.canEdit && (
+                  <CustomerEditButton
+                    customer={{
+                      id: c.id,
+                      fullName: c.fullName,
+                      className: c.className,
+                      parentPhone: c.parentPhone,
+                    }}
+                  />
+                )}
+                {canDelete && <DeleteCustomerButton customerId={c.id} fullName={c.fullName} />}
+              </div>
+            )}
+          </Card>
+        )}
+        {tab === "banks" &&
+          (c.banks.length ? (
+            c.banks.map((b) => (
+              <BankCard
+                key={b.id}
+                bank={b}
+                customer={c}
+                canDelete={canDelete}
+                linkUsers={linkUsers}
+              />
+            ))
+          ) : (
+            <Card
+              title="Ngân hàng"
+              icon={<Landmark size={17} aria-hidden />}
+              action={<StatusTag tone="neutral">Chưa chọn ngân hàng</StatusTag>}
+            />
+          ))}
+        {tab === "gifts" && <InsuranceCard c={c} user={user} />}
+        {tab === "gifts" && (
+          <Card
+            title={`Quà ${giftAmountLabel(Math.max(1, c.gifts.length))}`}
+            icon={<Gift size={17} aria-hidden />}
+            meta="Từ ngân hàng thứ hai"
+            action={
+              c.gifts.length ? undefined : <StatusTag tone="neutral">Chưa đủ 2 ngân hàng</StatusTag>
+            }
+          >
+            {c.gifts.length > 0 && (
+              <ul className="flex flex-col divide-y divide-line">
+                {c.gifts.map((g) => (
+                  <li key={g.bankId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong>{g.bankName}</strong>
+                      {g.claim?.paidAt ? (
+                        <StatusTag tone="ok">Đã chuyển</StatusTag>
+                      ) : g.claim ? (
+                        <StatusTag tone="progress">Chờ chuyển</StatusTag>
+                      ) : (
+                        <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
+                      )}
+                    </div>
+                    {g.claim && (
+                      <InfoList
+                        items={[
+                          ["Ngân hàng nhận", g.claim.bankName],
+                          [
+                            "Số tài khoản",
+                            <span key="n" className="font-mono font-semibold">
+                              {g.claim.accountNumber}
+                            </span>,
+                          ],
+                          ["Chủ tài khoản", g.claim.accountName],
+                          ["Khai lúc", formatDateTime(g.claim.createdAt)],
+                          ...(g.claim.paidAt
+                            ? ([
+                                [
+                                  "Chuyển lúc",
+                                  <span key="paid">
+                                    {formatDateTime(g.claim.paidAt)}
+                                    {g.claim.paidById && g.claim.paidBy && (
+                                      <>
+                                        {" bởi "}
+                                        <UserLink
+                                          user={{ id: g.claim.paidById, fullName: g.claim.paidBy }}
+                                          linked={linkUsers}
+                                        />
+                                      </>
+                                    )}
+                                  </span>,
+                                ],
+                              ] as [string, React.ReactNode][])
+                            : []),
+                        ]}
+                      />
                     )}
-                  </div>
-                  {g.claim && (
-                    <InfoList
-                      items={[
-                        ["Ngân hàng nhận", g.claim.bankName],
+                    {g.claim && !g.claim.paidAt && can(user, "vouchers") && (
+                      <div className="flex justify-end">
+                        <GiftPaidButton
+                          customerId={c.id}
+                          claimId={g.claim.id}
+                          fullName={c.fullName}
+                          bankName={g.claim.bankName}
+                        />
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
+        {tab === "zalo" && (
+          <Card
+            title="Tin Zalo cho phụ huynh"
+            icon={<MessageSquareText size={17} aria-hidden />}
+            action={
+              c.zalo ? ZALO_TAG[c.zalo.status] : <StatusTag tone="neutral">Chưa gửi</StatusTag>
+            }
+          >
+            {(c.voucher || c.zalo) && (
+              <InfoList
+                items={[
+                  ...(c.voucher
+                    ? ([
                         [
-                          "Số tài khoản",
-                          <span key="n" className="font-mono font-semibold">
-                            {g.claim.accountNumber}
+                          "Mã voucher",
+                          <b key="v" className="font-mono font-semibold">
+                            {c.voucher.code}
+                          </b>,
+                        ],
+                        ["Ngày cấp", formatDateTime(c.voucher.issuedAt)],
+                      ] as [string, React.ReactNode][])
+                    : []),
+                  ...(c.zalo
+                    ? ([
+                        [
+                          "Gửi tới",
+                          <span key="t" className="tabular-nums">
+                            {formatPhone(c.zalo.toPhone)}
                           </span>,
                         ],
-                        ["Chủ tài khoản", g.claim.accountName],
-                        ["Khai lúc", formatDateTime(g.claim.createdAt)],
-                        ...(g.claim.paidAt
-                          ? ([
-                              [
-                                "Chuyển lúc",
-                                `${formatDateTime(g.claim.paidAt)}${g.claim.paidBy ? ` bởi ${g.claim.paidBy}` : ""}`,
-                              ],
-                            ] as [string, React.ReactNode][])
-                          : []),
-                      ]}
-                    />
-                  )}
-                  {g.claim && !g.claim.paidAt && can(user, "vouchers") && (
-                    <div className="flex justify-end">
-                      <GiftPaidButton
-                        customerId={c.id}
-                        claimId={g.claim.id}
-                        fullName={c.fullName}
-                        bankName={g.claim.bankName}
-                      />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card
-          title="Tin Zalo cho phụ huynh"
-          icon={<MessageSquareText size={17} aria-hidden />}
-          action={c.zalo ? ZALO_TAG[c.zalo.status] : <StatusTag tone="neutral">Chưa gửi</StatusTag>}
-        >
-          {(c.voucher || c.zalo) && (
-            <InfoList
-              items={[
-                ...(c.voucher
-                  ? ([
-                      [
-                        "Mã voucher",
-                        <b key="v" className="font-mono font-semibold">
-                          {c.voucher.code}
-                        </b>,
-                      ],
-                      ["Ngày cấp", formatDateTime(c.voucher.issuedAt)],
-                    ] as [string, React.ReactNode][])
-                  : []),
-                ...(c.zalo
-                  ? ([
-                      [
-                        "Gửi tới",
-                        <span key="t" className="tabular-nums">
-                          {formatPhone(c.zalo.toPhone)}
-                        </span>,
-                      ],
-                      [
-                        "Gửi lúc",
-                        c.zalo.sentAt
-                          ? formatDateTime(c.zalo.sentAt)
-                          : muted(`Lần gửi ${c.zalo.attempts}/3`),
-                      ],
-                      ...(c.zalo.error ? [["Lỗi", c.zalo.error]] : []),
-                    ] as [string, React.ReactNode][])
-                  : []),
-              ]}
-            />
-          )}
-          {c.voucher && !c.zalo && (
-            <div className="flex justify-end">
-              <SendVoucherButton customerId={c.id} parentPhone={c.parentPhone} />
-            </div>
-          )}
-        </Card>
+                        [
+                          "Gửi lúc",
+                          c.zalo.sentAt
+                            ? formatDateTime(c.zalo.sentAt)
+                            : muted(`Lần gửi ${c.zalo.attempts}/3`),
+                        ],
+                        ...(c.zalo.error ? [["Lỗi", c.zalo.error]] : []),
+                      ] as [string, React.ReactNode][])
+                    : []),
+                ]}
+              />
+            )}
+            {c.voucher && !c.zalo && (
+              <div className="flex justify-end">
+                <SendVoucherButton customerId={c.id} parentPhone={c.parentPhone} />
+              </div>
+            )}
+          </Card>
+        )}
       </main>
     </>
   );

@@ -41,7 +41,6 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
 
   await test.step("Mã mới cấp có nút Tặng bảo hiểm, không có nút Xác nhận mua", async () => {
     await search(page, "Mã voucher, họ tên, SĐT phụ huynh…", "ly thi bao hiem");
-    await expect(row).toContainText("Đã cấp");
     await expect(row.getByRole("button", { name: /^Xác nhận mua/ })).toHaveCount(0);
     await expect(row.getByRole("button", { name: `Tặng bảo hiểm cho ${NAME}` })).toBeVisible();
   });
@@ -60,7 +59,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
     await dialog.getByLabel("Họ tên học sinh").fill(FIXED);
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(row).toContainText("Đang tạo bảo hiểm");
+    await expect(row).toContainText("Chờ làm tay");
   });
 
   await test.step("Học sinh thấy Đang tạo bảo hiểm, không còn bước nhắn tin", async () => {

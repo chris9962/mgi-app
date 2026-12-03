@@ -8,6 +8,7 @@ import { FilterChips } from "@/components/ui/FilterChips";
 import { Pager } from "@/components/ui/Pager";
 import { SearchBox } from "@/components/ui/SearchBox";
 import { UrlFilters, type FilterDef } from "@/components/ui/UrlFilters";
+import { UserLink } from "@/components/users/UserLink";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import {
   INSURANCE_PRODUCTS,
@@ -16,6 +17,7 @@ import {
   PRODUCT_SHORT,
 } from "@/lib/insurance";
 import { insuranceFilterQuery, type InsuranceFilters } from "@/lib/insuranceFilters";
+import { can, customerScope } from "@/lib/permissions";
 import { requirePage } from "@/server/auth/current";
 import { listOrders, PAGE_SIZE, readInsuranceFilters } from "@/server/insuranceList";
 
@@ -30,6 +32,9 @@ export default async function InsurancePage({
   const sp = await searchParams;
   const { filters: f, schools } = await readInsuranceFilters(sp);
   const { rows, total, page } = await listOrders(user, f, Number(sp.page) || 1);
+  // Hồ sơ chỉ mở được khi người xem thấy mọi hồ sơ, như trang chi tiết đơn.
+  const linkName = can(user, "customers") && customerScope(user).all;
+  const linkUsers = can(user, "users");
   const params = Object.fromEntries(new URLSearchParams(insuranceFilterQuery({ ...f, q: "" })));
   const without = (patch: Partial<InsuranceFilters>) =>
     `/insurance?${insuranceFilterQuery({ ...f, ...patch })}`;
@@ -145,12 +150,31 @@ export default async function InsurancePage({
                   </td>
                   <td>{PRODUCT_SHORT[o.product]}</td>
                   <td>
-                    {o.fullName} - {o.className}
+                    {linkName ? (
+                      <Link
+                        href={`/customers/${o.customerId}`}
+                        className="text-link hover:underline"
+                      >
+                        {o.fullName}
+                      </Link>
+                    ) : (
+                      o.fullName
+                    )}{" "}
+                    - {o.className}
                   </td>
                   <td>{o.schoolName}</td>
                   <td>{orderTag(o.status)}</td>
                   <td>{o.certificateNo || <span className="text-text-3">Chưa có</span>}</td>
-                  <td>{o.handledBy ?? <span className="text-text-3">Chưa có</span>}</td>
+                  <td>
+                    {o.handledBy && o.handledByName ? (
+                      <UserLink
+                        user={{ id: o.handledBy, fullName: o.handledByName }}
+                        linked={linkUsers}
+                      />
+                    ) : (
+                      <span className="text-text-3">Chưa có</span>
+                    )}
+                  </td>
                 </tr>
               ))}
               {!rows.length && (

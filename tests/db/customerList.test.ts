@@ -128,7 +128,7 @@ describe("phạm vi", () => {
       [1, "passed", true, { passed: 2, total: 2 }],
       [2, "passed", false, null],
     ]);
-    expect(row.reviewers).toEqual([p.manager.fullName]);
+    expect(row.reviewers).toEqual([{ id: p.manager.id, fullName: p.manager.fullName }]);
     const [mine] = (await listCustomers(p.manager, filters({ q: "locds vo thi kim ngan" }), 1))
       .rows;
     expect(mine.banks.map((b) => b.check)).toEqual([

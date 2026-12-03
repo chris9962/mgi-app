@@ -5,6 +5,7 @@ import { DataTable, EmptyRow, TableHead } from "@/components/ui/DataTable";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { AddBankButton, BankActions } from "@/components/banks/BankActions";
 import { BankTabs } from "@/components/banks/BankTabs";
+import { UserLinks } from "@/components/users/UserLink";
 import { can, canManageAnyBank } from "@/lib/permissions";
 import { requirePageWhere } from "@/server/auth/current";
 import { listBanks } from "@/server/banks";
@@ -15,6 +16,7 @@ export default async function BanksPage() {
   const user = await requirePageWhere(canManageAnyBank);
   const rows = await listBanks(user);
   const canAssign = can(user, "manage_banks");
+  const linkUsers = can(user, "users");
   return (
     <>
       <TopBar
@@ -74,7 +76,7 @@ export default async function BanksPage() {
                   <td className="tabular-nums">{b.openCodeCount}</td>
                   <td>
                     {b.managers.length ? (
-                      b.managers.map((m) => m.fullName).join(", ")
+                      <UserLinks users={b.managers} linked={linkUsers} />
                     ) : (
                       <span className="text-text-3">Chưa giao</span>
                     )}

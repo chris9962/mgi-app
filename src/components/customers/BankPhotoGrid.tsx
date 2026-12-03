@@ -2,14 +2,23 @@
 
 import { useState } from "react";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
+import { UserLink, type UserRef } from "@/components/users/UserLink";
 
 export type GridSlot = {
   id: string;
   name: string;
-  photo: { id: string; uploadedBy: string | null } | null;
+  photo: { id: string; uploadedBy: UserRef | null } | null;
 };
 
-export function BankPhotoGrid({ slots, fullName }: { slots: GridSlot[]; fullName: string }) {
+export function BankPhotoGrid({
+  slots,
+  fullName,
+  linkUsers,
+}: {
+  slots: GridSlot[];
+  fullName: string;
+  linkUsers: boolean;
+}) {
   const [zoomedAt, setZoomedAt] = useState<number | null>(null);
   const photos = slots.flatMap((s) =>
     s.photo
@@ -51,7 +60,9 @@ export function BankPhotoGrid({ slots, fullName }: { slots: GridSlot[]; fullName
                 </span>
               )}
               {s.photo?.uploadedBy && (
-                <span className="text-xs text-text-3">Ảnh thay thế của {s.photo.uploadedBy}</span>
+                <span className="text-xs text-text-3">
+                  Ảnh thay thế của <UserLink user={s.photo.uploadedBy} linked={linkUsers} />
+                </span>
               )}
             </figure>
           </li>

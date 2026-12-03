@@ -1,4 +1,17 @@
-import { and, count, desc, eq, gte, ilike, inArray, like, lt, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  like,
+  lt,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import sharp from "sharp";
 import { db } from "./db/client";
@@ -26,6 +39,7 @@ export type OrderRow = {
   certificateNo: string;
   hasCertificate: boolean;
   handledBy: string | null;
+  handledByName: string | null;
   createdAt: Date;
 };
 
@@ -85,7 +99,8 @@ export async function listOrders(
       policyGcn: insuranceOrders.policyGcn,
       serialNumber: insuranceOrders.serialNumber,
       certificateKey: insuranceOrders.certificateKey,
-      handledBy: handler.fullName,
+      handledBy: insuranceOrders.handledBy,
+      handledByName: handler.fullName,
       createdAt: insuranceOrders.createdAt,
     })
     .from(insuranceOrders)
@@ -138,6 +153,7 @@ export async function getOrder(actor: SessionUser, id: string) {
       fromStatus: insuranceOrderEvents.fromStatus,
       toStatus: insuranceOrderEvents.toStatus,
       note: insuranceOrderEvents.note,
+      userId: insuranceOrderEvents.userId,
       userName: users.fullName,
       createdAt: insuranceOrderEvents.createdAt,
     })
@@ -145,12 +161,26 @@ export async function getOrder(actor: SessionUser, id: string) {
     .leftJoin(users, eq(users.id, insuranceOrderEvents.userId))
     .where(eq(insuranceOrderEvents.orderId, id))
     .orderBy(desc(insuranceOrderEvents.createdAt), desc(insuranceOrderEvents.id));
+  // Một mã chỉ có một đơn chưa huỷ, nên các đơn của mã xếp theo giờ tạo là chuỗi cấp lại. Lọc theo hồ sơ để dùng index.
+  const chain = await db
+    .select({ id: insuranceOrders.id, code: insuranceOrders.code })
+    .from(insuranceOrders)
+    .where(
+      and(
+        eq(insuranceOrders.customerId, row.order.customerId),
+        eq(insuranceOrders.voucherId, row.order.voucherId),
+      ),
+    )
+    .orderBy(asc(insuranceOrders.createdAt), asc(insuranceOrders.id));
+  const at = chain.findIndex((o) => o.id === id);
   return {
     ...row.order,
     voucherCode: row.voucherCode,
     createdByName: row.createdByName,
     handledByName: row.handledByName,
     certificateNo: certificateNo(row.order),
+    replaces: chain[at - 1] ?? null,
+    replacedBy: chain[at + 1] ?? null,
     events,
   };
 }

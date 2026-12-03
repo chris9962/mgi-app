@@ -37,5 +37,7 @@ for (const scope of [":root {", ':root[data-theme="dark"] {']) {
       expect(ratio(t("warn-ink"), t("card"))).toBeGreaterThanOrEqual(4.5);
       expect(ratio(t("warn"), t("card"))).toBeGreaterThanOrEqual(3);
     });
+    test("chữ và viền nhãn viền xanh trên nền thẻ ≥ 4.5", () =>
+      expect(ratio(t("ok-ink"), t("card"))).toBeGreaterThanOrEqual(4.5));
   });
 }

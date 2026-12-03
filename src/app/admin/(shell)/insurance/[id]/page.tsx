@@ -1,15 +1,27 @@
+import { clsx } from "clsx";
 import { Download, FileBadge, History, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { CertificateImage } from "@/components/insurance/CertificateImage";
+import { CertificateWait } from "@/components/insurance/CertificateWait";
 import { OrderActions } from "@/components/insurance/OrderActions";
 import { orderTag } from "@/components/insurance/orderView";
+import { AutoRefresh } from "@/components/ops/AutoRefresh";
 import { TopBar } from "@/components/shell/TopBar";
 import { BackLink } from "@/components/ui/BackLink";
 import { Card } from "@/components/ui/Card";
+import { CopyIconButton } from "@/components/ui/CopyIconButton";
 import { InfoList, type InfoItem } from "@/components/ui/InfoList";
+import { UserLink } from "@/components/users/UserLink";
 import { formatDateTime, formatDay } from "@/lib/dates";
-import { orderActions, ORDER_STATUS_LABEL, PRODUCT_LABEL, vehicleTypeLabel } from "@/lib/insurance";
+import {
+  orderActions,
+  ORDER_STATUS_LABEL,
+  PRODUCT_LABEL,
+  vehicleTypeLabel,
+  type OrderStatus,
+} from "@/lib/insurance";
 import { can, customerScope } from "@/lib/permissions";
 import { formatPhone } from "@/lib/text";
 import { requirePage } from "@/server/auth/current";
@@ -18,25 +30,60 @@ import { isUuid } from "@/server/http/responses";
 
 export const metadata = { title: "Đơn bảo hiểm" };
 
+// Worker PVI đổi trạng thái các đơn này mà không ai bấm gì; trang đứng yên thì người xem tưởng worker dừng, như mgst-app.
+const WORKER_STATUSES: OrderStatus[] = ["queued", "creating", "awaiting_certificate"];
+
 const muted = (text: string) => <span className="text-text-3">{text}</span>;
 const money = (value: number) => `${value.toLocaleString("vi-VN")} đồng`;
+
+// Người làm tay gõ lại từng ô sang cổng PVI, như mgst-app. Ô tiền chép số trần vì ô của PVI không nhận dấu chấm.
+const copyable = (label: string, value: string, shown: ReactNode = value): InfoItem => [
+  label,
+  <span key={label} className="inline-flex items-center">
+    {shown}
+    <CopyIconButton value={value} label={label} />
+  </span>,
+];
+
+const Note = ({ tone, children }: { tone: "warn" | "info"; children: ReactNode }) => (
+  <p
+    className={clsx(
+      "rounded-[10px] border px-3 py-2 text-sm",
+      tone === "warn" ? "border-warn text-warn-ink" : "border-line text-text-2",
+    )}
+  >
+    {children}
+  </p>
+);
+
+const orderLink = (o: { id: string; code: string }) => (
+  <Link href={`/insurance/${o.id}`} className="text-link hover:underline">
+    {o.code}
+  </Link>
+);
 
 const productItems = (o: OrderDetail): InfoItem[] =>
   o.product === "student"
     ? []
     : [
-        ["Địa chỉ", o.address],
+        copyable("Địa chỉ", o.address),
         ...(o.product === "motorbike"
-          ? ([
-              ["Biển số xe", o.licensePlate],
-              ["Loại xe", vehicleTypeLabel(o.vehicleType)],
-              ["Số khung", o.chassisNumber || muted("Không có")],
-              ["Số máy", o.engineNumber || muted("Không có")],
-            ] as InfoItem[])
-          : ([
-              ["Ngày sinh", o.dob ? formatDay(o.dob) : muted("Không có")],
-              ["Số thành viên trong hộ", o.householdSize],
-            ] as InfoItem[])),
+          ? [
+              copyable("Biển số xe", o.licensePlate),
+              ["Loại xe", vehicleTypeLabel(o.vehicleType)] as InfoItem,
+              o.chassisNumber
+                ? copyable("Số khung", o.chassisNumber)
+                : (["Số khung", muted("Không có")] as InfoItem),
+              o.engineNumber
+                ? copyable("Số máy", o.engineNumber)
+                : (["Số máy", muted("Không có")] as InfoItem),
+            ]
+          : [
+              o.dob
+                ? copyable("Ngày sinh", formatDay(o.dob))
+                : (["Ngày sinh", muted("Không có")] as InfoItem),
+              copyable("Số thành viên trong hộ", String(o.householdSize)),
+            ]),
       ];
 
 export default async function InsuranceOrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,13 +97,23 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
     product: o.product,
     pviSent,
     isHandler: o.handledBy === user.id,
-  });
+  }).filter((a) => a !== "recreate" || !o.replacedBy);
   // Hồ sơ chỉ mở được khi người xem thấy mọi hồ sơ, như trang Mã voucher.
   const linkName = can(user, "customers") && customerScope(user).all;
+  const linkUsers = can(user, "users");
+  // Mã giao dịch gửi PVI là id của đơn, chỉ dùng khi đối soát với PVI; mgst-app ẩn với Nhân viên.
+  const showPviRef = pviSent && user.role !== "staff";
+  const cancelReason =
+    o.status === "cancelled" ? o.events.find((e) => e.toStatus === "cancelled")?.note : undefined;
+  const awaitingSince =
+    o.status === "awaiting_certificate"
+      ? o.events.find((e) => e.toStatus === "awaiting_certificate")?.createdAt
+      : undefined;
 
   return (
     <>
       <TopBar title={`Đơn ${o.code}`} />
+      {WORKER_STATUSES.includes(o.status) && <AutoRefresh seconds={10} />}
       {/* Giấy chứng nhận trải hai hàng bên phải. Hàng cuối 1fr nhận phần cao dư của nó, để Dòng thời gian luôn sát dưới Thông tin đơn. */}
       <main className="grid items-start gap-4 p-6 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
         <BackLink href="/insurance">Bảo hiểm</BackLink>
@@ -65,38 +122,79 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
           icon={<ShieldCheck size={17} aria-hidden />}
           action={orderTag(o.status)}
         >
+          {cancelReason && (
+            <Note tone="warn">
+              <b className="font-semibold">Lý do huỷ đơn:</b> {cancelReason}
+            </Note>
+          )}
+          {o.replacedBy && (
+            <Note tone="info">Đơn này đã cấp lại thành {orderLink(o.replacedBy)}.</Note>
+          )}
+          {o.replaces && <Note tone="info">Đơn này cấp lại cho {orderLink(o.replaces)}.</Note>}
           <InfoList
             items={[
+              ...(awaitingSince
+                ? ([
+                    [
+                      "Đã đợi giấy chứng nhận",
+                      <CertificateWait key="wait" since={awaitingSince.toISOString()} />,
+                    ],
+                  ] as InfoItem[])
+                : []),
               ["Loại bảo hiểm", PRODUCT_LABEL[o.product]],
-              ["Hiệu lực", `${formatDay(o.startDate)} - ${formatDay(o.endDate)}`],
-              ["Phí", o.fee ? money(o.fee) : muted("Chưa có")],
-              ...(o.sumInsured ? ([["Số tiền bảo hiểm", money(o.sumInsured)]] as InfoItem[]) : []),
-              [
+              copyable("Hiệu lực từ", formatDay(o.startDate)),
+              copyable("Ngày kết thúc", formatDay(o.endDate)),
+              o.fee
+                ? copyable("Phí", String(o.fee), money(o.fee))
+                : (["Phí", muted("Chưa có")] as InfoItem),
+              ...(o.sumInsured
+                ? [copyable("Số tiền bảo hiểm", String(o.sumInsured), money(o.sumInsured))]
+                : []),
+              copyable(
                 "Học sinh",
+                o.fullName,
                 linkName ? (
-                  <Link
-                    key="student"
-                    href={`/customers/${o.customerId}`}
-                    className="text-link hover:underline"
-                  >
+                  <Link href={`/customers/${o.customerId}`} className="text-link hover:underline">
                     {o.fullName}
                   </Link>
                 ) : (
                   o.fullName
                 ),
-              ],
-              ["Lớp", o.className],
-              ["Trường", o.schoolName],
-              ["SĐT phụ huynh", formatPhone(o.phone)],
+              ),
+              copyable("Lớp", o.className),
+              copyable("Trường", o.schoolName),
+              copyable("SĐT phụ huynh", o.phone, formatPhone(o.phone)),
               ...productItems(o),
-              [
+              copyable(
                 "Mã voucher",
-                <span key="code" className="font-mono">
-                  {o.voucherCode}
+                o.voucherCode,
+                <span className="font-mono">{o.voucherCode}</span>,
+              ),
+              ...(showPviRef
+                ? [copyable("Mã giao dịch PVI", o.id, `${o.id.slice(0, 4)}…${o.id.slice(-4)}`)]
+                : []),
+              [
+                "Tạo lúc",
+                <span key="created">
+                  {formatDateTime(o.createdAt)} bởi{" "}
+                  <UserLink
+                    user={{ id: o.createdBy, fullName: o.createdByName }}
+                    linked={linkUsers}
+                  />
                 </span>,
               ],
-              ["Tạo lúc", `${formatDateTime(o.createdAt)} bởi ${o.createdByName}`],
-              ["Người xử lý", o.handledByName ?? muted("Chưa có")],
+              [
+                "Người xử lý",
+                o.handledBy && o.handledByName ? (
+                  <UserLink
+                    key="handler"
+                    user={{ id: o.handledBy, fullName: o.handledByName }}
+                    linked={linkUsers}
+                  />
+                ) : (
+                  muted("Chưa có")
+                ),
+              ],
             ]}
           />
           {actions.length > 0 && (
@@ -139,7 +237,13 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
               ) : undefined
             }
           >
-            <InfoList items={[["Số giấy chứng nhận", o.certificateNo || muted("Chưa có")]]} />
+            <InfoList
+              items={[
+                o.certificateNo
+                  ? copyable("Số giấy chứng nhận", o.certificateNo)
+                  : ["Số giấy chứng nhận", muted("Chưa có")],
+              ]}
+            />
             {o.certificateKey && (
               <CertificateImage orderId={o.id} alt={`Giấy chứng nhận của ${o.fullName}`} />
             )}
@@ -150,14 +254,22 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
             {o.events.map((e) => (
               <li key={e.id} className="flex flex-col gap-0.5 py-2.5 text-sm first:pt-0 last:pb-0">
                 <span className="text-[13px] text-text-2 tabular-nums">
-                  {formatDateTime(e.createdAt)} - {e.userName ?? "Hệ thống"}
+                  {formatDateTime(e.createdAt)} -{" "}
+                  {e.userId && e.userName ? (
+                    <UserLink user={{ id: e.userId, fullName: e.userName }} linked={linkUsers} />
+                  ) : (
+                    "Hệ thống"
+                  )}
                 </span>
                 <b className="font-semibold">
                   {e.fromStatus && e.fromStatus !== e.toStatus
                     ? `${ORDER_STATUS_LABEL[e.fromStatus]} sang ${ORDER_STATUS_LABEL[e.toStatus]}`
                     : ORDER_STATUS_LABEL[e.toStatus]}
                 </b>
-                {e.note && <span className="wrap-anywhere text-text-2">{e.note}</span>}
+                {/* Lý do huỷ đã đứng đầu khối Thông tin đơn. */}
+                {e.note && e.toStatus !== "cancelled" && (
+                  <span className="wrap-anywhere text-text-2">{e.note}</span>
+                )}
               </li>
             ))}
           </ol>

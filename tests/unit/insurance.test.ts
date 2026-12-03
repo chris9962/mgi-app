@@ -91,9 +91,9 @@ describe("thao tác theo trạng thái đơn", () => {
     isHandler = true,
   ) => orderActions({ status, product, pviSent, isHandler });
 
-  test("đơn đang gửi PVI và đơn đã huỷ không có thao tác", () => {
+  test("đơn đang gửi PVI không có thao tác; đơn đã huỷ chỉ có Cấp lại", () => {
     expect(actions("creating")).toEqual([]);
-    expect(actions("cancelled")).toEqual([]);
+    expect(actions("cancelled")).toEqual(["recreate"]);
   });
 
   test("PVI đã nhận hoặc có thể đã nhận thì không sửa được", () => {
