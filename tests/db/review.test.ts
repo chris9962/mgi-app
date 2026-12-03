@@ -95,7 +95,7 @@ describe("đánh dấu", () => {
     const cust = await customerOf(c.id);
     expect([cust.status, cust.firstPassedAt !== null]).toEqual(["pending_review", true]);
     const [v] = await vouchersOf(c.id);
-    expect(v.code).toMatch(/^ZZTESTTHPTR-RTMA-11A3-[23456789A-HJKMNP-Z]{4}$/);
+    expect(v.code).toMatch(/^R-RTMA-11A3-[23456789A-HJKMNP-Z]{4}$/);
     expect((await zaloOf(c.id)).map((m) => [m.kind, m.status, m.toPhone, m.attempts])).toEqual([
       ["voucher", "queued", "0987654321", 0],
     ]);

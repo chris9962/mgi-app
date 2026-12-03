@@ -19,12 +19,22 @@ const base: VoucherInput = {
 const SECRET = "khoa-test";
 
 describe("viết tắt", () => {
-  test("bỏ dấu, viết hoa, chữ cái đầu mỗi từ; từ viết hoa toàn bộ giữ nguyên", () => {
-    expect(abbreviate("THPT Nguyễn Du")).toBe("THPTND");
-    expect(abbreviate("Trần Minh Anh")).toBe("TMA");
-    expect(abbreviate("THCS  Lê Quý Đôn")).toBe("THCSLQD");
+  test("tên trường có THPT: chỉ lấy chữ cái đầu của các từ sau THPT, gõ kiểu nào cũng ra một phần", () => {
+    expect(abbreviate("THPT Nguyễn Du")).toBe("ND");
+    expect(abbreviate("Trường THPT Nguyễn Du")).toBe("ND");
+    expect(abbreviate("TRƯỜNG THPT NGUYỄN DU")).toBe("ND");
+    expect(abbreviate("trường thpt nguyễn du")).toBe("ND");
+    expect(abbreviate("THCS và THPT Nguyễn Văn Linh")).toBe("NVL");
+    expect(abbreviate("THCS-THPT Nguyễn Văn Linh")).toBe("NVL");
+    expect(abbreviate("THPT Chuyên Lê Quý Đôn")).toBe("CLQD");
+  });
+
+  test("tên trường không có THPT, hoặc không có từ nào sau THPT: chữ cái đầu mỗi từ", () => {
+    expect(abbreviate("THCS  Lê Quý Đôn")).toBe("TLQD");
+    expect(abbreviate("TRƯỜNG THCS LÊ QUÝ ĐÔN")).toBe("TTLQD");
+    expect(abbreviate("Bệnh viện")).toBe("BV");
     expect(abbreviate("Đặng thị Ánh")).toBe("DTA");
-    expect(abbreviate("trường thpt Chuyên")).toBe("TTC");
+    expect(abbreviate("Trường THPT")).toBe("TT");
   });
 
   test("họ tên học sinh luôn lấy chữ cái đầu mỗi từ, kể cả khi gõ viết hoa toàn bộ", () => {
@@ -36,7 +46,7 @@ describe("viết tắt", () => {
 
   test("mã voucher của học sinh gõ tên viết hoa vẫn dùng chữ cái đầu", () => {
     expect(voucherCode({ ...base, fullName: "TRẦN MINH ANH" }, SECRET)).toMatch(
-      /^THPTND-TMA-11A3-[A-Z0-9]{4}$/,
+      /^ND-TMA-11A3-[A-Z0-9]{4}$/,
     );
   });
 
@@ -50,7 +60,7 @@ describe("viết tắt", () => {
 describe("mã voucher", () => {
   test("đúng dạng ví dụ thiết kế, 4 ký tự kiểm trong bảng chữ dễ đọc", () => {
     const code = voucherCode(base, SECRET);
-    expect(code).toMatch(/^THPTND-TMA-11A3-[A-Z0-9]{4}$/);
+    expect(code).toMatch(/^ND-TMA-11A3-[A-Z0-9]{4}$/);
     expect(VOUCHER_ALPHABET).toBe("23456789ABCDEFGHJKMNPQRSTUVWXYZ");
     for (const ch of code.slice(-4)) expect(VOUCHER_ALPHABET).toContain(ch);
   });
@@ -68,6 +78,13 @@ describe("mã voucher", () => {
       expect(o.slice(0, -4)).toBe(code.slice(0, -4));
       expect(o).not.toBe(code);
     }
+  });
+
+  test("ký tự kiểm tính từ tên trường đầy đủ: hai tên trường cùng phần viết tắt ra ký tự kiểm khác", () => {
+    const code = voucherCode(base, SECRET);
+    const other = voucherCode({ ...base, schoolName: "Trường THPT Nguyễn Du" }, SECRET);
+    expect(other.slice(0, -4)).toBe(code.slice(0, -4));
+    expect(other).not.toBe(code);
   });
 
   test("lượt sinh lại khi trùng mã cho ký tự kiểm khác, lượt đầu giữ nguyên mã cũ", () => {

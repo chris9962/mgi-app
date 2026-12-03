@@ -63,9 +63,7 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
       .click();
     await expect(vpb.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
     const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
-    await expect(zalo.locator("dd").first()).toHaveText(
-      /^ZZE2ETHPTHS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/,
-    );
+    await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/);
     voucher = (await zalo.locator("dd").first().textContent())!.trim();
   });
 

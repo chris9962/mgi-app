@@ -26,19 +26,19 @@ export const nameInitials = (name: string): string =>
     .map((w) => letters(w).slice(0, 1))
     .join("");
 
-// Tên trường: từ viết hoa toàn bộ như THPT, THCS là chữ viết tắt sẵn nên giữ cả từ; từ khác lấy chữ cái đầu.
-export const abbreviate = (name: string): string =>
-  words(name)
-    .map((w) =>
-      w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()
-        ? letters(w)
-        : letters(w).slice(0, 1),
-    )
-    .join("");
+const SCHOOL_TYPE = "THPT";
+
+// Chỉ lấy tên riêng sau chữ THPT: cách gõ tên trường không làm mã dài thêm, mẫu tin Zalo nhận mã tối đa 30 ký tự.
+export const abbreviate = (name: string): string => {
+  const upper = removeDiacritics(name).toUpperCase();
+  const at = upper.indexOf(SCHOOL_TYPE);
+  const properName = at < 0 ? "" : nameInitials(upper.slice(at + SCHOOL_TYPE.length));
+  return properName || nameInitials(upper);
+};
 
 export const classPart = (className: string): string => letters(className);
 
-// Ký tự kiểm là HMAC của dữ liệu không in trên mã (id, tỉnh, xã) và 3 phần chữ: người ngoài không tự tạo được mã hợp lệ.
+// Ký tự kiểm là HMAC của dữ liệu không in trên mã (id, tỉnh, xã, tên trường đầy đủ) và 3 phần chữ: người ngoài không tự tạo được mã hợp lệ.
 // attempt > 0 khi mã đã có người dùng: thêm số lượt vào thông điệp để ra ký tự kiểm khác, vẫn tính lại được.
 export function voucherCode(input: VoucherInput, secret: string, attempt = 0): string {
   if (!secret) throw new Error("Thiếu VOUCHER_SECRET, không sinh được mã voucher.");
@@ -51,6 +51,7 @@ export function voucherCode(input: VoucherInput, secret: string, attempt = 0): s
     input.customerId,
     input.provinceCode,
     input.wardCode,
+    input.schoolName,
     ...parts,
     ...(attempt ? [`#${attempt}`] : []),
   ].join("\n");

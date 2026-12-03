@@ -94,9 +94,7 @@ test("Người quản ngân hàng đánh dấu Đạt, voucher hiện ở Trang 
     .getByRole("button", { name: "Đạt" })
     .click();
   const zalo = reviewer.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
-  await expect(zalo.locator("dd").first()).toHaveText(
-    /^ZZE2ETHPTHS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/,
-  );
+  await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/);
   await expect(vpbank.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
   const code = (await zalo.locator("dd").first().textContent())!.trim();
   await expect(reviewer.getByRole("button", { name: "Sửa thông tin" })).toHaveCount(0);
