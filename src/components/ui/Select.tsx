@@ -5,15 +5,16 @@ import { Field, inputClass } from "./Field";
 
 type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
+  hideLabel?: boolean;
   error?: string;
   options: { value: string; label: string }[];
 };
 
-export function Select({ label, error, options, id, ...rest }: Props) {
+export function Select({ label, hideLabel, error, options, id, ...rest }: Props) {
   const auto = useId();
   const selectId = id ?? auto;
   return (
-    <Field id={selectId} label={label} error={error}>
+    <Field id={selectId} label={label} hideLabel={hideLabel} error={error}>
       <select
         id={selectId}
         aria-invalid={error ? true : undefined}

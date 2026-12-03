@@ -9,17 +9,19 @@ export function Field({
   label,
   error,
   hint,
+  hideLabel = false,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
   hint?: string;
+  hideLabel?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] text-text-2">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-[13px] text-text-2"}>
         {label}
       </label>
       {children}

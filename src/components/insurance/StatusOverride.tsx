@@ -32,11 +32,12 @@ export function StatusOverride({ orderId, status }: { orderId: string; status: O
   }
 
   return (
-    <div className="flex flex-col items-end gap-1.5">
-      <div className="flex items-end gap-2">
-        <div className="w-48">
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <div className="w-44">
           <Select
             label="Đặt trạng thái"
+            hideLabel
             value={to}
             disabled={busy}
             onChange={(e) => {
@@ -46,7 +47,7 @@ export function StatusOverride({ orderId, status }: { orderId: string; status: O
             options={optionsFor(status)}
           />
         </div>
-        <Button variant="secondary" disabled={to === status || busy} onClick={apply}>
+        <Button variant="ghost" disabled={to === status || busy} onClick={apply}>
           Đặt
         </Button>
       </div>

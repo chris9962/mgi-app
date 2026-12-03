@@ -1,8 +1,27 @@
 "use client";
 
-import { ClipboardPaste } from "lucide-react";
+import { clsx } from "clsx";
+import {
+  Ban,
+  CircleCheck,
+  ClipboardPaste,
+  Hand,
+  Pencil,
+  RotateCcw,
+  Send,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, inputClass } from "@/components/ui/Field";
@@ -26,17 +45,23 @@ const checkPvi = (pviSent: boolean) =>
   pviSent ? " Đơn có thể đã có trên PVI, tra PVI trước khi lập đơn." : "";
 const SIMPLE: Record<
   SimpleAction,
-  { label: string; text: (code: string, pviSent: boolean) => string }
+  { label: string; icon: LucideIcon; text: (code: string, pviSent: boolean) => string }
 > = {
   take: {
     label: "Nhận làm tay",
+    icon: Hand,
     text: (code, pviSent) => `Nhận đơn ${code} để làm tay?${checkPvi(pviSent)}`,
   },
   manual: {
     label: "Chuyển làm tay",
+    icon: Wrench,
     text: (code, pviSent) => `Chuyển đơn ${code} sang làm tay?${checkPvi(pviSent)}`,
   },
-  resend: { label: "Gửi lại PVI", text: (code) => `Gửi lại đơn ${code} sang PVI?` },
+  resend: {
+    label: "Gửi lại PVI",
+    icon: Send,
+    text: (code) => `Gửi lại đơn ${code} sang PVI?`,
+  },
 };
 
 function FinishDialog({
@@ -280,11 +305,13 @@ export function OrderActions({
   actions,
   initial,
   schoolName,
+  statusOverride,
 }: {
   order: { id: string; code: string; pviSent: boolean };
   actions: OrderAction[];
   initial: OrderFormState;
   schoolName: string;
+  statusOverride?: ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<OrderAction | null>(null);
@@ -297,26 +324,59 @@ export function OrderActions({
   }
   const has = (a: OrderAction) => actions.includes(a);
   const simple = open === "take" || open === "manual" || open === "resend" ? open : null;
+  const hasMain = actions.some((a) => a !== "cancel");
+  const icon = (Icon: LucideIcon) => <Icon size={16} aria-hidden />;
 
   return (
-    <>
-      {has("edit") && (
-        <Button variant="secondary" onClick={() => setOpen("edit")}>
-          Sửa đơn
-        </Button>
+    <div className="flex flex-col gap-3">
+      {hasMain && (
+        <div className="flex flex-wrap justify-end gap-[8.8px]">
+          {has("edit") && (
+            <Button variant="secondary" onClick={() => setOpen("edit")}>
+              {icon(Pencil)}
+              Sửa đơn
+            </Button>
+          )}
+          {(["resend", "manual", "take"] as const).filter(has).map((a) => (
+            <Button
+              key={a}
+              variant={a === "take" ? "primary" : "secondary"}
+              onClick={() => setOpen(a)}
+            >
+              {icon(SIMPLE[a].icon)}
+              {SIMPLE[a].label}
+            </Button>
+          ))}
+          {has("finish") && (
+            <Button onClick={() => setOpen("finish")}>
+              {icon(CircleCheck)}
+              Hoàn thành
+            </Button>
+          )}
+          {has("recreate") && (
+            <Button onClick={() => setOpen("recreate")}>
+              {icon(RotateCcw)}
+              Cấp lại
+            </Button>
+          )}
+        </div>
       )}
-      {(["resend", "manual", "take"] as const).filter(has).map((a) => (
-        <Button key={a} variant={a === "take" ? "primary" : "secondary"} onClick={() => setOpen(a)}>
-          {SIMPLE[a].label}
-        </Button>
-      ))}
-      {has("finish") && <Button onClick={() => setOpen("finish")}>Hoàn thành</Button>}
-      {has("cancel") && (
-        <Button variant="danger" onClick={() => setOpen("cancel")}>
-          Huỷ đơn
-        </Button>
+      {(statusOverride || has("cancel")) && (
+        <div
+          className={clsx(
+            "flex flex-wrap items-start gap-[8.8px]",
+            hasMain && "border-t border-line pt-3",
+          )}
+        >
+          {statusOverride}
+          {has("cancel") && (
+            <Button variant="danger" className="ml-auto" onClick={() => setOpen("cancel")}>
+              {icon(Ban)}
+              Huỷ đơn
+            </Button>
+          )}
+        </div>
       )}
-      {has("recreate") && <Button onClick={() => setOpen("recreate")}>Cấp lại</Button>}
       {open === "recreate" && (
         <OrderDialog
           title="Cấp lại đơn"
@@ -385,6 +445,6 @@ export function OrderActions({
           onClose={close}
         />
       )}
-    </>
+    </div>
   );
 }

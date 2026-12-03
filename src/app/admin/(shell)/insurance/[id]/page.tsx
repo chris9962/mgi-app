@@ -206,30 +206,30 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
               ],
             ]}
           />
-          {actions.length > 0 && (
-            <div className="flex flex-wrap justify-end gap-[8.8px]">
-              <OrderActions
-                order={{ id: o.id, code: o.code, pviSent }}
-                actions={actions}
-                schoolName={o.schoolName}
-                initial={{
-                  product: o.product,
-                  startDate: o.startDate,
-                  fullName: o.fullName,
-                  className: o.className,
-                  parentPhone: o.phone,
-                  address: o.address,
-                  dob: o.dob ?? "",
-                  licensePlate: o.licensePlate,
-                  vehicleType: o.vehicleType,
-                  chassisNumber: o.chassisNumber,
-                  engineNumber: o.engineNumber,
-                  householdSize: o.householdSize ? String(o.householdSize) : "",
-                }}
-              />
-            </div>
+          {(actions.length > 0 || canSetStatus) && (
+            <OrderActions
+              order={{ id: o.id, code: o.code, pviSent }}
+              actions={actions}
+              schoolName={o.schoolName}
+              initial={{
+                product: o.product,
+                startDate: o.startDate,
+                fullName: o.fullName,
+                className: o.className,
+                parentPhone: o.phone,
+                address: o.address,
+                dob: o.dob ?? "",
+                licensePlate: o.licensePlate,
+                vehicleType: o.vehicleType,
+                chassisNumber: o.chassisNumber,
+                engineNumber: o.engineNumber,
+                householdSize: o.householdSize ? String(o.householdSize) : "",
+              }}
+              statusOverride={
+                canSetStatus && <StatusOverride key={o.status} orderId={o.id} status={o.status} />
+              }
+            />
           )}
-          {canSetStatus && <StatusOverride key={o.status} orderId={o.id} status={o.status} />}
         </Card>
         <div className="min-w-0 lg:row-span-2">
           <Card
