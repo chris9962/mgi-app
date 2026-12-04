@@ -85,3 +85,6 @@ export function decideLink({
     ? { kind: "ask", schoolId: linkId }
     : { kind: "switch", schoolId: linkId };
 }
+
+// Trình duyệt trong Zalo gắn chữ Zalo vào user agent ở cả iPhone lẫn Android, như InAppBrowserGate của mgst-app.
+export const inZaloBrowser = (userAgent: string) => /zalo/i.test(userAgent);

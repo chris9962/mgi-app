@@ -1,12 +1,13 @@
 "use client";
 
 import { clsx } from "clsx";
+import { Copy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { StudentSchool } from "@/lib/studentState";
 import { supportText } from "@/lib/supportInfo";
 import { formatPhone } from "@/lib/text";
-import { Bottom } from "./parts";
+import { NumberedSteps } from "./parts";
 import { ZaloButton } from "./ZaloButton";
 
 export type InfoDraft = {
@@ -15,6 +16,8 @@ export type InfoDraft = {
   parentPhone: string;
   existingBankIds: string[];
 };
+
+const STEPS = ["Dán và gửi", "Mở link nhân viên gửi lại"];
 
 export function DuplicateProfile({
   school,
@@ -35,27 +38,21 @@ export function DuplicateProfile({
     `SĐT phụ huynh ${phone}`,
   ]);
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-line bg-card p-4 text-sm">
-        <dt className="text-text-2">Họ và tên</dt>
-        <dd className="wrap-anywhere">{draft.fullName}</dd>
-        <dt className="text-text-2">Lớp</dt>
-        <dd>{draft.className}</dd>
-        <dt className="text-text-2">SĐT phụ huynh</dt>
-        <dd>{phone}</dd>
-      </dl>
-      <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
-        <li>Sao chép thông tin</li>
-        <li>Mở Zalo hỗ trợ, dán và gửi</li>
-        <li>Mở link nhân viên gửi lại</li>
-      </ol>
-      <Bottom>
-        <Button
-          variant="secondary"
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-0.5 pt-1.5">
+        <p className="text-[26px] leading-[1.15] font-bold tracking-[-0.02em] wrap-anywhere">
+          {draft.fullName}
+        </p>
+        <p className="text-[15px] text-text-2">
+          {draft.className} - {phone}
+        </p>
+      </div>
+      {zaloUrl && (
+        <ZaloButton
+          href={zaloUrl}
           large
-          block
           onClick={async () => {
-            // Trình duyệt trong app Zalo hay trang http không có clipboard: không được báo đã chép.
+            // Không chờ chép xong mới mở tab vì Safari chặn tab đó như popup; không có clipboard thì báo không chép được.
             try {
               await navigator.clipboard.writeText(text);
               setCopy("copied");
@@ -64,23 +61,24 @@ export function DuplicateProfile({
             }
           }}
         >
-          Sao chép thông tin
-        </Button>
-        <span
-          aria-live="polite"
-          className={clsx(
-            "text-center text-[13px] empty:hidden",
-            copy === "failed" ? "text-danger" : "text-text-2",
-          )}
-        >
-          {copy === "copied" && "Đã sao chép"}
-          {copy === "failed" && "Không sao chép được"}
-        </span>
-        {zaloUrl && <ZaloButton href={zaloUrl}>Mở Zalo hỗ trợ</ZaloButton>}
-        <Button variant="secondary" large block onClick={onEdit}>
-          Sửa thông tin
-        </Button>
-      </Bottom>
+          <Copy size={18} aria-hidden />
+          Sao chép và mở Zalo
+        </ZaloButton>
+      )}
+      <span
+        aria-live="polite"
+        className={clsx(
+          "-mt-2 text-center text-[13px] empty:hidden",
+          copy === "failed" ? "text-danger" : "text-text-2",
+        )}
+      >
+        {copy === "copied" && "Đã sao chép"}
+        {copy === "failed" && "Không sao chép được"}
+      </span>
+      <NumberedSteps steps={STEPS} />
+      <Button variant="secondary" large block onClick={onEdit}>
+        Sửa thông tin
+      </Button>
     </div>
   );
 }

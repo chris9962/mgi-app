@@ -10,6 +10,7 @@ import type { CustomerSelfEditInput } from "@/lib/customerForm";
 import {
   clearProfile,
   decideLink,
+  inZaloBrowser,
   isSchoolId,
   readDevice,
   saveCookieProfile,
@@ -24,6 +25,7 @@ import { DuplicateProfile, type InfoDraft } from "./DuplicateProfile";
 import { GiftDialog } from "./GiftDialog";
 import { InfoForm } from "./InfoForm";
 import { OpenAccount } from "./OpenAccount";
+import { OpenInBrowser } from "./OpenInBrowser";
 import { Result, logoOf } from "./Result";
 import { QrScanner } from "./QrScanner";
 import { ZaloButton } from "./ZaloButton";
@@ -38,6 +40,7 @@ type Screen =
   | { kind: "form"; school: StudentSchool; draft?: InfoDraft }
   | { kind: "duplicate"; school: StudentSchool; draft: InfoDraft; zaloUrl: string }
   | { kind: "linkExpired"; zaloUrl: string }
+  | { kind: "openInBrowser"; url: string }
   | { kind: "edit"; school: StudentSchool; info: CustomerSelfEditInput }
   | { kind: "profile"; state: StudentState; notice?: string };
 
@@ -72,6 +75,8 @@ async function fetchSchool(id: string): Promise<StudentSchool | null | { failed:
 
 async function resolveScreen(linkId?: string, loginCode?: string): Promise<Screen> {
   if (loginCode !== undefined) {
+    // Trình duyệt trong Zalo không chung dữ liệu với Chrome, Safari: dùng link ở đó thì hồ sơ chỉ mở được trong Zalo và link hết lượt.
+    if (inZaloBrowser(navigator.userAgent)) return { kind: "openInBrowser", url: location.href };
     const r = await studentApi<{ id: string; schoolId: string; token: string }>(
       "POST",
       "/api/customers/login",
@@ -81,7 +86,18 @@ async function resolveScreen(linkId?: string, loginCode?: string): Promise<Scree
     if (!r.ok && !expired) return loadFailed(r.status, undefined, loginCode);
     // Cắt URL về / như link QR: tải lại trang không mở lại link đã dùng.
     history.replaceState(null, "", "/");
-    if (!r.ok) return { kind: "linkExpired", zaloUrl: zaloUrlOf(r.data) };
+    if (!r.ok) {
+      // Máy đang đăng nhập mà mở lại link đã dùng thì vào thẳng hồ sơ, không bắt học sinh tải lại trang.
+      const me = await studentApi<StudentState>("GET", "/api/customers/me");
+      if (me.ok) {
+        if (!readDevice(localStorage).token)
+          saveCookieProfile(localStorage, me.data.school.id, me.data.customer.id);
+        return { kind: "profile", state: me.data };
+      }
+      return me.status === 401
+        ? { kind: "linkExpired", zaloUrl: zaloUrlOf(r.data) }
+        : loadFailed(me.status, undefined, loginCode);
+    }
     saveSchool(localStorage, r.data.schoolId);
     saveProfile(localStorage, r.data.id, r.data.token);
     return resolveScreen();
@@ -213,6 +229,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     screen.kind === "closed" ||
     screen.kind === "form" ||
     screen.kind === "duplicate" ||
+    screen.kind === "openInBrowser" ||
     screen.kind === "edit" ||
     screen.kind === "profile";
   const step = stepOf(screen, adding);
@@ -377,6 +394,13 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
           </>
         );
       }
+      case "openInBrowser":
+        return (
+          <>
+            <AppHead title="Mở bằng Chrome hoặc Safari" />
+            <OpenInBrowser url={screen.url} />
+          </>
+        );
       case "linkExpired":
         return (
           <>

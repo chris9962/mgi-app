@@ -153,6 +153,24 @@ export function Steps({
   );
 }
 
+export function NumberedSteps({ steps }: { steps: string[] }) {
+  return (
+    <ol className="flex flex-col gap-2.5 text-sm">
+      {steps.map((step, i) => (
+        <li key={step} className="flex items-center gap-2.5">
+          <span
+            aria-hidden
+            className="grid size-6 flex-none place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent-ink"
+          >
+            {i + 1}
+          </span>
+          {step}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 // Màn chỉ có khối này (H0, lỗi tải) thì tiêu đề là h1; màn có AppHead thì là h2.
 export function EndBlock({
   title,

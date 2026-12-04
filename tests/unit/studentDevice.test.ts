@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   decideLink,
+  inZaloBrowser,
   readDevice,
   saveProfile,
   saveCookieProfile,
@@ -132,5 +133,33 @@ describe("lời cảm ơn ở màn Kết quả", () => {
     markThanksSeen(s, "c1");
     clearProfile(s);
     expect(thanksSeen(s, "c2")).toBe(false);
+  });
+});
+
+describe("nhận diện trình duyệt trong Zalo", () => {
+  test("Zalo trên iPhone và Android", () => {
+    expect(
+      inZaloBrowser(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Zalo iOS/650 ZaloTheme/light ZaloLanguage/vn",
+      ),
+    ).toBe(true);
+    expect(
+      inZaloBrowser(
+        "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.107 Mobile Safari/537.36 Zalo android/12100625 ZaloTheme/light ZaloLanguage/vn",
+      ),
+    ).toBe(true);
+  });
+
+  test("Safari, Chrome không phải Zalo", () => {
+    expect(
+      inZaloBrowser(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+      ),
+    ).toBe(false);
+    expect(
+      inZaloBrowser(
+        "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      ),
+    ).toBe(false);
   });
 });
