@@ -96,11 +96,12 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
 
   test("tick đủ ngân hàng thì thành no_bank, bỏ tick thì về new", async () => {
     const c = await student();
+    const own = { parentPhone: c.parentPhone };
     expect(
-      await updateOwnCustomer(c, edit({ existingBankIds: [p.bank.a, p.bank.b] }), MONTH),
+      await updateOwnCustomer(c, edit({ ...own, existingBankIds: [p.bank.a, p.bank.b] }), MONTH),
     ).toEqual({ ok: true });
     expect((await fresh(c)).status).toBe("no_bank");
-    expect(await updateOwnCustomer(await fresh(c), edit(), MONTH)).toEqual({ ok: true });
+    expect(await updateOwnCustomer(await fresh(c), edit(own), MONTH)).toEqual({ ok: true });
     expect((await fresh(c)).status).toBe("new");
   });
 
@@ -114,6 +115,27 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
     await db.update(customers).set({ status: "pending_review" }).where(eq(customers.id, c.id));
     expect(await ownCustomerInfo(await fresh(c))).toMatchObject({ ok: false, status: 409 });
     expect(await updateOwnCustomer(c, edit(), MONTH)).toMatchObject({ ok: false, status: 409 });
+  });
+
+  test("trùng họ tên và SĐT phụ huynh của hồ sơ khác thì báo đã có hồ sơ; giữ nguyên của mình thì sửa được", async () => {
+    const other = await student();
+    const c = await student();
+    expect(
+      await updateOwnCustomer(
+        c,
+        edit({ fullName: "học sinh sửa", parentPhone: other.parentPhone }),
+        MONTH,
+      ),
+    ).toMatchObject({ ok: false, status: 409, message: "Thông tin đã có hồ sơ.", duplicate: true });
+    expect((await fresh(c)).parentPhone).toBe(c.parentPhone);
+    expect(
+      await updateOwnCustomer(
+        c,
+        edit({ fullName: c.fullName, className: "10A9", parentPhone: c.parentPhone }),
+        MONTH,
+      ),
+    ).toEqual({ ok: true });
+    expect((await fresh(c)).className).toBe("10A9");
   });
 
   test("trường đã đóng hoặc ngân hàng lạ thì từ chối", async () => {

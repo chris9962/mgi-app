@@ -22,6 +22,7 @@ const isDuplicate = (data: unknown) =>
 
 // initial: học sinh quay lại sửa hồ sơ đã có; không có thì tạo hồ sơ mới.
 // draft: thông tin vừa khai bị báo trùng, học sinh bấm Sửa thông tin quay lại form.
+// Sửa hồ sơ đã có mà trùng hồ sơ khác cũng hiện màn hồ sơ trùng: hồ sơ kia thường là hồ sơ cũ của chính học sinh.
 export function InfoForm({
   school,
   initial,
@@ -79,21 +80,23 @@ export function InfoForm({
     event.preventDefault();
     if (!parsed.success || pending) return;
     setPending(true);
+    const { fullName, className, parentPhone, existingBankIds } = parsed.data;
+    const draft = { fullName, className, parentPhone, existingBankIds };
     if (initial) {
       const saved = await studentApi("PATCH", "/api/customers/me", {
         ...values,
         existingBankIds: existing,
       });
+      if (!saved.ok && saved.status === 409 && isDuplicate(saved.data) && onDuplicate)
+        return onDuplicate(draft, zaloUrlOf(saved.data));
       // 409: hồ sơ đã đổi ở máy chủ (tab khác đã chọn ngân hàng, trường vừa đóng): tải lại để màn khớp máy chủ.
       if (saved.ok || saved.status === 409) return onSaved();
       setPending(false);
       return setServerError({ field: saved.field, message: saved.message });
     }
     const r = await studentApi<{ id: string; token: string }>("POST", "/api/customers", raw);
-    if (!r.ok && r.status === 409 && isDuplicate(r.data) && onDuplicate) {
-      const { fullName, className, parentPhone, existingBankIds } = parsed.data;
-      return onDuplicate({ fullName, className, parentPhone, existingBankIds }, zaloUrlOf(r.data));
-    }
+    if (!r.ok && r.status === 409 && isDuplicate(r.data) && onDuplicate)
+      return onDuplicate(draft, zaloUrlOf(r.data));
     if (!r.ok) {
       setPending(false);
       return setServerError({ field: r.field, message: r.message });

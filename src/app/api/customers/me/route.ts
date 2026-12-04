@@ -7,6 +7,7 @@ import {
 import { jsonBody } from "@/server/http/responses";
 import { requireStudent, studentUnauthorized } from "@/server/http/student";
 import { failResponse, zodFail } from "@/server/http/zod";
+import { getSettings } from "@/server/settings";
 import { CustomerSelfEditForm } from "@/lib/customerForm";
 
 export async function GET(request: Request) {
@@ -22,5 +23,11 @@ export async function PATCH(request: Request) {
   const parsed = CustomerSelfEditForm.safeParse(await jsonBody(request));
   if (!parsed.success) return zodFail(parsed.error);
   const r = await updateOwnCustomer(auth.customer, parsed.data);
-  return r.ok ? new Response(null, { status: 204 }) : failResponse(r);
+  if (r.ok) return new Response(null, { status: 204 });
+  if (r.duplicate)
+    return Response.json(
+      { message: r.message, duplicate: true, zaloUrl: (await getSettings()).zaloUrl },
+      { status: 409 },
+    );
+  return failResponse(r);
 }

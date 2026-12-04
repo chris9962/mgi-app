@@ -10,7 +10,7 @@ import { SchoolForm } from "../../src/lib/schoolForm";
 import { POST as createRoute } from "../../src/app/api/customers/route";
 import { POST as reserveRoute } from "../../src/app/api/customers/me/banks/route";
 import { POST as photosRoute } from "../../src/app/api/customers/me/photos/route";
-import { GET as meRoute } from "../../src/app/api/customers/me/route";
+import { GET as meRoute, PATCH as editRoute } from "../../src/app/api/customers/me/route";
 import { POST as insuranceRoute } from "../../src/app/api/customers/me/insurance/route";
 import { GET as addressesRoute } from "../../src/app/api/addresses/route";
 
@@ -153,6 +153,40 @@ describe("route ghi của học sinh", () => {
       .from(customers)
       .where(eq(customers.parentPhone, "0910000603"));
     expect(row.ip).toBe("203.0.113.9");
+  });
+});
+
+describe("route sửa thông tin ở bước 1", () => {
+  test("trùng họ tên và SĐT phụ huynh của hồ sơ khác thì 409 kèm duplicate và link Zalo, như lúc tạo hồ sơ", async () => {
+    const values = { className: "10A1", existingBankIds: [] };
+    const c = await createCustomer(
+      CustomerForm.parse({
+        ...values,
+        schoolId,
+        fullName: "Học Sinh Route",
+        parentPhone: "0910000609",
+        consent: true,
+      }),
+      null,
+    );
+    if (!c.ok) throw new Error(c.message);
+    const res = await editRoute(
+      new Request(`${SITE}/api/customers/me`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: SITE,
+          Authorization: `Bearer ${c.token}`,
+        },
+        body: JSON.stringify({ ...values, fullName: "Học Sinh Route", parentPhone: "0910000601" }),
+      }),
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      message: "Thông tin đã có hồ sơ.",
+      duplicate: true,
+      zaloUrl: expect.any(String),
+    });
   });
 });
 

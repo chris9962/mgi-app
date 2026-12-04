@@ -38,7 +38,14 @@ type Screen =
   | { kind: "closed"; school: StudentSchool }
   | { kind: "ask"; current: StudentSchool; next: StudentSchool }
   | { kind: "form"; school: StudentSchool; draft?: InfoDraft }
-  | { kind: "duplicate"; school: StudentSchool; draft: InfoDraft; zaloUrl: string }
+  // back: Sửa thông tin quay lại form tạo hồ sơ, hay form sửa hồ sơ đang đăng nhập.
+  | {
+      kind: "duplicate";
+      school: StudentSchool;
+      draft: InfoDraft;
+      zaloUrl: string;
+      back: "form" | "edit";
+    }
   | { kind: "linkExpired"; zaloUrl: string }
   | { kind: "openInBrowser"; url: string }
   | { kind: "edit"; school: StudentSchool; info: CustomerSelfEditInput }
@@ -369,7 +376,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
               onSaved={() => go()}
               onDuplicate={(draft, zaloUrl) => {
                 lastStep.current = 0;
-                setScreen({ kind: "duplicate", school, draft, zaloUrl });
+                setScreen({ kind: "duplicate", school, draft, zaloUrl, back: "form" });
               }}
             />
           </>
@@ -386,7 +393,11 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
               zaloUrl={screen.zaloUrl}
               onEdit={() => {
                 lastStep.current = 1;
-                setScreen({ kind: "form", school, draft });
+                setScreen(
+                  screen.back === "edit"
+                    ? { kind: "edit", school, info: draft }
+                    : { kind: "form", school, draft },
+                );
               }}
             />
           </>
@@ -414,7 +425,21 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
         return (
           <>
             <AppHead title="Thông tin" subtitle={screen.school.name} />
-            <InfoForm school={screen.school} initial={screen.info} onSaved={() => go()} />
+            <InfoForm
+              school={screen.school}
+              initial={screen.info}
+              onSaved={() => go()}
+              onDuplicate={(draft, zaloUrl) => {
+                lastStep.current = 0;
+                setScreen({
+                  kind: "duplicate",
+                  school: screen.school,
+                  draft,
+                  zaloUrl,
+                  back: "edit",
+                });
+              }}
+            />
           </>
         );
       case "profile":

@@ -325,6 +325,18 @@ export async function updateOwnCustomer(
     if (current?.status !== "new" && current?.status !== "no_bank")
       return fail("Hồ sơ đã gửi kiểm tra.", 409);
     if (!current.schoolActive) return fail("Trường đã đóng.", 409);
+    const [duplicate] = await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(
+        and(
+          eq(customers.nameSearch, plain(values.fullName)),
+          eq(customers.parentPhone, values.parentPhone),
+          ne(customers.id, customer.id),
+        ),
+      )
+      .limit(1);
+    if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true as const };
     const noBank = hasAllBanks(
       await loadCandidates(tx, current.schoolId, month),
       new Set(existing),
