@@ -76,7 +76,7 @@ export function ImageLightbox({
       onCancel={(e) => e.preventDefault()}
       // Chrome tự đóng dialog ở lần Esc thứ hai liên tiếp; nghe close để nơi gọi biết.
       onClose={onClose}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-transparent p-[env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)] text-text backdrop:bg-black/70 open:flex open:flex-col"
+      className="fixed inset-0 m-0 h-full max-h-none w-screen max-w-none overflow-hidden border-0 bg-transparent p-[env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)] text-text backdrop:bg-black/70 open:flex open:flex-col"
     >
       <div className="relative z-10 flex flex-none items-center justify-between gap-[8.8px] px-[17.6px] py-[13.2px]">
         {many ? (

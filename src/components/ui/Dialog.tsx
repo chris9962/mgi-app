@@ -109,9 +109,10 @@ export function Dialog({
       className={clsx(
         // whitespace-normal: hộp mở từ ô bảng thừa hưởng white-space nowrap của .data-table td, tiêu đề dài không xuống dòng.
         "flex-col overflow-hidden bg-bg p-0 text-text whitespace-normal shadow-(--elev-lg) [overflow-wrap:anywhere] backdrop:bg-(--backdrop) open:flex",
+        // Đo theo % khung nhìn, không dùng dvh: trình duyệt trong app (Zalo) tính dvh sai, hộp cao 0 px, chỉ còn lớp tối khoá trang.
         fullscreen
-          ? "m-0 h-dvh max-h-dvh w-screen max-w-none rounded-none"
-          : "m-auto max-h-[calc(100dvh-64px)] max-w-[calc(100vw-32px)] rounded-[14px]",
+          ? "m-0 h-full max-h-full w-screen max-w-none rounded-none"
+          : "m-auto max-h-[calc(100%-64px)] max-w-[calc(100vw-32px)] rounded-[14px]",
       )}
     >
       {!bare && (
