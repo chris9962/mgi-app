@@ -101,7 +101,7 @@ export function OrderDialog({
     ];
     if (issues.length)
       return setErrors(
-        Object.fromEntries(issues.toReversed().map((i) => [String(i.path[0]), i.message])),
+        Object.fromEntries([...issues].reverse().map((i) => [String(i.path[0]), i.message])),
       );
     setErrors({});
     setFormError("");
