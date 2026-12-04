@@ -87,13 +87,11 @@ export function AddBanksDialog({
   start,
   onClose,
   onChange,
-  onSubmitted,
 }: {
   state: StudentState;
   start: AddStart;
   onClose: () => void;
   onChange: () => Promise<void>;
-  onSubmitted: (submitted: number) => void;
 }) {
   const [step, setStep] = useState(start.step);
   const [startBank, setStartBank] = useState(start.bankId);
@@ -153,9 +151,8 @@ export function AddBanksDialog({
               startBank={startBank}
               onChange={onChange}
               onEdit={noEdit}
-              onSubmitted={(submitted, left) => {
+              onSubmitted={(left) => {
                 if (!left) onClose();
-                onSubmitted(submitted);
               }}
               onBackToBanks={async () => {
                 setNotice(undefined);

@@ -146,7 +146,7 @@ type Props = {
   startBank?: string;
   onChange: () => Promise<void>;
   onEdit: () => Promise<string | null>;
-  onSubmitted?: (submitted: number, left: number) => void;
+  onSubmitted?: (left: number) => void;
   onBackToBanks?: () => Promise<void>;
 };
 
@@ -203,18 +203,15 @@ export function OpenAccount({
     setSending(true);
     setError("");
     setConfirmSubmit(null);
-    const r = await studentApi<{ submitted: number }>(
-      "POST",
-      `/api/customers/me/banks/${id}/submit`,
-    );
+    const r = await studentApi("POST", `/api/customers/me/banks/${id}/submit`);
     if (r.ok) {
-      // Chuyển sang ngân hàng còn đang mở để học sinh làm tiếp; ngân hàng đó đã đủ ảnh thì hỏi gửi luôn, quà hỏi sau khi gửi hết.
+      // Chuyển sang ngân hàng còn đang mở để học sinh làm tiếp; ngân hàng đó đã đủ ảnh thì hỏi gửi luôn.
       const next = open.find((b) => b.id !== id);
       if (next) setActive(next.id);
       await onChange();
       setSending(false);
       if (next && complete(next)) setConfirmSubmit(next.id);
-      else onSubmitted?.(r.data.submitted, open.length - 1);
+      else onSubmitted?.(open.length - 1);
       return;
     }
     // Hồ sơ đã đổi ở máy chủ (tab khác đã gửi, người quản lý thêm khung ảnh): tải lại để màn khớp máy chủ.

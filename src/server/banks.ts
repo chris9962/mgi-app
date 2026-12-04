@@ -21,6 +21,7 @@ export type BankRow = {
   id: string;
   code: string;
   name: string;
+  kind: "bank" | "wallet";
   logoKey: string | null;
   hotline: string | null;
   overview: string | null;
@@ -82,6 +83,7 @@ export async function listBanks(actor: SessionUser): Promise<BankRow[]> {
       id: banks.id,
       code: banks.code,
       name: banks.name,
+      kind: banks.kind,
       logoKey: banks.logoKey,
       hotline: banks.hotline,
       overview: banks.overview,
@@ -138,6 +140,7 @@ async function validManagers(ids: string[]): Promise<boolean> {
 
 // Các ô hồ sơ ngân hàng: không gửi thì undefined, Drizzle bỏ qua nên giá trị đang có được giữ.
 const profileOf = (v: BankFormValues) => ({
+  kind: v.kind,
   hotline: v.hotline,
   overview: v.overview,
   website: v.website,

@@ -85,6 +85,20 @@ describe("ngân hàng", () => {
     expect(await logoOf()).toBeNull();
   });
 
+  test("loại ngân hàng: mặc định Ngân hàng, sửa thành Ví điện tử, không gửi thì giữ; danh sách trả về", async () => {
+    const r = await createBank(manager, form("ZZKIND", "Ví"));
+    if (!r.ok) throw new Error(r.message);
+    const kindOf = async () => (await listBanks(manager)).find((b) => b.id === r.id)?.kind;
+    expect(await kindOf()).toBe("bank");
+    expect(await updateBank(manager, r.id, { ...form("ZZKIND", "Ví"), kind: "wallet" })).toEqual({
+      ok: true,
+    });
+    expect(await kindOf()).toBe("wallet");
+    expect(await updateBank(manager, r.id, form("ZZKIND", "Ví"))).toEqual({ ok: true });
+    expect(await kindOf()).toBe("wallet");
+    expect(BankForm.safeParse({ ...form("ZZKIND", "Ví"), kind: "card" }).success).toBe(false);
+  });
+
   test("số tổng đài và thông tin tổng quan: lưu, không gửi thì giữ, gửi trống thì bỏ; danh sách trả về", async () => {
     const withInfo = (extra: object) =>
       BankForm.parse({

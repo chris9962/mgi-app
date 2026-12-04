@@ -199,15 +199,6 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await confirmSend(page);
   });
 
-  await test.step("Nhập tài khoản nhận quà 20.000 đồng", async () => {
-    const gift = page.getByRole("dialog", { name: /Nhận 20\.000/ });
-    await expect(gift).toBeVisible({ timeout: 10_000 });
-    await gift.getByLabel("Số tài khoản").pressSequentially("1000547611", { delay: 40 });
-    await look(page);
-    await gift.getByRole("button", { name: "Nhận quà" }).click();
-    await expect(gift).toHaveCount(0);
-  });
-
   await test.step("Đóng lời cảm ơn", async () => {
     const thanks = thanksDialog(page);
     await expect(thanks).toBeVisible();
@@ -251,6 +242,16 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await look(page, 2000);
     await show(region);
     await look(page);
+  });
+
+  await test.step("Bấm Nhận quà, nhập tài khoản nhận 20.000 đồng", async () => {
+    await page.getByRole("button", { name: /^Nhận quà / }).click();
+    const gift = page.getByRole("dialog", { name: /Nhận 20\.000/ });
+    await expect(gift).toBeVisible();
+    await gift.getByLabel("Số tài khoản").pressSequentially("1000547611", { delay: 40 });
+    await look(page);
+    await gift.getByRole("button", { name: "Nhận quà" }).click();
+    await expect(gift).toHaveCount(0);
   });
 
   await test.step("Bấm icon sách: cách lấy mã voucher trong Zalo", async () => {

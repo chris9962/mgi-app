@@ -1,4 +1,4 @@
-import { confirmSend, dismissGift } from "./edge-student-support";
+import { confirmSend, dismissThanks } from "./edge-student-support";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -63,7 +63,7 @@ async function submitWithScreens(browser: Browser) {
     }
     await confirmSend(page);
   }
-  await dismissGift(page);
+  await dismissThanks(page);
   await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   await expect(page.getByText("Xác thực ảnh")).toHaveCount(0);
 }

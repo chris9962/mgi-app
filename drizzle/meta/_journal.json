@@ -183,6 +183,13 @@
       "when": 1796374844328,
       "tag": "0025_customer_bank_added",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796386955151,
+      "tag": "0026_bank_kind_gift_receiver",
+      "breakpoints": true
     }
   ]
 }

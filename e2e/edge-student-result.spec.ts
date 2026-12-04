@@ -210,7 +210,7 @@ test("F9 máy tới màn Kết quả lần đầu: lời cảm ơn mở, màn kh
   await expect(thanks).toHaveCount(0);
 });
 
-test("F10 gửi ngân hàng thứ hai rồi tới màn Kết quả: hộp Nhận quà mở trước, lời cảm ơn mở sau khi đóng hộp quà; Esc cũng tính là đã đóng", async ({
+test("F10 gửi ngân hàng thứ hai rồi tới màn Kết quả: hộp Nhận quà không mở vì ngân hàng chưa Đạt, lời cảm ơn mở; Esc cũng tính là đã đóng", async ({
   page,
   request,
 }) => {
@@ -225,11 +225,8 @@ test("F10 gửi ngân hàng thứ hai rồi tới màn Kết quả: hộp Nhận
   await onDevice(page, device(SCHOOL.long, s, false));
   await page.goto("/");
   await confirmSend(page);
-  const gift = page.getByRole("dialog", { name: /Nhận 20\.000/ });
-  await expect(gift).toBeVisible();
-  await expect(thanksDialog(page)).toHaveCount(0);
-  await gift.getByRole("button", { name: "Để sau" }).click();
   await expect(thanksDialog(page)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Nhận 20\.000/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(thanksDialog(page)).toHaveCount(0);
 

@@ -68,6 +68,10 @@ export type StudentState = {
 export type StudentGift = {
   bankId: string;
   bankName: string;
+  // Quà của ví: học sinh chọn một trong receivers (ngân hàng loại Ngân hàng đã Đạt) để nhận.
+  wallet: boolean;
+  receivers: { bankId: string; bankName: string }[];
+  // bankId, bankName của claim là ngân hàng nhận.
   claim: {
     bankId: string;
     bankName: string;

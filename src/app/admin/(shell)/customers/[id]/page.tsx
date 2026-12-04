@@ -38,6 +38,7 @@ import type { SessionUser } from "@/lib/types";
 import { pickParam, readParam, type Params } from "@/lib/urlParams";
 import { requirePage } from "@/server/auth/current";
 import { getCustomerDetail, type CustomerDetail, type DetailBank } from "@/server/customerDetail";
+import type { GiftDetail } from "@/server/gift";
 import { isUuid } from "@/server/http/responses";
 
 export const metadata = { title: "Chi tiết hồ sơ" };
@@ -191,6 +192,49 @@ function BankCard({
         </div>
       )}
     </Card>
+  );
+}
+
+function ClaimInfo({
+  claim,
+  linked,
+}: {
+  claim: NonNullable<GiftDetail["slots"][number]["claim"]>;
+  linked: boolean;
+}) {
+  return (
+    <InfoList
+      items={[
+        ["Ngân hàng nhận", claim.receiveBankName],
+        [
+          "Số tài khoản",
+          <span key="n" className="font-mono font-semibold">
+            {claim.accountNumber}
+          </span>,
+        ],
+        ["Chủ tài khoản", claim.accountName],
+        ["Khai lúc", formatDateTime(claim.createdAt)],
+        ...(claim.paidAt
+          ? ([
+              [
+                "Chuyển lúc",
+                <span key="paid">
+                  {formatDateTime(claim.paidAt)}
+                  {claim.paidById && claim.paidBy && (
+                    <>
+                      {" bởi "}
+                      <UserLink
+                        user={{ id: claim.paidById, fullName: claim.paidBy }}
+                        linked={linked}
+                      />
+                    </>
+                  )}
+                </span>,
+              ],
+            ] as [string, React.ReactNode][])
+          : []),
+      ]}
+    />
   );
 }
 
@@ -433,16 +477,18 @@ export default async function CustomerPage({
         {tab === "gifts" && <InsuranceCard c={c} user={user} />}
         {tab === "gifts" && (
           <Card
-            title={`Quà ${giftAmountLabel(Math.max(1, c.gifts.length))}`}
+            title={`Quà ${giftAmountLabel(Math.max(1, c.gifts.slots.length))}`}
             icon={<Gift size={17} aria-hidden />}
-            meta="Từ ngân hàng thứ hai"
+            meta="Từ ngân hàng Đạt thứ hai"
             action={
-              c.gifts.length ? undefined : <StatusTag tone="neutral">Chưa đủ 2 ngân hàng</StatusTag>
+              c.gifts.slots.length ? undefined : (
+                <StatusTag tone="neutral">Chưa đủ 2 ngân hàng Đạt</StatusTag>
+              )
             }
           >
-            {c.gifts.length > 0 && (
+            {c.gifts.slots.length + c.gifts.waiting.length > 0 && (
               <ul className="flex flex-col divide-y divide-line">
-                {c.gifts.map((g) => (
+                {c.gifts.slots.map((g) => (
                   <li key={g.bankId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
                       <strong>{g.bankName}</strong>
@@ -454,50 +500,28 @@ export default async function CustomerPage({
                         <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
                       )}
                     </div>
-                    {g.claim && (
-                      <InfoList
-                        items={[
-                          ["Ngân hàng nhận", g.claim.bankName],
-                          [
-                            "Số tài khoản",
-                            <span key="n" className="font-mono font-semibold">
-                              {g.claim.accountNumber}
-                            </span>,
-                          ],
-                          ["Chủ tài khoản", g.claim.accountName],
-                          ["Khai lúc", formatDateTime(g.claim.createdAt)],
-                          ...(g.claim.paidAt
-                            ? ([
-                                [
-                                  "Chuyển lúc",
-                                  <span key="paid">
-                                    {formatDateTime(g.claim.paidAt)}
-                                    {g.claim.paidById && g.claim.paidBy && (
-                                      <>
-                                        {" bởi "}
-                                        <UserLink
-                                          user={{ id: g.claim.paidById, fullName: g.claim.paidBy }}
-                                          linked={linkUsers}
-                                        />
-                                      </>
-                                    )}
-                                  </span>,
-                                ],
-                              ] as [string, React.ReactNode][])
-                            : []),
-                        ]}
-                      />
-                    )}
+                    {g.claim && <ClaimInfo claim={g.claim} linked={linkUsers} />}
                     {g.claim && !g.claim.paidAt && can(user, "vouchers") && (
                       <div className="flex justify-end">
                         <GiftPaidButton
                           customerId={c.id}
                           claimId={g.claim.id}
                           fullName={c.fullName}
-                          bankName={g.claim.bankName}
+                          bankName={g.claim.receiveBankName}
                         />
                       </div>
                     )}
+                  </li>
+                ))}
+                {c.gifts.waiting.map((w) => (
+                  <li key={w.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong>{w.bankName}</strong>
+                      <StatusTag tone="neutral">
+                        {w.bankPassed ? "Chưa đủ 2 ngân hàng Đạt" : "Ngân hàng chưa Đạt"}
+                      </StatusTag>
+                    </div>
+                    <ClaimInfo claim={w} linked={linkUsers} />
                   </li>
                 ))}
               </ul>

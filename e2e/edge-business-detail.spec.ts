@@ -1055,10 +1055,10 @@ test("Trang 4 rỗng và giờ: hồ sơ chưa chọn ngân hàng chỉ có th�
   for (const device of [DESKTOP, PHONE]) {
     const page = await loginAs(browser, "zz_e2e_admin", device);
     await open(page, detail(B.B_IDS.none));
-    // Thẻ Thông tin, Quà 20.000 đồng (chưa đủ 2 ngân hàng) và Tin Zalo.
+    // Thẻ Thông tin, Quà 20.000 đồng (chưa đủ 2 ngân hàng Đạt) và Tin Zalo.
     await expect(page.getByRole("main").getByRole("region")).toHaveCount(3);
     await expect(page.getByRole("region", { name: "Quà 20.000 đồng" })).toContainText(
-      "Chưa đủ 2 ngân hàng",
+      "Chưa đủ 2 ngân hàng Đạt",
     );
     await expect(page.getByRole("region", { name: "Tin Zalo cho phụ huynh" })).toContainText(
       "Chưa gửi",

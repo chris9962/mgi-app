@@ -92,6 +92,7 @@ type BankSpec = {
   key: string;
   status: "selected" | "pending" | "passed" | "failed";
   reviewedBy?: string;
+  reviewedAt?: Date;
 };
 
 // Dựng thẳng dòng DB cho test danh sách: đi qua luồng học sinh thì mỗi hồ sơ mất vài chục câu lệnh.
@@ -135,7 +136,7 @@ export async function insertCustomer(
         yearMonth: "2026-11",
         status: b.status,
         submittedAt: values.submittedAt ?? null,
-        reviewedAt: done ? new Date() : null,
+        reviewedAt: done ? (b.reviewedAt ?? new Date()) : null,
         reviewedBy: done ? (b.reviewedBy ?? p.manager.id) : null,
       })
       .returning({ id: customerBanks.id });

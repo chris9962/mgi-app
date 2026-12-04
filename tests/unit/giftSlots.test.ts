@@ -8,8 +8,8 @@ const claim = (bankId: string, n = 1) => ({ bankId, n });
 const shape = (slots: ReturnType<typeof giftSlots<{ bankId: string; n: number }>>) =>
   slots.map((s) => [s.bankName, s.claim && `${s.claim.bankId}${s.claim.n}`]);
 
-describe("quà theo ngân hàng", () => {
-  test("ngân hàng đầu không có quà; mỗi ngân hàng sau một quà", () => {
+describe("quà theo thứ tự ngân hàng Đạt", () => {
+  test("ngân hàng Đạt đầu không có quà; mỗi ngân hàng Đạt sau một quà", () => {
     expect(giftSlots([], [])).toEqual([]);
     expect(giftSlots([A], [])).toEqual([]);
     expect(shape(giftSlots([A, B, C], []))).toEqual([
@@ -34,5 +34,9 @@ describe("quà theo ngân hàng", () => {
       ["LPBank", "b2"],
       ["MBV", "a1"],
     ]);
+  });
+
+  test("dòng khai của ngân hàng chưa Đạt chờ, không lấy chỗ quà của ngân hàng khác", () => {
+    expect(shape(giftSlots([A, B], [claim("c")]))).toEqual([["LPBank", null]]);
   });
 });

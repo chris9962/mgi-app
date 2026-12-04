@@ -1,4 +1,4 @@
-import { confirmSend, dismissGift } from "./edge-student-support";
+import { confirmSend, dismissThanks } from "./edge-student-support";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_STUDENT_SCHOOL_ID } from "../scripts/e2e-data";
 
@@ -50,7 +50,7 @@ async function submittedStudent(browser: Browser): Promise<Page> {
     }
     await confirmSend(page);
   }
-  await dismissGift(page);
+  await dismissThanks(page);
   await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   return page;
 }

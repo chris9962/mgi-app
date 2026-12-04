@@ -1,4 +1,4 @@
-import { confirmSend, dismissGift, sendDialog } from "../edge-student-support";
+import { confirmSend, dismissThanks, sendDialog } from "../edge-student-support";
 import { E2E_STUDENT_SCHOOL_ID } from "../../scripts/e2e-data";
 import { flowVideo } from "./video";
 import { PHONE, PHOTO, STUDENT, expect, test } from "./support";
@@ -127,7 +127,7 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
     await expect(panel.getByText("Đã gửi")).toHaveCount(2);
     await expect(tab("ZZE2E HS VPBank")).toContainText("đủ ảnh");
     await confirmSend(page);
-    await dismissGift(page);
+    await dismissThanks(page);
     await expect(page.getByRole("heading", { name: `${NAME} - 11A3` })).toBeVisible();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await expect(page.getByText(/voucher/i)).toHaveCount(0);

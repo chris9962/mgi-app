@@ -1,4 +1,5 @@
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "./db/client";
 import { banks, customerBanks, customers, giftClaims, users } from "./db/schema";
 import { writeAudit } from "./audit";
@@ -20,18 +21,20 @@ const fail = (message: string, status: Fail["status"], field?: string): Fail => 
 
 type Executor = Pick<typeof db, "select">;
 
-// Ngân hàng đã gửi kiểm tra theo thứ tự trong danh sách: từ ngân hàng thứ 2, mỗi ngân hàng một quà.
-async function sentBanks(
+// Ngân hàng Đạt theo thứ tự Đạt (chốt 2026-12-04): ngân hàng Đạt đầu nhận voucher bảo hiểm, từ ngân hàng thứ 2 mỗi ngân hàng một quà.
+async function passedBanks(
   ex: Executor,
   customerId: string,
-): Promise<{ id: string; name: string }[]> {
+): Promise<{ id: string; name: string; kind: "bank" | "wallet" }[]> {
   return ex
-    .select({ id: banks.id, name: banks.name })
+    .select({ id: banks.id, name: banks.name, kind: banks.kind })
     .from(customerBanks)
     .innerJoin(banks, eq(banks.id, customerBanks.bankId))
-    .where(and(eq(customerBanks.customerId, customerId), ne(customerBanks.status, "selected")))
-    .orderBy(customerBanks.slot);
+    .where(and(eq(customerBanks.customerId, customerId), eq(customerBanks.status, "passed")))
+    .orderBy(asc(customerBanks.reviewedAt), asc(customerBanks.slot));
 }
+
+const receiveBanks = alias(banks, "receive_banks");
 
 const claimsOf = (ex: Executor, customerId: string) =>
   ex
@@ -39,6 +42,8 @@ const claimsOf = (ex: Executor, customerId: string) =>
       id: giftClaims.id,
       bankId: giftClaims.bankId,
       bankName: banks.name,
+      receiveBankId: sql<string>`coalesce(${giftClaims.receiveBankId}, ${giftClaims.bankId})`,
+      receiveBankName: sql<string>`coalesce(${receiveBanks.name}, ${banks.name})`,
       accountNumber: giftClaims.accountNumber,
       accountName: giftClaims.accountName,
       createdAt: giftClaims.createdAt,
@@ -48,30 +53,55 @@ const claimsOf = (ex: Executor, customerId: string) =>
     })
     .from(giftClaims)
     .innerJoin(banks, eq(banks.id, giftClaims.bankId))
+    .leftJoin(receiveBanks, eq(receiveBanks.id, giftClaims.receiveBankId))
     .leftJoin(users, eq(users.id, giftClaims.paidBy))
     .where(eq(giftClaims.customerId, customerId))
     .orderBy(asc(giftClaims.createdAt), asc(giftClaims.id));
 
+type Claim = Awaited<ReturnType<typeof claimsOf>>[number];
+
+const receiversOf = (passed: Awaited<ReturnType<typeof passedBanks>>) =>
+  passed.filter((b) => b.kind === "bank").map((b) => ({ bankId: b.id, bankName: b.name }));
+
 export async function giftState(customerId: string): Promise<StudentGift[]> {
-  const [sent, claims] = await Promise.all([sentBanks(db, customerId), claimsOf(db, customerId)]);
-  return giftSlots(sent, claims).map(({ bankId, bankName, claim }) => ({
-    bankId,
-    bankName,
-    claim: claim && {
-      bankId: claim.bankId,
-      bankName: claim.bankName,
-      accountNumber: claim.accountNumber,
-      accountName: claim.accountName,
-      paidAt: claim.paidAt?.toISOString() ?? null,
-    },
-  }));
+  const [passed, claims] = await Promise.all([
+    passedBanks(db, customerId),
+    claimsOf(db, customerId),
+  ]);
+  return giftSlots(passed, claims).map(({ bankId, bankName, claim }) => {
+    const wallet = passed.some((b) => b.id === bankId && b.kind === "wallet");
+    return {
+      bankId,
+      bankName,
+      wallet,
+      receivers: wallet ? receiversOf(passed) : [],
+      claim: claim && {
+        bankId: claim.receiveBankId,
+        bankName: claim.receiveBankName,
+        accountNumber: claim.accountNumber,
+        accountName: claim.accountName,
+        paidAt: claim.paidAt?.toISOString() ?? null,
+      },
+    };
+  });
 }
 
-export type GiftDetail = GiftSlot<Awaited<ReturnType<typeof claimsOf>>[number]>[];
+// waiting: dòng đã khai mà chưa thành quà, như dòng khai trước 2026-12-04 của ngân hàng chưa Đạt; chưa đánh dấu chuyển được.
+export type GiftDetail = {
+  slots: GiftSlot<Claim>[];
+  waiting: (Claim & { bankPassed: boolean })[];
+};
 
 export async function giftDetail(customerId: string): Promise<GiftDetail> {
-  const [sent, claims] = await Promise.all([sentBanks(db, customerId), claimsOf(db, customerId)]);
-  return giftSlots(sent, claims);
+  const [passed, claims] = await Promise.all([
+    passedBanks(db, customerId),
+    claimsOf(db, customerId),
+  ]);
+  const slots = giftSlots(passed, claims);
+  const waiting = claims
+    .filter((c) => !slots.some((s) => s.claim === c))
+    .map((c) => ({ ...c, bankPassed: passed.some((b) => b.id === c.bankId) }));
+  return { slots, waiting };
 }
 
 export async function claimGift(
@@ -85,14 +115,20 @@ export async function claimGift(
         .from(customers)
         .where(eq(customers.id, customer.id))
         .for("update");
-      const slots = giftSlots(await sentBanks(tx, customer.id), await claimsOf(tx, customer.id));
+      const passed = await passedBanks(tx, customer.id);
+      const slots = giftSlots(passed, await claimsOf(tx, customer.id));
       if (!slots.length) return fail("Chưa đủ điều kiện nhận quà.", 409);
       const slot = slots.find((s) => s.bankId === values.bankId);
       if (!slot) return fail("Ngân hàng này không có quà.", 400, "bankId");
       if (slot.claim) return fail("Đã nhập thông tin nhận quà.", 409);
+      const wallet = passed.some((b) => b.id === slot.bankId && b.kind === "wallet");
+      const receiveBankId = wallet ? values.receiveBankId : slot.bankId;
+      if (!receiveBankId || !receiversOf(passed).some((b) => b.bankId === receiveBankId))
+        return fail("Chọn ngân hàng nhận", 400, "receiveBankId");
       await tx.insert(giftClaims).values({
         customerId: customer.id,
         bankId: values.bankId,
+        receiveBankId,
         accountNumber: values.accountNumber,
         accountName: values.accountName,
       });
@@ -121,6 +157,9 @@ export async function markGiftPaid(
       .for("update");
     if (!claim) return fail("Không tìm thấy tài khoản nhận quà.", 404);
     if (claim.paidAt) return fail("Đã đánh dấu chuyển quà.", 409);
+    const slots = giftSlots(await passedBanks(tx, customerId), await claimsOf(tx, customerId));
+    if (!slots.some((s) => s.claim?.id === claim.id))
+      return fail("Ngân hàng chưa Đạt, chưa chuyển quà được.", 409);
     await tx
       .update(giftClaims)
       .set({ paidAt: new Date(), paidBy: actor.id })

@@ -310,17 +310,8 @@ export async function confirmSend(page: Page) {
   await sendDialog(page).getByRole("button", { name: "Gửi kiểm tra" }).click();
   await expect(sendDialog(page)).toHaveCount(0);
 }
-// Gửi xong ngân hàng thứ hai thì hộp quà 20.000 đồng mở: test không kiểm quà thì đóng để bấm tiếp được.
-export async function dismissGift(page: Page) {
-  const gift = page.getByRole("dialog", { name: /Nhận 20\.000/ });
-  await gift.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
-  if (await gift.count()) await gift.getByRole("button", { name: "Để sau" }).click();
-  await expect(gift).toHaveCount(0);
-  await dismissThanks(page);
-}
-
 export const thanksDialog = (page: Page) => page.getByRole("dialog", { name: DEFAULT_THANKS_TEXT });
-// Máy tới màn Kết quả lần đầu thì lời cảm ơn mở, sau hộp quà nếu có: test không kiểm lời cảm ơn thì đóng.
+// Máy tới màn Kết quả lần đầu thì lời cảm ơn mở: test không kiểm lời cảm ơn thì đóng.
 export async function dismissThanks(page: Page) {
   const thanks = thanksDialog(page);
   await thanks.waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});

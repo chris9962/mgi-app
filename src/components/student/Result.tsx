@@ -139,67 +139,40 @@ function VoucherCard({
   );
 }
 
-// Quà 20.000 đồng mỗi ngân hàng từ ngân hàng thứ 2: đã khai thì hiện nơi nhận và trạng thái chuyển, chưa khai thì có nút nhập.
-function GiftCard({
-  gifts,
-  logoOf,
-  onGift,
-}: {
-  gifts: StudentGift[];
-  logoOf: (bankId: string) => string | null;
-  onGift: (bankId: string) => void;
-}) {
-  if (!gifts.length) return null;
-  const title = `Quà ${giftAmountLabel(gifts.length)}`;
-  return (
-    <section
-      aria-label={title}
-      className="mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm"
-    >
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className="grid size-10 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink"
+// Quà nằm ngay trong dòng của ngân hàng có quà (chốt 2026-12-04): dòng đã có tên ngân hàng nên chỉ quà của ví ghi ngân hàng nhận.
+function GiftBox({ gift, onGift }: { gift: StudentGift; onGift: (bankId: string) => void }) {
+  const amount = (
+    <strong className="flex items-center gap-1.5 text-sm whitespace-nowrap text-text">
+      <Gift size={16} aria-hidden className="flex-none text-accent-ink" />
+      {`Quà ${GIFT_LABEL}`}
+    </strong>
+  );
+  const box = "ml-[84px] rounded-[10px] bg-surface px-2.5 py-2";
+  if (!gift.claim)
+    return (
+      <div className={`${box} flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5`}>
+        {amount}
+        <Button
+          variant="secondary"
+          onClick={() => onGift(gift.bankId)}
+          aria-label={`Nhận quà ${gift.bankName}`}
+          className="bg-card!"
         >
-          <Gift size={20} />
-        </span>
-        <strong className="text-[15px]">{title}</strong>
+          Nhận quà
+        </Button>
       </div>
-      <ul className="flex flex-col gap-3">
-        {gifts.map((g) => (
-          <li key={g.bankId} className="flex items-center gap-3 border-t border-line pt-3 text-sm">
-            <span className="w-[72px] flex-none">
-              <BankLogo src={logoOf(g.claim?.bankId ?? g.bankId)} />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <strong>{GIFT_LABEL}</strong>
-              {g.claim ? (
-                <>
-                  <span className="text-text-2 wrap-anywhere">
-                    {g.claim.bankName}{" "}
-                    <span className="font-mono text-text">{g.claim.accountNumber}</span>
-                  </span>
-                  <span className={g.claim.paidAt ? "font-semibold text-ok-ink" : "text-text-2"}>
-                    {g.claim.paidAt ? `Đã chuyển ${formatDateTime(g.claim.paidAt)}` : "Chờ chuyển"}
-                  </span>
-                </>
-              ) : (
-                <span className="text-text-2 wrap-anywhere">{g.bankName}</span>
-              )}
-            </div>
-            {!g.claim && (
-              <Button
-                variant="secondary"
-                onClick={() => onGift(g.bankId)}
-                aria-label={`Nhận quà ${g.bankName}`}
-              >
-                Nhận quà
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+    );
+  return (
+    <div className={`${box} flex flex-col gap-0.5 text-[13px] text-text-2`}>
+      {amount}
+      <span className="wrap-anywhere">
+        {gift.wallet ? `Chuyển vào ${gift.claim.bankName} ` : "Số tài khoản "}
+        <span className="font-mono text-text">{gift.claim.accountNumber}</span>
+      </span>
+      <span className={gift.claim.paidAt ? "font-semibold text-ok-ink" : undefined}>
+        {gift.claim.paidAt ? `Đã chuyển ${formatDateTime(gift.claim.paidAt)}` : "Chờ chuyển"}
+      </span>
+    </div>
   );
 }
 
@@ -210,13 +183,11 @@ export const logoOf = (state: StudentState) => (bankId: string) =>
 export function Result({
   state,
   onGift,
-  onSubmitted,
   onChange,
   holdThanks,
 }: {
   state: StudentState;
   onGift: (bankId: string) => void;
-  onSubmitted: (submitted: number) => void;
   onChange: () => Promise<void>;
   holdThanks: boolean;
 }) {
@@ -224,6 +195,9 @@ export function Result({
   const [adding, setAdding] = useState<AddStart | null>(null);
   const [editing, setEditing] = useState(false);
   const canAdd = state.school.active && state.eligibleBanks.length > 0;
+  const giftOf = new Map(state.gifts.map((g) => [g.bankId, g]));
+  // Quà là các ngân hàng Đạt từ thứ 2: ngân hàng Đạt không có quà là ngân hàng Đạt thứ 1, nhận voucher bảo hiểm.
+  const firstPassed = state.banks.find((b) => b.status === "passed" && !giftOf.has(b.bankId));
   // Đạt cấp voucher theo họ tên, lớp và gửi tin Zalo tới SĐT phụ huynh: từ lúc đó không sửa thông tin.
   const canEdit = !state.banks.some((b) => b.status === "passed");
   const [thanksOpen, setThanksOpen] = useState(() => !thanksSeen(localStorage, customerId));
@@ -257,41 +231,64 @@ export function Result({
           {`Đã gửi ${formatDateTime(state.submittedAt)}. Nhân viên kiểm tra trong giờ làm việc.`}
         </p>
       )}
-      <ul
-        aria-label="Ngân hàng đã gửi"
-        className="anim-stagger my-4 flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-sm"
-      >
-        {state.banks.map((b) => {
-          const row = (
-            <>
-              <span className="w-[72px] flex-none">
-                <BankLogo src={b.logoUrl} />
-              </span>
-              <strong className="min-w-0 flex-1 text-[15px] wrap-anywhere">{b.name}</strong>
-              <StatusTag size="md" tone={STATUS[b.status].tone}>
-                {STATUS[b.status].label}
-              </StatusTag>
-            </>
-          );
-          return (
-            <li key={b.id}>
-              {/* Ngân hàng chọn trong hộp mà chưa gửi: bấm dòng để mở lại hộp ở bước Mở tài khoản. */}
-              {b.status === "selected" ? (
-                <button
-                  type="button"
-                  onClick={() => setAdding({ step: 2, bankId: b.id })}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-text -outline-offset-2 hover:bg-surface"
-                >
-                  {row}
-                  <ChevronRight size={18} aria-hidden className="-mr-1 flex-none text-text-2" />
-                </button>
-              ) : (
-                <div className="flex items-center gap-3 px-4 py-3">{row}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <div className="my-4 overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+        <ul
+          aria-label="Ngân hàng đã gửi"
+          className="anim-stagger flex flex-col divide-y divide-line"
+        >
+          {state.banks.map((b) => {
+            const gift = giftOf.get(b.bankId);
+            const row = (
+              <>
+                <span className="w-[72px] flex-none">
+                  <BankLogo src={b.logoUrl} />
+                </span>
+                <strong className="min-w-0 flex-1 text-[15px] wrap-anywhere">{b.name}</strong>
+                <StatusTag size="md" tone={STATUS[b.status].tone}>
+                  {STATUS[b.status].label}
+                </StatusTag>
+              </>
+            );
+            return (
+              <li key={b.id}>
+                {/* Ngân hàng chọn trong hộp mà chưa gửi: bấm dòng để mở lại hộp ở bước Mở tài khoản. */}
+                {b.status === "selected" ? (
+                  <button
+                    type="button"
+                    onClick={() => setAdding({ step: 2, bankId: b.id })}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-text -outline-offset-2 hover:bg-surface"
+                  >
+                    {row}
+                    <ChevronRight size={18} aria-hidden className="-mr-1 flex-none text-text-2" />
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-2 px-4 py-3">
+                    <div className="flex items-center gap-3">{row}</div>
+                    {gift && <GiftBox gift={gift} onGift={onGift} />}
+                    {b.id === firstPassed?.id && (
+                      <p className="ml-[84px] flex items-center gap-1.5 text-[13px] text-text-2">
+                        <ShieldCheck size={15} aria-hidden className="flex-none text-accent-ink" />
+                        Bảo hiểm PVI
+                      </p>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {state.gifts.length > 0 && (
+          <p className="flex items-center gap-3 border-t border-line bg-accent-soft/40 px-4 py-3 text-[15px] font-bold">
+            <span
+              aria-hidden
+              className="grid size-8 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink"
+            >
+              <Gift size={17} />
+            </span>
+            {`Quà ${giftAmountLabel(state.gifts.length)}`}
+          </p>
+        )}
+      </div>
       {/* Màn Kết quả dài vì ảnh giấy chứng nhận: nút nằm ngay dưới danh sách ngân hàng để thấy được khi chưa cuộn. */}
       {canAdd && (
         <button
@@ -303,7 +300,6 @@ export function Result({
           Mở thêm ngân hàng
         </button>
       )}
-      <GiftCard gifts={state.gifts} logoOf={logoOf(state)} onGift={onGift} />
       {state.voucher && (
         <VoucherCard
           voucher={state.voucher}
@@ -343,7 +339,6 @@ export function Result({
           start={adding}
           onClose={() => setAdding(null)}
           onChange={onChange}
-          onSubmitted={onSubmitted}
         />
       )}
       {editing && (

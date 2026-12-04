@@ -1,4 +1,4 @@
-import { confirmSend, dismissGift, sendDialog } from "./edge-student-support";
+import { confirmSend, dismissThanks, sendDialog } from "./edge-student-support";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
@@ -93,7 +93,7 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
     // Nộp xong ảnh cuối thì hộp hỏi đã hoàn thành tự mở; xác nhận gửi riêng ngân hàng này.
     await confirmSend(page);
   }
-  await dismissGift(page);
+  await dismissThanks(page);
   await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   await expect(page.getByText(/voucher/i)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Trần Minh Anh - 11A3" })).toBeVisible();

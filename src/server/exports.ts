@@ -1,4 +1,4 @@
-import { asc, count, eq, inArray } from "drizzle-orm";
+import { asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import { banks, customers, giftClaims, schools, vouchers } from "./db/schema";
 import { writeAudit } from "./audit";
@@ -73,7 +73,11 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
             paidAt: giftClaims.paidAt,
           })
           .from(giftClaims)
-          .innerJoin(banks, eq(banks.id, giftClaims.bankId))
+          // Quà của ví ghi ngân hàng nhận học sinh chọn; dòng khai trước 2026-12-04 nhận ở chính ngân hàng có quà.
+          .innerJoin(
+            banks,
+            eq(banks.id, sql`coalesce(${giftClaims.receiveBankId}, ${giftClaims.bankId})`),
+          )
           .where(inArray(giftClaims.customerId, ids))
           .orderBy(asc(giftClaims.createdAt), asc(giftClaims.id))
       : [],

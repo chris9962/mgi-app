@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, inputClass } from "@/components/ui/Field";
 import { MultiSelect, type Option } from "@/components/ui/MultiSelect";
+import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { BankForm } from "@/lib/bankForm";
@@ -16,6 +17,7 @@ export type BankDefaults = {
   id?: string;
   code: string;
   name: string;
+  kind: "bank" | "wallet";
   sortOrder: number;
   logoKey: string | null;
   hotline: string | null;
@@ -47,6 +49,7 @@ export function BankFormDialog({
   const start = initial ?? {
     code: "",
     name: "",
+    kind: "bank",
     sortOrder: 0,
     logoKey: null,
     hotline: null,
@@ -93,6 +96,7 @@ export function BankFormDialog({
     const raw = {
       code: f.get("code"),
       name: f.get("name"),
+      kind: f.get("kind"),
       sortOrder: f.get("sortOrder"),
       hotline: f.get("hotline"),
       overview: f.get("overview"),
@@ -160,6 +164,16 @@ export function BankFormDialog({
           label="Tên ngân hàng"
           defaultValue={start.name}
           error={errors.name}
+        />
+        <Select
+          name="kind"
+          label="Loại"
+          defaultValue={start.kind}
+          options={[
+            { value: "bank", label: "Ngân hàng" },
+            { value: "wallet", label: "Ví điện tử" },
+          ]}
+          error={errors.kind}
         />
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
           <TextField

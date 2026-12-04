@@ -51,6 +51,7 @@ export const permission = pgEnum("permission", [
   "insurance_status",
 ]);
 export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
+export const bankKind = pgEnum("bank_kind", ["bank", "wallet"]);
 export const insuranceOrderStatus = pgEnum("insurance_order_status", [
   "queued",
   "creating",
@@ -162,6 +163,8 @@ export const banks = pgTable("banks", {
   id: id(),
   code: text("code").notNull().unique(),
   name: text("name").notNull(),
+  // Ví điện tử (ShopeePay) không nhận chuyển khoản: quà 20.000 đồng của ví chuyển vào một ngân hàng Đạt khác (chốt 2026-12-04).
+  kind: bankKind("kind").notNull().default("bank"),
   guide: jsonb("guide").notNull().default([]),
   sortOrder: smallint("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
@@ -669,6 +672,8 @@ export const giftClaims = pgTable(
     bankId: uuid("bank_id")
       .notNull()
       .references(() => banks.id),
+    // Quà của ví chuyển vào ngân hàng học sinh chọn; null ở dòng khai trước 2026-12-04 là chuyển vào chính bank_id.
+    receiveBankId: uuid("receive_bank_id").references(() => banks.id),
     accountNumber: text("account_number").notNull(),
     accountName: text("account_name").notNull(),
     createdAt: createdAt(),

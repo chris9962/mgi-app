@@ -1,4 +1,4 @@
-import { confirmSend, dismissGift, dismissSend, sendDialog } from "./edge-student-support";
+import { confirmSend, dismissThanks, dismissSend, sendDialog } from "./edge-student-support";
 import { expect, test, type Page } from "@playwright/test";
 import { BANK, CODE, GUIDE_LONG, LONG_CODE, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
 import {
@@ -362,7 +362,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await confirmSend(page);
     await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p2}?`);
     await confirmSend(page);
-    await dismissGift(page);
+    await dismissThanks(page);
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   });
 
@@ -411,7 +411,7 @@ test.describe("D. B3 mở tài khoản", () => {
       await tab(page, NAME.p3).click();
       await uploadIn(page, "Ảnh màn hình chính");
       await confirmSend(page);
-      await dismissGift(page);
+      await dismissThanks(page);
       await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     } finally {
       dbOp("school", SCHOOL.closing, "open");
@@ -694,7 +694,7 @@ test.describe("D. B3 mở tài khoản", () => {
     expect(posts).toBe(1);
     await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p1}?`);
     await confirmSend(page);
-    await dismissGift(page);
+    await dismissThanks(page);
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await expect(alertIn(page)).toHaveCount(0);
     expect(posts).toBe(2);
@@ -721,7 +721,7 @@ test.describe("D. B3 mở tài khoản", () => {
       await confirmSend(page);
       await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p3}?`);
       await confirmSend(page);
-      await dismissGift(page);
+      await dismissThanks(page);
       await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     } finally {
       dbOp("slot-reset");
@@ -750,7 +750,7 @@ test.describe("D. B3 mở tài khoản", () => {
       await confirmSend(page);
       await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p3}?`);
       await confirmSend(page);
-      await dismissGift(page);
+      await dismissThanks(page);
       await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     } finally {
       dbOp("slot-reset");

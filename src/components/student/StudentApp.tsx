@@ -163,7 +163,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
   const [pendingStep, setPendingStep] = useState<1 | 2 | null>(null);
   const backHandle = useRef<((step: 1 | 2) => void) | null>(null);
-  // Hộp khai tài khoản nhận quà 20.000 đồng: mở ngay sau khi gửi từ ngân hàng thứ hai (quà đầu tiên còn trống), hay từ nút Nhận quà của một ngân hàng.
+  // Hộp khai tài khoản nhận quà 20.000 đồng: mở từ nút Nhận quà; quà chỉ có khi ngân hàng Đạt nên không mở sau khi gửi kiểm tra (chốt 2026-12-04).
   const [giftFor, setGiftFor] = useState<GiftTarget | null>(null);
 
   // Đồng bộ với localStorage và máy chủ lúc mở web: máy giữ trường và token, máy chủ giữ hồ sơ.
@@ -432,7 +432,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   }
 }
 
-type GiftTarget = "next" | { bankId: string };
+type GiftTarget = { bankId: string };
 
 type ProfileProps = {
   state: StudentState;
@@ -447,21 +447,17 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
   const { status } = state.customer;
   if (!state.school.active && (status === "new" || status === "no_bank"))
     return <AppHead title="Trường đã đóng" subtitle={state.school.name} />;
-  const giftTarget =
-    giftFor &&
-    state.gifts.find((g) => !g.claim && (giftFor === "next" || g.bankId === giftFor.bankId));
+  const giftTarget = giftFor && state.gifts.find((g) => !g.claim && g.bankId === giftFor.bankId);
   const gift = giftTarget && (
     <GiftDialog
       key={giftTarget.bankId}
       gift={giftTarget}
-      logoUrl={logoOf(state)(giftTarget.bankId)}
+      logoOf={logoOf(state)}
       fullName={state.customer.fullName}
       onClose={() => onGift(null)}
       onSaved={() => onChange()}
     />
   );
-  // Gửi xong từ ngân hàng thứ hai thì hỏi tài khoản nhận quà ngay.
-  const onSubmitted = (submitted: number) => submitted >= 2 && onGift("next");
   switch (status) {
     case "new":
       if (!state.eligibleBanks.length) return <BanksFull state={state} onEdit={onEdit} />;
@@ -477,25 +473,13 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
     case "no_bank":
       return <NoBank state={state} onEdit={onEdit} />;
     case "banks_selected":
-      return (
-        <OpenAccount
-          state={state}
-          onChange={() => onChange()}
-          onEdit={onEdit}
-          onSubmitted={onSubmitted}
-        />
-      );
+      return <OpenAccount state={state} onChange={() => onChange()} onEdit={onEdit} />;
     case "pending_review":
     case "reviewed":
       if (inFirstRound(state))
         return (
           <>
-            <OpenAccount
-              state={state}
-              onChange={() => onChange()}
-              onEdit={onEdit}
-              onSubmitted={onSubmitted}
-            />
+            <OpenAccount state={state} onChange={() => onChange()} onEdit={onEdit} />
             {gift}
           </>
         );
@@ -504,7 +488,6 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
           <Result
             state={state}
             onGift={(bankId) => onGift({ bankId })}
-            onSubmitted={onSubmitted}
             onChange={() => onChange()}
             holdThanks={Boolean(gift)}
           />
