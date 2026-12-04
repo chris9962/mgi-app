@@ -1,18 +1,24 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { cleanTestUsers } from "./helpers";
 import { setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { customerExistingBanks, customers } from "../../src/server/db/schema";
+import {
+  auditLog,
+  customerBanks,
+  customerExistingBanks,
+  customers,
+} from "../../src/server/db/schema";
 import { setSchoolActive } from "../../src/server/schools";
 import {
   createCustomer,
   ownCustomerInfo,
   reserveBanks,
   updateOwnCustomer,
+  updateOwnDetails,
   type Customer,
 } from "../../src/server/customers";
-import { CustomerForm, CustomerSelfEditForm } from "../../src/lib/customerForm";
+import { CustomerEditForm, CustomerForm, CustomerSelfEditForm } from "../../src/lib/customerForm";
 
 const MONTH = "2026-11";
 let p: Program;
@@ -118,5 +124,83 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
     await setSchoolActive(p.manager, p.schoolId, false);
     expect(await updateOwnCustomer(c, edit(), MONTH)).toMatchObject({ ok: false, status: 409 });
     expect((await fresh(c)).fullName).toBe("Học Sinh Sửa");
+  });
+});
+
+describe("học sinh sửa họ tên, lớp, SĐT phụ huynh tới khi có ngân hàng Đạt", () => {
+  const details = (over: Record<string, unknown> = {}) =>
+    CustomerEditForm.parse({
+      fullName: " Tên  Đã Gửi ",
+      className: "12 c1",
+      parentPhone: "0910 000 900",
+      ...over,
+    });
+  async function submitted() {
+    const c = await student();
+    expect(await reserveBanks(c, [p.bank.a], MONTH)).toEqual({ ok: true });
+    await db
+      .update(customerBanks)
+      .set({ status: "pending", submittedAt: new Date() })
+      .where(eq(customerBanks.customerId, c.id));
+    await db.update(customers).set({ status: "pending_review" }).where(eq(customers.id, c.id));
+    return fresh(c);
+  }
+
+  test("đã gửi kiểm tra mà chưa có ngân hàng Đạt: sửa được, ngân hàng giữ nguyên, ghi audit", async () => {
+    const c = await submitted();
+    expect(await updateOwnDetails(c, details(), "203.0.113.5")).toEqual({ ok: true });
+    expect(await fresh(c)).toMatchObject({
+      fullName: "Tên Đã Gửi",
+      nameSearch: "ten da gui",
+      className: "12C1",
+      parentPhone: "0910000900",
+      status: "pending_review",
+    });
+    const banks = await db
+      .select({ status: customerBanks.status })
+      .from(customerBanks)
+      .where(eq(customerBanks.customerId, c.id));
+    expect(banks).toEqual([{ status: "pending" }]);
+    const [audit] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "update_own_customer"), eq(auditLog.targetId, c.id)));
+    expect(audit).toMatchObject({
+      userId: null,
+      targetType: "customers",
+      ip: "203.0.113.5",
+      detail: {
+        before: { fullName: "Học Sinh Sửa", className: "10A1", parentPhone: c.parentPhone },
+        after: { fullName: "Tên Đã Gửi", className: "12C1", parentPhone: "0910000900" },
+      },
+    });
+  });
+
+  test("có ngân hàng Đạt thì không sửa được", async () => {
+    const c = await submitted();
+    await db.update(customers).set({ firstPassedAt: new Date() }).where(eq(customers.id, c.id));
+    expect(await updateOwnDetails(c, details(), null)).toMatchObject({ ok: false, status: 409 });
+    expect((await fresh(c)).fullName).toBe("Học Sinh Sửa");
+  });
+
+  test("trùng họ tên và SĐT phụ huynh của hồ sơ khác thì báo đã có hồ sơ; giữ nguyên của mình thì sửa được", async () => {
+    const other = await student();
+    const c = await submitted();
+    expect(
+      await updateOwnDetails(
+        c,
+        details({ fullName: "học sinh sửa", parentPhone: other.parentPhone }),
+        null,
+      ),
+    ).toMatchObject({ ok: false, status: 409, message: "Thông tin đã có hồ sơ.", duplicate: true });
+    expect((await fresh(c)).parentPhone).toBe(c.parentPhone);
+    expect(
+      await updateOwnDetails(
+        c,
+        details({ fullName: c.fullName, className: "10A9", parentPhone: c.parentPhone }),
+        null,
+      ),
+    ).toEqual({ ok: true });
+    expect((await fresh(c)).className).toBe("10A9");
   });
 });

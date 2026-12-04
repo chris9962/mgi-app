@@ -425,6 +425,18 @@ body {
 @utility anim-pop {
   animation: pop-in 320ms var(--ease-out) backwards;
 }
+@keyframes sheet-in {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+/* Hộp nằm ngoài [data-student] (Radix gắn vào body) nên tự tắt chuyển động theo cài đặt máy. */
+@utility anim-sheet {
+  animation: sheet-in 360ms var(--ease-out);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
 /* Các phần tử con hiện lần lượt, cách nhau 60 ms; từ phần tử thứ 7 hiện cùng lúc để danh sách dài không chờ lâu. */
 @utility anim-stagger {
   & > * {

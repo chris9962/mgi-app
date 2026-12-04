@@ -47,7 +47,7 @@ export function ChooseBanks({
 }: {
   state: StudentState;
   notice?: string;
-  onDone: (notice?: string) => void;
+  onDone: (notice?: string, bankIds?: string[]) => void;
   onEdit: Edit;
 }) {
   const banks = state.eligibleBanks;
@@ -72,7 +72,7 @@ export function ChooseBanks({
   async function submit() {
     setPending(true);
     const r = await studentApi("POST", "/api/customers/me/banks", { bankIds: chosen });
-    if (r.ok) return onDone();
+    if (r.ok) return onDone(undefined, chosen);
     setPending(false);
     // Số ngân hàng còn lượt đổi giữa chừng (hết lượt, hay được trả lượt): tải lại danh sách để chọn lại; câu 400 đã có ở dòng gợi ý nên không nhắc lại.
     if (r.status === 409 || r.field === "bankIds")

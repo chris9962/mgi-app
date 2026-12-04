@@ -2,12 +2,14 @@
 
 import {
   BookOpen,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
   Clock,
   Download,
   Gift,
   LoaderCircle,
+  Pencil,
   Plus,
   ShieldCheck,
   ShieldPlus,
@@ -25,7 +27,9 @@ import type {
   StudentState,
   StudentVoucher,
 } from "@/lib/studentState";
+import { AddBanksDialog, type AddStart } from "./AddBanksDialog";
 import { ClaimInsuranceDialog } from "./ClaimInsuranceDialog";
+import { EditDetailsDialog } from "./EditDetailsDialog";
 import { GIFT_LABEL } from "./GiftDialog";
 import { AppHead, BankLogo } from "./parts";
 import { SupportButton } from "./SupportButton";
@@ -33,7 +37,7 @@ import { ThanksDialog } from "./ThanksDialog";
 import { VoucherGuideDialog } from "./VoucherGuideDialog";
 
 const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
-  selected: { label: "Đang tạo", tone: "neutral" },
+  selected: { label: "Chưa gửi", tone: "neutral" },
   pending: { label: "Chờ kiểm tra", tone: "progress" },
   passed: { label: "Đạt", tone: "ok" },
   failed: { label: "Không đạt", tone: "danger" },
@@ -205,23 +209,42 @@ export const logoOf = (state: StudentState) => (bankId: string) =>
 // holdThanks: hộp Nhận quà đang mở thì lời cảm ơn chờ, mở sau khi hộp quà đóng.
 export function Result({
   state,
-  onAddMore,
   onGift,
+  onSubmitted,
   onChange,
   holdThanks,
 }: {
   state: StudentState;
-  onAddMore?: () => void;
   onGift: (bankId: string) => void;
+  onSubmitted: (submitted: number) => void;
   onChange: () => Promise<void>;
   holdThanks: boolean;
 }) {
   const customerId = state.customer.id;
+  const [adding, setAdding] = useState<AddStart | null>(null);
+  const [editing, setEditing] = useState(false);
+  const canAdd = state.school.active && state.eligibleBanks.length > 0;
+  // Đạt cấp voucher theo họ tên, lớp và gửi tin Zalo tới SĐT phụ huynh: từ lúc đó không sửa thông tin.
+  const canEdit = !state.banks.some((b) => b.status === "passed");
   const [thanksOpen, setThanksOpen] = useState(() => !thanksSeen(localStorage, customerId));
   const [insurance, setInsurance] = useState<"guide" | "claim" | null>(null);
   return (
     <>
-      <AppHead title={`${state.customer.fullName} - ${state.customer.className}`} />
+      <AppHead
+        title={`${state.customer.fullName} - ${state.customer.className}`}
+        action={
+          canEdit && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label="Sửa thông tin"
+              className="grid size-8 flex-none place-items-center rounded-full text-accent-ink hover:bg-accent-soft"
+            >
+              <Pencil size={16} aria-hidden />
+            </button>
+          )
+        }
+      />
       {/* Kiểm tra xong thì nhãn Đạt, Không đạt của từng ngân hàng đã đủ; chỉ lúc chờ mới cần dòng giờ gửi. */}
       {!state.reviewedAt && state.submittedAt && (
         <p className="flex items-center gap-2 text-sm text-text-2">
@@ -236,25 +259,44 @@ export function Result({
       )}
       <ul
         aria-label="Ngân hàng đã gửi"
-        className="anim-stagger my-4 flex flex-col divide-y divide-line rounded-2xl border border-line bg-card shadow-sm"
+        className="anim-stagger my-4 flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-sm"
       >
-        {state.banks.map((b) => (
-          <li key={b.id} className="flex items-center gap-3 px-4 py-3">
-            <span className="w-[72px] flex-none">
-              <BankLogo src={b.logoUrl} />
-            </span>
-            <strong className="min-w-0 flex-1 text-[15px] wrap-anywhere">{b.name}</strong>
-            <StatusTag size="md" tone={STATUS[b.status].tone}>
-              {STATUS[b.status].label}
-            </StatusTag>
-          </li>
-        ))}
+        {state.banks.map((b) => {
+          const row = (
+            <>
+              <span className="w-[72px] flex-none">
+                <BankLogo src={b.logoUrl} />
+              </span>
+              <strong className="min-w-0 flex-1 text-[15px] wrap-anywhere">{b.name}</strong>
+              <StatusTag size="md" tone={STATUS[b.status].tone}>
+                {STATUS[b.status].label}
+              </StatusTag>
+            </>
+          );
+          return (
+            <li key={b.id}>
+              {/* Ngân hàng chọn trong hộp mà chưa gửi: bấm dòng để mở lại hộp ở bước Mở tài khoản. */}
+              {b.status === "selected" ? (
+                <button
+                  type="button"
+                  onClick={() => setAdding({ step: 2, bankId: b.id })}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-text -outline-offset-2 hover:bg-surface"
+                >
+                  {row}
+                  <ChevronRight size={18} aria-hidden className="-mr-1 flex-none text-text-2" />
+                </button>
+              ) : (
+                <div className="flex items-center gap-3 px-4 py-3">{row}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {/* Màn Kết quả dài vì ảnh giấy chứng nhận: nút nằm ngay dưới danh sách ngân hàng để thấy được khi chưa cuộn. */}
-      {onAddMore && (
+      {canAdd && (
         <button
           type="button"
-          onClick={onAddMore}
+          onClick={() => setAdding({ step: 1 })}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-accent bg-card px-4 text-[15px] font-semibold text-accent-ink hover:bg-accent-soft/40 active:bg-accent-soft/60"
         >
           <Plus size={18} aria-hidden />
@@ -294,6 +336,18 @@ export function Result({
             setThanksOpen(false);
           }}
         />
+      )}
+      {adding && (
+        <AddBanksDialog
+          state={state}
+          start={adding}
+          onClose={() => setAdding(null)}
+          onChange={onChange}
+          onSubmitted={onSubmitted}
+        />
+      )}
+      {editing && (
+        <EditDetailsDialog state={state} onClose={() => setEditing(false)} onChange={onChange} />
       )}
       <SupportButton state={state} />
     </>

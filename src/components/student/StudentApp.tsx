@@ -55,16 +55,17 @@ const loadFailed = (status: number, link?: string, login?: string): Screen => ({
 });
 
 const PROFILE_STEP = { new: 2, no_bank: 2, banks_selected: 3, pending_review: 4, reviewed: 4 };
-// Còn ngân hàng đang chọn thì vẫn ở bước 3 dù đã gửi ngân hàng khác; đang mở thêm thì ở bước 2.
-const stepOf = (s: Screen, adding = false) =>
+// Ngân hàng chọn ở bước 2 ban đầu mà chưa gửi thì vẫn ở bước 3 dù đã gửi ngân hàng khác.
+// Tới màn Kết quả rồi thì không còn thanh 3 bước: ngân hàng mở thêm làm trong hộp (chốt 2026-12-04).
+const inFirstRound = (state: StudentState) =>
+  state.banks.some((b) => b.status === "selected" && !b.added);
+const stepOf = (s: Screen) =>
   s.kind === "form" || s.kind === "edit"
     ? 1
     : s.kind === "profile"
-      ? adding
-        ? 2
-        : s.state.banks.some((b) => b.status === "selected")
-          ? 3
-          : PROFILE_STEP[s.state.customer.status]
+      ? inFirstRound(s.state)
+        ? 3
+        : PROFILE_STEP[s.state.customer.status]
       : 0;
 
 async function fetchSchool(id: string): Promise<StudentSchool | null | { failed: number }> {
@@ -162,8 +163,6 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
   const [pendingStep, setPendingStep] = useState<1 | 2 | null>(null);
   const backHandle = useRef<((step: 1 | 2) => void) | null>(null);
-  // Màn Kết quả bấm Mở thêm ngân hàng: về bước 2 chọn trong số ngân hàng còn lại.
-  const [adding, setAdding] = useState(false);
   // Hộp khai tài khoản nhận quà 20.000 đồng: mở ngay sau khi gửi từ ngân hàng thứ hai (quà đầu tiên còn trống), hay từ nút Nhận quà của một ngân hàng.
   const [giftFor, setGiftFor] = useState<GiftTarget | null>(null);
 
@@ -188,7 +187,6 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     setBack(stepOf(next) < lastStep.current);
     lastStep.current = stepOf(next);
     setPendingStep(null);
-    setAdding(false);
     setScreen(next.kind === "profile" ? { ...next, notice } : next);
   };
 
@@ -232,7 +230,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     screen.kind === "openInBrowser" ||
     screen.kind === "edit" ||
     screen.kind === "profile";
-  const step = stepOf(screen, adding);
+  const step = stepOf(screen);
   const profile = screen.kind === "profile" ? screen.state : null;
   // Trường đóng lúc chưa chọn ngân hàng thì màn chỉ có tiêu đề "Trường đã đóng", không có thanh bước.
   const showSteps = step >= 1 && step <= 3 && (!profile || profile.school.active || step === 3);
@@ -424,12 +422,6 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
           <Profile
             state={screen.state}
             notice={screen.notice}
-            adding={adding}
-            onAddMore={() => {
-              setBack(true);
-              lastStep.current = 2;
-              setAdding(true);
-            }}
             giftFor={giftFor}
             onGift={setGiftFor}
             onChange={(notice) => go(undefined, notice)}
@@ -445,26 +437,13 @@ type GiftTarget = "next" | { bankId: string };
 type ProfileProps = {
   state: StudentState;
   notice?: string;
-  adding: boolean;
-  onAddMore: () => void;
   giftFor: GiftTarget | null;
   onGift: (target: GiftTarget | null) => void;
   onChange: (notice?: string) => Promise<void>;
   onEdit: () => Promise<string | null>;
 };
 
-const INFO_LOCKED = "Đã gửi kiểm tra, không sửa được thông tin.";
-
-function Profile({
-  state,
-  notice,
-  adding,
-  onAddMore,
-  giftFor,
-  onGift,
-  onChange,
-  onEdit,
-}: ProfileProps) {
+function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfileProps) {
   const { status } = state.customer;
   if (!state.school.active && (status === "new" || status === "no_bank"))
     return <AppHead title="Trường đã đóng" subtitle={state.school.name} />;
@@ -508,8 +487,7 @@ function Profile({
       );
     case "pending_review":
     case "reviewed":
-      // Gửi kiểm tra từng ngân hàng: còn ngân hàng đang chọn thì vẫn ở bước 3; đã gửi hết thì xem kết quả, mở thêm được nếu còn ngân hàng.
-      if (state.banks.some((b) => b.status === "selected"))
+      if (inFirstRound(state))
         return (
           <>
             <OpenAccount
@@ -517,32 +495,16 @@ function Profile({
               onChange={() => onChange()}
               onEdit={onEdit}
               onSubmitted={onSubmitted}
-              onBackToBanks={async () => {
-                await onChange();
-                onAddMore();
-              }}
             />
             {gift}
           </>
-        );
-      if (adding && state.eligibleBanks.length)
-        return (
-          <ChooseBanks
-            key={state.eligibleBanks.map((b) => b.id).join()}
-            state={state}
-            notice={notice}
-            onDone={onChange}
-            onEdit={async () => INFO_LOCKED}
-          />
         );
       return (
         <>
           <Result
             state={state}
-            onAddMore={
-              state.school.active && state.eligibleBanks.length > 0 ? onAddMore : undefined
-            }
             onGift={(bankId) => onGift({ bankId })}
+            onSubmitted={onSubmitted}
             onChange={() => onChange()}
             holdThanks={Boolean(gift)}
           />

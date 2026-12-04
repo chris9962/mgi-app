@@ -18,7 +18,9 @@ import {
   vouchers,
   zaloMessages,
 } from "./db/schema";
+import { writeAudit } from "./audit";
 import { s3PhotoStore, type PhotoStore } from "./customerPhotos";
+import { writeCustomerInfo } from "./customerDetail";
 import { syncCustomerStatus } from "./customerStatus";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
 import { hashToken } from "./auth/session";
@@ -31,6 +33,7 @@ import { CONSENT_VERSION } from "@/lib/consent";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
 import { plain } from "@/lib/text";
 import type {
+  CustomerEditValues,
   CustomerFormValues,
   CustomerSelfEditInput,
   CustomerSelfEditValues,
@@ -345,6 +348,55 @@ export async function updateOwnCustomer(
   });
 }
 
+// Sửa ở màn Kết quả tới khi có ngân hàng Đạt: Đạt cấp voucher theo họ tên, lớp và gửi tin Zalo tới SĐT phụ huynh.
+export async function updateOwnDetails(
+  customer: Customer,
+  values: CustomerEditValues,
+  ip: string | null,
+): Promise<{ ok: true } | Fail> {
+  return db.transaction(async (tx) => {
+    // Khoá dòng hồ sơ như lúc đánh dấu Đạt: hai việc chạy cùng lúc thì một trong hai chờ.
+    const [before] = await tx
+      .select()
+      .from(customers)
+      .where(eq(customers.id, customer.id))
+      .for("update");
+    if (!before) return fail("Không tìm thấy hồ sơ.", 404);
+    if (before.firstPassedAt) return fail("Đã có ngân hàng Đạt, không sửa được thông tin.", 409);
+    const [duplicate] = await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(
+        and(
+          eq(customers.nameSearch, plain(values.fullName)),
+          eq(customers.parentPhone, values.parentPhone),
+          ne(customers.id, customer.id),
+        ),
+      )
+      .limit(1);
+    if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true as const };
+    const rows = await tx
+      .select({ id: customerBanks.id, bankId: customerBanks.bankId, status: customerBanks.status })
+      .from(customerBanks)
+      .where(eq(customerBanks.customerId, customer.id));
+    const pick = ({ fullName, className, parentPhone }: CustomerEditValues) => ({
+      fullName,
+      className,
+      parentPhone,
+    });
+    await writeCustomerInfo(tx, before, rows, pick(values));
+    await writeAudit(tx, {
+      userId: null,
+      action: "update_own_customer",
+      targetType: "customers",
+      targetId: customer.id,
+      detail: { before: pick(before), after: pick(values) },
+      ip,
+    });
+    return { ok: true as const };
+  });
+}
+
 // Mã có priority cao nhất còn lượt; cùng priority thì mã tạo trước.
 const pickCode = (candidates: Candidate[], bankId: string) =>
   candidates
@@ -374,16 +426,18 @@ export async function reserveBanks(
       .where(eq(customers.id, customer.id))
       .for("update", { of: customers });
     if (!current || current.status === "no_bank") return fail("Hồ sơ đã chọn ngân hàng.", 409);
-    // Mở thêm sau khi đã gửi hết ngân hàng đã chọn: còn dòng đang chọn thì phải xong bước 3 trước.
     const taken = await tx
       .select({
         bankId: customerBanks.bankId,
         status: customerBanks.status,
         slot: customerBanks.slot,
+        added: customerBanks.added,
       })
       .from(customerBanks)
       .where(eq(customerBanks.customerId, customer.id));
-    if (taken.some((r) => r.status === "selected")) return fail("Hồ sơ đã chọn ngân hàng.", 409);
+    // Ngân hàng chọn ở bước 2 ban đầu chưa gửi thì làm tiếp ở bước 3; ngân hàng mở thêm chưa gửi không chặn chọn thêm (chốt 2026-12-04).
+    if (taken.some((r) => r.status === "selected" && !r.added))
+      return fail("Hồ sơ đã chọn ngân hàng.", 409);
     // Trường đóng thì không giữ chỗ mới; học sinh đã giữ chỗ vẫn nộp ảnh và gửi kiểm tra.
     if (!current.schoolActive) return fail("Trường đã đóng.", 409);
     const candidates = await loadCandidates(tx, current.schoolId, month, true);
@@ -416,6 +470,7 @@ export async function reserveBanks(
         customerId: customer.id,
         bankId,
         slot: base + i + 1,
+        added: taken.length > 0,
         referralCodeId: code.id,
         referralCode: code.code ?? "",
         yearMonth: month,
@@ -549,6 +604,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       logoKey: banks.logoKey,
       slot: customerBanks.slot,
       status: customerBanks.status,
+      added: customerBanks.added,
       referralCode: customerBanks.referralCode,
       guide: banks.guide,
       qrKey: referralCodes.qrKey,
@@ -599,6 +655,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       logoUrl: await sign(r.logoKey),
       slot: r.slot,
       status: r.status,
+      added: r.added,
       referralCode: r.status === "selected" ? r.referralCode : "",
       qrUrl: r.status === "selected" ? await sign(r.qrKey) : null,
       openUrl: r.status === "selected" ? r.openUrl : null,
@@ -643,12 +700,12 @@ export async function studentState(
     : [];
   let status = customer.status;
   const chosen = await chosenBanks(customer, store);
-  const hasSelected = chosen.some((b) => b.status === "selected");
+  const firstRoundOpen = chosen.some((b) => b.status === "selected" && !b.added);
   let eligibleBanks: StudentState["eligibleBanks"] = [];
-  // Hồ sơ mới, hay đã gửi hết ngân hàng đã chọn: tính ngân hàng còn mở thêm được, bỏ ngân hàng đã có dòng.
+  // Hồ sơ mới, hay đã gửi hết ngân hàng chọn ở bước 2 ban đầu: tính ngân hàng còn mở thêm được, bỏ ngân hàng đã có dòng.
   if (
     status === "new" ||
-    (!hasSelected && (status === "pending_review" || status === "reviewed"))
+    (!firstRoundOpen && (status === "pending_review" || status === "reviewed"))
   ) {
     const candidates = await loadCandidates(db, customer.schoolId, month);
     eligibleBanks = await withLogoUrls(

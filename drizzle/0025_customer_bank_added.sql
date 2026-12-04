@@ -1,0 +1,1 @@
+ALTER TABLE "customer_banks" ADD COLUMN "added" boolean DEFAULT false NOT NULL;

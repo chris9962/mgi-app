@@ -253,11 +253,19 @@ describe("Gửi kiểm tra từng ngân hàng (chốt 2026-11-17)", () => {
       .from(customerBanks)
       .where(eq(customerBanks.customerId, c.id))
       .orderBy(customerBanks.slot);
-    expect(again.map((r) => [r.bankId, r.slot, r.status])).toEqual([
-      [bank.A, 1, "pending"],
-      [bank.B, 2, "selected"],
+    // Giữ chỗ sau khi đã gửi là mở thêm từ màn Kết quả: dòng mới mang dấu added, dòng chọn ở bước 2 ban đầu thì không.
+    expect(again.map((r) => [r.bankId, r.slot, r.status, r.added])).toEqual([
+      [bank.A, 1, "pending", false],
+      [bank.B, 2, "selected", true],
     ]);
     expect(await statusOf(c)).toBe("pending_review");
+    const [latest] = await db.select().from(customers).where(eq(customers.id, c.id));
+    expect(
+      (await studentState(latest, MONTH, fake.store)).banks.map((b) => [b.bankId, b.added]),
+    ).toEqual([
+      [bank.A, false],
+      [bank.B, true],
+    ]);
   });
 });
 

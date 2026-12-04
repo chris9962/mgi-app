@@ -343,7 +343,7 @@ type CustomerInfoPatch = Partial<
 >;
 
 // Gọi sau khi đã khoá dòng hồ sơ.
-async function writeCustomerInfo(
+export async function writeCustomerInfo(
   tx: Tx,
   before: { id: string; fullName: string },
   rows: { id: string; bankId: string; status: CustomerBankStatus }[],

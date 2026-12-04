@@ -28,14 +28,32 @@ export function BankLogo({ src }: { src: string | null }) {
 // Đầu trang đứng yên khi đổi bước: StudentApp giữ logo, thanh bước và chỗ chứa tiêu đề; mỗi màn đưa tiêu đề của mình vào chỗ chứa đó.
 export const HeadSlotContext = createContext<HTMLElement | null>(null);
 
-// subtitle: tên trường, để học sinh biết mình đang khai cho trường nào.
-export function AppHead({ title, subtitle }: { title: string; subtitle?: string }) {
+// subtitle: tên trường, để học sinh biết mình đang khai cho trường nào. action: nút nằm ngay sau tiêu đề.
+export function AppHead({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+}) {
   const slot = use(HeadSlotContext);
   if (!slot) return null;
+  const heading = (
+    <h1 className="anim-fade text-lg leading-tight font-bold tracking-tight">{title}</h1>
+  );
   return createPortal(
     <>
       <span className="text-xs font-semibold tracking-wide text-text-2">{BRAND_SHORT}</span>
-      <h1 className="anim-fade text-lg leading-tight font-bold tracking-tight">{title}</h1>
+      {action ? (
+        <div className="flex items-center gap-1">
+          {heading}
+          {action}
+        </div>
+      ) : (
+        heading
+      )}
       {subtitle && (
         <p className="text-[12.5px] leading-snug text-text-2 wrap-anywhere">{subtitle}</p>
       )}

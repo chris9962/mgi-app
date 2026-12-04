@@ -382,6 +382,8 @@ export const customerBanks = pgTable(
     referralCode: text("referral_code").notNull().default(""),
     yearMonth: text("year_month").notNull(),
     status: customerBankStatus("status").notNull().default("selected"),
+    // Chọn từ màn Kết quả sau khi đã gửi kiểm tra: web mở dòng này trong hộp Mở thêm ngân hàng, không về thanh 3 bước.
+    added: boolean("added").notNull().default(false),
     submittedAt: at("submitted_at"),
     reviewedAt: at("reviewed_at"),
     reviewedBy: uuid("reviewed_by").references(() => users.id),

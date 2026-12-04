@@ -137,20 +137,32 @@ function BankPanel({ bank, onSaved, onBusy }: PanelProps) {
   );
 }
 
-// onBackToBanks: đã gửi ít nhất một ngân hàng mà quay lại bước 2 thì chọn thêm trong số ngân hàng còn lại, không rơi về màn Kết quả.
+// inDialog: trong hộp Mở thêm ngân hàng; thanh 2 bước và nút Đóng của hộp thay hai nút Quay lại chọn ngân hàng, Không mở thêm ngân hàng.
+// onBackToBanks: trong hộp, bỏ ngân hàng chưa gửi xong thì về bước chọn ngân hàng của hộp.
+// onSubmitted: left là số ngân hàng còn chưa gửi sau lần gửi này.
 type Props = {
   state: StudentState;
+  inDialog?: boolean;
+  startBank?: string;
   onChange: () => Promise<void>;
   onEdit: () => Promise<string | null>;
-  onSubmitted?: (submitted: number) => void;
+  onSubmitted?: (submitted: number, left: number) => void;
   onBackToBanks?: () => Promise<void>;
 };
 
-export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBanks }: Props) {
+export function OpenAccount({
+  state,
+  inDialog,
+  startBank,
+  onChange,
+  onEdit,
+  onSubmitted,
+  onBackToBanks,
+}: Props) {
   const banks = state.banks;
   const open = banks.filter(isOpen);
   const sent = banks.filter((b) => !isOpen(b));
-  const [active, setActive] = useState(open[0]?.id ?? banks[0]?.id ?? "");
+  const [active, setActive] = useState(startBank ?? open[0]?.id ?? banks[0]?.id ?? "");
   const [confirmBack, setConfirmBack] = useState<1 | 2 | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   // Ngân hàng đang hỏi "đã hoàn thành chưa" trước khi gửi.
@@ -202,7 +214,7 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
       await onChange();
       setSending(false);
       if (next && complete(next)) setConfirmSubmit(next.id);
-      else onSubmitted?.(r.data.submitted);
+      else onSubmitted?.(r.data.submitted, open.length - 1);
       return;
     }
     // Hồ sơ đã đổi ở máy chủ (tab khác đã gửi, người quản lý thêm khung ảnh): tải lại để màn khớp máy chủ.
@@ -211,14 +223,14 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
     setError(r.message);
   }
 
-  // Bỏ các ngân hàng chưa gửi: quay lại bước 2, hay dừng mở thêm sau khi đã gửi ít nhất một ngân hàng.
+  // Bỏ các ngân hàng chưa gửi: quay lại bước 1, bước 2, hay dừng mở thêm sau khi đã gửi ít nhất một ngân hàng.
   async function dropOpen(target: 1 | 2 | "stop"): Promise<string | null> {
     if (target !== "stop") setLeaving(target);
     setError("");
     const r = await studentApi("DELETE", "/api/customers/me/banks");
     if (r.ok) {
       // Máy chủ xoá xong mới chuyển màn. Không mở được màn sửa thông tin thì về bước chọn ngân hàng.
-      if (target === 2 && sent.length && onBackToBanks) await onBackToBanks();
+      if (target === 2 && onBackToBanks) await onBackToBanks();
       else if (target !== 1 || (await onEdit())) await onChange();
       return null;
     }
@@ -257,76 +269,80 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
   }
 
   const asking = confirmSubmit ? banks.find((b) => b.id === confirmSubmit) : undefined;
+  // Trong hộp chỉ một ngân hàng thì không cần thanh tab, như phác thảo 2026-12-04.
+  const tabbed = !inDialog || banks.length > 1;
   return (
     <>
       <AppHead title="Mở tài khoản" subtitle={state.school.name} />
       {/* Tên đầy đủ dài và có thể nhiều ngân hàng: tab là thẻ logo cuộn ngang, tên hiện ở dòng dưới thanh tab; không có logo thì tab ghi tên. */}
-      <div
-        role="tablist"
-        aria-label="Ngân hàng đã chọn"
-        className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-bg px-4 pt-1 pb-2.5 [scrollbar-width:none]"
-      >
-        {banks.map((b, i) => (
-          <button
-            key={b.id}
-            ref={(el) => {
-              tabs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`tab-${b.id}`}
-            aria-controls={`panel-${b.id}`}
-            aria-selected={b.id === current.id}
-            tabIndex={b.id === current.id ? 0 : -1}
-            onClick={() => setActive(b.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-            className={clsx(
-              "relative w-[104px] flex-none rounded-xl border p-1.5 transition-colors duration-200",
-              b.id === current.id
-                ? "border-accent bg-accent-soft/40 ring-1 ring-accent"
-                : "border-field-border bg-card",
-              !isOpen(b) && "opacity-80",
-            )}
-          >
-            {b.logoUrl ? (
-              <BankLogo src={b.logoUrl} />
-            ) : (
-              <span
-                aria-hidden
-                className="line-clamp-2 min-h-9 text-[12px] leading-tight font-semibold"
-              >
+      {tabbed && (
+        <div
+          role="tablist"
+          aria-label="Ngân hàng đã chọn"
+          className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-bg px-4 pt-1 pb-2.5 [scrollbar-width:none]"
+        >
+          {banks.map((b, i) => (
+            <button
+              key={b.id}
+              ref={(el) => {
+                tabs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${b.id}`}
+              aria-controls={`panel-${b.id}`}
+              aria-selected={b.id === current.id}
+              tabIndex={b.id === current.id ? 0 : -1}
+              onClick={() => setActive(b.id)}
+              onKeyDown={(e) => onTabKey(e, i)}
+              className={clsx(
+                "relative w-[104px] flex-none rounded-xl border p-1.5 transition-colors duration-200",
+                b.id === current.id
+                  ? "border-accent bg-accent-soft/40 ring-1 ring-accent"
+                  : "border-field-border bg-card",
+                !isOpen(b) && "opacity-80",
+              )}
+            >
+              {b.logoUrl ? (
+                <BankLogo src={b.logoUrl} />
+              ) : (
+                <span
+                  aria-hidden
+                  className="line-clamp-2 min-h-9 text-[12px] leading-tight font-semibold"
+                >
+                  {b.name}
+                </span>
+              )}
+              <span className="sr-only">
                 {b.name}
+                {!isOpen(b) ? ", đã gửi" : complete(b) ? ", đủ ảnh" : ", chưa đủ ảnh"}
               </span>
-            )}
-            <span className="sr-only">
-              {b.name}
-              {!isOpen(b) ? ", đã gửi" : complete(b) ? ", đủ ảnh" : ", chưa đủ ảnh"}
-            </span>
-            {(!isOpen(b) || complete(b)) && (
-              <span
-                aria-hidden
-                className={clsx(
-                  "anim-pop absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-on-accent ring-2 ring-bg",
-                  isOpen(b) ? "bg-ok" : "bg-text-2",
-                )}
-              >
-                {isOpen(b) ? (
-                  <Check size={12} strokeWidth={3} />
-                ) : (
-                  <Send size={10} strokeWidth={3} />
-                )}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+              {(!isOpen(b) || complete(b)) && (
+                <span
+                  aria-hidden
+                  className={clsx(
+                    "anim-pop absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-on-accent ring-2 ring-bg",
+                    isOpen(b) ? "bg-ok" : "bg-text-2",
+                  )}
+                >
+                  {isOpen(b) ? (
+                    <Check size={12} strokeWidth={3} />
+                  ) : (
+                    <Send size={10} strokeWidth={3} />
+                  )}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       <h2 className="mb-3 text-[15px] leading-snug font-semibold">{current.name}</h2>
       {banks.map((b) => (
         <div
           key={b.id}
-          role="tabpanel"
+          role={tabbed ? "tabpanel" : undefined}
           id={`panel-${b.id}`}
-          aria-labelledby={`tab-${b.id}`}
+          aria-labelledby={tabbed ? `tab-${b.id}` : undefined}
           hidden={b.id !== current.id}
           className="anim-rise"
         >
@@ -347,30 +363,33 @@ export function OpenAccount({ state, onChange, onEdit, onSubmitted, onBackToBank
           {error}
         </p>
       )}
-      <Bottom>
-        {state.school.active && open.length > 0 && (
-          <Button
-            variant="secondary"
-            large
-            block
-            disabled={leaving !== null || sending}
-            onClick={() => askBack(2)}
-          >
-            Quay lại chọn ngân hàng
-          </Button>
-        )}
-        {sent.length > 0 && open.length > 0 && (
-          <Button
-            variant="secondary"
-            large
-            block
-            disabled={leaving !== null || sending}
-            onClick={() => setConfirmStop(true)}
-          >
-            Không mở thêm ngân hàng
-          </Button>
-        )}
-      </Bottom>
+      {/* Đã gửi một ngân hàng thì không quay lại chọn: bỏ ngân hàng chưa gửi để xem kết quả, mở thêm từ màn Kết quả. */}
+      {!inDialog && open.length > 0 && (
+        <Bottom>
+          {state.school.active && !sent.length && (
+            <Button
+              variant="secondary"
+              large
+              block
+              disabled={leaving !== null || sending}
+              onClick={() => askBack(2)}
+            >
+              Quay lại chọn ngân hàng
+            </Button>
+          )}
+          {sent.length > 0 && (
+            <Button
+              variant="secondary"
+              large
+              block
+              disabled={leaving !== null || sending}
+              onClick={() => setConfirmStop(true)}
+            >
+              Không mở thêm ngân hàng
+            </Button>
+          )}
+        </Bottom>
+      )}
       {/* Chỉ dựng hộp khi mở, như các trang quản lý: mở lại thì không còn câu lỗi của lần trước. */}
       {asking && (
         <ConfirmDialog

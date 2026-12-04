@@ -39,6 +39,8 @@ export type StudentBank = {
   logoUrl: string | null;
   slot: number;
   status: CustomerBankStatus;
+  // Chọn từ màn Kết quả: mở trong hộp Mở thêm ngân hàng.
+  added: boolean;
   referralCode: string;
   qrUrl: string | null;
   openUrl: string | null;
