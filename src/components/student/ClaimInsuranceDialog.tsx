@@ -22,8 +22,8 @@ export function ClaimInsuranceDialog({
 }) {
   return (
     <OrderDialog
-      title="Lấy bảo hiểm"
-      submitLabel="Lấy bảo hiểm"
+      title="Nhận bảo hiểm"
+      submitLabel="Nhận bảo hiểm"
       schoolName={state.school.name}
       forStudent
       suggestAddress={suggestAddress}

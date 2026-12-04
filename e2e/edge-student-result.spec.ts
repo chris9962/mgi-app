@@ -70,7 +70,7 @@ test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng
   ).toBeVisible();
 });
 
-test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối Bảo hiểm PVI không hiện mã, dòng Zalo sẽ gửi rồi đã gửi, icon sách mở hướng dẫn có nút Mở Zalo OA, nút Lấy bảo hiểm tạo đơn bằng mã voucher, không có QR, không có câu nhân viên gọi cho phụ huynh", async ({
+test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối Bảo hiểm PVI không hiện mã, dòng Zalo sẽ gửi rồi đã gửi, icon sách mở hướng dẫn có nút Mở Zalo OA, nút Nhận bảo hiểm tạo đơn bằng mã voucher, không có QR, không có câu nhân viên gọi cho phụ huynh", async ({
   page,
   request,
 }) => {
@@ -90,7 +90,7 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   const insurance = page.getByRole("region", { name: "Bảo hiểm PVI" });
   await expect(insurance.getByText(/^Mã voucher sẽ gửi qua Zalo số [\d ]+$/)).toBeVisible();
   await expect(insurance.getByText(/ZZE2E-HSB/i)).toHaveCount(0);
-  await expect(insurance.getByRole("button", { name: "Lấy bảo hiểm" })).toHaveCount(0);
+  await expect(insurance.getByRole("button", { name: "Nhận bảo hiểm" })).toHaveCount(0);
   await expect(insurance.getByRole("img")).toHaveCount(0);
   await expectInsideBox(insurance, "a, button");
   await expectNoSideScroll(page);
@@ -111,12 +111,12 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
       /^Đã gửi mã voucher qua Zalo số [\d ]+ lúc \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/,
     ),
   ).toBeVisible();
-  const claim = insurance.getByRole("button", { name: "Lấy bảo hiểm" });
+  const claim = insurance.getByRole("button", { name: "Nhận bảo hiểm" });
   await expectInsideScreen(page, claim);
   await claim.click();
-  const dialog = page.getByRole("dialog", { name: "Lấy bảo hiểm" });
+  const dialog = page.getByRole("dialog", { name: "Nhận bảo hiểm" });
   const voucherCode = dialog.getByLabel("Mã voucher");
-  const submit = dialog.getByRole("button", { name: "Lấy bảo hiểm" });
+  const submit = dialog.getByRole("button", { name: "Nhận bảo hiểm" });
   await expect(dialog.getByLabel("Biển số xe")).toBeVisible();
   await expect(dialog.getByLabel(/^(Loại xe|Số khung|Số máy)/)).toHaveCount(0);
   await dialog

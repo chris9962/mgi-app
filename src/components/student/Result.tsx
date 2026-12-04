@@ -59,7 +59,7 @@ function ZaloLine({ zalo }: { zalo: StudentVoucher["zalo"] }) {
   );
 }
 
-// Mã voucher không hiện trên web: mã chỉ đi qua tin Zalo của phụ huynh, học sinh lấy mã ở đó rồi bấm Lấy bảo hiểm.
+// Mã voucher không hiện trên web: mã chỉ đi qua tin Zalo của phụ huynh, học sinh lấy mã ở đó rồi bấm Nhận bảo hiểm.
 function VoucherCard({
   voucher,
   onGuide,
@@ -101,7 +101,7 @@ function VoucherCard({
       {issued && zalo.status === "sent" && (
         <Button large block onClick={onClaim}>
           <ShieldPlus size={18} aria-hidden />
-          Lấy bảo hiểm
+          Nhận bảo hiểm
         </Button>
       )}
       {voucher.issuing && (

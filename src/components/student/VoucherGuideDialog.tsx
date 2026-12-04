@@ -23,7 +23,7 @@ export function VoucherGuideDialog({
           className="h-auto w-full rounded-xl border border-line"
         />
         <p className="text-[15px] leading-relaxed">
-          Chép mã voucher trong tin Zalo, quay lại thẻ Bảo hiểm PVI và bấm Lấy bảo hiểm.
+          Chép mã voucher trong tin Zalo, quay lại thẻ Bảo hiểm PVI và bấm Nhận bảo hiểm.
         </p>
         {zaloOaUrl && (
           <a

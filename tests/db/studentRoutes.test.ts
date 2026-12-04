@@ -225,7 +225,7 @@ describe("route nộp ảnh nhận multipart", () => {
   });
 });
 
-describe("route Lấy bảo hiểm và gợi ý địa chỉ của học sinh", () => {
+describe("route Nhận bảo hiểm và gợi ý địa chỉ của học sinh", () => {
   const order = {
     product: "student",
     startDate: "2099-01-01",

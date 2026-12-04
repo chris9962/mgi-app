@@ -66,13 +66,13 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
     await expect(row).toContainText("Chờ làm tay");
   });
 
-  await test.step("Học sinh thấy Đang cấp bảo hiểm tai nạn học sinh, không còn nút Lấy bảo hiểm", async () => {
+  await test.step("Học sinh thấy Đang cấp bảo hiểm tai nạn học sinh, không còn nút Nhận bảo hiểm", async () => {
     await page.goto(`${STUDENT}/`);
     const card = page.getByRole("region", { name: "Bảo hiểm PVI" });
     await expect(
       card.getByText("Đang cấp bảo hiểm tai nạn học sinh", { exact: true }),
     ).toBeVisible();
-    await expect(card.getByRole("button", { name: "Lấy bảo hiểm" })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Nhận bảo hiểm" })).toHaveCount(0);
     await page.goto(`${ADMIN}/vouchers`);
   });
 

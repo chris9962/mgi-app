@@ -266,9 +266,9 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   const { code } = await vouchers();
   const start = new Date(Date.now() + 31 * 3600 * 1000).toISOString().slice(0, 10);
   let orderId = "";
-  await test.step("Bấm Lấy bảo hiểm, chọn bảo hiểm học sinh, dán mã voucher từ Zalo", async () => {
-    await region.getByRole("button", { name: "Lấy bảo hiểm" }).click();
-    const dialog = page.getByRole("dialog", { name: "Lấy bảo hiểm" });
+  await test.step("Bấm Nhận bảo hiểm, chọn bảo hiểm học sinh, dán mã voucher từ Zalo", async () => {
+    await region.getByRole("button", { name: "Nhận bảo hiểm" }).click();
+    const dialog = page.getByRole("dialog", { name: "Nhận bảo hiểm" });
     await dialog
       .getByLabel("Loại bảo hiểm")
       .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
@@ -278,7 +278,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await dialog.getByRole("button", { name: "Dán" }).click();
     await expect(dialog.getByLabel("Mã voucher")).toHaveValue(code);
     await look(page);
-    await dialog.getByRole("button", { name: "Lấy bảo hiểm" }).click();
+    await dialog.getByRole("button", { name: "Nhận bảo hiểm" }).click();
     await expect(dialog).toHaveCount(0);
     orderId = (await vouchers()).order.id;
   });
