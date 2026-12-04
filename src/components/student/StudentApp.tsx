@@ -7,35 +7,48 @@ import Image from "next/image";
 import { Button } from "@/components/ui/Button";
 import { BRAND_SHORT } from "@/lib/brand";
 import type { CustomerSelfEditInput } from "@/lib/customerForm";
-import { clearProfile, decideLink, isSchoolId, readDevice, saveSchool } from "@/lib/studentDevice";
-import { studentApi } from "@/lib/studentApi";
+import {
+  clearProfile,
+  decideLink,
+  isSchoolId,
+  readDevice,
+  saveCookieProfile,
+  saveProfile,
+  saveSchool,
+} from "@/lib/studentDevice";
+import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import type { StudentSchool, StudentState } from "@/lib/studentState";
 import { AppHead, Bottom, EndBlock, HeadSlotContext, StepNavContext, Steps } from "./parts";
 import { BanksFull, ChooseBanks, NoBank } from "./ChooseBanks";
+import { DuplicateProfile, type InfoDraft } from "./DuplicateProfile";
 import { GiftDialog } from "./GiftDialog";
 import { InfoForm } from "./InfoForm";
 import { OpenAccount } from "./OpenAccount";
 import { Result, logoOf } from "./Result";
 import { QrScanner } from "./QrScanner";
+import { ZaloButton } from "./ZaloButton";
 
 type Screen =
   | { kind: "loading" }
-  // link: id trường của link hay QR chưa kiểm xong; Thử lại phải kiểm lại đúng trường đó.
-  | { kind: "error"; message: string; link?: string }
+  // link: id trường của link hay QR chưa kiểm xong; login: mã link đăng nhập chưa mở xong. Thử lại phải làm lại đúng việc đó.
+  | { kind: "error"; message: string; link?: string; login?: string }
   | { kind: "noSchool" }
   | { kind: "closed"; school: StudentSchool }
   | { kind: "ask"; current: StudentSchool; next: StudentSchool }
-  | { kind: "form"; school: StudentSchool }
+  | { kind: "form"; school: StudentSchool; draft?: InfoDraft }
+  | { kind: "duplicate"; school: StudentSchool; draft: InfoDraft; zaloUrl: string }
+  | { kind: "linkExpired"; zaloUrl: string }
   | { kind: "edit"; school: StudentSchool; info: CustomerSelfEditInput }
   | { kind: "profile"; state: StudentState; notice?: string };
 
 const NETWORK = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
 // Như màn đăng nhập của mgst-app: máy chủ có trả lời mà lỗi (502 lúc khởi động lại, 500, 429) thì không bảo học sinh kiểm tra mạng.
 const LATER = "Thử lại sau ít phút.";
-const loadFailed = (status: number, link?: string): Screen => ({
+const loadFailed = (status: number, link?: string, login?: string): Screen => ({
   kind: "error",
   message: status === 0 ? NETWORK : LATER,
   link,
+  login,
 });
 
 const PROFILE_STEP = { new: 2, no_bank: 2, banks_selected: 3, pending_review: 4, reviewed: 4 };
@@ -57,8 +70,32 @@ async function fetchSchool(id: string): Promise<StudentSchool | null | { failed:
   return r.status === 404 ? null : { failed: r.status };
 }
 
-async function resolveScreen(linkId?: string): Promise<Screen> {
-  const device = readDevice(localStorage);
+async function resolveScreen(linkId?: string, loginCode?: string): Promise<Screen> {
+  if (loginCode !== undefined) {
+    const r = await studentApi<{ id: string; schoolId: string; token: string }>(
+      "POST",
+      "/api/customers/login",
+      { code: loginCode },
+    );
+    const expired = !r.ok && (r.status === 410 || r.status === 400);
+    if (!r.ok && !expired) return loadFailed(r.status, undefined, loginCode);
+    // Cắt URL về / như link QR: tải lại trang không mở lại link đã dùng.
+    history.replaceState(null, "", "/");
+    if (!r.ok) return { kind: "linkExpired", zaloUrl: zaloUrlOf(r.data) };
+    saveSchool(localStorage, r.data.schoolId);
+    saveProfile(localStorage, r.data.id, r.data.token);
+    return resolveScreen();
+  }
+  let device = readDevice(localStorage);
+  // Safari xoá hết localStorage sau 7 ngày không mở web: hỏi cookie phiên đăng nhập trước khi coi là máy mới.
+  if (!device.schoolId && !device.token) {
+    const me = await studentApi<StudentState>("GET", "/api/customers/me");
+    if (me.ok) {
+      saveCookieProfile(localStorage, me.data.school.id, me.data.customer.id);
+      device = readDevice(localStorage);
+    } else if (me.status !== 401) return loadFailed(me.status, linkId);
+  }
+  const signedIn = Boolean(device.token || device.cookie);
   if (linkId !== undefined) {
     const linked = isSchoolId(linkId) ? await fetchSchool(linkId) : null;
     if (linked && "failed" in linked) return loadFailed(linked.failed, linkId);
@@ -68,7 +105,7 @@ async function resolveScreen(linkId?: string): Promise<Screen> {
       linkId,
       linkFound: Boolean(linked),
       storedId: device.schoolId,
-      hasProfile: Boolean(device.token),
+      hasProfile: signedIn,
     });
     if (decision.kind === "ask" && linked) {
       const current = await fetchSchool(device.schoolId!);
@@ -82,7 +119,7 @@ async function resolveScreen(linkId?: string): Promise<Screen> {
     }
   }
   if (!device.schoolId) return { kind: "noSchool" };
-  if (device.token) {
+  if (signedIn) {
     const me = await studentApi<StudentState>("GET", "/api/customers/me");
     if (me.ok) return { kind: "profile", state: me.data };
     // Câu mặc định "Không lưu được" của studentApi sai nghĩa ở màn tải.
@@ -98,7 +135,7 @@ async function resolveScreen(linkId?: string): Promise<Screen> {
   return school.active ? { kind: "form", school } : { kind: "closed", school };
 }
 
-export function StudentApp({ linkId }: { linkId?: string }) {
+export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?: string }) {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
   const [scanning, setScanning] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -117,7 +154,7 @@ export function StudentApp({ linkId }: { linkId?: string }) {
   // Đồng bộ với localStorage và máy chủ lúc mở web: máy giữ trường và token, máy chủ giữ hồ sơ.
   useEffect(() => {
     let stale = false;
-    resolveScreen(linkId).then((s) => {
+    resolveScreen(linkId, loginCode).then((s) => {
       if (stale) return;
       lastStep.current = stepOf(s);
       setScreen(s);
@@ -125,12 +162,12 @@ export function StudentApp({ linkId }: { linkId?: string }) {
     return () => {
       stale = true;
     };
-  }, [linkId]);
+  }, [linkId, loginCode]);
 
   // Lần tải cũ về muộn (trang hiện lại lúc mạng chậm rồi ảnh vừa nộp xong) không được đè màn của lần tải mới.
-  const go = async (link?: string, notice?: string) => {
+  const go = async (link?: string, notice?: string, login?: string) => {
     const load = ++loads.current;
-    const next = await resolveScreen(link);
+    const next = await resolveScreen(link, login);
     if (load !== loads.current) return;
     setBack(stepOf(next) < lastStep.current);
     lastStep.current = stepOf(next);
@@ -175,6 +212,7 @@ export function StudentApp({ linkId }: { linkId?: string }) {
   const hasHead =
     screen.kind === "closed" ||
     screen.kind === "form" ||
+    screen.kind === "duplicate" ||
     screen.kind === "edit" ||
     screen.kind === "profile";
   const step = stepOf(screen, adding);
@@ -259,7 +297,7 @@ export function StudentApp({ linkId }: { linkId?: string }) {
                 onClick={async () => {
                   if (retrying) return;
                   setRetrying(true);
-                  await go(screen.link);
+                  await go(screen.link, undefined, screen.login);
                   setRetrying(false);
                 }}
               >
@@ -305,11 +343,49 @@ export function StudentApp({ linkId }: { linkId?: string }) {
             onKeep={() => go()}
           />
         );
-      case "form":
+      case "form": {
+        const { school } = screen;
         return (
           <>
-            <AppHead title="Thông tin" subtitle={screen.school.name} />
-            <InfoForm school={screen.school} onSaved={() => go()} />
+            <AppHead title="Thông tin" subtitle={school.name} />
+            <InfoForm
+              school={school}
+              draft={screen.draft}
+              onSaved={() => go()}
+              onDuplicate={(draft, zaloUrl) => {
+                lastStep.current = 0;
+                setScreen({ kind: "duplicate", school, draft, zaloUrl });
+              }}
+            />
+          </>
+        );
+      }
+      case "duplicate": {
+        const { school, draft } = screen;
+        return (
+          <>
+            <AppHead title="Thông tin đã có hồ sơ" subtitle={school.name} />
+            <DuplicateProfile
+              school={school}
+              draft={draft}
+              zaloUrl={screen.zaloUrl}
+              onEdit={() => {
+                lastStep.current = 1;
+                setScreen({ kind: "form", school, draft });
+              }}
+            />
+          </>
+        );
+      }
+      case "linkExpired":
+        return (
+          <>
+            <EndBlock main mark title="Link đã hết hạn" />
+            {screen.zaloUrl && (
+              <Bottom>
+                <ZaloButton href={screen.zaloUrl}>Hỗ trợ qua Zalo</ZaloButton>
+              </Bottom>
+            )}
           </>
         );
       case "edit":

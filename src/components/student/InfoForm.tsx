@@ -8,39 +8,49 @@ import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { CONSENT_SECTIONS, CONSENT_TITLE } from "@/lib/consent";
 import { CustomerForm, type CustomerSelfEditInput } from "@/lib/customerForm";
-import { studentApi } from "@/lib/studentApi";
+import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import { saveProfile } from "@/lib/studentDevice";
 import type { StudentSchool } from "@/lib/studentState";
+import type { InfoDraft } from "./DuplicateProfile";
 import { BankLogo, Bottom } from "./parts";
 
 const EMPTY = { fullName: "", className: "", parentPhone: "" };
 type Key = keyof typeof EMPTY;
 
+const isDuplicate = (data: unknown) =>
+  typeof data === "object" && data !== null && "duplicate" in data;
+
 // initial: học sinh quay lại sửa hồ sơ đã có; không có thì tạo hồ sơ mới.
+// draft: thông tin vừa khai bị báo trùng, học sinh bấm Sửa thông tin quay lại form.
 export function InfoForm({
   school,
   initial,
+  draft,
   onSaved,
+  onDuplicate,
 }: {
   school: StudentSchool;
   initial?: CustomerSelfEditInput;
+  draft?: InfoDraft;
   onSaved: () => void;
+  onDuplicate?: (draft: InfoDraft, zaloUrl: string) => void;
 }) {
+  const start = initial ?? draft;
   const [values, setValues] = useState(() =>
-    initial
+    start
       ? {
-          fullName: initial.fullName,
-          className: initial.className,
-          parentPhone: initial.parentPhone,
+          fullName: start.fullName,
+          className: start.className,
+          parentPhone: start.parentPhone,
         }
       : EMPTY,
   );
-  const [existing, setExisting] = useState<string[]>(initial?.existingBankIds ?? []);
+  const [existing, setExisting] = useState<string[]>(start?.existingBankIds ?? []);
   const [touched, setTouched] = useState<Set<Key>>(new Set());
   const [serverError, setServerError] = useState<{ field?: string; message: string } | null>(null);
   const [pending, setPending] = useState(false);
-  // Hồ sơ đã có thì đã đồng ý lúc tạo: màn sửa không hỏi lại.
-  const [consent, setConsent] = useState(Boolean(initial));
+  // Hồ sơ đã có, hay thông tin vừa khai bị báo trùng, thì học sinh đã đồng ý: không hỏi lại.
+  const [consent, setConsent] = useState(Boolean(start));
   const [termsOpen, setTermsOpen] = useState(false);
   const termsLinkId = useId();
 
@@ -80,6 +90,10 @@ export function InfoForm({
       return setServerError({ field: saved.field, message: saved.message });
     }
     const r = await studentApi<{ id: string; token: string }>("POST", "/api/customers", raw);
+    if (!r.ok && r.status === 409 && isDuplicate(r.data) && onDuplicate) {
+      const { fullName, className, parentPhone, existingBankIds } = parsed.data;
+      return onDuplicate({ fullName, className, parentPhone, existingBankIds }, zaloUrlOf(r.data));
+    }
     if (!r.ok) {
       setPending(false);
       return setServerError({ field: r.field, message: r.message });

@@ -60,3 +60,9 @@ export const BankChoiceForm = z.object(
 );
 
 export const PhotoTargetForm = z.object({ customerBankId: uuid(), slotId: uuid() }, { error: BAD });
+
+// Mã sai dạng vẫn đi tới máy chủ: máy chủ trả "Link đã hết hạn" như mã không có.
+export const LoginLinkForm = z.object(
+  { code: z.string({ error: BAD }).max(100, BAD) },
+  { error: BAD },
+);

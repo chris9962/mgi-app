@@ -5,6 +5,8 @@ import { db } from "../../src/server/db/client";
 import { customers } from "../../src/server/db/schema";
 import { createSchool, publicSchool, setSchoolActive } from "../../src/server/schools";
 import { customerFromRequest, newCustomerToken, touchCustomer } from "../../src/server/customers";
+import { startCustomerSession } from "../../src/server/customerSessions";
+import { hashToken } from "../../src/server/auth/session";
 import { SchoolForm } from "../../src/lib/schoolForm";
 
 let schoolId: string;
@@ -43,7 +45,6 @@ describe("token của học sinh", () => {
   });
 
   test("đọc học sinh theo Bearer token, token sai hoặc thiếu thì không ra ai", async () => {
-    const { token, tokenHash } = newCustomerToken();
     const [row] = await db
       .insert(customers)
       .values({
@@ -52,19 +53,20 @@ describe("token của học sinh", () => {
         nameSearch: "hs",
         className: "11A1",
         parentPhone: "0910000001",
-        tokenHash,
       })
       .returning({ id: customers.id });
+    const { token } = await startCustomerSession(db, row.id, null);
     expect((await customerFromRequest(bearer(token)))?.id).toBe(row.id);
     expect(await customerFromRequest(bearer(token + "x"))).toBeNull();
     expect(await customerFromRequest(bearer(null))).toBeNull();
     expect(
-      await customerFromRequest(new Request("http://x", { headers: { Authorization: tokenHash } })),
+      await customerFromRequest(
+        new Request("http://x", { headers: { Authorization: hashToken(token) } }),
+      ),
     ).toBeNull();
   });
 
   test("mở web ghi last_seen_at", async () => {
-    const { tokenHash } = newCustomerToken();
     const [row] = await db
       .insert(customers)
       .values({
@@ -73,11 +75,12 @@ describe("token của học sinh", () => {
         nameSearch: "hs",
         className: "11A1",
         parentPhone: "0910000002",
-        tokenHash,
       })
       .returning({ id: customers.id });
+    const { token } = await startCustomerSession(db, row.id, null);
+    const found = await customerFromRequest(bearer(token));
     const before = Date.now();
-    await touchCustomer(row.id);
+    await touchCustomer(row.id, found!.sessionId);
     const [after] = await db
       .select({ lastSeenAt: customers.lastSeenAt })
       .from(customers)

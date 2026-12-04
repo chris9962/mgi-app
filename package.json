@@ -12,6 +12,7 @@
     "db:up": "docker compose up -d --wait db",
     "db:generate": "bun --env-file=.env.local x drizzle-kit generate",
     "db:migrate": "bun --env-file=.env.local scripts/db-migrate.ts",
+    "db:copy-customer-tokens": "bun --env-file=.env.local scripts/db-copy-customer-tokens.ts",
     "db:seed": "bun --env-file=.env.local scripts/db-seed.ts",
     "db:announce-release": "bun --env-file=.env.local scripts/db-announce-release.ts",
     "db:create-admin": "bun --env-file=.env.local scripts/db-create-admin.ts",

@@ -1,2 +1,6 @@
-export const studentLink = (schoolId: string) =>
-  `${(process.env.STUDENT_ORIGIN ?? "https://bank.mgst.com.vn").replace(/\/+$/, "")}/t/${schoolId}`;
+const studentOrigin = () =>
+  (process.env.STUDENT_ORIGIN ?? "https://bank.mgst.com.vn").replace(/\/+$/, "");
+
+export const studentLink = (schoolId: string) => `${studentOrigin()}/t/${schoolId}`;
+
+export const studentLoginLink = (code: string) => `${studentOrigin()}/r/${code}`;

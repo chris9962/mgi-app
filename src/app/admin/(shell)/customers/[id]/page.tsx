@@ -1,4 +1,12 @@
-import { Gift, Landmark, MessageSquareText, ScanText, ShieldCheck, UserRound } from "lucide-react";
+import {
+  Gift,
+  KeyRound,
+  Landmark,
+  MessageSquareText,
+  ScanText,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BankPhotoGrid } from "@/components/customers/BankPhotoGrid";
@@ -9,6 +17,7 @@ import {
   DeleteCustomerButton,
 } from "@/components/customers/DeleteButtons";
 import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
+import { SessionActions } from "@/components/customers/SessionActions";
 import { NoteButton, ReviewActions } from "@/components/customers/ReviewActions";
 import { bankTag, customerTag } from "@/components/customers/customerView";
 import { GiftInsuranceButton } from "@/components/insurance/GiftInsuranceButton";
@@ -356,6 +365,51 @@ export default async function CustomerPage({
                 {canDelete && <DeleteCustomerButton customerId={c.id} fullName={c.fullName} />}
               </div>
             )}
+          </Card>
+        )}
+        {tab === "info" && (
+          <Card
+            title="Phiên đăng nhập"
+            icon={<KeyRound size={17} aria-hidden />}
+            action={
+              c.session ? (
+                <StatusTag tone="ok">Đang đăng nhập</StatusTag>
+              ) : (
+                <StatusTag tone="neutral">Chưa đăng nhập</StatusTag>
+              )
+            }
+          >
+            {c.session && (
+              <InfoList
+                items={[
+                  [
+                    "Đăng nhập lúc",
+                    <span key="s" className="tabular-nums">
+                      {formatDateTime(c.session.createdAt)}
+                    </span>,
+                  ],
+                  [
+                    "Mở web lần cuối",
+                    c.session.lastSeenAt ? (
+                      <span key="l" className="tabular-nums">
+                        {formatDateTime(c.session.lastSeenAt)}
+                      </span>
+                    ) : (
+                      muted("Chưa có")
+                    ),
+                  ],
+                ]}
+              />
+            )}
+            <div
+              className={`flex flex-wrap items-center justify-end gap-2 ${c.session ? "mt-4 border-t border-line pt-4" : ""}`}
+            >
+              <SessionActions
+                customerId={c.id}
+                fullName={c.fullName}
+                signedIn={Boolean(c.session)}
+              />
+            </div>
           </Card>
         )}
         {tab === "banks" &&

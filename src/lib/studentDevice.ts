@@ -4,6 +4,7 @@ const KEY = {
   schoolId: "mgi.schoolId",
   customerId: "mgi.customerId",
   token: "mgi.token",
+  cookie: "mgi.cookie",
   thanksSeen: "mgi.thanksSeen",
 } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,7 +12,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isSchoolId = (v: string | null | undefined): v is string =>
   typeof v === "string" && UUID.test(v);
 
-export type Device = { schoolId: string | null; customerId: string | null; token: string | null };
+// cookie: máy mất localStorage nhưng cookie HttpOnly còn phiên đăng nhập; web gọi API không kèm token, máy chủ đọc cookie.
+export type Device = {
+  schoolId: string | null;
+  customerId: string | null;
+  token: string | null;
+  cookie: boolean;
+};
 
 export function readDevice(store: Store): Device {
   const schoolId = store.getItem(KEY.schoolId);
@@ -19,6 +26,7 @@ export function readDevice(store: Store): Device {
     schoolId: isSchoolId(schoolId) ? schoolId : null,
     customerId: store.getItem(KEY.customerId),
     token: store.getItem(KEY.token),
+    cookie: store.getItem(KEY.cookie) === "1",
   };
 }
 
@@ -27,12 +35,20 @@ export const saveSchool = (store: Store, schoolId: string) => store.setItem(KEY.
 export function saveProfile(store: Store, customerId: string, token: string) {
   store.setItem(KEY.customerId, customerId);
   store.setItem(KEY.token, token);
+  store.removeItem(KEY.cookie);
+}
+
+export function saveCookieProfile(store: Store, schoolId: string, customerId: string) {
+  store.setItem(KEY.schoolId, schoolId);
+  store.setItem(KEY.customerId, customerId);
+  store.setItem(KEY.cookie, "1");
 }
 
 // Hồ sơ cũ vẫn nằm trong DB cho hậu kiểm; máy chỉ quên token.
 export function clearProfile(store: Store) {
   store.removeItem(KEY.customerId);
   store.removeItem(KEY.token);
+  store.removeItem(KEY.cookie);
 }
 
 // Lưu id hồ sơ đã đóng lời cảm ơn: đổi trường khai hồ sơ mới trên cùng máy thì hồ sơ mới vẫn thấy lời cảm ơn.

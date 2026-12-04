@@ -3,6 +3,7 @@ import {
   decideLink,
   readDevice,
   saveProfile,
+  saveCookieProfile,
   saveSchool,
   clearProfile,
   markThanksSeen,
@@ -75,17 +76,37 @@ const memory = () => {
 
 describe("dữ liệu trên máy", () => {
   test("máy mới chưa có gì", () => {
-    expect(readDevice(memory())).toEqual({ schoolId: null, customerId: null, token: null });
+    expect(readDevice(memory())).toEqual({
+      schoolId: null,
+      customerId: null,
+      token: null,
+      cookie: false,
+    });
   });
 
   test("lưu hồ sơ rồi đổi trường thì mất hồ sơ cũ", () => {
     const s = memory();
     saveSchool(s, A);
     saveProfile(s, "c1", "tok");
-    expect(readDevice(s)).toEqual({ schoolId: A, customerId: "c1", token: "tok" });
+    expect(readDevice(s)).toEqual({ schoolId: A, customerId: "c1", token: "tok", cookie: false });
     clearProfile(s);
     saveSchool(s, B);
-    expect(readDevice(s)).toEqual({ schoolId: B, customerId: null, token: null });
+    expect(readDevice(s)).toEqual({ schoolId: B, customerId: null, token: null, cookie: false });
+  });
+
+  test("máy mất localStorage mà cookie còn phiên: lưu lại trường và hồ sơ, đánh dấu phiên ở cookie", () => {
+    const s = memory();
+    saveCookieProfile(s, A, "c1");
+    expect(readDevice(s)).toEqual({ schoolId: A, customerId: "c1", token: null, cookie: true });
+    clearProfile(s);
+    expect(readDevice(s)).toEqual({ schoolId: A, customerId: null, token: null, cookie: false });
+  });
+
+  test("mở link đăng nhập: token mới thay phiên ở cookie", () => {
+    const s = memory();
+    saveCookieProfile(s, A, "c1");
+    saveProfile(s, "c1", "tok");
+    expect(readDevice(s)).toEqual({ schoolId: A, customerId: "c1", token: "tok", cookie: false });
   });
 
   test("id trường lưu hỏng thì coi như chưa có", () => {

@@ -169,6 +169,13 @@
       "when": 1796306297537,
       "tag": "0023_insurance_order_by_student",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796368547284,
+      "tag": "0024_customer_sessions",
+      "breakpoints": true
     }
   ]
 }

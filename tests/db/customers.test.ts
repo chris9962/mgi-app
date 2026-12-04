@@ -189,7 +189,9 @@ describe("B1 khai thông tin", () => {
 
   test("đã có mọi ngân hàng của chương trình ở trường, kể cả ngân hàng hết lượt, thì hồ sơ là no_bank", async () => {
     const r = await createCustomer(
-      CustomerForm.parse(form({ existingBankIds: [bank.MB, bank.VPB, bank.FULL] })),
+      CustomerForm.parse(
+        form({ parentPhone: "0987654322", existingBankIds: [bank.MB, bank.VPB, bank.FULL] }),
+      ),
       null,
     );
     if (!r.ok) throw new Error(r.message);
@@ -202,7 +204,7 @@ describe("B1 khai thông tin", () => {
 
   test("ngân hàng chưa có chỉ đang hết lượt thì hồ sơ vẫn là new", async () => {
     const r = await createCustomer(
-      CustomerForm.parse(form({ existingBankIds: [bank.MB, bank.VPB] })),
+      CustomerForm.parse(form({ parentPhone: "0987654323", existingBankIds: [bank.MB, bank.VPB] })),
       null,
     );
     if (!r.ok) throw new Error(r.message);

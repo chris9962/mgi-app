@@ -11,6 +11,8 @@ const TABLES = [
   "banks",
   "customer_banks",
   "customer_existing_banks",
+  "customer_login_links",
+  "customer_sessions",
   "customers",
   "gift_claims",
   "host_metrics",
@@ -39,7 +41,7 @@ const TABLES = [
 ];
 
 describe("schema", () => {
-  test("có đúng 30 bảng trong public", async () => {
+  test("có đúng 32 bảng trong public", async () => {
     const { rows } = await pool.query(
       "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1",
     );

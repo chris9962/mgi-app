@@ -12,7 +12,7 @@ import { CustomerSelfEditForm } from "@/lib/customerForm";
 export async function GET(request: Request) {
   const customer = await customerFromRequest(request);
   if (!customer) return studentUnauthorized();
-  await touchCustomer(customer.id);
+  await touchCustomer(customer.id, customer.sessionId);
   return Response.json(await studentState(customer));
 }
 

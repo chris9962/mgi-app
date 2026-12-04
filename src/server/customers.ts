@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import path from "node:path";
 import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
@@ -8,6 +7,7 @@ import {
   banks,
   customerBanks,
   customerExistingBanks,
+  customerSessions,
   customers,
   insuranceOrders,
   proofPhotos,
@@ -22,6 +22,7 @@ import { s3PhotoStore, type PhotoStore } from "./customerPhotos";
 import { syncCustomerStatus } from "./customerStatus";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
 import { hashToken } from "./auth/session";
+import { startCustomerSession, studentTokenFromRequest } from "./customerSessions";
 import { publicSchool } from "./schools";
 import { getSettings } from "./settings";
 import { giftState } from "./gift";
@@ -40,7 +41,13 @@ import { ZALO_KIND_VOUCHER } from "@/lib/zaloFilters";
 
 export type Customer = typeof customers.$inferSelect;
 
-type Fail = { ok: false; message: string; status: 400 | 404 | 409; field?: string };
+type Fail = {
+  ok: false;
+  message: string;
+  status: 400 | 404 | 409;
+  field?: string;
+  duplicate?: true;
+};
 const fail = (message: string, status: Fail["status"], field?: string): Fail => ({
   ok: false,
   message,
@@ -184,29 +191,31 @@ export const programBanksAtSchool = async (
   store: PhotoStore = s3PhotoStore,
 ) => withLogoUrls(banksOf(await loadCandidates(db, schoolId, month)), store);
 
+export { newCustomerToken } from "./customerSessions";
+
+export type StudentCustomer = Customer & { sessionId: string };
+
 // Học sinh không có tài khoản: token trên điện thoại là thứ duy nhất chứng minh hồ sơ là của mình.
-export function newCustomerToken(): { token: string; tokenHash: string } {
-  const token = randomBytes(32).toString("base64url");
-  return { token, tokenHash: hashToken(token) };
-}
-
-export function bearerToken(request: Request): string | null {
-  const m = /^Bearer\s+([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "");
-  return m ? m[1] : null;
-}
-
-export async function customerFromRequest(request: Request): Promise<Customer | null> {
-  const token = bearerToken(request);
+export async function customerFromRequest(request: Request): Promise<StudentCustomer | null> {
+  const token = studentTokenFromRequest(request);
   if (!token) return null;
   const [row] = await db
-    .select()
-    .from(customers)
-    .where(eq(customers.tokenHash, hashToken(token)));
-  return row ?? null;
+    .select({ customer: customers, sessionId: customerSessions.id })
+    .from(customerSessions)
+    .innerJoin(customers, eq(customers.id, customerSessions.customerId))
+    .where(
+      and(eq(customerSessions.tokenHash, hashToken(token)), isNull(customerSessions.revokedAt)),
+    );
+  return row ? { ...row.customer, sessionId: row.sessionId } : null;
 }
 
-export async function touchCustomer(id: string): Promise<void> {
-  await db.update(customers).set({ lastSeenAt: new Date() }).where(eq(customers.id, id));
+export async function touchCustomer(id: string, sessionId: string): Promise<void> {
+  const now = new Date();
+  await db.update(customers).set({ lastSeenAt: now }).where(eq(customers.id, id));
+  await db
+    .update(customerSessions)
+    .set({ lastSeenAt: now })
+    .where(eq(customerSessions.id, sessionId));
 }
 
 export async function createCustomer(
@@ -225,19 +234,24 @@ export async function createCustomer(
   ) {
     return fail("Ngân hàng không có trong danh sách.", 400, "existingBankIds");
   }
+  const nameSearch = plain(values.fullName);
+  const [duplicate] = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(and(eq(customers.nameSearch, nameSearch), eq(customers.parentPhone, values.parentPhone)))
+    .limit(1);
+  if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true };
   const candidates = await loadCandidates(db, school.id, month);
   const noBank = hasAllBanks(candidates, new Set(existing));
-  const { token, tokenHash } = newCustomerToken();
-  const id = await db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(customers)
       .values({
         schoolId: school.id,
         fullName: values.fullName,
-        nameSearch: plain(values.fullName),
+        nameSearch,
         className: values.className,
         parentPhone: values.parentPhone,
-        tokenHash,
         createdIp: ip && isIP(ip) ? ip : null,
         consentAt: new Date(),
         consentVersion: CONSENT_VERSION,
@@ -248,9 +262,10 @@ export async function createCustomer(
       await tx
         .insert(customerExistingBanks)
         .values(existing.map((bankId) => ({ customerId: row.id, bankId })));
-    return row.id;
+    const { token } = await startCustomerSession(tx, row.id, null);
+    return { id: row.id, token };
   });
-  return { ok: true, id, token };
+  return { ok: true, ...created };
 }
 
 async function existingBankIds(ex: Executor, customerId: string): Promise<Set<string>> {

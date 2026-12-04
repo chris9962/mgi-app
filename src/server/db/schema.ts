@@ -293,7 +293,8 @@ export const customers = pgTable(
     address: text("address").notNull().default(""),
     dob: date("dob"),
     status: customerStatus("status").notNull().default("new"),
-    tokenHash: text("token_hash").notNull().unique(),
+    // Cột cũ, phiên đăng nhập nằm ở customer_sessions từ migration 0024; giữ để container cũ lùi được, lượt deploy sau mới xoá.
+    tokenHash: text("token_hash").unique(),
     submittedAt: at("submitted_at"),
     firstPassedAt: at("first_passed_at"),
     createdIp: inet("created_ip"),
@@ -308,6 +309,47 @@ export const customers = pgTable(
     index("customers_name_search_trgm").using("gin", t.nameSearch.op("gin_trgm_ops")),
     check("customers_parent_phone_format", sql`${t.parentPhone} ~ '^0[0-9]{9}$'`),
   ],
+);
+
+// Mỗi hồ sơ chỉ một phiên đăng nhập còn hiệu lực: mở phiên mới thì phiên cũ bị đăng xuất.
+export const customerSessions = pgTable(
+  "customer_sessions",
+  {
+    id: id(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    // null: học sinh tự khai ở bước 1; có giá trị: nhân viên đã tạo link đăng nhập.
+    createdBy: uuid("created_by").references(() => users.id),
+    lastSeenAt: at("last_seen_at"),
+    revokedAt: at("revoked_at"),
+    revokedBy: uuid("revoked_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("customer_sessions_one_active")
+      .on(t.customerId)
+      .where(sql`${t.revokedAt} is null`),
+  ],
+);
+
+export const customerLoginLinks = pgTable(
+  "customer_login_links",
+  {
+    id: id(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: at("expires_at").notNull(),
+    usedAt: at("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("customer_login_links_customer").on(t.customerId)],
 );
 
 export const customerExistingBanks = pgTable(

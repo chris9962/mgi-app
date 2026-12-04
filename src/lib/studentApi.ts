@@ -1,9 +1,11 @@
 import { readDevice } from "./studentDevice";
 
+// data: thân lỗi máy chủ trả kèm, ví dụ link Zalo hỗ trợ ở lỗi hồ sơ trùng.
 export type StudentResult<T> =
-  { ok: true; data: T } | { ok: false; status: number; message: string; field?: string };
+  | { ok: true; data: T }
+  | { ok: false; status: number; message: string; field?: string; data?: unknown };
 
-// Học sinh không có cookie: token trên máy đi trong header Authorization.
+// Token trên máy đi trong header Authorization; máy mất token thì trình duyệt tự gửi cookie phiên đăng nhập.
 export async function studentApi<T = null>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   url: string,
@@ -29,6 +31,7 @@ export async function studentApi<T = null>(
       status: res.status,
       message: data?.message ?? "Không lưu được. Thử lại sau ít phút.",
       field: data?.field,
+      data,
     };
   } catch {
     return {
@@ -38,3 +41,8 @@ export async function studentApi<T = null>(
     };
   }
 }
+
+export const zaloUrlOf = (data: unknown): string =>
+  typeof data === "object" && data !== null && "zaloUrl" in data && typeof data.zaloUrl === "string"
+    ? data.zaloUrl
+    : "";

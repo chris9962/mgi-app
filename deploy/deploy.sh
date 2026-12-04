@@ -76,6 +76,8 @@ echo "== 6/7 Bật bảo trì, migrate, đổi container =="
 ./deploy/maintenance-on.sh
 # Luôn chạy: drizzle chỉ áp migration còn thiếu. Script in database đang nối và số migration mới.
 bun run db:migrate
+# Hồ sơ tạo trước migration 0024 giữ token ở bảng customers: chép sang customer_sessions trước khi code mới phục vụ, không thì học sinh mất phiên đăng nhập. Chạy lại không chép thêm.
+bun run db:copy-customer-tokens
 # Giữ đúng một bản lùi, tên mang giờ đổi.
 docker rm "$(docker ps -aq --filter "name=^$APP-cu-")" >/dev/null 2>&1 || true
 BAN_CU=""
