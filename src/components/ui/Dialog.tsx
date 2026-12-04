@@ -1,17 +1,11 @@
 "use client";
 
+import * as RadixDialog from "@radix-ui/react-dialog";
 import { clsx } from "clsx";
 import { ChevronDown, X } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
+// Radix thay thẻ <dialog> của trình duyệt (2026-12-04): trình duyệt trong app Zalo hiện lớp tối mà không hiện khung hộp.
 // Như mgst-app: dismissible={false} ẩn nút Đóng và bỏ qua Esc, cho hộp đang gửi vì request đã đi thì đóng hộp không huỷ được.
 // fullscreen: hộp phủ kín màn hình điện thoại cho nội dung dài (thông tin ngân hàng).
 type Props = {
@@ -38,31 +32,10 @@ export function Dialog({
   fullscreen = false,
   bare = false,
 }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [canScrollDown, setCanScrollDown] = useState(false);
-  const closingByCode = useRef(false);
-  const titleId = useId();
-
-  // Đồng bộ với API <dialog> của trình duyệt: showModal giữ focus trong hộp thoại và đóng bằng Esc.
-  // Layout effect để phần dọn chạy trước khi React gỡ phần tử: gỡ một <dialog> đang mở thì trình duyệt không trả focus.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !open) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!el.open) el.showModal();
-    // showModal tự focus nút Đóng; ô có data-autofocus thì focus ô đó.
-    el.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    return () => {
-      // close() phát sự kiện close; đánh dấu để onClose bỏ qua, không thì lần dọn của React dev đóng luôn hộp thoại vừa mở.
-      if (el.open) {
-        closingByCode.current = true;
-        el.close();
-      }
-      if (opener?.isConnected) opener.focus();
-    };
-  }, [open]);
 
   // So đáy khối nội dung với đáy vùng cuộn, không dùng scrollHeight: scrollHeight cộng cả phần tràn của lớp phủ absolute bên trong.
   const checkScroll = useCallback(() => {
@@ -74,92 +47,109 @@ export function Dialog({
       );
   }, []);
 
-  // Nội dung đổi cao sau khi mở (hiện lỗi, thêm ô): phải đo DOM thật mới biết còn cuộn được không.
-  useEffect(() => {
-    const body = bodyRef.current;
-    const content = contentRef.current;
-    if (!open || !body || !content) return;
-    const observer = new ResizeObserver(checkScroll);
-    observer.observe(body);
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [open, checkScroll]);
+  // Nội dung đổi cao sau khi mở (hiện lỗi, thêm ô) nên phải đo DOM thật. Radix gắn hộp vào body sau lượt vẽ đầu, nên đo bằng ref callback chứ không bằng effect theo open.
+  const watchScroll = useCallback(
+    (body: HTMLDivElement | null) => {
+      bodyRef.current = body;
+      const content = contentRef.current;
+      if (!body || !content) return;
+      const observer = new ResizeObserver(checkScroll);
+      observer.observe(body);
+      observer.observe(content);
+      return () => {
+        observer.disconnect();
+        bodyRef.current = null;
+      };
+    },
+    [checkScroll],
+  );
 
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={bare ? undefined : titleId}
-      aria-label={bare ? title : undefined}
-      onCancel={(e) => {
-        // Huỷ hộp chọn file hay chọn lại đúng file cũ cũng phát `cancel` từ ô file và nổi lên tới đây; chỉ Esc phát trên chính thẻ dialog.
-        if (e.target !== e.currentTarget) return;
-        e.preventDefault();
-        if (dismissible) onClose();
+    <RadixDialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
-      onClose={(e) => {
-        if (closingByCode.current) closingByCode.current = false;
-        else if (dismissible) onClose();
-        // Chrome tự đóng ở lần Esc thứ ba liền hay khi bấm Back trên Android mà không phát cancel: mở lại cho khớp state của React.
-        else e.currentTarget.showModal();
-      }}
-      style={fullscreen ? undefined : { width }}
-      data-panel
-      // Tên trường, tên ngân hàng liền một chữ dài hơn hộp: cho xuống hàng ở bất kỳ ký tự nào, không đẩy nút Đóng ra ngoài.
-      // open:flex chứ không flex: đặt display thẳng lên thẻ thì đè display none lúc đóng.
-      className={clsx(
-        // whitespace-normal: hộp mở từ ô bảng thừa hưởng white-space nowrap của .data-table td, tiêu đề dài không xuống dòng.
-        "flex-col overflow-hidden bg-bg p-0 text-text whitespace-normal shadow-(--elev-lg) [overflow-wrap:anywhere] backdrop:bg-(--backdrop) open:flex",
-        // Đo theo % khung nhìn, không dùng dvh: trình duyệt trong app (Zalo) tính dvh sai, hộp cao 0 px, chỉ còn lớp tối khoá trang.
-        fullscreen
-          ? "m-0 h-full max-h-full w-screen max-w-none rounded-none"
-          : "m-auto max-h-[calc(100%-64px)] max-w-[calc(100vw-32px)] rounded-[14px]",
-      )}
     >
-      {!bare && (
-        <div className="flex flex-none items-center gap-3 px-5 pt-[18px] pb-3">
-          <h2
-            id={titleId}
-            className="min-w-0 flex-1 text-[19px] leading-[1.12] font-semibold tracking-[-0.015em] wrap-anywhere"
-          >
-            {title}
-          </h2>
-          {dismissible && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Đóng"
-              className="-my-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full text-text-2 hover:bg-surface hover:text-text"
-            >
-              <X size={18} aria-hidden />
-            </button>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay
+          className={clsx(
+            "fixed inset-0 z-100 flex bg-(--backdrop)",
+            !fullscreen && "items-center justify-center px-4 py-8",
           )}
-        </div>
-      )}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* Hộp không có hàng nút thì nội dung tự chừa đáy bằng đệm của hàng nút. */}
-        <div
-          ref={bodyRef}
-          onScroll={checkScroll}
-          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 ${footer ? "pb-1" : "pb-[18px]"}`}
         >
-          <div ref={contentRef} className="flex flex-col gap-3.5 text-[15px] leading-[1.55]">
-            {children}
-          </div>
-        </div>
-        {canScrollDown && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute bottom-1.5 left-1/2 grid size-[26px] -translate-x-1/2 place-items-center rounded-full border border-line bg-card text-text-2 shadow-(--elev-sm)"
+          <RadixDialog.Content
+            ref={panelRef}
+            data-panel
+            aria-describedby={undefined}
+            onOpenAutoFocus={(e) => {
+              const field = panelRef.current?.querySelector<HTMLElement>("[data-autofocus]");
+              if (!field) return;
+              e.preventDefault();
+              field.focus();
+            }}
+            onEscapeKeyDown={(e) => {
+              // Radix bắt Esc trước ô nhập: ô đang mở danh sách gợi ý thì Esc chỉ đóng danh sách.
+              const openList =
+                e.target instanceof Element && e.target.closest("[aria-expanded='true']");
+              if (!dismissible || openList) e.preventDefault();
+            }}
+            // Lỡ chạm ra ngoài thì giữ hộp: hộp có form đang nhập dở.
+            onInteractOutside={(e) => e.preventDefault()}
+            style={fullscreen ? undefined : { width }}
+            // Tên trường, tên ngân hàng liền một chữ dài hơn hộp: cho xuống hàng ở bất kỳ ký tự nào, không đẩy nút Đóng ra ngoài.
+            className={clsx(
+              "flex flex-col overflow-hidden bg-bg text-text shadow-(--elev-lg) outline-none [overflow-wrap:anywhere]",
+              fullscreen ? "h-full w-full rounded-none" : "max-h-full max-w-full rounded-[14px]",
+            )}
           >
-            <ChevronDown size={16} />
-          </div>
-        )}
-      </div>
-      {footer && (
-        <div className="flex flex-none items-center justify-end gap-2.5 px-5 pt-3.5 pb-[18px]">
-          {footer}
-        </div>
-      )}
-    </dialog>
+            {bare ? (
+              <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>
+            ) : (
+              <div className="flex flex-none items-center gap-3 px-5 pt-[18px] pb-3">
+                <RadixDialog.Title className="min-w-0 flex-1 text-[19px] leading-[1.12] font-semibold tracking-[-0.015em] wrap-anywhere">
+                  {title}
+                </RadixDialog.Title>
+                {dismissible && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Đóng"
+                    className="-my-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full text-text-2 hover:bg-surface hover:text-text"
+                  >
+                    <X size={18} aria-hidden />
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              {/* Hộp không có hàng nút thì nội dung tự chừa đáy bằng đệm của hàng nút. */}
+              <div
+                ref={watchScroll}
+                onScroll={checkScroll}
+                className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 ${footer ? "pb-1" : "pb-[18px]"}`}
+              >
+                <div ref={contentRef} className="flex flex-col gap-3.5 text-[15px] leading-[1.55]">
+                  {children}
+                </div>
+              </div>
+              {canScrollDown && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-1.5 left-1/2 grid size-[26px] -translate-x-1/2 place-items-center rounded-full border border-line bg-card text-text-2 shadow-(--elev-sm)"
+                >
+                  <ChevronDown size={16} />
+                </div>
+              )}
+            </div>
+            {footer && (
+              <div className="flex flex-none items-center justify-end gap-2.5 px-5 pt-3.5 pb-[18px]">
+                {footer}
+              </div>
+            )}
+          </RadixDialog.Content>
+        </RadixDialog.Overlay>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
   );
 }

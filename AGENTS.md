@@ -42,7 +42,7 @@ Mỗi kế hoạch giai đoạn có mục "Việc để lại" của review trư
 
 - Tailwind với token trong `src/app/globals.css` (sáng và tối). Không viết mã màu cứng trong component, trừ khối thương hiệu.
 - Dùng component có sẵn ở `src/components/ui`: Button, TextField, PasswordField, Select, Combobox, MultiSelect, Checkbox,
-  Dialog (native `<dialog>`, ô cần focus đầu tiên gắn `data-autofocus`), Card, StatusTag, Pager, SearchBox, MonthPicker. Hộp xác nhận: `ConfirmDialog`.
+  Dialog (Radix Dialog, ô cần focus đầu tiên gắn `data-autofocus`), Card, StatusTag, Pager, SearchBox, MonthPicker. Hộp xác nhận: `ConfirmDialog`.
 - WCAG AA: mọi input có label, nút chỉ có icon có `aria-label`, dùng được bằng bàn phím, không truyền thông tin chỉ bằng màu.
   Test `tests/unit/contrast.test.ts` đo tương phản token.
 - React: không dùng `useEffect` cho giá trị suy ra được; xử lý tương tác trong event handler; effect chỉ để đồng bộ hệ ngoài, có cleanup.

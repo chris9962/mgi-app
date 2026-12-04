@@ -1,8 +1,9 @@
 "use client";
 
+import * as RadixDialog from "@radix-ui/react-dialog";
 import { clsx } from "clsx";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ZoomableImage } from "./ZoomableImage";
 
 // Chép từ mgst-app src/components/ui/ImageLightbox.tsx, bỏ nút tải ảnh: link S3 khác tên miền, bucket không mở CORS nên không tải về được.
@@ -25,7 +26,6 @@ export function ImageLightbox({
   startIndex?: number;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const last = photos.length - 1;
   const [index, setIndex] = useState(() => clamp(startIndex, last));
   const [zoomed, setZoomed] = useState(false);
@@ -56,11 +56,6 @@ export function ImageLightbox({
     return () => document.removeEventListener("keydown", onKey);
   }, [photos.length]);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (el && !el.open) el.showModal();
-  }, []);
-
   if (!current) return null;
   const many = photos.length > 1;
   const go = (step: number) => {
@@ -69,65 +64,74 @@ export function ImageLightbox({
   };
 
   return (
-    <dialog
-      ref={ref}
-      aria-label={current.alt}
-      // Chỉ nút Đóng mới đóng: lỡ bấm Esc lúc đang xem nhiều ảnh thì giữ nguyên.
-      onCancel={(e) => e.preventDefault()}
-      // Chrome tự đóng dialog ở lần Esc thứ hai liên tiếp; nghe close để nơi gọi biết.
-      onClose={onClose}
-      className="fixed inset-0 m-0 h-full max-h-none w-screen max-w-none overflow-hidden border-0 bg-transparent p-[env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)] text-text backdrop:bg-black/70 open:flex open:flex-col"
+    <RadixDialog.Root
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
     >
-      <div className="relative z-10 flex flex-none items-center justify-between gap-[8.8px] px-[17.6px] py-[13.2px]">
-        {many ? (
-          <span
-            aria-live="polite"
-            className="rounded-full bg-card px-3.5 py-2 text-[13px] font-semibold tabular-nums shadow-(--elev-sm)"
-          >
-            {at + 1} / {photos.length}
-          </span>
-        ) : (
-          <span />
-        )}
-        <button type="button" className={tool} onClick={onClose} aria-label="Đóng">
-          <X size={18} aria-hidden />
-        </button>
-      </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-[13.2px]">
-        <ZoomableImage
-          key={current.src}
-          src={current.src}
-          alt={current.alt}
-          onZoomedChange={setZoomed}
-        />
-        {many && !zoomed && (
-          <>
-            <button
-              type="button"
-              className={clsx(zone, "left-0 justify-start pl-[13.2px]")}
-              onClick={() => go(-1)}
-              disabled={at === 0}
-              aria-label="Ảnh trước"
-            >
-              <ChevronLeft size={22} aria-hidden />
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-100 bg-black/70" />
+        <RadixDialog.Content
+          aria-describedby={undefined}
+          // Chỉ nút Đóng mới đóng: lỡ bấm Esc lúc đang xem nhiều ảnh thì giữ nguyên.
+          onEscapeKeyDown={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+          className="fixed inset-0 z-100 flex flex-col overflow-hidden p-[env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)] text-text outline-none"
+        >
+          <RadixDialog.Title className="sr-only">{current.alt}</RadixDialog.Title>
+          <div className="relative z-10 flex flex-none items-center justify-between gap-[8.8px] px-[17.6px] py-[13.2px]">
+            {many ? (
+              <span
+                aria-live="polite"
+                className="rounded-full bg-card px-3.5 py-2 text-[13px] font-semibold tabular-nums shadow-(--elev-sm)"
+              >
+                {at + 1} / {photos.length}
+              </span>
+            ) : (
+              <span />
+            )}
+            <button type="button" className={tool} onClick={onClose} aria-label="Đóng">
+              <X size={18} aria-hidden />
             </button>
-            <button
-              type="button"
-              className={clsx(zone, "right-0 justify-end pr-[13.2px]")}
-              onClick={() => go(1)}
-              disabled={at === last}
-              aria-label="Ảnh sau"
-            >
-              <ChevronRight size={22} aria-hidden />
-            </button>
-          </>
-        )}
-      </div>
-      {current.caption && (
-        <div className="relative z-10 mx-[13.2px] mb-[13.2px] flex-none self-center rounded-[10px] bg-card px-4 py-2 text-center text-sm font-semibold">
-          {current.caption}
-        </div>
-      )}
-    </dialog>
+          </div>
+          <div className="relative flex min-h-0 flex-1 items-center justify-center px-[13.2px]">
+            <ZoomableImage
+              key={current.src}
+              src={current.src}
+              alt={current.alt}
+              onZoomedChange={setZoomed}
+            />
+            {many && !zoomed && (
+              <>
+                <button
+                  type="button"
+                  className={clsx(zone, "left-0 justify-start pl-[13.2px]")}
+                  onClick={() => go(-1)}
+                  disabled={at === 0}
+                  aria-label="Ảnh trước"
+                >
+                  <ChevronLeft size={22} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={clsx(zone, "right-0 justify-end pr-[13.2px]")}
+                  onClick={() => go(1)}
+                  disabled={at === last}
+                  aria-label="Ảnh sau"
+                >
+                  <ChevronRight size={22} aria-hidden />
+                </button>
+              </>
+            )}
+          </div>
+          {current.caption && (
+            <div className="relative z-10 mx-[13.2px] mb-[13.2px] flex-none self-center rounded-[10px] bg-card px-4 py-2 text-center text-sm font-semibold">
+              {current.caption}
+            </div>
+          )}
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
   );
 }

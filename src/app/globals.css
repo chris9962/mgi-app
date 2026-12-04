@@ -237,7 +237,7 @@
 
 /* Bộ tối trên máy tính: hộp thoại chồng hộp thoại cùng màu nền, cần viền để thấy mép (chép Dialog.module.css của mgst-app). */
 @media (min-width: 900.02px) {
-  :root[data-theme="dark"] dialog[data-panel] {
+  :root[data-theme="dark"] [data-panel] {
     border: 1px solid var(--line-strong);
   }
 }
