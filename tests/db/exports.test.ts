@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import ExcelJS from "exceljs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { auditLog, vouchers } from "../../src/server/db/schema";
+import { auditLog, banks, giftClaims, vouchers } from "../../src/server/db/schema";
 import {
   exportCustomerBanks,
   exportCustomers,
@@ -31,6 +31,14 @@ const column = (ws: ExcelJS.Worksheet, header: string) => {
   const idx = (ws.getRow(3).values as unknown[]).indexOf(header);
   return Array.from({ length: ws.rowCount - 3 }, (_, i) => ws.getRow(i + 4).getCell(idx).value);
 };
+// Tên cột lặp lại ở mỗi nhóm ngân hàng: dòng 1 ghi mã ngân hàng ở ô đầu của nhóm, tìm tên cột từ ô đó.
+const groupColumn = (ws: ExcelJS.Worksheet, group: string, header: string) => {
+  const start = (ws.getRow(1).values as unknown[]).indexOf(group);
+  const idx = (ws.getRow(3).values as unknown[]).indexOf(header, start);
+  return { idx, cell: (row: number) => ws.getRow(row).getCell(idx).value };
+};
+// Mã ngân hàng do setupProgram("export") đặt.
+const [CODE_A, CODE_B] = ["ZEXPORA", "ZEXPORB"];
 const audits = (userId: string) =>
   db
     .select()
@@ -82,10 +90,19 @@ describe("xuất Excel hồ sơ", () => {
     const ws = await sheet(r.bytes);
     expect(column(ws, "HỌ TÊN")).toEqual(["XUATDS PHAM THU HA", "XUATDS TRAN MINH ANH"]);
     expect(column(ws, "SĐT PHỤ HUYNH")[1]).toBe("0987654321");
-    expect(column(ws, "MÃ VOUCHER")).toEqual(["", "ZZXUAT-TMA-11A3-K7Q2"]);
+    expect([...new Set((ws.getRow(1).values as unknown[]).filter(Boolean))]).toEqual([
+      "HỌC SINH",
+      CODE_A,
+      CODE_B,
+    ]);
     // Cột trạng thái dòng ngân hàng cùng tên với file trang Ngân hàng.
     const headers = ws.getRow(3).values as unknown[];
     expect(headers.includes("KẾT QUẢ")).toBe(false);
+    expect(
+      ["MÃ VOUCHER", "NGÀY CẤP", "MÃ GIỚI THIỆU", "NGƯỜI KIỂM", "KIỂM LÚC", "TK NHẬN QUÀ"].filter(
+        (h) => headers.includes(h),
+      ),
+    ).toEqual([]);
     const status = headers.flatMap((h, i) => (h === "TRẠNG THÁI" ? [i] : []));
     expect(status.length).toBe(3);
     expect([ws.getRow(5).getCell(status[1]).value, ws.getRow(5).getCell(status[2]).value]).toEqual([
@@ -188,5 +205,134 @@ describe("xuất Excel trang Ngân hàng", () => {
       status: 403,
     });
     expect((await audits(viewerA.id)).length).toBe(0);
+  });
+});
+
+// Chạy cuối file: ca này thêm hồ sơ vào trường chung, các ca đếm hồ sơ của trường ở trên không bị đổi số.
+describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng", () => {
+  test("mỗi ngân hàng ghi tài khoản nhận và số tiền cần chuyển theo thứ tự Đạt như tab Quà", async () => {
+    const t = (h: number) => new Date(`2026-12-04T0${h}:00:00Z`);
+    const passedAB = [
+      { key: "A", status: "passed" as const, reviewedAt: t(1) },
+      { key: "B", status: "passed" as const, reviewedAt: t(2) },
+    ];
+    const claim = (
+      customerId: string,
+      key: "A" | "B",
+      over: Partial<typeof giftClaims.$inferInsert> = {},
+    ) =>
+      db.insert(giftClaims).values({
+        customerId,
+        bankId: p.bank[key],
+        accountNumber: "0123456789",
+        accountName: "NGUYEN VAN QUA",
+        ...over,
+      });
+    const one = await insertCustomer(p, {
+      fullName: "Xuatqua Một",
+      status: "reviewed",
+      banks: passedAB,
+    });
+    await claim(one.id, "B");
+    const two = await insertCustomer(p, {
+      fullName: "Xuatqua Hai",
+      status: "reviewed",
+      banks: [
+        { key: "B", status: "passed", reviewedAt: t(1) },
+        { key: "A", status: "passed", reviewedAt: t(2) },
+      ],
+    });
+    // Quà của ví: nhận ở ngân hàng khác, đã chuyển.
+    await claim(two.id, "A", {
+      receiveBankId: p.bank.B,
+      paidAt: new Date("2026-12-04T08:20:00Z"),
+    });
+    const three = await insertCustomer(p, {
+      fullName: "Xuatqua Ba",
+      status: "pending_review",
+      banks: [
+        { key: "A", status: "passed", reviewedAt: t(1) },
+        { key: "B", status: "pending" },
+      ],
+    });
+    // Dòng khai trước 2026-12-04 của ngân hàng chưa Đạt: chưa thành quà nên không hiện.
+    await claim(three.id, "B");
+    await insertCustomer(p, { fullName: "Xuatqua Bốn", status: "reviewed", banks: passedAB });
+
+    const r = await exportCustomers(p.manager, parseCustomerFilters({ q: "xuatqua" }), null);
+    if (!r.ok) throw new Error(r.message);
+    const ws = await sheet(r.bytes);
+    const names = column(ws, "HỌ TÊN");
+    const HEADERS = [
+      "TRẠNG THÁI",
+      "NGÂN HÀNG NHẬN",
+      "SỐ TÀI KHOẢN",
+      "TÊN CHỦ TÀI KHOẢN",
+      "SỐ TIỀN CẦN CK",
+      "CHUYỂN QUÀ",
+    ];
+    const at = (group: string, row: number) =>
+      HEADERS.map((h) => groupColumn(ws, group, h).cell(row));
+    const of = (group: string, name: string) => at(group, names.indexOf(name) + 4);
+    const first = ["Đạt", "", "", "", "", "Đạt đầu, không có quà"];
+    const bankB = "ZZTEST export B";
+
+    expect(of(CODE_A, "XUATQUA MOT")).toEqual(first);
+    expect(of(CODE_B, "XUATQUA MOT")).toEqual([
+      "Đạt",
+      bankB,
+      "0123456789",
+      "NGUYEN VAN QUA",
+      20_000,
+      "Chờ chuyển",
+    ]);
+    expect(of(CODE_B, "XUATQUA HAI")).toEqual(first);
+    expect(of(CODE_A, "XUATQUA HAI")).toEqual([
+      "Đạt",
+      bankB,
+      "0123456789",
+      "NGUYEN VAN QUA",
+      "",
+      "04/12/2026 15:20",
+    ]);
+    expect(of(CODE_A, "XUATQUA BA")).toEqual(first);
+    expect(of(CODE_B, "XUATQUA BA")).toEqual(["Chờ kiểm tra", "", "", "", "", ""]);
+    expect(of(CODE_B, "XUATQUA BON")).toEqual(["Đạt", "", "", "", 20_000, "Chưa nhập tài khoản"]);
+    // Dòng tổng: số hồ sơ Đạt, tổng tiền chưa chuyển, số quà đã chuyển.
+    expect(at(CODE_A, 2)).toEqual([4, "", "", "", 0, 1]);
+    expect(at(CODE_B, 2)).toEqual([3, "", "", "", 40_000, 0]);
+    expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TIỀN CẦN CK").idx).numFmt).toBe("#,##0");
+    // Số tài khoản là chữ: Excel không bỏ số 0 ở đầu.
+    expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TÀI KHOẢN").idx).numFmt).toBe("@");
+  });
+
+  test("chỉ ngân hàng có hồ sơ trong file mới có nhóm, xếp như Cấu hình ngân hàng: đang dùng trước, rồi thứ tự, rồi tên", async () => {
+    const q = await setupProgram("xorder", ["A", "B", "C", "D"]);
+    await insertCustomer(q, {
+      fullName: "Xuatthutu Một",
+      status: "pending_review",
+      banks: [
+        { key: "A", status: "pending" },
+        { key: "B", status: "pending" },
+        { key: "C", status: "pending" },
+      ],
+    });
+    // C thứ tự nhỏ nhất; A, B cùng thứ tự nên xếp theo tên; A ngừng dùng nên xuống cuối; D không ai chọn.
+    await db.update(banks).set({ sortOrder: 1 }).where(eq(banks.id, q.bank.C));
+    await db
+      .update(banks)
+      .set({ sortOrder: 5 })
+      .where(inArray(banks.id, [q.bank.A, q.bank.B]));
+    await db.update(banks).set({ active: false }).where(eq(banks.id, q.bank.A));
+
+    const r = await exportCustomers(q.manager, parseCustomerFilters({ q: "xuatthutu" }), null);
+    if (!r.ok) throw new Error(r.message);
+    const ws = await sheet(r.bytes);
+    expect([...new Set((ws.getRow(1).values as unknown[]).filter(Boolean))]).toEqual([
+      "HỌC SINH",
+      "ZXORDEC",
+      "ZXORDEB",
+      "ZXORDEA",
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 import { asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db/client";
-import { banks, customers, giftClaims, schools, vouchers } from "./db/schema";
+import { banks, customers, giftClaims, schools } from "./db/schema";
 import { writeAudit } from "./audit";
 import { allCustomerBanks, countCustomerBanks, type CustomerBankRow } from "./customerBankList";
 import { banksOf, customerOrder, customerWhere } from "./customerList";
@@ -11,6 +11,8 @@ import { buildExcel, EXCEL_GROUP_COLORS, type ExcelColumn } from "@/lib/excel";
 import { CUSTOMER_BANK_STATUS_LABEL, type CustomerBankFilters } from "@/lib/customerBankFilters";
 import { CUSTOMER_STATUS_LABEL, type CustomerFilters } from "@/lib/customerFilters";
 import { formatDateTime } from "@/lib/dates";
+import { GIFT_AMOUNT } from "@/lib/giftForm";
+import { giftSlots } from "@/lib/giftSlots";
 import { studentLink } from "@/lib/links";
 import { can } from "@/lib/permissions";
 import type { SessionUser } from "@/lib/types";
@@ -52,24 +54,16 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
     .where(customerWhere(actor, f))
     .orderBy(...customerOrder);
   const ids = rows.map((r) => r.id);
-  const [bankRows, codes, gifts] = await Promise.all([
+  const [bankRows, gifts] = await Promise.all([
     banksOf(actor, ids),
     ids.length
       ? db
           .select({
-            customerId: vouchers.customerId,
-            code: vouchers.code,
-            issuedAt: vouchers.issuedAt,
-          })
-          .from(vouchers)
-          .where(inArray(vouchers.customerId, ids))
-      : [],
-    ids.length
-      ? db
-          .select({
             customerId: giftClaims.customerId,
-            bankName: banks.name,
+            bankId: giftClaims.bankId,
+            receiveBankName: banks.name,
             accountNumber: giftClaims.accountNumber,
+            accountName: giftClaims.accountName,
             paidAt: giftClaims.paidAt,
           })
           .from(giftClaims)
@@ -84,46 +78,87 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
   ]);
   const giftsOf = new Map<string, typeof gifts>();
   for (const g of gifts) giftsOf.set(g.customerId, [...(giftsOf.get(g.customerId) ?? []), g]);
-  return joinCustomerRows(rows, bankRows, codes).map((r) => ({
-    ...r,
-    gifts: giftsOf.get(r.id) ?? [],
-  }));
+  return joinCustomerRows(rows, bankRows, []).map((r) => {
+    // Cùng thứ tự Đạt và cùng hàm giftSlots với tab Quà: dòng khai chưa thành quà không hiện trong file.
+    const passed = r.banks
+      .filter((b) => b.status === "passed")
+      .sort(
+        (a, b) =>
+          (a.reviewedAt?.getTime() ?? 0) - (b.reviewedAt?.getTime() ?? 0) || a.slot - b.slot,
+      );
+    return {
+      ...r,
+      firstPassedBankId: passed[0]?.bankId ?? null,
+      gifts: giftSlots(
+        passed.map((b) => ({ id: b.bankId, name: b.name })),
+        giftsOf.get(r.id) ?? [],
+      ),
+    };
+  });
 }
 
-const bankColumns = (slot: number): ExcelColumn<CustomerExportRow>[] => {
+type ExportBank = { id: string; code: string };
+
+// Mỗi ngân hàng một nhóm cột chuyển khoản quà (chốt 2026-12-04, docs/2026-12-04-customer-export-bank-transfer.html).
+const bankColumns = (bank: ExportBank, index: number): ExcelColumn<CustomerExportRow>[] => {
   const g = {
-    group: `NGÂN HÀNG ${slot}`,
-    groupColor: slot % 2 ? EXCEL_GROUP_COLORS.account : EXCEL_GROUP_COLORS.app,
+    group: bank.code,
+    groupColor: index % 2 ? EXCEL_GROUP_COLORS.app : EXCEL_GROUP_COLORS.account,
   };
-  const bank = (r: CustomerExportRow) => r.banks.find((b) => b.slot === slot);
+  const row = (r: CustomerExportRow) => r.banks.find((b) => b.bankId === bank.id);
+  const gift = (r: CustomerExportRow) => r.gifts.find((s) => s.bankId === bank.id);
+  const claim = (r: CustomerExportRow) => gift(r)?.claim;
+  const amount = (r: CustomerExportRow) => (gift(r) && !claim(r)?.paidAt ? GIFT_AMOUNT : 0);
   return [
-    { ...g, header: "NGÂN HÀNG", width: 16, value: (r) => bank(r)?.name ?? "" },
-    {
-      ...g,
-      header: "MÃ GIỚI THIỆU",
-      width: 16,
-      type: "text",
-      value: (r) => bank(r)?.referralCode ?? "",
-    },
     {
       ...g,
       header: "TRẠNG THÁI",
       width: 14,
-      value: (r) => (bank(r) ? CUSTOMER_BANK_STATUS_LABEL[bank(r)!.status] : ""),
-      total: (rows) => rows.filter((r) => bank(r)?.status === "passed").length,
+      value: (r) => {
+        const b = row(r);
+        return b ? CUSTOMER_BANK_STATUS_LABEL[b.status] : "";
+      },
+      total: (rows) => rows.filter((r) => row(r)?.status === "passed").length,
     },
-    { ...g, header: "NGƯỜI KIỂM", width: 20, value: (r) => bank(r)?.reviewer ?? "" },
     {
       ...g,
-      header: "KIỂM LÚC",
-      width: 17,
-      value: (r) => (bank(r)?.reviewedAt ? formatDateTime(bank(r)!.reviewedAt!) : ""),
+      header: "NGÂN HÀNG NHẬN",
+      width: 16,
+      value: (r) => claim(r)?.receiveBankName ?? "",
+    },
+    {
+      ...g,
+      header: "SỐ TÀI KHOẢN",
+      width: 18,
+      type: "text",
+      value: (r) => claim(r)?.accountNumber ?? "",
+    },
+    { ...g, header: "TÊN CHỦ TÀI KHOẢN", width: 24, value: (r) => claim(r)?.accountName ?? "" },
+    {
+      ...g,
+      header: "SỐ TIỀN CẦN CK",
+      width: 14,
+      type: "number",
+      value: (r) => amount(r) || "",
+      total: (rows) => rows.reduce((n, r) => n + amount(r), 0),
+    },
+    {
+      ...g,
+      header: "CHUYỂN QUÀ",
+      width: 22,
+      value: (r) => {
+        if (r.firstPassedBankId === bank.id) return "Đạt đầu, không có quà";
+        const s = gift(r);
+        if (!s) return "";
+        if (!s.claim) return "Chưa nhập tài khoản";
+        return s.claim.paidAt ? formatDateTime(s.claim.paidAt) : "Chờ chuyển";
+      },
+      total: (rows) => rows.filter((r) => claim(r)?.paidAt).length,
     },
   ];
 };
 
-// Học sinh chọn được nhiều ngân hàng: số nhóm cột theo hồ sơ nhiều ngân hàng nhất, tối thiểu 2 để file giữ dạng quen.
-const customerColumns = (maxSlot: number): ExcelColumn<CustomerExportRow>[] => [
+const customerColumns = (exportBanks: ExportBank[]): ExcelColumn<CustomerExportRow>[] => [
   { ...STUDENT, header: "STT", width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
   { ...STUDENT, header: "HỌ TÊN", width: 24, transform: "name", value: (r) => r.fullName },
   { ...STUDENT, header: "LỚP", width: 8, value: (r) => r.className },
@@ -136,40 +171,7 @@ const customerColumns = (maxSlot: number): ExcelColumn<CustomerExportRow>[] => [
     width: 17,
     value: (r) => (r.submittedAt ? formatDateTime(r.submittedAt) : ""),
   },
-  ...Array.from({ length: Math.max(2, maxSlot) }, (_, i) => bankColumns(i + 1)).flat(),
-  {
-    group: "VOUCHER",
-    groupColor: EXCEL_GROUP_COLORS.gift,
-    header: "MÃ VOUCHER",
-    width: 24,
-    type: "text",
-    value: (r) => r.voucher?.code ?? "",
-    total: (rows) => rows.filter((r) => r.voucher).length,
-  },
-  {
-    group: "VOUCHER",
-    groupColor: EXCEL_GROUP_COLORS.gift,
-    header: "NGÀY CẤP",
-    width: 17,
-    value: (r) => (r.voucher ? formatDateTime(r.voucher.issuedAt) : ""),
-  },
-  {
-    group: "QUÀ 20K",
-    groupColor: EXCEL_GROUP_COLORS.points,
-    header: "TK NHẬN QUÀ",
-    width: 28,
-    type: "text",
-    value: (r) => r.gifts.map((g) => `${g.bankName} ${g.accountNumber}`).join("; "),
-  },
-  {
-    group: "QUÀ 20K",
-    groupColor: EXCEL_GROUP_COLORS.points,
-    header: "CHUYỂN QUÀ",
-    width: 17,
-    value: (r) =>
-      r.gifts.map((g) => (g.paidAt ? formatDateTime(g.paidAt) : "Chờ chuyển")).join("; "),
-    total: (rows) => rows.reduce((n, r) => n + r.gifts.filter((g) => g.paidAt).length, 0),
-  },
+  ...exportBanks.flatMap(bankColumns),
 ];
 
 export async function exportCustomers(
@@ -181,10 +183,18 @@ export async function exportCustomers(
   const [{ n }] = await db.select({ n: count() }).from(customers).where(customerWhere(actor, f));
   if (n > EXPORT_LIMIT) return tooMany(n);
   const rows = await customerRows(actor, f);
-  const maxSlot = Math.max(0, ...rows.flatMap((r) => r.banks.map((b) => b.slot)));
+  const bankIds = [...new Set(rows.flatMap((r) => r.banks.map((b) => b.bankId)))];
+  // Ngân hàng có trong file, xếp như trang Cấu hình ngân hàng.
+  const exportBanks = bankIds.length
+    ? await db
+        .select({ id: banks.id, code: banks.code })
+        .from(banks)
+        .where(inArray(banks.id, bankIds))
+        .orderBy(sql`${banks.active} desc`, asc(banks.sortOrder), asc(banks.name))
+    : [];
   const bytes = await buildExcel({
     sheetName: "Hồ sơ học sinh",
-    columns: customerColumns(maxSlot),
+    columns: customerColumns(exportBanks),
     rows,
   });
   await writeAudit(db, {

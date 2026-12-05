@@ -75,6 +75,8 @@ function addSheet<T>(wb: ExcelJS.Workbook, { sheetName, columns, rows }: ExcelSh
     col.font = { name: FONT, size: 10 };
     col.alignment = { horizontal: c.align === "center" ? "center" : "left" };
     if (c.type === "text") col.numFmt = "@";
+    // Số tiền có dấu phân cách hàng nghìn; vẫn là số nên lọc, cộng trong Excel được.
+    if (c.type === "number") col.numFmt = "#,##0";
   });
 
   if (stacked) {

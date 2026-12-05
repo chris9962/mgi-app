@@ -82,7 +82,8 @@ test("Flow 9: Xuất Excel ở Trang 3, Trang 5, Trang 12 và trang Ngân hàng:
     await search(page, "Họ tên, SĐT phụ huynh…", "xuat");
     expect(await metaCount(page, "Hồ sơ học sinh")).toBe(2);
     const file = await exportFile(page, info, 2);
-    expect(file.groups).toEqual(["HỌC SINH", "NGÂN HÀNG 1", "NGÂN HÀNG 2", "VOUCHER"]);
+    // Mỗi ngân hàng có trong file một nhóm, ghi mã ngân hàng, xếp như Cấu hình ngân hàng: MB, VPBank, TPBank.
+    expect(file.groups).toEqual(["HỌC SINH", "ZZE2EH1", "ZZE2EH2", "ZZE2EH3"]);
   });
 
   await test.step("Trang Ngân hàng: mỗi ngân hàng học sinh chọn một dòng, 4 dòng", async () => {
