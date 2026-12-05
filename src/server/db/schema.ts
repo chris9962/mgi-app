@@ -685,3 +685,77 @@ export const giftClaims = pgTable(
     check("gift_claims_account_number_format", sql`${t.accountNumber} ~ '^[0-9]{6,20}$'`),
   ],
 );
+
+/* Thông báo cho nhân viên, chép mgst-app */
+
+export const notificationKind = pgEnum("notification_kind", [
+  "order_manual",
+  "pvi_call_failed",
+  "certificate_overdue",
+  "worker_down",
+  "zalo_failed",
+]);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: notificationKind("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    // Rỗng: dòng chỉ để đọc, bấm không mở trang nào.
+    url: text("url").notNull().default(""),
+    readAt: at("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("notifications_user").on(t.userId, t.createdAt.desc()),
+    // Chuông đếm chưa đọc mỗi phút trên mọi trang: chỉ mục một phần nhỏ dần khi người dùng đọc.
+    index("notifications_unread")
+      .on(t.userId)
+      .where(sql`${t.readAt} is null`),
+  ],
+);
+
+// Chỉ lưu loại người dùng đã đụng vào; không có dòng là bật, thêm loại mới thì mọi người nhận ngay.
+export const notificationPrefs = pgTable(
+  "notification_prefs",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: notificationKind("kind").notNull(),
+    enabled: boolean("enabled").notNull(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+);
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent").notNull().default(""),
+    createdAt: createdAt(),
+    lastSeenAt: at("last_seen_at"),
+  },
+  (t) => [
+    uniqueIndex("push_subscriptions_endpoint").on(t.endpoint),
+    index("push_subscriptions_user").on(t.userId),
+  ],
+);
+
+// Mốc cảnh báo của ops-watch đã gửi, để vòng 60 giây sau không gửi lại cùng sự việc.
+export const opsAlerts = pgTable("ops_alerts", {
+  key: text("key").primaryKey(),
+  at: at("at").notNull().defaultNow(),
+});

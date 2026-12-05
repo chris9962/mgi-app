@@ -1,10 +1,11 @@
 import { Client } from "pg";
 import { pool } from "../src/server/db/client";
 import { PVI_CHANNEL } from "../src/server/insuranceOrders";
-import { checkPviAccess } from "../src/server/pvi/client";
 import { PVI_PREFIX, readPviConfig } from "../src/server/pvi/config";
 import { realDeps, runPviRound } from "../src/server/pvi/worker";
 import { schoolsFlag } from "../src/server/workerFlags";
+import { notifyPviRound } from "../src/server/workerNotices";
+import { checkPviAccess, describeError } from "../src/server/pvi/client";
 
 // Worker PVI: gửi đơn bảo hiểm sang API PVI rồi lấy ảnh giấy chứng nhận. PVI_API_ENV=prod thì tạo HỢP ĐỒNG THẬT.
 // PVI chặn theo IP nên worker chỉ chạy được trên máy đã whitelist.
@@ -53,6 +54,11 @@ async function main() {
   const round = async (): Promise<boolean> => {
     try {
       const r = await runPviRound(realDeps, schoolIds, () => stopping);
+      // Báo hỏng không làm hỏng vòng: đơn đã ghi xong, người xử lý vẫn thấy đơn trong danh sách.
+      await notifyPviRound(r.notices).then(
+        (lines) => lines.forEach(log),
+        (e) => log(`không gửi được thông báo: ${describeError(e)}`),
+      );
       if (r.stop) {
         log("thiếu cấu hình PVI, worker dừng");
         process.exit(1);

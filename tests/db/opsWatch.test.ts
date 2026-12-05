@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { gt, inArray } from "drizzle-orm";
+import { and, gt, gte, inArray } from "drizzle-orm";
 import { db } from "../../src/server/db/client";
-import { hostMetrics } from "../../src/server/db/schema";
+import { hostMetrics, notifications, opsAlerts } from "../../src/server/db/schema";
 
 // Bỏ biến S3 để lượt chạy thử không duyệt cả bucket dev; lượt đo S3 có test riêng ở hàm đo.
 const env = { ...process.env, S3_ENDPOINT: "", OPS_WATCH_SLEEP: "1" };
@@ -11,9 +11,20 @@ const watch = (...args: string[]) =>
 const exited = (child: ReturnType<typeof watch>) =>
   new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
 const written: number[] = [];
+const suiteStart = new Date();
 
+// Script thật còn gửi cảnh báo worker và đơn chờ giấy chứng nhận cho Quản trị của DB local: xoá theo mốc giờ của file.
 afterAll(async () => {
   if (written.length) await db.delete(hostMetrics).where(inArray(hostMetrics.id, written));
+  await db
+    .delete(notifications)
+    .where(
+      and(
+        gte(notifications.createdAt, suiteStart),
+        inArray(notifications.kind, ["worker_down", "certificate_overdue"]),
+      ),
+    );
+  await db.delete(opsAlerts).where(gte(opsAlerts.at, suiteStart));
 });
 
 describe("scripts/ops-watch.ts", () => {

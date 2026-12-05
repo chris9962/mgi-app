@@ -140,7 +140,8 @@ export async function sendOneZalo(id: string, send: ZaloSender): Promise<SendOut
   });
 }
 
-export type QueueTally = Record<SendOutcome, number> & { pausedBy: string };
+// failedIds: tin chuyển sang Lỗi trong vòng này, worker báo người xem được hồ sơ đó.
+export type QueueTally = Record<SendOutcome, number> & { pausedBy: string; failedIds: string[] };
 
 // Một vòng của worker: mỗi tin đang chờ gửi một lần. Zalo chặn cả OA hoặc mạng hỏng thì dừng vòng: tin còn lại không mất lượt thử.
 export async function runZaloQueue(
@@ -155,11 +156,13 @@ export async function runZaloQueue(
     paused: 0,
     skipped: 0,
     pausedBy: "",
+    failedIds: [],
   };
   for (const id of await queuedZaloIds(20, schoolIds)) {
     if (stopped()) break;
     const outcome = await sendOneZalo(id, send);
     tally[outcome] += 1;
+    if (outcome === "failed") tally.failedIds.push(id);
     if (outcome === "paused") {
       const [row] = await db
         .select({ error: zaloMessages.error })

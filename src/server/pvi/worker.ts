@@ -16,6 +16,7 @@ import {
 } from "./orders";
 import { formatDay } from "@/lib/dates";
 import type { OrderStatus } from "@/lib/insurance";
+import type { OrderNotice } from "@/lib/notifications";
 
 export const CREATE_BATCH = 10;
 export const CERTIFICATE_BATCH = 20;
@@ -141,7 +142,8 @@ async function claim(id: string, now: Date): Promise<Claimed | null> {
 const outcomeUnknown = (e: PviError) =>
   e.kind === "network" || e.kind === "http" || e.kind === "malformed" || e.status === "-1";
 
-type Outcome = { to: OrderStatus; note: string; columns: Columns };
+// firstFailure: lần gọi hỏng đầu tiên của đơn, báo Quản trị ngay thay vì đợi 5 lần hỏng mới thấy đơn sang làm tay.
+type Outcome = { to: OrderStatus; note: string; columns: Columns; firstFailure?: boolean };
 
 function failure({ order, sentBefore }: Claimed, e: unknown): Outcome {
   const err = e instanceof PviError ? e : new PviError("network", describeError(e));
@@ -164,22 +166,33 @@ function failure({ order, sentBefore }: Claimed, e: unknown): Outcome {
         to: "manual_queued",
         note: `Gọi PVI hỏng ${pviAttempts} lần, lần cuối: ${describeError(err)}. Đơn CÓ THỂ đã có trên PVI, tra PVI trước khi làm tay.`,
         columns: { pviAttempts },
+        firstFailure: pviAttempts === 1,
       }
     : {
         to: "queued",
         note: `Gọi PVI hỏng lần ${pviAttempts}/${MAX_CREATE_ATTEMPTS}: ${describeError(err)}`,
         columns: { pviAttempts },
+        firstFailure: pviAttempts === 1,
       };
 }
 
+export type PviNotices = { manual: OrderNotice[]; callFailed: OrderNotice[] };
+
 // stop: thiếu cấu hình thì mọi đơn đều hỏng, worker dừng để không đẩy cả hàng chờ sang làm tay.
-async function createOne(id: string, deps: PviDeps): Promise<"next" | "retry" | "stop"> {
+async function createOne(
+  id: string,
+  deps: PviDeps,
+  notices: PviNotices,
+): Promise<"next" | "retry" | "stop"> {
   const claimed = await claim(id, deps.now());
   if (!claimed) return "next";
   const { order, sentBefore } = claimed;
   const write = async (o: Outcome) => {
     deps.log(`${order.code}: ${o.note}`);
-    await setStatus(order.id, "creating", o.to, o.note, o.columns, deps.now());
+    if (!(await setStatus(order.id, "creating", o.to, o.note, o.columns, deps.now()))) return;
+    const notice = { id: order.id, code: order.code, note: o.note };
+    if (o.to === "manual_queued") notices.manual.push(notice);
+    if (o.firstFailure) notices.callFailed.push(notice);
   };
   const startDate = startDateFor(order, deps.now());
   let prepared: PreparedOrder;
@@ -304,11 +317,13 @@ async function fetchCertificates(
 }
 
 // more: vòng lấy đủ lô, hàng chờ còn nữa nên chạy tiếp ngay. stopped: worker nhận lệnh dừng thì làm xong đơn đang gửi rồi thoát vòng.
+// notices: đơn cần báo của vòng này, script gửi gộp sau khi đơn đã ghi trạng thái mới.
 export async function runPviRound(
   deps: PviDeps = realDeps,
   schoolIds?: string[],
   stopped = () => false,
-): Promise<{ more: boolean; stop: boolean }> {
+): Promise<{ more: boolean; stop: boolean; notices: PviNotices }> {
+  const notices: PviNotices = { manual: [], callFailed: [] };
   await reclaimStale(deps, schoolIds);
   const pending = await db
     .select({ id: insuranceOrders.id })
@@ -318,13 +333,13 @@ export async function runPviRound(
     .limit(CREATE_BATCH);
   let retry = false;
   for (const { id } of pending) {
-    if (stopped()) return { more: false, stop: false };
-    const result = await createOne(id, deps);
-    if (result === "stop") return { more: false, stop: true };
+    if (stopped()) return { more: false, stop: false, notices };
+    const result = await createOne(id, deps, notices);
+    if (result === "stop") return { more: false, stop: true, notices };
     if (result === "retry") retry = true;
   }
   const asked = await fetchCertificates(deps, schoolIds, stopped);
   // PVI đang hỏng mà chạy tiếp ngay thì đơn hết 5 lượt thử trong vài giây.
   const more = !retry && (pending.length >= CREATE_BATCH || asked >= CERTIFICATE_BATCH);
-  return { more, stop: false };
+  return { more, stop: false, notices };
 }

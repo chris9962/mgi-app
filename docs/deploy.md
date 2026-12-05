@@ -159,6 +159,8 @@ PVI_API_ENV=<test hoặc prod>
 PVI_API_CPID=<mã đối tác>
 PVI_API_KEY=<khoá>
 PVI_API_CERTIFICATE_EMAIL=<hòm thư nhận giấy chứng nhận>
+VAPID_PUBLIC_KEY=<khoá công khai, mục 13>
+VAPID_PRIVATE_KEY=<khoá riêng, mục 13>
 APP_MEMORY=3g
 PHOTO_CHECK_MEMORY=4g
 PHOTO_CHECK_CPUS=2
@@ -415,7 +417,14 @@ Lệnh `db:restore` báo `KHÔNG ĐẠT` thì dừng ở đó: database đang r�
 
 ## 10. Trang 18 và ops-watch
 
-`scripts/ops-watch.ts` chạy thẳng trên máy chủ bằng `mgi-bank-ops-watch.service`, không chạy trong container: trong container thì `df` ra ổ đĩa của container. Mỗi 60 giây script đo CPU, RAM, ổ đĩa rồi ghi một dòng `host_metrics`. Mỗi giờ script cộng dung lượng bucket ảnh. Mỗi vòng script xoá số đo cũ hơn 7 ngày và phiên đăng nhập đã hết hạn. Script không gửi thông báo đẩy.
+`scripts/ops-watch.ts` chạy thẳng trên máy chủ bằng `mgi-bank-ops-watch.service`, không chạy trong container: trong container thì `df` ra ổ đĩa của container. Mỗi 60 giây script đo CPU, RAM, ổ đĩa rồi ghi một dòng `host_metrics`. Mỗi giờ script cộng dung lượng bucket ảnh. Mỗi vòng script xoá số đo cũ hơn 7 ngày và phiên đăng nhập đã hết hạn.
+
+Mỗi vòng script gửi hai loại thông báo cho Quản trị, mỗi loại tối đa một thông báo:
+
+- Worker không chạy: container trong `OPS_WORKERS` dừng, không có, hoặc khởi động lại. Vẫn dừng thì nhắc lại sau 30 phút.
+- Đơn chờ giấy chứng nhận quá lâu: đơn Đợi GCN quá 10 phút thì báo, quá 15 phút thì nhắc. Mỗi mốc báo một lần.
+
+Mốc đã báo nằm ở bảng `ops_alerts`. Worker PVI tự gửi Đơn cần làm tay và Gọi PVI không được. Worker Zalo tự gửi Tin Zalo cho phụ huynh lỗi.
 
 Trang 18 Vận hành hệ thống ở nhóm Hệ thống, chỉ Quản trị mở được. Ô S3 hiện "đã dùng / tổng" khi có `S3_QUOTA_GB`. Ô nào vượt 80% thì có nhãn "Vượt 80%".
 
@@ -498,6 +507,8 @@ Script dừng khi chạy ngoài `/opt/mgi-bank-test` hoặc khi `DATABASE_URL` k
 | `VOUCHER_SECRET` | có | khoá HMAC của 4 ký tự kiểm trong mã voucher, không đổi sau mã đầu tiên |
 | `ZALO_APP_ID`, `ZALO_APP_SECRET` | worker Zalo | ứng dụng Zalo nối với OA (`docs/zalo-oa.md`) |
 | `PVI_API_ENV`, `PVI_API_CPID`, `PVI_API_KEY`, `PVI_API_CERTIFICATE_EMAIL` | worker PVI | API đối tác PVI, `prod` tạo hợp đồng thật (`docs/pvi-api.md`) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | thông báo đẩy | cặp khoá Web Push cho app, worker PVI, worker Zalo, ops-watch. Thiếu thì thông báo vẫn ghi vào chuông, không đẩy về điện thoại, và khối Thông báo ở trang Cá nhân ẩn. Sinh một lần bằng `bunx web-push generate-vapid-keys`; đổi khoá thì mọi máy phải bật lại thông báo |
+| `VAPID_SUBJECT` | không | địa chỉ liên hệ gửi kèm khoá, mặc định `mailto:admin@mgst.com.vn` |
 | `PVI_API_TIMEOUT_MS`, `PVI_API_SIGN_UPPERCASE` | không | hạn một lời gọi PVI, mặc định 30000; chữ ký viết hoa khi đặt `1` |
 | `S3_QUOTA_GB` | không | hạn mức bucket ảnh, ô S3 của Trang 18 hiện phần trăm |
 | `S3_TIMEOUT_MS` | không | hạn giờ mỗi lệnh S3, mặc định 60000 |
@@ -506,6 +517,7 @@ Script dừng khi chạy ngoài `/opt/mgi-bank-test` hoặc khi `DATABASE_URL` k
 | `PHOTO_CHECK_MEMORY`, `PHOTO_CHECK_CPUS` | không | trần container kiểm ảnh, mặc định `4g` và `2` |
 | `COOKIE_SECURE` | không | chỉ đặt `false` khi chạy tạm bằng HTTP |
 | `OPS_WATCH_SLEEP`, `OPS_S3_EVERY_MINUTES`, `OPS_DISK_PATH`, `OPS_KEEP_DAYS` | không | nhịp đo của ops-watch: 60 giây, 60 phút, `/`, 7 ngày |
+| `OPS_WORKERS` | không | container ops-watch theo dõi, mặc định `mgi-bank-pvi,mgi-bank-zalo` |
 | `ORPHAN_MIN_AGE_HOURS` | không | tuổi tối thiểu của ảnh mồ côi trước khi xoá, mặc định 24 |
 
 `.env.backup`:

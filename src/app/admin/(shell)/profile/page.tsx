@@ -1,20 +1,13 @@
 import { TopBar } from "@/components/shell/TopBar";
 import { ChangePasswordRow, EditInfoRow } from "@/components/profile/ProfileActions";
+import { NotificationSettings } from "@/components/profile/NotificationSettings";
+import { ProfileGroup as Group } from "@/components/profile/ProfileGroup";
+import { kindsFor } from "@/lib/notifications";
 import { ROLE_LABEL } from "@/lib/types";
 import { requirePage } from "@/server/auth/current";
+import { readPrefs } from "@/server/notifications";
 
 export const metadata = { title: "Cá nhân" };
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-[13px] font-semibold text-text-2">{title}</h2>
-      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
-        {children}
-      </div>
-    </section>
-  );
-}
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -41,6 +34,7 @@ export default async function ProfilePage() {
           <Row label="Chức danh" value={user.title || ROLE_LABEL[user.role]} />
           <EditInfoRow fullName={user.fullName} phone={user.phone ?? ""} />
         </Group>
+        <NotificationSettings kinds={kindsFor(user)} prefs={await readPrefs(user.id)} />
         <Group title="Bảo mật">
           <ChangePasswordRow />
         </Group>

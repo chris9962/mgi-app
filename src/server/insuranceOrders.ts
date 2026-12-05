@@ -12,12 +12,14 @@ import { writeAudit } from "./audit";
 import { removeQuietly, type PhotoStore } from "./customerPhotos";
 import type { Tx } from "./photoChecks";
 import { deleteImage, putImage } from "./storage";
+import { notifyManualOrders } from "./workerNotices";
 import { formatDay, vietnamDay } from "@/lib/dates";
 import {
   hasPviApi,
   orderActions,
   ORDER_STATUS_LABEL,
   policyEndDate,
+  PRODUCT_LABEL,
   PRODUCT_PRICE,
   PVI_MAX_DATE,
   statusLockedByPvi,
@@ -181,7 +183,7 @@ async function insertOrder(
   now: Date,
   replaces?: string,
 ): Promise<{ ok: true; id: string } | Fail> {
-  return db.transaction(async (tx) => {
+  const r = await db.transaction(async (tx) => {
     const [target] = await tx
       .select({ customerId: vouchers.customerId })
       .from(vouchers)
@@ -237,8 +239,15 @@ async function insertOrder(
       },
       ip,
     });
-    return { ok: true as const, id: order.id };
+    return { ok: true as const, id: order.id, code, status };
   });
+  if (!r.ok) return r;
+  // Đơn không có API PVI vào thẳng Chờ làm tay, không qua worker PVI nên báo ở đây. Lỗi gửi không được làm hỏng đơn đã tạo.
+  if (r.status === "manual_queued")
+    await notifyManualOrders([
+      { id: r.id, code: r.code, note: PRODUCT_LABEL[values.product] },
+    ]).catch((e) => console.error("[insurance] không gửi được thông báo đơn cần làm tay:", e));
+  return { ok: true, id: r.id };
 }
 
 // Đơn mới cùng mã voucher nên chỉ cấp lại được khi mã chưa có đơn khác: createOrder kiểm trong transaction.

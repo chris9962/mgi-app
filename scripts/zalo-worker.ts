@@ -9,6 +9,7 @@ import {
 } from "../src/server/zalo/queue";
 import { prepareZalo } from "../src/server/zalo/send";
 import { schoolsFlag } from "../src/server/workerFlags";
+import { notifyZaloFailed } from "../src/server/workerNotices";
 
 // Worker Zalo: nghe kênh zalo_messages, quét lại mỗi 30 giây để bắt tin bỏ lỡ lúc worker tắt, tin chờ thử lại và tin chờ tới 06:00.
 // Cờ --mot-vong: gửi một vòng rồi thoát; --truong=<id>[,<id>]: chỉ gửi tin của hồ sơ thuộc các trường đó.
@@ -37,6 +38,10 @@ async function round() {
   if (!ready.ok) return report(ready.reason);
   const t = await runZaloQueue(ready.send, schoolIds, () => stopping);
   await report(t.pausedBy);
+  // Báo hỏng không làm dừng vòng gửi: tin đã ghi Lỗi, trang Tin Zalo vẫn hiện.
+  await notifyZaloFailed(t.failedIds).catch((e: unknown) =>
+    console.error("[zalo-worker] không gửi được thông báo tin lỗi:", e),
+  );
   if (t.sent || t.retry || t.failed || t.paused)
     console.log(
       `[zalo-worker] gửi ${t.sent}, chờ thử lại ${t.retry}, lỗi ${t.failed}, Zalo đang chặn ${t.paused}`,

@@ -94,6 +94,7 @@ const lastNote = async (id: string) =>
       .limit(1)
   )[0].note;
 const round = (deps: PviDeps) => runPviRound(deps, [p.schoolId]);
+const NONE = { manual: [], callFailed: [] };
 
 beforeAll(async () => {
   await cleanTestUsers();
@@ -117,7 +118,7 @@ describe("gửi đơn", () => {
   test("PVI nhận: sang Đợi GCN, khoá sửa; vòng sau không gửi lần hai", async () => {
     const id = await queuedOrder();
     const f = fakePvi();
-    expect(await round(f.deps)).toEqual({ more: false, stop: false });
+    expect(await round(f.deps)).toEqual({ more: false, stop: false, notices: NONE });
     const r = await row(id);
     expect([r.status, r.pviSentAt !== null]).toEqual(["awaiting_certificate", true]);
     expect(await lastNote(id)).toBe("PVI nhận đơn, Pr_key 77");
@@ -193,6 +194,36 @@ describe("gửi đơn", () => {
     ]);
   });
 
+  test("đơn cần báo của vòng: PVI từ chối và dữ liệu sai vào Đơn cần làm tay, -555 không báo", async () => {
+    const refused = await queuedOrder();
+    const refusedRound = await round(
+      fakePvi({ prepare: failing(new PviError("business", "Biển số không hợp lệ", "-404")) }).deps,
+    );
+    const { code } = await row(refused);
+    expect(refusedRound.notices).toEqual({
+      manual: [{ id: refused, code, note: "PVI từ chối: business -404 - Biển số không hợp lệ" }],
+      callFailed: [],
+    });
+    await set(refused, { status: "cancelled" });
+    const invalid = await queuedOrder();
+    const invalidRound = await round(
+      fakePvi({
+        prepare: () => {
+          throw new Error("thiếu địa chỉ");
+        },
+      }).deps,
+    );
+    expect(invalidRound.notices.manual.map((n) => [n.id, n.note])).toEqual([
+      [invalid, "Dữ liệu đơn không hợp lệ: thiếu địa chỉ"],
+    ]);
+    await set(invalid, { status: "cancelled" });
+    await queuedOrder();
+    expect(
+      (await round(fakePvi({ prepare: failing(new PviError("business", "trùng", "-555")) }).deps))
+        .notices,
+    ).toEqual(NONE);
+  });
+
   test("PVI trả -555: đơn đã có từ lượt trước, sang Đợi GCN", async () => {
     const id = await queuedOrder();
     await round(fakePvi({ prepare: failing(new PviError("business", "trùng", "-555")) }).deps);
@@ -203,10 +234,18 @@ describe("gửi đơn", () => {
     const id = await queuedOrder();
     const { deps } = fakePvi({ prepare: failing(new PviError("network", "hết giờ")) });
     for (let i = 1; i < MAX_CREATE_ATTEMPTS; i++) {
-      expect(await round(deps)).toEqual({ more: false, stop: false });
+      const { more, stop, notices } = await round(deps);
+      // Chỉ lần hỏng đầu báo Gọi PVI không được, các lần sau không báo lại.
+      expect([more, stop, notices.manual, notices.callFailed.map((n) => n.note)]).toEqual([
+        false,
+        false,
+        [],
+        i === 1 ? ["Gọi PVI hỏng lần 1/5: network - hết giờ"] : [],
+      ]);
       expect([(await row(id)).status, (await row(id)).pviAttempts]).toEqual(["queued", i]);
     }
-    await round(deps);
+    const { notices } = await round(deps);
+    expect([notices.manual.map((n) => n.id), notices.callFailed]).toEqual([[id], []]);
     const r = await row(id);
     expect([r.status, r.pviSentAt !== null]).toEqual(["manual_queued", true]);
     expect(await lastNote(id)).toContain("CÓ THỂ đã có trên PVI");
@@ -231,7 +270,7 @@ describe("gửi đơn", () => {
           },
         }).deps,
       ),
-    ).toEqual({ more: false, stop: true });
+    ).toEqual({ more: false, stop: true, notices: NONE });
     expect([(await row(id)).status, (await row(id)).pviSentAt]).toEqual(["queued", null]);
   });
 

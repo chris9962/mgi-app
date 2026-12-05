@@ -57,6 +57,15 @@ export async function cleanTestUsers() {
     await db
       .delete(s.customerExistingBanks)
       .where(inArray(s.customerExistingBanks.customerId, testCustomers));
+    const orderUrls = (
+      await db
+        .select({ id: s.insuranceOrders.id })
+        .from(s.insuranceOrders)
+        .where(inArray(s.insuranceOrders.customerId, testCustomers))
+    ).map((r) => `/insurance/${r.id}`);
+    // Đơn học sinh của test gửi thông báo cho cả Quản trị thật của DB local.
+    if (orderUrls.length)
+      await db.delete(s.notifications).where(inArray(s.notifications.url, orderUrls));
     await db.delete(s.insuranceOrders).where(inArray(s.insuranceOrders.customerId, testCustomers));
     await db.delete(s.zaloMessages).where(inArray(s.zaloMessages.customerId, testCustomers));
     await db.delete(s.vouchers).where(inArray(s.vouchers.customerId, testCustomers));
