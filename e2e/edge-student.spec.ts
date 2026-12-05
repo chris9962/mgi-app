@@ -298,6 +298,49 @@ test.describe("A. Mở link và chọn trường", () => {
   });
 });
 
+test.describe("A. Trình duyệt trong app Zalo mở link đăng nhập", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Zalo iOS/650 ZaloTheme/light ZaloLanguage/vn",
+  });
+  const LINK = "/r/E2E-ZALO-LINK";
+  const heading = "Mở bằng Chrome hoặc Safari";
+
+  test("A20 trình duyệt chặn clipboard: bấm Sao chép link báo Không sao chép được, nút không đổi chữ, ô link chọn sẵn cả link", async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined }),
+    );
+    await page.goto(LINK);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await expect(page.getByText("Không sao chép được")).toHaveCount(0);
+    await page.getByRole("button", { name: "Sao chép link" }).click();
+    await expect(page.getByText("Không sao chép được")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sao chép link" })).toBeVisible();
+    const input = page.getByRole("textbox", { name: "Link đăng nhập" });
+    await expect(input).toBeFocused();
+    const selected = await input.evaluate((el) => {
+      const i = el as HTMLInputElement;
+      return i.value.slice(i.selectionStart ?? 0, i.selectionEnd ?? 0);
+    });
+    expect(selected).toBe(`${STUDENT}${LINK}`);
+  });
+
+  test("A21 trình duyệt cho ghi clipboard: nút đổi thành Đã sao chép, clipboard có đúng link, không báo lỗi", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: STUDENT });
+    await page.goto(LINK);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await page.getByRole("button", { name: "Sao chép link" }).click();
+    await expect(page.getByRole("button", { name: "Đã sao chép" })).toBeVisible();
+    await expect(page.getByText("Không sao chép được")).toHaveCount(0);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${STUDENT}${LINK}`);
+  });
+});
+
 test.describe("B. B1 khai thông tin", () => {
   test.beforeEach(async ({ page }) => {
     await onDevice(page, device(SCHOOL.photo));
