@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import Link from "next/link";
+import type { TabBadge } from "./customerTabBadges";
 
 export const CUSTOMER_TABS = ["info", "banks", "gifts", "zalo"] as const;
 export type CustomerTab = (typeof CUSTOMER_TABS)[number];
@@ -15,9 +16,11 @@ const LABEL: Record<CustomerTab, string> = {
 export function CustomerTabs({
   customerId,
   current,
+  badges,
 }: {
   customerId: string;
   current: CustomerTab;
+  badges: Partial<Record<CustomerTab, TabBadge>>;
 }) {
   return (
     <nav aria-label="Hồ sơ học sinh" className="flex gap-6 overflow-x-auto border-b border-line">
@@ -35,6 +38,17 @@ export function CustomerTabs({
           )}
         >
           {LABEL[t]}
+          {badges[t] && <span className="tabular-nums"> ({badges[t].count})</span>}
+          {badges[t]?.waiting && (
+            <>
+              <span
+                aria-hidden
+                title={badges[t].waiting}
+                className="ml-1.5 inline-block size-2 rounded-full bg-warn align-middle"
+              />
+              <span className="sr-only">, {badges[t].waiting}</span>
+            </>
+          )}
         </Link>
       ))}
     </nav>

@@ -12,6 +12,7 @@ import { notFound } from "next/navigation";
 import { BankPhotoGrid } from "@/components/customers/BankPhotoGrid";
 import { CustomerEditButton } from "@/components/customers/CustomerEditButton";
 import { CUSTOMER_TABS, CustomerTabs } from "@/components/customers/CustomerTabs";
+import { customerTabBadges } from "@/components/customers/customerTabBadges";
 import {
   DeleteCustomerBankButton,
   DeleteCustomerButton,
@@ -386,7 +387,7 @@ export default async function CustomerPage({
       {/* Họ tên, phụ huynh, ghi chú không dấu cách vẫn xuống dòng, không đẩy trang cuộn ngang. */}
       <main className="flex flex-col gap-4 p-6 wrap-anywhere">
         <BackLink href="/customers">Hồ sơ học sinh</BackLink>
-        <CustomerTabs customerId={c.id} current={tab} />
+        <CustomerTabs customerId={c.id} current={tab} badges={customerTabBadges(c)} />
         {tab === "info" && (
           <Card
             title="Thông tin"
