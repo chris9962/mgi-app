@@ -1,20 +1,15 @@
-import {
-  customerFromRequest,
-  studentState,
-  touchCustomer,
-  updateOwnCustomer,
-} from "@/server/customers";
+import { studentState, touchCustomer, updateOwnCustomer } from "@/server/customers";
 import { jsonBody } from "@/server/http/responses";
-import { requireStudent, studentUnauthorized } from "@/server/http/student";
+import { requireStudent, studentFromRequest } from "@/server/http/student";
 import { failResponse, zodFail } from "@/server/http/zod";
 import { getSettings } from "@/server/settings";
 import { CustomerSelfEditForm } from "@/lib/customerForm";
 
 export async function GET(request: Request) {
-  const customer = await customerFromRequest(request);
-  if (!customer) return studentUnauthorized();
-  await touchCustomer(customer.id, customer.sessionId);
-  return Response.json(await studentState(customer));
+  const auth = await studentFromRequest(request);
+  if (!auth.ok) return auth.response;
+  await touchCustomer(auth.customer.id, auth.customer.sessionId);
+  return Response.json(await studentState(auth.customer));
 }
 
 export async function PATCH(request: Request) {

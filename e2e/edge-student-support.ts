@@ -112,14 +112,14 @@ export async function apiSubmit(request: APIRequestContext, s: ApiStudent) {
 }
 
 let deviceSeq = 0;
-// Máy của học sinh giữ trường và token trong localStorage: đặt một lần ở lần mở trang kế tiếp, tải lại thì giữ thứ web đã ghi.
+// Máy của học sinh giữ trường và danh sách hồ sơ trong localStorage: đặt một lần ở lần mở trang kế tiếp, tải lại thì giữ thứ web đã ghi.
 export async function onDevice(page: Page, store: Record<string, string>) {
   deviceSeq += 1;
   await page.addInitScript(
     ({ origin, store, flag }) => {
       if (location.origin !== origin || sessionStorage.getItem(flag)) return;
       sessionStorage.setItem(flag, "1");
-      for (const k of ["mgi.schoolId", "mgi.customerId", "mgi.token", "mgi.thanksSeen"])
+      for (const k of ["mgi.schoolId", "mgi.profiles", "mgi.thanksSeen"])
         localStorage.removeItem(k);
       for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v);
     },
@@ -130,7 +130,7 @@ export async function onDevice(page: Page, store: Record<string, string>) {
 // seenThanks: test không kiểm lời cảm ơn thì coi như đã đóng, modal không chặn thao tác trên màn Kết quả.
 export const device = (schoolId: string, s?: ApiStudent, seenThanks = true) => ({
   "mgi.schoolId": schoolId,
-  ...(s ? { "mgi.customerId": s.id, "mgi.token": s.token } : {}),
+  ...(s ? { "mgi.profiles": JSON.stringify([{ id: s.id, schoolId, token: s.token }]) } : {}),
   ...(s && seenThanks ? { "mgi.thanksSeen": s.id } : {}),
 });
 
@@ -241,10 +241,13 @@ export function watchDialogs(page: Page): string[] {
 }
 
 export async function fromDevice(page: Page): Promise<ApiStudent> {
-  const { id, token } = await page.evaluate(() => ({
-    id: localStorage.getItem("mgi.customerId")!,
-    token: localStorage.getItem("mgi.token")!,
-  }));
+  const { id, token } = await page.evaluate(() => {
+    const { customerId } = JSON.parse(sessionStorage.getItem("mgi.tab") ?? "{}");
+    const list: { id: string; token: string }[] = JSON.parse(
+      localStorage.getItem("mgi.profiles") ?? "[]",
+    );
+    return list.find((p) => p.id === customerId)!;
+  });
   const auth = { ...ORIGIN, Authorization: `Bearer ${token}` };
   return {
     id,

@@ -1,57 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import {
-  decideLink,
+  MAX_PROFILES,
   inChatAppBrowser,
-  readDevice,
-  saveProfile,
-  saveCookieProfile,
-  saveSchool,
-  clearProfile,
   markThanksSeen,
+  migrateLegacy,
+  profileStage,
+  readProfiles,
+  readSchool,
+  readTab,
+  removeProfile,
   schoolIdInLink,
   thanksSeen,
+  touchProfile,
+  upsertProfile,
+  writeProfiles,
+  writeTab,
 } from "../../src/lib/studentDevice";
 
 const A = "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
 const B = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
-
-describe("xử lý id trường trong link", () => {
-  test("id không có trên máy chủ thì giữ trường đang lưu", () => {
-    expect(decideLink({ linkId: B, linkFound: false, storedId: A, hasProfile: true })).toEqual({
-      kind: "keep",
-    });
-    expect(
-      decideLink({ linkId: "abc", linkFound: false, storedId: null, hasProfile: false }),
-    ).toEqual({ kind: "keep" });
-  });
-
-  test("cùng trường đang lưu thì giữ", () => {
-    expect(decideLink({ linkId: A, linkFound: true, storedId: A, hasProfile: true })).toEqual({
-      kind: "keep",
-    });
-  });
-
-  test("máy chưa có trường thì lưu trường trong link", () => {
-    expect(decideLink({ linkId: B, linkFound: true, storedId: null, hasProfile: false })).toEqual({
-      kind: "switch",
-      schoolId: B,
-    });
-  });
-
-  test("trường khác, máy chưa có hồ sơ thì đổi luôn", () => {
-    expect(decideLink({ linkId: B, linkFound: true, storedId: A, hasProfile: false })).toEqual({
-      kind: "switch",
-      schoolId: B,
-    });
-  });
-
-  test("trường khác, máy đã có hồ sơ thì hỏi", () => {
-    expect(decideLink({ linkId: B, linkFound: true, storedId: A, hasProfile: true })).toEqual({
-      kind: "ask",
-      schoolId: B,
-    });
-  });
-});
+const C1 = "11111111-1111-4111-8111-111111111111";
+const C2 = "22222222-2222-4222-8222-222222222222";
+const C3 = "33333333-3333-4333-8333-333333333333";
+const tok = (c: string) => c.repeat(43);
 
 describe("đọc id trường từ chữ trong QR", () => {
   test("link của trường ra id, chữ viết hoa đổi thường", () => {
@@ -75,64 +46,182 @@ const memory = () => {
   };
 };
 
-describe("dữ liệu trên máy", () => {
-  test("máy mới chưa có gì", () => {
-    expect(readDevice(memory())).toEqual({
-      schoolId: null,
-      customerId: null,
-      token: null,
-      cookie: false,
-    });
+describe("danh sách hồ sơ trên máy", () => {
+  test("máy mới chưa có hồ sơ, chưa có trường", () => {
+    expect(readProfiles(memory())).toEqual([]);
+    expect(readSchool(memory())).toBeNull();
   });
 
-  test("lưu hồ sơ rồi đổi trường thì mất hồ sơ cũ", () => {
+  test("thêm hồ sơ: hồ sơ mới đứng đầu, hồ sơ cũ giữ nguyên", () => {
     const s = memory();
-    saveSchool(s, A);
-    saveProfile(s, "c1", "tok");
-    expect(readDevice(s)).toEqual({ schoolId: A, customerId: "c1", token: "tok", cookie: false });
-    clearProfile(s);
-    saveSchool(s, B);
-    expect(readDevice(s)).toEqual({ schoolId: B, customerId: null, token: null, cookie: false });
+    upsertProfile(s, { id: C1, schoolId: A, token: tok("a") });
+    upsertProfile(s, { id: C2, schoolId: B, token: tok("b") });
+    expect(readProfiles(s).map((p) => p.id)).toEqual([C2, C1]);
   });
 
-  test("máy mất localStorage mà cookie còn phiên: lưu lại trường và hồ sơ, đánh dấu phiên ở cookie", () => {
+  test("link đăng nhập cho hồ sơ đã có: token mới thay token cũ, không thêm dòng", () => {
     const s = memory();
-    saveCookieProfile(s, A, "c1");
-    expect(readDevice(s)).toEqual({ schoolId: A, customerId: "c1", token: null, cookie: true });
-    clearProfile(s);
-    expect(readDevice(s)).toEqual({ schoolId: A, customerId: null, token: null, cookie: false });
+    upsertProfile(s, { id: C1, schoolId: A, token: tok("a") });
+    upsertProfile(s, { id: C2, schoolId: A, token: tok("b") });
+    upsertProfile(s, { id: C1, schoolId: A, token: tok("c") });
+    expect(readProfiles(s)).toEqual([
+      { id: C1, schoolId: A, token: tok("c") },
+      { id: C2, schoolId: A, token: tok("b") },
+    ]);
   });
 
-  test("mở link đăng nhập: token mới thay phiên ở cookie", () => {
+  test("mở một hồ sơ thì hồ sơ đó lên đầu; xoá thì chỉ mất hồ sơ đó", () => {
     const s = memory();
-    saveCookieProfile(s, A, "c1");
-    saveProfile(s, "c1", "tok");
-    expect(readDevice(s)).toEqual({ schoolId: A, customerId: "c1", token: "tok", cookie: false });
+    for (const [id, t] of [
+      [C1, "a"],
+      [C2, "b"],
+      [C3, "c"],
+    ])
+      upsertProfile(s, { id, schoolId: A, token: tok(t) });
+    touchProfile(s, C1);
+    expect(readProfiles(s).map((p) => p.id)).toEqual([C1, C3, C2]);
+    removeProfile(s, C3);
+    expect(readProfiles(s).map((p) => p.id)).toEqual([C1, C2]);
+  });
+
+  test(`giữ tối đa ${MAX_PROFILES} hồ sơ: hồ sơ mở lâu nhất bị đẩy ra`, () => {
+    const s = memory();
+    const ids = Array.from(
+      { length: MAX_PROFILES + 1 },
+      (_, i) => `${String(i).padStart(8, "0")}-0000-4000-8000-000000000000`,
+    );
+    writeProfiles(
+      s,
+      ids.map((id) => ({ id, schoolId: A, token: tok("a") })),
+    );
+    expect(readProfiles(s)).toHaveLength(MAX_PROFILES);
+    expect(readProfiles(s).at(-1)?.id).toBe(ids[MAX_PROFILES - 1]);
+  });
+
+  test("dòng hỏng trong danh sách thì bỏ, danh sách không đọc được thì coi như rỗng", () => {
+    const s = memory();
+    s.setItem(
+      "mgi.profiles",
+      JSON.stringify([
+        { id: C1, schoolId: A, token: "ngan" },
+        { id: C2, schoolId: A, token: tok("b") },
+      ]),
+    );
+    expect(readProfiles(s).map((p) => p.id)).toEqual([C2]);
+    s.setItem("mgi.profiles", "{hỏng");
+    expect(readProfiles(s)).toEqual([]);
+  });
+});
+
+describe("chuyển khoá cũ sang danh sách", () => {
+  test("máy đang giữ một hồ sơ theo khoá cũ: chuyển vào danh sách, bỏ khoá cũ, giữ trường", () => {
+    const s = memory();
+    s.setItem("mgi.schoolId", A);
+    s.setItem("mgi.customerId", C1);
+    s.setItem("mgi.token", tok("a"));
+    s.setItem("mgi.cookie", "1");
+    migrateLegacy(s);
+    expect(readProfiles(s)).toEqual([{ id: C1, schoolId: A, token: tok("a") }]);
+    for (const k of ["mgi.customerId", "mgi.token", "mgi.cookie"]) expect(s.getItem(k)).toBeNull();
+    expect(readSchool(s)).toBe(A);
+  });
+
+  test("chạy lại không thêm dòng; hồ sơ đã có trong danh sách thì giữ token của danh sách", () => {
+    const s = memory();
+    upsertProfile(s, { id: C1, schoolId: A, token: tok("n") });
+    s.setItem("mgi.schoolId", A);
+    s.setItem("mgi.customerId", C1);
+    s.setItem("mgi.token", tok("a"));
+    migrateLegacy(s);
+    migrateLegacy(s);
+    expect(readProfiles(s)).toEqual([{ id: C1, schoolId: A, token: tok("n") }]);
+  });
+
+  test("chỉ còn dấu cookie hoặc token sai dạng thì không thêm dòng: máy chủ trả lại token từ cookie", () => {
+    const s = memory();
+    s.setItem("mgi.schoolId", A);
+    s.setItem("mgi.customerId", C1);
+    s.setItem("mgi.cookie", "1");
+    migrateLegacy(s);
+    expect(readProfiles(s)).toEqual([]);
+    expect(s.getItem("mgi.cookie")).toBeNull();
+  });
+});
+
+describe("hồ sơ của tab", () => {
+  test("tab mới chưa mở hồ sơ nào", () => {
+    expect(readTab(memory())).toEqual({});
+  });
+
+  test("tab giữ hồ sơ đang mở, hoặc trường của hồ sơ mới", () => {
+    const s = memory();
+    writeTab(s, { customerId: C1 });
+    expect(readTab(s)).toEqual({ customerId: C1 });
+    writeTab(s, { schoolId: A });
+    expect(readTab(s)).toEqual({ schoolId: A });
+  });
+
+  test("id sai dạng thì coi như tab chưa mở gì", () => {
+    const s = memory();
+    s.setItem("mgi.tab", JSON.stringify({ customerId: "../x", schoolId: "" }));
+    expect(readTab(s)).toEqual({});
+    s.setItem("mgi.tab", "hỏng");
+    expect(readTab(s)).toEqual({});
   });
 
   test("id trường lưu hỏng thì coi như chưa có", () => {
     const s = memory();
     s.setItem("mgi.schoolId", "../x");
-    expect(readDevice(s).schoolId).toBeNull();
+    expect(readSchool(s)).toBeNull();
   });
 });
 
 describe("lời cảm ơn ở màn Kết quả", () => {
   test("máy chưa đóng lời cảm ơn của hồ sơ thì hiện", () => {
-    expect(thanksSeen(memory(), "c1")).toBe(false);
+    expect(thanksSeen(memory(), C1)).toBe(false);
   });
 
-  test("đóng một lần thì hồ sơ đó không hiện lại", () => {
+  test("mỗi hồ sơ trên máy thấy lời cảm ơn một lần", () => {
     const s = memory();
-    markThanksSeen(s, "c1");
-    expect(thanksSeen(s, "c1")).toBe(true);
+    markThanksSeen(s, C1);
+    markThanksSeen(s, C2);
+    expect(thanksSeen(s, C1)).toBe(true);
+    expect(thanksSeen(s, C2)).toBe(true);
+    expect(thanksSeen(s, C3)).toBe(false);
   });
 
-  test("đổi trường khai hồ sơ mới trên cùng máy thì hồ sơ mới vẫn hiện", () => {
+  test("khoá cũ giữ một id vẫn đọc được", () => {
     const s = memory();
-    markThanksSeen(s, "c1");
-    clearProfile(s);
-    expect(thanksSeen(s, "c2")).toBe(false);
+    s.setItem("mgi.thanksSeen", C1);
+    expect(thanksSeen(s, C1)).toBe(true);
+  });
+});
+
+describe("bước của hồ sơ ở hộp Hồ sơ trên máy này", () => {
+  const bank = (status: "selected" | "pending" | "passed" | "failed", added = false) => ({
+    status,
+    added,
+  });
+
+  test("chưa chọn ngân hàng, hay đã có đủ ngân hàng", () => {
+    expect(profileStage("new", [])).toBe("choose");
+    expect(profileStage("no_bank", [])).toBe("choose");
+  });
+
+  test("đã chọn ngân hàng, hay còn ngân hàng chọn ở bước 2 ban đầu chưa gửi", () => {
+    expect(profileStage("banks_selected", [bank("selected")])).toBe("open");
+    expect(profileStage("pending_review", [bank("pending"), bank("selected")])).toBe("open");
+  });
+
+  test("ngân hàng mở thêm chưa gửi không kéo hồ sơ về Mở tài khoản", () => {
+    expect(profileStage("pending_review", [bank("pending"), bank("selected", true)])).toBe(
+      "pending",
+    );
+  });
+
+  test("đã kiểm tra: có ngân hàng Đạt thì Đạt, không có thì Không đạt", () => {
+    expect(profileStage("reviewed", [bank("failed"), bank("passed")])).toBe("passed");
+    expect(profileStage("reviewed", [bank("failed")])).toBe("failed");
   });
 });
 

@@ -9,7 +9,7 @@ import { TextField } from "@/components/ui/TextField";
 import { CONSENT_SECTIONS, CONSENT_TITLE } from "@/lib/consent";
 import { CustomerForm, type CustomerSelfEditInput } from "@/lib/customerForm";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
-import { saveProfile } from "@/lib/studentDevice";
+import { upsertProfile, writeTab } from "@/lib/studentDevice";
 import type { StudentSchool } from "@/lib/studentState";
 import type { InfoDraft } from "./DuplicateProfile";
 import { BankLogo, Bottom } from "./parts";
@@ -94,14 +94,17 @@ export function InfoForm({
       setPending(false);
       return setServerError({ field: saved.field, message: saved.message });
     }
-    const r = await studentApi<{ id: string; token: string }>("POST", "/api/customers", raw);
+    const r = await studentApi<{ id: string; token: string }>("POST", "/api/customers", raw, {
+      as: false,
+    });
     if (!r.ok && r.status === 409 && isDuplicate(r.data) && onDuplicate)
       return onDuplicate(draft, zaloUrlOf(r.data));
     if (!r.ok) {
       setPending(false);
       return setServerError({ field: r.field, message: r.message });
     }
-    saveProfile(localStorage, r.data.id, r.data.token);
+    upsertProfile(localStorage, { id: r.data.id, schoolId: school.id, token: r.data.token });
+    writeTab(sessionStorage, { customerId: r.data.id });
     onSaved();
   }
 

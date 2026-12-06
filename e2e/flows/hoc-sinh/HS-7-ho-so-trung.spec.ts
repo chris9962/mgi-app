@@ -112,10 +112,15 @@ test("Học sinh khai trùng hồ sơ, mở link đăng nhập nhân viên gửi
     await look(page, 2500);
   });
 
-  await test.step("Mở lại link đã dùng: máy đang đăng nhập nên vào thẳng hồ sơ", async () => {
+  await test.step("Mở lại link đã dùng: Link đã hết hạn, thanh hồ sơ mở lại hồ sơ trên máy", async () => {
     await page.goto(link);
+    await expect(page.getByRole("heading", { name: "Link đã hết hạn" })).toBeVisible();
+    await page.getByRole("button", { name: NAME }).click();
+    await page
+      .getByRole("dialog", { name: "Hồ sơ trên máy này" })
+      .getByRole("button", { name: NAME })
+      .click();
     await expect(page.getByRole("heading", { name: `${NAME} - ${CLASS}` })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Link đã hết hạn" })).toHaveCount(0);
     await look(page, 2000);
   });
 

@@ -76,7 +76,7 @@ test.describe("A. Mở link và chọn trường", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("A4, A5 máy có hồ sơ ở trường khác: hỏi đổi trường, Giữ trường cũ về hồ sơ cũ, Đổi trường vào B1 trường mới", async ({
+  test("A4, A5 máy có hồ sơ ở trường khác: QR trường mới mở B1 hồ sơ mới, hồ sơ cũ mở lại được từ thanh hồ sơ", async ({
     page,
     request,
   }) => {
@@ -84,26 +84,25 @@ test.describe("A. Mở link và chọn trường", () => {
     const s = await apiCreate(request, SCHOOL.long, info("Nguyễn Văn Đổi"));
     await onDevice(page, device(SCHOOL.long, s));
     await page.goto(`/t/${SCHOOL.photo}`);
-    const ask = page.getByRole("region", { name: "Đổi trường" });
-    await expect(ask).toContainText(
-      `Máy này đang dùng ${NAME.schoolLong}. Link vừa mở là của ${NAME.schoolPhoto}.`,
-    );
+    await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
+    const bar = page.getByRole("button", { name: "Hồ sơ mới" });
+    await expect(bar).toContainText(NAME.schoolPhoto);
+    await expect(bar).toContainText("1 hồ sơ");
     await expectNoSideScroll(page);
-    await page.getByRole("button", { name: "Giữ trường cũ" }).click();
+
+    await bar.click();
+    await page
+      .getByRole("dialog", { name: "Hồ sơ trên máy này" })
+      .getByRole("button", { name: "Nguyễn Văn Đổi" })
+      .click();
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
     await expect(page.getByText(NAME.schoolLong, { exact: true })).toBeVisible();
     await expectNoSideScroll(page);
-
-    await page.goto(`/t/${SCHOOL.photo}`);
-    await page.getByRole("button", { name: "Đổi trường" }).click();
-    await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
-    await expect(page.getByText(NAME.schoolPhoto)).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("mgi.token"))).toBeNull();
     expect((await s.me()).customer.status).toBe("new");
     expect(dialogs).toEqual([]);
   });
 
-  test("A6 máy giữ token của hồ sơ không còn: quên token, hiện B1 của trường đang lưu", async ({
+  test("A6 máy giữ token theo khoá cũ của hồ sơ không còn: bỏ token, hiện B1 của trường đang lưu", async ({
     page,
   }) => {
     await onDevice(page, {
@@ -114,6 +113,7 @@ test.describe("A. Mở link và chọn trường", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("mgi.token"))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem("mgi.profiles"))).toBe("[]");
   });
 
   test("A7 máy giữ id trường hỏng thì thấy Chưa có trường", async ({ page }) => {
@@ -185,7 +185,7 @@ test.describe("A. Mở link và chọn trường", () => {
     expect(calls).toBe(2);
   });
 
-  test("A17 mất mạng lần đầu mở link trường: Thử lại vào B1 của trường đó; máy có hồ sơ trường khác thì Thử lại hỏi đổi trường", async ({
+  test("A17 mất mạng lần đầu mở link trường: Thử lại vào B1 của trường đó; máy có hồ sơ trường khác thì Thử lại vào B1 hồ sơ mới", async ({
     page,
     request,
   }) => {
@@ -205,9 +205,8 @@ test.describe("A. Mở link và chọn trường", () => {
     await page.goto(`/t/${SCHOOL.photo}`);
     await expect(page.getByRole("heading", { level: 1, name: "Không tải được" })).toBeVisible();
     await page.getByRole("button", { name: "Thử lại" }).click();
-    await expect(page.getByRole("region", { name: "Đổi trường" })).toContainText(
-      `Link vừa mở là của ${NAME.schoolPhoto}.`,
-    );
+    await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hồ sơ mới" })).toContainText(NAME.schoolPhoto);
   });
 
   test("A10 đường dẫn lạ ở tên miền học sinh trả 404, không 500", async ({ page, request }) => {
@@ -447,8 +446,11 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
     expect(posts).toBe(1);
 
-    await page.evaluate(() => localStorage.removeItem("mgi.token"));
-    await page.reload();
+    await page.getByRole("button", { name: "1 hồ sơ" }).click();
+    await page
+      .getByRole("dialog", { name: "Hồ sơ trên máy này" })
+      .getByRole("button", { name: "Thêm hồ sơ" })
+      .click();
     await fillInfo(page, info("Đỗ Bấm Đúp"));
     await next(page).dblclick();
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
@@ -479,7 +481,7 @@ test.describe("B. B1 khai thông tin", () => {
     try {
       await next(page).click();
       await expect(page.getByRole("main").getByRole("alert")).toHaveText("Trường đã đóng.");
-      expect(await page.evaluate(() => localStorage.getItem("mgi.token"))).toBeNull();
+      expect(await page.evaluate(() => localStorage.getItem("mgi.profiles"))).toBe("[]");
     } finally {
       await dbOp("school", SCHOOL.closing, "open");
     }

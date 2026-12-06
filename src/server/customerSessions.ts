@@ -5,6 +5,7 @@ import { customerLoginLinks, customerSessions, customers } from "./db/schema";
 import { writeAudit } from "./audit";
 import { hashToken } from "./auth/session";
 import { cookieSettings, sessionCookieHeader } from "./auth/cookie";
+import { MAX_PROFILES } from "@/lib/studentDevice";
 
 type Executor = Pick<typeof db, "insert" | "update">;
 
@@ -16,6 +17,11 @@ const COOKIE = (() => {
   return { name: secure ? "__Host-mgi_student" : "mgi_student", secure };
 })();
 export const STUDENT_COOKIE = COOKIE.name;
+const LIST_COOKIE = {
+  name: COOKIE.secure ? "__Host-mgi_students" : "mgi_students",
+  secure: COOKIE.secure,
+};
+export const STUDENT_LIST_COOKIE = LIST_COOKIE.name;
 
 // Safari xoá localStorage sau 7 ngày không mở web; cookie máy chủ đặt thì không bị xoá theo luật đó.
 export const studentCookieHeader = (token: string) =>
@@ -25,6 +31,16 @@ export const expiredStudentCookie = () => sessionCookieHeader(COOKIE, "", 0);
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const LOGIN_CODE = /^[A-Za-z0-9_-]{20}$/;
 
+export const isStudentToken = (value: string) => TOKEN.test(value);
+
+export function cookieValue(request: Request, cookieName: string): string | null {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === cookieName) return rest.join("=");
+  }
+  return null;
+}
+
 // Có header Authorization thì chỉ tin header: token trên máy đã bị đăng xuất thì không được dùng cookie cũ thay.
 export function studentTokenFromRequest(request: Request): string | null {
   const auth = request.headers.get("authorization");
@@ -32,14 +48,54 @@ export function studentTokenFromRequest(request: Request): string | null {
     const m = /^Bearer\s+(\S+)$/.exec(auth);
     return m && TOKEN.test(m[1]) ? m[1] : null;
   }
-  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const [name, ...rest] = part.trim().split("=");
-    if (name === STUDENT_COOKIE) {
-      const value = rest.join("=");
-      return TOKEN.test(value) ? value : null;
-    }
-  }
-  return null;
+  const value = cookieValue(request, STUDENT_COOKIE);
+  return value !== null && TOKEN.test(value) ? value : null;
+}
+
+// Token của mọi hồ sơ trên máy, gồm cả cookie một token của bản web trước khi có nhiều hồ sơ.
+export function deviceTokensFromCookies(request: Request): string[] {
+  const list = (cookieValue(request, STUDENT_LIST_COOKIE) ?? "").split(".").filter(isStudentToken);
+  const single = cookieValue(request, STUDENT_COOKIE);
+  return [...new Set(single && isStudentToken(single) ? [...list, single] : list)];
+}
+
+// Cookie tối đa 4 KB: 80 token 43 ký tự cùng dấu chấm còn dưới mức đó.
+export const deviceCookieHeader = (tokens: string[]) =>
+  tokens.length
+    ? sessionCookieHeader(LIST_COOKIE, tokens.slice(0, MAX_PROFILES).join("."), COOKIE_MAX_AGE_S)
+    : sessionCookieHeader(LIST_COOKIE, "", 0);
+
+// Tạo hồ sơ, mở link đăng nhập: token mới đứng đầu danh sách, hồ sơ khác trên máy giữ nguyên.
+export function signInHeaders(request: Request, token: string): Headers {
+  const headers = new Headers();
+  headers.append("Set-Cookie", studentCookieHeader(token));
+  headers.append(
+    "Set-Cookie",
+    deviceCookieHeader([token, ...deviceTokensFromCookies(request).filter((t) => t !== token)]),
+  );
+  return headers;
+}
+
+// Token request vừa dùng, kể cả sai dạng: header Authorization trước, không có header thì cookie một token.
+function usedToken(request: Request): string | null {
+  const auth = request.headers.get("authorization");
+  if (auth) return /^Bearer\s+(\S+)$/.exec(auth)?.[1] ?? null;
+  return cookieValue(request, STUDENT_COOKIE);
+}
+
+// 401 và Xoá khỏi máy chỉ bỏ token của hồ sơ đó: hồ sơ khác trên máy còn mở lại được từ cookie.
+export function dropTokenHeaders(request: Request, token = usedToken(request)): Headers {
+  const headers = new Headers();
+  if (!token) return headers;
+  const list = (cookieValue(request, STUDENT_LIST_COOKIE) ?? "").split(".").filter(Boolean);
+  if (list.includes(token))
+    headers.append(
+      "Set-Cookie",
+      deviceCookieHeader(list.filter((t) => t !== token && isStudentToken(t))),
+    );
+  if (cookieValue(request, STUDENT_COOKIE) === token)
+    headers.append("Set-Cookie", expiredStudentCookie());
+  return headers;
 }
 
 export function newCustomerToken(): { token: string; tokenHash: string } {
@@ -64,6 +120,27 @@ export async function startCustomerSession(
 
 type RedeemFail = { ok: false; message: string; status: 410 };
 const EXPIRED: RedeemFail = { ok: false, message: "Link đã hết hạn.", status: 410 };
+
+// Học sinh bấm Xoá khỏi máy: hồ sơ giữ nguyên, máy khác hay link đăng nhập mới vẫn mở được.
+export async function endOwnSession(
+  customer: { id: string; sessionId: string },
+  ip: string | null,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(customerSessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(customerSessions.id, customer.sessionId), isNull(customerSessions.revokedAt)));
+    await writeAudit(tx, {
+      userId: null,
+      action: "remove_customer_from_device",
+      targetType: "customers",
+      targetId: customer.id,
+      detail: { sessionId: customer.sessionId },
+      ip,
+    });
+  });
+}
 
 // Học sinh mở link nhân viên gửi: link dùng một lần, hết hạn hay đã dùng đều báo như nhau.
 export async function redeemLoginLink(

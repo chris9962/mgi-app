@@ -8,24 +8,39 @@ import { Button } from "@/components/ui/Button";
 import { BRAND_SHORT } from "@/lib/brand";
 import type { CustomerSelfEditInput } from "@/lib/customerForm";
 import {
-  clearProfile,
-  decideLink,
+  forgetSchool,
   inChatAppBrowser,
   isSchoolId,
-  readDevice,
-  saveCookieProfile,
-  saveProfile,
+  migrateLegacy,
+  readProfiles,
+  readSchool,
+  readTab,
+  removeProfile,
   saveSchool,
+  touchProfile,
+  upsertProfile,
+  writeProfiles,
+  writeTab,
+  type DeviceSummary,
 } from "@/lib/studentDevice";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import type { StudentSchool, StudentState } from "@/lib/studentState";
-import { AppHead, Bottom, EndBlock, HeadSlotContext, StepNavContext, Steps } from "./parts";
+import {
+  AppHead,
+  Bottom,
+  EndBlock,
+  HeadSlotContext,
+  StepNavContext,
+  Steps,
+  UploadContext,
+} from "./parts";
 import { BanksFull, ChooseBanks, NoBank } from "./ChooseBanks";
 import { DuplicateProfile, type InfoDraft } from "./DuplicateProfile";
 import { GiftDialog } from "./GiftDialog";
 import { InfoForm } from "./InfoForm";
 import { OpenAccount } from "./OpenAccount";
 import { OpenInBrowser } from "./OpenInBrowser";
+import { ProfileBar, ProfileSheet } from "./Profiles";
 import { Result, logoOf } from "./Result";
 import { QrScanner } from "./QrScanner";
 import { ZaloButton } from "./ZaloButton";
@@ -36,7 +51,6 @@ type Screen =
   | { kind: "error"; message: string; link?: string; login?: string }
   | { kind: "noSchool" }
   | { kind: "closed"; school: StudentSchool }
-  | { kind: "ask"; current: StudentSchool; next: StudentSchool }
   | { kind: "form"; school: StudentSchool; draft?: InfoDraft }
   // back: Sửa thông tin quay lại form tạo hồ sơ, hay form sửa hồ sơ đang đăng nhập.
   | {
@@ -76,88 +90,141 @@ const stepOf = (s: Screen) =>
       : 0;
 
 async function fetchSchool(id: string): Promise<StudentSchool | null | { failed: number }> {
-  const r = await studentApi<StudentSchool>("GET", `/api/schools/${id}`);
+  const r = await studentApi<StudentSchool>("GET", `/api/schools/${id}`, undefined, { as: false });
   if (r.ok) return r.data;
   return r.status === 404 ? null : { failed: r.status };
 }
 
-async function resolveScreen(linkId?: string, loginCode?: string): Promise<Screen> {
+// Máy chủ gộp token của localStorage với cookie: Safari xoá localStorage sau 7 ngày không mở web, cookie thì còn.
+async function syncDevice(): Promise<DeviceSummary[] | { failed: number }> {
+  const tokens = readProfiles(localStorage).map((p) => p.token);
+  const r = await studentApi<{ profiles: DeviceSummary[] }>(
+    "GET",
+    "/api/customers/device",
+    undefined,
+    { as: false, headers: tokens.length ? { "X-Student-Tokens": tokens.join(".") } : {} },
+  );
+  if (!r.ok) return { failed: r.status };
+  writeProfiles(
+    localStorage,
+    r.data.profiles.map((p) => ({ id: p.id, schoolId: p.school.id, token: p.token })),
+  );
+  return r.data.profiles;
+}
+
+// current: hồ sơ tab đang mở, null khi tab ở bước 1 của hồ sơ mới. pick: hồ sơ của tab vừa bị bỏ khỏi máy, mở hộp chọn hồ sơ.
+type Resolved = {
+  screen: Screen;
+  profiles: DeviceSummary[];
+  current: string | null;
+  pick?: boolean;
+};
+
+async function resolveScreen({
+  link,
+  login,
+  known,
+  dropped = false,
+}: {
+  link?: string;
+  login?: string;
+  // null: đọc lại danh sách hồ sơ từ máy chủ.
+  known: DeviceSummary[] | null;
+  dropped?: boolean;
+}): Promise<Resolved> {
+  const done = (screen: Screen, profiles: DeviceSummary[] = known ?? []): Resolved => ({
+    screen,
+    profiles,
+    current: readTab(sessionStorage).customerId ?? null,
+  });
   // Trình duyệt trong Zalo, Messenger không chung dữ liệu với Chrome, Safari: hồ sơ làm ở đó chỉ mở lại được trong app đó, link đăng nhập mở ở đó thì hết lượt.
-  if (inChatAppBrowser(navigator.userAgent)) return { kind: "openInBrowser", url: location.href };
-  if (loginCode !== undefined) {
+  if (inChatAppBrowser(navigator.userAgent))
+    return done({ kind: "openInBrowser", url: location.href });
+  migrateLegacy(localStorage);
+  let expired: string | null = null;
+  let profiles = known;
+  if (login !== undefined) {
     const r = await studentApi<{ id: string; schoolId: string; token: string }>(
       "POST",
       "/api/customers/login",
-      { code: loginCode },
+      { code: login },
+      { as: false },
     );
-    const expired = !r.ok && (r.status === 410 || r.status === 400);
-    if (!r.ok && !expired) return loadFailed(r.status, undefined, loginCode);
+    const used = !r.ok && (r.status === 410 || r.status === 400);
+    if (!r.ok && !used) return done(loadFailed(r.status, undefined, login));
     // Cắt URL về / như link QR: tải lại trang không mở lại link đã dùng.
     history.replaceState(null, "", "/");
-    if (!r.ok) {
-      // Máy đang đăng nhập mà mở lại link đã dùng thì vào thẳng hồ sơ, không bắt học sinh tải lại trang.
-      const me = await studentApi<StudentState>("GET", "/api/customers/me");
-      if (me.ok) {
-        if (!readDevice(localStorage).token)
-          saveCookieProfile(localStorage, me.data.school.id, me.data.customer.id);
-        return { kind: "profile", state: me.data };
-      }
-      return me.status === 401
-        ? { kind: "linkExpired", zaloUrl: zaloUrlOf(r.data) }
-        : loadFailed(me.status, undefined, loginCode);
-    }
-    saveSchool(localStorage, r.data.schoolId);
-    saveProfile(localStorage, r.data.id, r.data.token);
-    return resolveScreen();
+    if (r.ok) {
+      upsertProfile(localStorage, {
+        id: r.data.id,
+        schoolId: r.data.schoolId,
+        token: r.data.token,
+      });
+      writeTab(sessionStorage, { customerId: r.data.id });
+    } else expired = zaloUrlOf(r.data);
+    profiles = null;
   }
-  let device = readDevice(localStorage);
-  // Safari xoá hết localStorage sau 7 ngày không mở web: hỏi cookie phiên đăng nhập trước khi coi là máy mới.
-  if (!device.schoolId && !device.token) {
+  if (!profiles) {
+    const synced = await syncDevice();
+    if (!Array.isArray(synced)) return done(loadFailed(synced.failed, link));
+    profiles = synced;
+  }
+  if (expired !== null) return done({ kind: "linkExpired", zaloUrl: expired }, profiles);
+  let tab = readTab(sessionStorage);
+  const listed = (id?: string) => profiles.find((p) => p.id === id);
+  if (tab.customerId && !listed(tab.customerId)) {
+    tab = {};
+    dropped = true;
+  }
+  if (!tab.customerId && !tab.schoolId && profiles.length) tab = { customerId: profiles[0].id };
+  if (link !== undefined) {
+    const linked = isSchoolId(link) ? await fetchSchool(link) : null;
+    if (linked && "failed" in linked) return done(loadFailed(linked.failed, link), profiles);
+    // Cắt URL về / để lần sau mở web là vào đúng hồ sơ và bước đang dở.
+    history.replaceState(null, "", "/");
+    const shown = tab.customerId
+      ? listed(tab.customerId)?.school.id
+      : (tab.schoolId ?? readSchool(localStorage));
+    // QR của trường khác: bước 1 của hồ sơ mới, hồ sơ đang mở vẫn ở trên máy.
+    if (linked && linked.id !== shown) {
+      tab = { schoolId: linked.id };
+      dropped = false;
+    }
+  }
+  writeTab(sessionStorage, tab);
+  if (tab.customerId) {
     const me = await studentApi<StudentState>("GET", "/api/customers/me");
     if (me.ok) {
-      saveCookieProfile(localStorage, me.data.school.id, me.data.customer.id);
-      device = readDevice(localStorage);
-    } else if (me.status !== 401) return loadFailed(me.status, linkId);
-  }
-  const signedIn = Boolean(device.token || device.cookie);
-  if (linkId !== undefined) {
-    const linked = isSchoolId(linkId) ? await fetchSchool(linkId) : null;
-    if (linked && "failed" in linked) return loadFailed(linked.failed, linkId);
-    // Cắt URL về / để lần sau mở web là vào đúng trường và bước đang dở.
-    history.replaceState(null, "", "/");
-    const decision = decideLink({
-      linkId,
-      linkFound: Boolean(linked),
-      storedId: device.schoolId,
-      hasProfile: signedIn,
-    });
-    if (decision.kind === "ask" && linked) {
-      const current = await fetchSchool(device.schoolId!);
-      if (current && "failed" in current) return loadFailed(current.failed, linkId);
-      if (current) return { kind: "ask", current, next: linked };
+      saveSchool(localStorage, me.data.school.id);
+      return { ...done({ kind: "profile", state: me.data }, profiles), pick: dropped };
     }
-    if (decision.kind !== "keep") {
-      clearProfile(localStorage);
-      saveSchool(localStorage, linkId);
-      return resolveScreen();
-    }
-  }
-  if (!device.schoolId) return { kind: "noSchool" };
-  if (signedIn) {
-    const me = await studentApi<StudentState>("GET", "/api/customers/me");
-    if (me.ok) return { kind: "profile", state: me.data };
     // Câu mặc định "Không lưu được" của studentApi sai nghĩa ở màn tải.
-    if (me.status !== 401) return loadFailed(me.status);
-    clearProfile(localStorage);
+    if (me.status !== 401) return done(loadFailed(me.status), profiles);
+    // Nhân viên đăng xuất hồ sơ, hay hồ sơ mở bằng link đăng nhập ở máy khác: bỏ đúng hồ sơ đó.
+    const school = listed(tab.customerId)?.school.id;
+    if (school) saveSchool(localStorage, school);
+    removeProfile(localStorage, tab.customerId);
+    writeTab(sessionStorage, {});
+    return resolveScreen({
+      known: profiles.filter((p) => p.id !== tab.customerId),
+      dropped: true,
+    });
   }
-  const school = await fetchSchool(device.schoolId);
-  if (school && "failed" in school) return loadFailed(school.failed);
+  const schoolId = tab.schoolId ?? readSchool(localStorage);
+  if (!schoolId) return done({ kind: "noSchool" }, profiles);
+  const school = await fetchSchool(schoolId);
+  if (school && "failed" in school) return done(loadFailed(school.failed), profiles);
   if (!school) {
-    localStorage.removeItem("mgi.schoolId");
-    return { kind: "noSchool" };
+    forgetSchool(localStorage);
+    writeTab(sessionStorage, {});
+    return done({ kind: "noSchool" }, profiles);
   }
-  return school.active ? { kind: "form", school } : { kind: "closed", school };
+  saveSchool(localStorage, school.id);
+  writeTab(sessionStorage, { schoolId: school.id });
+  return done(school.active ? { kind: "form", school } : { kind: "closed", school }, profiles);
 }
+
+const ownTab = (customerId: string) => readTab(sessionStorage).customerId === customerId;
 
 export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?: string }) {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
@@ -172,14 +239,24 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   const backHandle = useRef<((step: 1 | 2) => void) | null>(null);
   // Hộp khai tài khoản nhận quà 20.000 đồng: mở từ nút Nhận quà; quà chỉ có khi ngân hàng Đạt nên không mở sau khi gửi kiểm tra (chốt 2026-12-04).
   const [giftFor, setGiftFor] = useState<GiftTarget | null>(null);
+  const [profiles, setProfiles] = useState<DeviceSummary[]>([]);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  // Đổi hồ sơ: khoá màn cũ tới khi màn của hồ sơ mới hiện, bấm trên màn cũ sẽ đi bằng token của hồ sơ mới.
+  const [switching, setSwitching] = useState(false);
+  // Số ảnh đang tải lên: đổi hồ sơ lúc này thì ảnh mất mà không báo.
+  const [uploads, setUploads] = useState(0);
 
-  // Đồng bộ với localStorage và máy chủ lúc mở web: máy giữ trường và token, máy chủ giữ hồ sơ.
+  // Đồng bộ với localStorage, sessionStorage và máy chủ lúc mở web: máy giữ token, tab giữ hồ sơ đang mở, máy chủ giữ hồ sơ.
   useEffect(() => {
     let stale = false;
-    resolveScreen(linkId, loginCode).then((s) => {
+    resolveScreen({ link: linkId, login: loginCode, known: null }).then((r) => {
       if (stale) return;
-      lastStep.current = stepOf(s);
-      setScreen(s);
+      lastStep.current = stepOf(r.screen);
+      setProfiles(r.profiles);
+      setCurrentId(r.current);
+      if (r.pick) setSheet(true);
+      setScreen(r.screen);
     });
     return () => {
       stale = true;
@@ -187,14 +264,80 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   }, [linkId, loginCode]);
 
   // Lần tải cũ về muộn (trang hiện lại lúc mạng chậm rồi ảnh vừa nộp xong) không được đè màn của lần tải mới.
-  const go = async (link?: string, notice?: string, login?: string) => {
+  const go = async ({
+    link,
+    notice,
+    login,
+    known = profiles,
+  }: { link?: string; notice?: string; login?: string; known?: DeviceSummary[] | null } = {}) => {
     const load = ++loads.current;
-    const next = await resolveScreen(link, login);
+    const r = await resolveScreen({ link, login, known });
     if (load !== loads.current) return;
-    setBack(stepOf(next) < lastStep.current);
-    lastStep.current = stepOf(next);
+    setBack(stepOf(r.screen) < lastStep.current);
+    lastStep.current = stepOf(r.screen);
     setPendingStep(null);
-    setScreen(next.kind === "profile" ? { ...next, notice } : next);
+    setProfiles(r.profiles);
+    setCurrentId(r.current);
+    if (r.pick) setSheet(true);
+    setScreen(r.screen.kind === "profile" ? { ...r.screen, notice } : r.screen);
+  };
+
+  const switchTo = async (tab: { customerId: string } | { schoolId: string }) => {
+    setSheet(false);
+    setGiftFor(null);
+    setSwitching(true);
+    writeTab(sessionStorage, tab);
+    await go();
+    setSwitching(false);
+  };
+
+  const openSheet = async () => {
+    setSheet(true);
+    const synced = await syncDevice();
+    if (!Array.isArray(synced)) return;
+    setProfiles(synced);
+    if (currentId && !synced.some((p) => p.id === currentId)) go({ known: synced });
+  };
+
+  const pickProfile = (id: string) => {
+    if (id === currentId && screen.kind === "profile") return setSheet(false);
+    touchProfile(localStorage, id);
+    setProfiles((list) => [...list.filter((p) => p.id === id), ...list.filter((p) => p.id !== id)]);
+    switchTo({ customerId: id });
+  };
+
+  const shownSchoolId =
+    screen.kind === "profile"
+      ? screen.state.school.id
+      : "school" in screen
+        ? screen.school.id
+        : (profiles.find((p) => p.id === currentId)?.school.id ?? null);
+
+  const addProfile = () => switchTo({ schoolId: shownSchoolId ?? readSchool(localStorage) ?? "" });
+
+  // Hồ sơ đã bị đăng xuất ở máy chủ (401) thì coi như đã xoá xong.
+  const forgetProfile = async (profile: DeviceSummary): Promise<string | null> => {
+    const entry = readProfiles(localStorage).find((p) => p.id === profile.id) ?? {
+      id: profile.id,
+      schoolId: profile.school.id,
+      token: profile.token,
+    };
+    const r = await studentApi("DELETE", "/api/customers/me/session", undefined, { as: entry });
+    if (!r.ok && r.status !== 401) return r.message;
+    removeProfile(localStorage, profile.id);
+    const left = profiles.filter((p) => p.id !== profile.id);
+    setProfiles(left);
+    if (profile.id !== currentId) return null;
+    if (!left.length) setSheet(false);
+    setGiftFor(null);
+    setSwitching(true);
+    writeTab(
+      sessionStorage,
+      left.length ? { customerId: left[0].id } : { schoolId: profile.school.id },
+    );
+    await go({ known: left });
+    setSwitching(false);
+    return null;
   };
 
   // Trả câu lỗi cho màn đang đứng; mở được màn sửa thì trả null.
@@ -242,6 +385,9 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   // Trường đóng lúc chưa chọn ngân hàng thì màn chỉ có tiêu đề "Trường đã đóng", không có thanh bước.
   const showSteps = step >= 1 && step <= 3 && (!profile || profile.school.active || step === 3);
   const canBack = profile !== null && profile.school.active;
+  const current = profiles.find((p) => p.id === currentId);
+  const showBar =
+    profiles.length > 0 && screen.kind !== "loading" && screen.kind !== "openInBrowser";
   return (
     <HeadSlotContext value={headSlot}>
       <StepNavContext
@@ -273,14 +419,47 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
             />
           )}
         </header>
-        {/* Khoá theo bước: tải lại hồ sơ trong cùng bước (nộp ảnh, quay lại web) không chạy lại chuyển động và không mất state của màn. */}
-        <div
-          key={`${screen.kind}:${step}`}
-          data-dir={back ? "back" : undefined}
-          className={clsx("flex flex-1 flex-col", screen.kind !== "loading" && "anim-step")}
-        >
-          {body()}
-        </div>
+        {showBar && (
+          <ProfileBar
+            isNew={currentId === null}
+            name={
+              currentId === null
+                ? "Hồ sơ mới"
+                : (profile?.customer.fullName ?? current?.fullName ?? "")
+            }
+            sub={
+              currentId === null
+                ? "school" in screen
+                  ? screen.school.name
+                  : ""
+                : (profile?.customer.className ?? current?.className ?? "")
+            }
+            count={profiles.length}
+            locked={switching || uploads > 0}
+            onOpen={openSheet}
+          />
+        )}
+        <ProfileSheet
+          open={sheet}
+          profiles={profiles}
+          currentId={currentId}
+          onClose={() => setSheet(false)}
+          onPick={pickProfile}
+          onAdd={addProfile}
+          onRemove={forgetProfile}
+        />
+        {/* Khoá theo hồ sơ và bước: tải lại hồ sơ trong cùng bước (nộp ảnh, quay lại web) không chạy lại chuyển động và không mất state của màn; đổi hồ sơ thì màn dựng lại từ đầu. */}
+        <UploadContext value={(busy) => setUploads((n) => Math.max(0, n + (busy ? 1 : -1)))}>
+          <div
+            key={`${currentId ?? "new"}:${screen.kind}:${step}`}
+            data-dir={back ? "back" : undefined}
+            inert={switching || undefined}
+            aria-busy={switching || undefined}
+            className={clsx("flex flex-1 flex-col", screen.kind !== "loading" && "anim-step")}
+          >
+            {body()}
+          </div>
+        </UploadContext>
       </StepNavContext>
     </HeadSlotContext>
   );
@@ -319,7 +498,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
                 onClick={async () => {
                   if (retrying) return;
                   setRetrying(true);
-                  await go(screen.link, undefined, screen.login);
+                  await go({ link: screen.link, login: screen.login });
                   setRetrying(false);
                 }}
               >
@@ -348,7 +527,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
                 onSchool={(id) => {
                   setScanning(false);
                   setScreen({ kind: "loading" });
-                  go(id);
+                  go({ link: id });
                 }}
               />
             )}
@@ -356,15 +535,6 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
         );
       case "closed":
         return <AppHead title="Trường đã đóng" subtitle={screen.school.name} />;
-      case "ask":
-        return (
-          <SwitchSchool
-            current={screen.current}
-            next={screen.next}
-            onSwitch={() => go()}
-            onKeep={() => go()}
-          />
-        );
       case "form": {
         const { school } = screen;
         return (
@@ -373,7 +543,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
             <InfoForm
               school={school}
               draft={screen.draft}
-              onSaved={() => go()}
+              onSaved={() => go({ known: null })}
               onDuplicate={(draft, zaloUrl) => {
                 lastStep.current = 0;
                 setScreen({ kind: "duplicate", school, draft, zaloUrl, back: "form" });
@@ -442,17 +612,22 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
             />
           </>
         );
-      case "profile":
+      case "profile": {
+        // Kết quả về sau khi tab đã đổi hồ sơ thì bỏ: không mở màn Thông tin hay tải lại thay hồ sơ mới.
+        const { id } = screen.state.customer;
         return (
           <Profile
             state={screen.state}
             notice={screen.notice}
             giftFor={giftFor}
             onGift={setGiftFor}
-            onChange={(notice) => go(undefined, notice)}
-            onEdit={() => editInfo(screen.state.school.id)}
+            onChange={async (notice) => {
+              if (ownTab(id)) await go({ notice });
+            }}
+            onEdit={async () => (ownTab(id) ? editInfo(screen.state.school.id) : null)}
           />
         );
+      }
     }
   }
 }
@@ -520,46 +695,4 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
         </>
       );
   }
-}
-
-function SwitchSchool({
-  current,
-  next,
-  onSwitch,
-  onKeep,
-}: {
-  current: StudentSchool;
-  next: StudentSchool;
-  onSwitch: () => void;
-  onKeep: () => void;
-}) {
-  return (
-    <section
-      aria-labelledby="switch-title"
-      className="my-auto flex flex-col gap-3 rounded-2xl border border-line bg-card p-5 shadow-sm"
-    >
-      <h1 id="switch-title" className="text-lg font-semibold">
-        Đổi trường
-      </h1>
-      <p className="text-sm">
-        Máy này đang dùng {current.name}. Link vừa mở là của {next.name}.
-      </p>
-      <p className="text-sm">Đổi trường thì thông tin đã khai trên máy này sẽ mất.</p>
-      <Button
-        variant="danger"
-        large
-        block
-        onClick={() => {
-          clearProfile(localStorage);
-          saveSchool(localStorage, next.id);
-          onSwitch();
-        }}
-      >
-        Đổi trường
-      </Button>
-      <Button variant="secondary" large block onClick={onKeep}>
-        Giữ trường cũ
-      </Button>
-    </section>
-  );
 }

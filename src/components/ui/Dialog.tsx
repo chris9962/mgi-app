@@ -7,7 +7,7 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 
 // Radix thay thẻ <dialog> của trình duyệt (2026-12-04): trình duyệt trong app Zalo hiện lớp tối mà không hiện khung hộp.
 // Như mgst-app: dismissible={false} ẩn nút Đóng và bỏ qua Esc, cho hộp đang gửi vì request đã đi thì đóng hộp không huỷ được.
-// fullscreen: hộp phủ kín màn hình điện thoại cho nội dung dài (thông tin ngân hàng).
+// fullscreen: hộp phủ kín màn hình điện thoại cho nội dung dài (thông tin ngân hàng). sheet: hộp trượt lên từ đáy màn hình.
 type Props = {
   open: boolean;
   title: string;
@@ -17,6 +17,7 @@ type Props = {
   width?: number;
   dismissible?: boolean;
   fullscreen?: boolean;
+  sheet?: boolean;
   // bare: hộp tự trình bày toàn bộ nội dung (lời cảm ơn), không có hàng tiêu đề và nút X; title chỉ làm tên hộp cho trình đọc màn hình.
   bare?: boolean;
 };
@@ -30,6 +31,7 @@ export function Dialog({
   width = 560,
   dismissible = true,
   fullscreen = false,
+  sheet = false,
   bare = false,
 }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -75,7 +77,9 @@ export function Dialog({
         <RadixDialog.Overlay
           className={clsx(
             "fixed inset-0 z-100 flex bg-(--backdrop)",
-            !fullscreen && "items-center justify-center px-4 py-8",
+            sheet
+              ? "items-end justify-center pt-8"
+              : !fullscreen && "items-center justify-center px-4 py-8",
           )}
         >
           <RadixDialog.Content
@@ -97,13 +101,23 @@ export function Dialog({
             }}
             // Lỡ chạm ra ngoài thì giữ hộp: hộp có form đang nhập dở.
             onInteractOutside={(e) => e.preventDefault()}
-            style={fullscreen ? undefined : { width }}
+            style={fullscreen || sheet ? undefined : { width }}
             // Tên trường, tên ngân hàng liền một chữ dài hơn hộp: cho xuống hàng ở bất kỳ ký tự nào, không đẩy nút Đóng ra ngoài.
             className={clsx(
               "flex flex-col overflow-hidden bg-bg text-text shadow-(--elev-lg) outline-none [overflow-wrap:anywhere]",
-              fullscreen ? "h-full w-full rounded-none" : "max-h-full max-w-full rounded-[14px]",
+              fullscreen
+                ? "h-full w-full rounded-none"
+                : sheet
+                  ? "max-h-full w-full max-w-[560px] rounded-t-[20px] pt-2.5"
+                  : "max-h-full max-w-full rounded-[14px]",
             )}
           >
+            {sheet && (
+              <span
+                aria-hidden
+                className="h-1 w-10 flex-none self-center rounded-full bg-line-strong"
+              />
+            )}
             {bare ? (
               <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>
             ) : (

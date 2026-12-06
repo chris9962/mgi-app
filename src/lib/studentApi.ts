@@ -1,19 +1,35 @@
-import { readDevice } from "./studentDevice";
+import { readProfiles, readTab, type DeviceProfile } from "./studentDevice";
 
 // data: thân lỗi máy chủ trả kèm, ví dụ link Zalo hỗ trợ ở lỗi hồ sơ trùng.
 export type StudentResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number; message: string; field?: string; data?: unknown };
 
-// Token trên máy đi trong header Authorization; máy mất token thì trình duyệt tự gửi cookie phiên đăng nhập.
+// Hồ sơ tab đang hiện. Tab mở hồ sơ mà máy không còn token (tab khác vừa xoá) thì null: gửi đi thì trình duyệt tự gửi cookie của hồ sơ khác.
+function tabProfile(): DeviceProfile | null | undefined {
+  const { customerId } = readTab(sessionStorage);
+  if (!customerId) return undefined;
+  return readProfiles(localStorage).find((p) => p.id === customerId) ?? null;
+}
+
+const GONE = { ok: false, status: 401, message: "Không tìm thấy hồ sơ trên máy này." } as const;
+
+// as: hồ sơ khác hồ sơ của tab (Xoá khỏi máy ở một dòng của hộp hồ sơ); false: route không cần hồ sơ.
 export async function studentApi<T = null>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   url: string,
   body?: unknown,
+  {
+    as = tabProfile(),
+    headers: extra,
+  }: { as?: DeviceProfile | null | false; headers?: Record<string, string> } = {},
 ): Promise<StudentResult<T>> {
-  const { token } = readDevice(localStorage);
-  const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (as === null) return GONE;
+  const headers: Record<string, string> = { ...extra };
+  if (as) {
+    headers.Authorization = `Bearer ${as.token}`;
+    headers["X-Customer-Id"] = as.id;
+  }
   // FormData tự đặt Content-Type kèm boundary của multipart.
   const form = body instanceof FormData;
   if (body !== undefined && !form) headers["Content-Type"] = "application/json";

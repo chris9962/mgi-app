@@ -2,7 +2,7 @@
 
 import { clsx } from "clsx";
 import { Check, ExternalLink, Send } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { use, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { GuideView } from "@/components/guide/GuideView";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { studentApi } from "@/lib/studentApi";
 import type { CustomerBankStatus, StudentBank, StudentState } from "@/lib/studentState";
 import { CopyButton } from "./CopyButton";
-import { AppHead, BankLogo, Bottom, useStepBack, useStepNav } from "./parts";
+import { AppHead, BankLogo, Bottom, UploadContext, useStepBack, useStepNav } from "./parts";
 import { PhotoSlot } from "./PhotoSlot";
 
 const complete = (b: StudentBank) => b.slots.every((s) => s.photo);
@@ -181,8 +181,11 @@ export function OpenAccount({
   const focusError = useRef(false);
   const current = banks.find((b) => b.id === active) ?? banks[0];
   const hasPhoto = open.some((b) => b.slots.some((s) => s.photo));
-  const markBusy = (slotId: string, busy: boolean) =>
+  const reportUpload = use(UploadContext);
+  const markBusy = (slotId: string, busy: boolean) => {
+    reportUpload?.(busy);
     setBusySlots((list) => (busy ? [...list, slotId] : list.filter((id) => id !== slotId)));
+  };
   // Ảnh vừa nộp có thể lấp đúng khung mà câu lỗi đang nhắc: câu cũ không được ở lại tới lần bấm sau.
   const photoSaved = () => {
     setError("");

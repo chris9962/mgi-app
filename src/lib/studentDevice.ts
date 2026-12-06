@@ -1,62 +1,156 @@
+import type { CustomerBankStatus, CustomerStatus } from "./studentState";
+
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const KEY = {
+  profiles: "mgi.profiles",
   schoolId: "mgi.schoolId",
-  customerId: "mgi.customerId",
-  token: "mgi.token",
-  cookie: "mgi.cookie",
   thanksSeen: "mgi.thanksSeen",
+  tab: "mgi.tab",
 } as const;
+// Bản web trước khi có nhiều hồ sơ: máy giữ một hồ sơ trong các khoá này.
+const LEGACY = { customerId: "mgi.customerId", token: "mgi.token", cookie: "mgi.cookie" } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+export const MAX_PROFILES = 80;
 
 export const isSchoolId = (v: string | null | undefined): v is string =>
   typeof v === "string" && UUID.test(v);
 
-// cookie: máy mất localStorage nhưng cookie HttpOnly còn phiên đăng nhập; web gọi API không kèm token, máy chủ đọc cookie.
-export type Device = {
-  schoolId: string | null;
-  customerId: string | null;
-  token: string | null;
-  cookie: boolean;
+// Hồ sơ mở gần nhất đứng đầu.
+export type DeviceProfile = { id: string; schoolId: string; token: string };
+
+export type ProfileStage = "choose" | "open" | "pending" | "passed" | "failed";
+
+export const STAGE_LABEL: Record<ProfileStage, string> = {
+  choose: "Chọn ngân hàng",
+  open: "Mở tài khoản",
+  pending: "Chờ kiểm tra",
+  passed: "Đạt",
+  failed: "Không đạt",
 };
 
-export function readDevice(store: Store): Device {
+// Dòng của hộp "Hồ sơ trên máy này": máy chủ trả cho các token còn phiên đăng nhập.
+export type DeviceSummary = {
+  id: string;
+  token: string;
+  fullName: string;
+  className: string;
+  school: { id: string; name: string };
+  stage: ProfileStage;
+};
+
+// Bước như thanh 3 bước của web: ngân hàng chọn ở bước 2 ban đầu mà chưa gửi thì vẫn là Mở tài khoản.
+export function profileStage(
+  status: CustomerStatus,
+  banks: { status: CustomerBankStatus; added: boolean }[],
+): ProfileStage {
+  if (status === "new" || status === "no_bank") return "choose";
+  if (status === "banks_selected" || banks.some((b) => b.status === "selected" && !b.added))
+    return "open";
+  if (status === "pending_review") return "pending";
+  return banks.some((b) => b.status === "passed") ? "passed" : "failed";
+}
+
+const isProfile = (v: unknown): v is DeviceProfile =>
+  typeof v === "object" &&
+  v !== null &&
+  "id" in v &&
+  "schoolId" in v &&
+  "token" in v &&
+  isSchoolId(v.id as string) &&
+  isSchoolId(v.schoolId as string) &&
+  typeof v.token === "string" &&
+  TOKEN.test(v.token);
+
+const parse = (raw: string | null): unknown => {
+  try {
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+export function readProfiles(store: Store): DeviceProfile[] {
+  const list = parse(store.getItem(KEY.profiles));
+  return Array.isArray(list) ? list.filter(isProfile) : [];
+}
+
+export function writeProfiles(store: Store, list: DeviceProfile[]) {
+  const unique = list.filter((p, i) => list.findIndex((q) => q.id === p.id) === i);
+  store.setItem(KEY.profiles, JSON.stringify(unique.slice(0, MAX_PROFILES)));
+}
+
+// Link đăng nhập cấp token mới cho hồ sơ đã có trên máy: token mới thay token cũ, không thêm dòng.
+export const upsertProfile = (store: Store, profile: DeviceProfile) =>
+  writeProfiles(store, [profile, ...readProfiles(store).filter((p) => p.id !== profile.id)]);
+
+export function touchProfile(store: Store, id: string) {
+  const list = readProfiles(store);
+  const found = list.find((p) => p.id === id);
+  if (found) writeProfiles(store, [found, ...list.filter((p) => p.id !== id)]);
+}
+
+export const removeProfile = (store: Store, id: string) =>
+  writeProfiles(
+    store,
+    readProfiles(store).filter((p) => p.id !== id),
+  );
+
+// Chạy mỗi lần mở web: máy đang giữ hồ sơ theo khoá cũ thì chuyển vào danh sách. Máy chỉ còn cookie thì máy chủ trả lại token.
+export function migrateLegacy(store: Store) {
+  const id = store.getItem(LEGACY.customerId);
+  const token = store.getItem(LEGACY.token);
   const schoolId = store.getItem(KEY.schoolId);
-  return {
-    schoolId: isSchoolId(schoolId) ? schoolId : null,
-    customerId: store.getItem(KEY.customerId),
-    token: store.getItem(KEY.token),
-    cookie: store.getItem(KEY.cookie) === "1",
-  };
+  if (id && token && isSchoolId(schoolId)) {
+    const profile = { id, schoolId, token };
+    if (isProfile(profile) && !readProfiles(store).some((p) => p.id === id))
+      writeProfiles(store, [...readProfiles(store), profile]);
+  }
+  store.removeItem(LEGACY.customerId);
+  store.removeItem(LEGACY.token);
+  store.removeItem(LEGACY.cookie);
+}
+
+// Trường của bước 1 khi tab chưa mở hồ sơ nào: mở lại web vẫn vào đúng trường vừa quét QR.
+export function readSchool(store: Store): string | null {
+  const id = store.getItem(KEY.schoolId);
+  return isSchoolId(id) ? id : null;
 }
 
 export const saveSchool = (store: Store, schoolId: string) => store.setItem(KEY.schoolId, schoolId);
+export const forgetSchool = (store: Store) => store.removeItem(KEY.schoolId);
 
-export function saveProfile(store: Store, customerId: string, token: string) {
-  store.setItem(KEY.customerId, customerId);
-  store.setItem(KEY.token, token);
-  store.removeItem(KEY.cookie);
+// Mỗi tab giữ hồ sơ đang mở trong sessionStorage: hai tab mở hai hồ sơ thì thao tác ở tab nào ghi vào hồ sơ của tab đó.
+// schoolId: tab đang ở bước 1 của hồ sơ mới cho trường này.
+export type TabState = { customerId?: string; schoolId?: string };
+
+export function readTab(store: Store): TabState {
+  const tab = parse(store.getItem(KEY.tab));
+  if (typeof tab !== "object" || tab === null) return {};
+  const customerId = "customerId" in tab ? (tab.customerId as string) : undefined;
+  const schoolId = "schoolId" in tab ? (tab.schoolId as string) : undefined;
+  if (isSchoolId(customerId)) return { customerId };
+  if (isSchoolId(schoolId)) return { schoolId };
+  return {};
 }
 
-export function saveCookieProfile(store: Store, schoolId: string, customerId: string) {
-  store.setItem(KEY.schoolId, schoolId);
-  store.setItem(KEY.customerId, customerId);
-  store.setItem(KEY.cookie, "1");
-}
+export const writeTab = (store: Store, tab: TabState) =>
+  store.setItem(KEY.tab, JSON.stringify(tab));
 
-// Hồ sơ cũ vẫn nằm trong DB cho hậu kiểm; máy chỉ quên token.
-export function clearProfile(store: Store) {
-  store.removeItem(KEY.customerId);
-  store.removeItem(KEY.token);
-  store.removeItem(KEY.cookie);
-}
+// Lưu id các hồ sơ đã đóng lời cảm ơn: mỗi hồ sơ trên máy thấy lời cảm ơn một lần.
+const seenIds = (store: Store) => (store.getItem(KEY.thanksSeen) ?? "").split(",").filter(Boolean);
 
-// Lưu id hồ sơ đã đóng lời cảm ơn: đổi trường khai hồ sơ mới trên cùng máy thì hồ sơ mới vẫn thấy lời cảm ơn.
-export const thanksSeen = (store: Store, customerId: string) =>
-  store.getItem(KEY.thanksSeen) === customerId;
+export const thanksSeen = (store: Store, customerId: string) => seenIds(store).includes(customerId);
 
 export const markThanksSeen = (store: Store, customerId: string) =>
-  store.setItem(KEY.thanksSeen, customerId);
+  store.setItem(
+    KEY.thanksSeen,
+    [customerId, ...seenIds(store).filter((id) => id !== customerId)]
+      .slice(0, MAX_PROFILES)
+      .join(","),
+  );
 
 const SCHOOL_LINK =
   /\/t\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
@@ -64,27 +158,6 @@ const SCHOOL_LINK =
 // Bỏ qua tên miền trong QR: QR in sẵn cho tên miền thật vẫn mở được ở máy thử.
 export const schoolIdInLink = (text: string): string | null =>
   SCHOOL_LINK.exec(text)?.[1].toLowerCase() ?? null;
-
-export type LinkDecision =
-  { kind: "keep" } | { kind: "switch"; schoolId: string } | { kind: "ask"; schoolId: string };
-
-// Id sai thì bỏ, không báo gì; chỉ hỏi khi đổi trường làm mất hồ sơ đang có trên máy.
-export function decideLink({
-  linkId,
-  linkFound,
-  storedId,
-  hasProfile,
-}: {
-  linkId: string;
-  linkFound: boolean;
-  storedId: string | null;
-  hasProfile: boolean;
-}): LinkDecision {
-  if (!linkFound || linkId === storedId) return { kind: "keep" };
-  return storedId && hasProfile
-    ? { kind: "ask", schoolId: linkId }
-    : { kind: "switch", schoolId: linkId };
-}
 
 // Zalo gắn chữ Zalo vào user agent, như InAppBrowserGate của mgst-app; Messenger gắn FBAN/MessengerForiOS (iPhone), FB_IAB/Orca-Android (Android).
 export const inChatAppBrowser = (userAgent: string) =>

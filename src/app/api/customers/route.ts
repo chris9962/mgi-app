@@ -1,6 +1,6 @@
 import { ipFrom } from "@/server/audit";
 import { createCustomer } from "@/server/customers";
-import { studentCookieHeader } from "@/server/customerSessions";
+import { signInHeaders } from "@/server/customerSessions";
 import { forbidden, jsonBody } from "@/server/http/responses";
 import { fromStudentSite } from "@/server/http/student";
 import { failResponse, zodFail } from "@/server/http/zod";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (r.ok)
     return Response.json(
       { id: r.id, token: r.token },
-      { status: 201, headers: { "Set-Cookie": studentCookieHeader(r.token) } },
+      { status: 201, headers: signInHeaders(request, r.token) },
     );
   if (r.duplicate)
     return Response.json(

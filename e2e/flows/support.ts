@@ -142,7 +142,7 @@ export async function apiStudent(
   return { id, token, info, banks };
 }
 
-// Máy của học sinh giữ trường và token trong localStorage: đặt sẵn để trang mở lại đúng hồ sơ đã gửi.
+// Máy của học sinh giữ trường và danh sách hồ sơ trong localStorage: đặt sẵn để trang mở lại đúng hồ sơ đã gửi.
 export async function useStudentDevice(page: Page, s: Student) {
   await page.addInitScript(
     ({ origin, store }) => {
@@ -153,8 +153,9 @@ export async function useStudentDevice(page: Page, s: Student) {
       origin: STUDENT,
       store: {
         "mgi.schoolId": E2E_STUDENT_SCHOOL_ID,
-        "mgi.customerId": s.id,
-        "mgi.token": s.token,
+        "mgi.profiles": JSON.stringify([
+          { id: s.id, schoolId: E2E_STUDENT_SCHOOL_ID, token: s.token },
+        ]),
         // Flow này không quay lời cảm ơn: modal không che màn Kết quả.
         "mgi.thanksSeen": s.id,
       },

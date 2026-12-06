@@ -1,5 +1,5 @@
 import { ipFrom } from "@/server/audit";
-import { redeemLoginLink, studentCookieHeader } from "@/server/customerSessions";
+import { redeemLoginLink, signInHeaders } from "@/server/customerSessions";
 import { forbidden, jsonBody } from "@/server/http/responses";
 import { fromStudentSite } from "@/server/http/student";
 import { zodFail } from "@/server/http/zod";
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (r.ok)
     return Response.json(
       { id: r.customerId, schoolId: r.schoolId, token: r.token },
-      { headers: { "Set-Cookie": studentCookieHeader(r.token) } },
+      { headers: signInHeaders(request, r.token) },
     );
   return Response.json(
     { message: r.message, zaloUrl: (await getSettings()).zaloUrl },

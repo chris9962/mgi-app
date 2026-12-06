@@ -214,7 +214,9 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   });
 
   await test.step("Nhân viên đánh dấu Đạt, mã gửi tới Zalo phụ huynh", async () => {
-    const token = await page.evaluate(() => localStorage.getItem("mgi.token"));
+    const token = await page.evaluate(
+      () => JSON.parse(localStorage.getItem("mgi.profiles") ?? "[]")[0]?.token,
+    );
     const me = await page.request.get(`${STUDENT}/api/customers/me`, {
       headers: { Origin: STUDENT, Authorization: `Bearer ${token}` },
     });

@@ -26,6 +26,9 @@ export function BankLogo({ src }: { src: string | null }) {
 }
 
 // Đầu trang đứng yên khi đổi bước: StudentApp giữ logo, thanh bước và chỗ chứa tiêu đề; mỗi màn đưa tiêu đề của mình vào chỗ chứa đó.
+// Ảnh đang tải lên báo về StudentApp để khoá thanh hồ sơ: đổi hồ sơ lúc này thì ảnh mất mà không báo.
+export const UploadContext = createContext<((busy: boolean) => void) | null>(null);
+
 export const HeadSlotContext = createContext<HTMLElement | null>(null);
 
 // subtitle: tên trường, để học sinh biết mình đang khai cho trường nào. action: nút nằm ngay sau tiêu đề.
