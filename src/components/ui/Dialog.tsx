@@ -89,9 +89,10 @@ export function Dialog({
               field.focus();
             }}
             onEscapeKeyDown={(e) => {
-              // Radix bắt Esc trước ô nhập: ô đang mở danh sách gợi ý thì Esc chỉ đóng danh sách.
+              // Radix bắt Esc trước ô nhập: ô đang mở danh sách gợi ý thì Esc chỉ đóng danh sách. Danh sách thả của CKEditor nằm cạnh nút mở, không nằm trong nút.
               const openList =
-                e.target instanceof Element && e.target.closest("[aria-expanded='true']");
+                e.target instanceof Element &&
+                e.target.closest("[aria-expanded='true'], [aria-expanded='true'] ~ *");
               if (!dismissible || openList) e.preventDefault();
             }}
             // Lỡ chạm ra ngoài thì giữ hộp: hộp có form đang nhập dở.
