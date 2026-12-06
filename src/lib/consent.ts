@@ -1,12 +1,12 @@
 import { BRAND_NAME, BRAND_SHORT } from "./brand";
 
 // Đổi câu chữ ở CONSENT_SECTIONS thì đổi số này: hồ sơ lưu số phiên bản để biết học sinh đã đồng ý nội dung nào.
-export const CONSENT_VERSION = "2026-12-04";
+export const CONSENT_VERSION = "2026-12-06";
 
 export const CONSENT_TITLE = "Điều khoản xử lý dữ liệu cá nhân";
 
 export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
-  { title: "Đơn vị thu thập dữ liệu", lines: [`${BRAND_NAME} (${BRAND_SHORT}).`] },
+  { title: "Đơn vị thu thập dữ liệu", lines: [`${BRAND_NAME}.`] },
   {
     title: "Dữ liệu thu thập",
     lines: [
