@@ -1,6 +1,7 @@
 import { confirmSend, sendDialog } from "./edge-student-support";
 import { expect, test } from "@playwright/test";
 import { BANK, CODE, NAME, SCHOOL } from "../scripts/e2e-data-student";
+import { MULTI_PROFILE } from "../src/lib/studentDevice";
 import {
   LATER,
   NETWORK,
@@ -80,6 +81,7 @@ test.describe("A. Mở link và chọn trường", () => {
     page,
     request,
   }) => {
+    test.skip(!MULTI_PROFILE, "Nhiều hồ sơ trên một máy đang tắt");
     const dialogs = watchDialogs(page);
     const s = await apiCreate(request, SCHOOL.long, info("Nguyễn Văn Đổi"));
     await onDevice(page, device(SCHOOL.long, s));
@@ -101,6 +103,21 @@ test.describe("A. Mở link và chọn trường", () => {
     await expectNoSideScroll(page);
     expect((await s.me()).customer.status).toBe("new");
     expect(dialogs).toEqual([]);
+  });
+
+  test("A4, A5 tắt nhiều hồ sơ, máy có hồ sơ ở trường khác: QR trường mới mở hồ sơ đang có, họ tên ở đầu trang không mở hộp hồ sơ", async ({
+    page,
+    request,
+  }) => {
+    test.skip(MULTI_PROFILE, "Nhiều hồ sơ trên một máy đang bật");
+    const s = await apiCreate(request, SCHOOL.long, info("Nguyễn Văn Giữ"));
+    await onDevice(page, device(SCHOOL.long, s));
+    await page.goto(`/t/${SCHOOL.photo}`);
+    await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
+    await expect(page.locator("header")).toContainText("Nguyễn Văn Giữ");
+    await expect(page.locator("header")).toContainText(`10A1 - ${NAME.schoolLong}`);
+    await expect(page.locator("header [aria-haspopup=dialog]")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test("A6 máy giữ token theo khoá cũ của hồ sơ không còn: bỏ token, hiện B1 của trường đang lưu", async ({
@@ -186,7 +203,7 @@ test.describe("A. Mở link và chọn trường", () => {
     expect(calls).toBe(2);
   });
 
-  test("A17 mất mạng lần đầu mở link trường: Thử lại vào B1 của trường đó; máy có hồ sơ trường khác thì Thử lại vào B1 hồ sơ mới", async ({
+  test("A17 mất mạng lần đầu mở link trường: Thử lại vào B1 của trường đó; máy có hồ sơ trường khác thì Thử lại vào B1 hồ sơ mới, tắt nhiều hồ sơ thì vào hồ sơ đang có", async ({
     page,
     request,
   }) => {
@@ -206,8 +223,13 @@ test.describe("A. Mở link và chọn trường", () => {
     await page.goto(`/t/${SCHOOL.photo}`);
     await expect(page.getByRole("heading", { level: 1, name: "Không tải được" })).toBeVisible();
     await page.getByRole("button", { name: "Thử lại" }).click();
-    await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Hồ sơ mới" })).toContainText(NAME.schoolPhoto);
+    if (MULTI_PROFILE) {
+      await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Hồ sơ mới" })).toContainText(NAME.schoolPhoto);
+    } else {
+      await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
+      await expect(page.locator("header")).toContainText("Mở Link Lúc Mất Mạng");
+    }
   });
 
   test("A10 đường dẫn lạ ở tên miền học sinh trả 404, không 500", async ({ page, request }) => {
@@ -447,11 +469,14 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
     expect(posts).toBe(1);
 
-    await page.getByRole("button", { name: "1 hồ sơ" }).click();
-    await page
-      .getByRole("dialog", { name: "Hồ sơ trên máy này" })
-      .getByRole("button", { name: "Thêm hồ sơ" })
-      .click();
+    // Máy mới mở B1 của cùng trường: không đi qua hộp hồ sơ, test chạy được cả khi tắt nhiều hồ sơ.
+    await page.evaluate(() => {
+      localStorage.removeItem("mgi.profiles");
+      sessionStorage.removeItem("mgi.tab");
+    });
+    await page.context().clearCookies();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
     await fillInfo(page, info("Đỗ Bấm Đúp"));
     await next(page).dblclick();
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();

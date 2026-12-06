@@ -62,7 +62,7 @@ test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng
   await expect(page.getByRole("region", { name: "Bảo hiểm PVI" })).toHaveCount(0);
   await expectNoSideScroll(page);
   await expectInsideBox(banks(page).getByRole("listitem"), ":scope > *");
-  await expectInsideScreen(page, page.locator("header button[aria-haspopup=dialog]"));
+  await expectInsideScreen(page, page.locator("header").getByText(LONG_NAME));
 
   dbOp("submitted", s.id, "2026-11-05T17:30:00Z");
   await page.reload();

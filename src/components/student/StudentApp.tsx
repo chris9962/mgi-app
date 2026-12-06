@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { BRAND_SHORT } from "@/lib/brand";
 import type { CustomerSelfEditInput } from "@/lib/customerForm";
 import {
+  MULTI_PROFILE,
   forgetSchool,
   inChatAppBrowser,
   isSchoolId,
@@ -188,8 +189,8 @@ async function resolveScreen({
     const shown = tab.customerId
       ? listed(tab.customerId)?.school.id
       : (tab.schoolId ?? readSchool(localStorage));
-    // QR của trường khác: bước 1 của hồ sơ mới, hồ sơ đang mở vẫn ở trên máy.
-    if (linked && linked.id !== shown) {
+    // QR của trường khác: bước 1 của hồ sơ mới, hồ sơ đang mở vẫn ở trên máy. Tắt nhiều hồ sơ thì máy đã có hồ sơ vẫn mở hồ sơ đó.
+    if (linked && linked.id !== shown && (MULTI_PROFILE || !tab.customerId)) {
       tab = { schoolId: linked.id };
       dropped = false;
     }
@@ -411,7 +412,10 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   const canBack = profile !== null && profile.school.active;
   const current = profiles.find((p) => p.id === currentId);
   const pickable =
-    profiles.length > 0 && screen.kind !== "loading" && screen.kind !== "openInBrowser";
+    MULTI_PROFILE &&
+    profiles.length > 0 &&
+    screen.kind !== "loading" &&
+    screen.kind !== "openInBrowser";
   const showWho = pickable || ofStudent;
   const schoolName = "school" in screen ? screen.school.name : profile?.school.name;
   const who =
@@ -470,15 +474,17 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
             />
           </div>
         )}
-        <ProfileSheet
-          open={sheet}
-          profiles={profiles}
-          currentId={currentId}
-          onClose={() => setSheet(false)}
-          onPick={pickProfile}
-          onAdd={addProfile}
-          onRemove={forgetProfile}
-        />
+        {MULTI_PROFILE && (
+          <ProfileSheet
+            open={sheet}
+            profiles={profiles}
+            currentId={currentId}
+            onClose={() => setSheet(false)}
+            onPick={pickProfile}
+            onAdd={addProfile}
+            onRemove={forgetProfile}
+          />
+        )}
         {/* Khoá theo hồ sơ và bước: tải lại hồ sơ trong cùng bước (nộp ảnh, quay lại web) không chạy lại chuyển động và không mất state của màn; đổi hồ sơ thì màn dựng lại từ đầu. */}
         <UploadContext value={(busy) => setUploads((n) => Math.max(0, n + (busy ? 1 : -1)))}>
           <div

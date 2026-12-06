@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { BANK, NAME, SCHOOL } from "../scripts/e2e-data-student";
+import { MULTI_PROFILE } from "../src/lib/studentDevice";
 import { ADMIN, closeContexts, loginAs } from "./edge-business-support";
 import {
   PHONE,
@@ -13,6 +14,7 @@ import {
   type ApiStudent,
 } from "./edge-student-support";
 
+test.skip(!MULTI_PROFILE, "Nhiều hồ sơ trên một máy đang tắt");
 test.use(PHONE);
 withEdgeData();
 test.afterEach(closeContexts);

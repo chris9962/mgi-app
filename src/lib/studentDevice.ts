@@ -15,6 +15,9 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 export const MAX_PROFILES = 80;
 
+// Nhiều hồ sơ trên một máy chưa mở cho học sinh (chốt 2026-12-06): tắt hộp hồ sơ, QR trường khác không mở hồ sơ mới khi máy đã có hồ sơ.
+export const MULTI_PROFILE = false;
+
 export const isSchoolId = (v: string | null | undefined): v is string =>
   typeof v === "string" && UUID.test(v);
 
