@@ -5,10 +5,10 @@ export type StudentResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number; message: string; field?: string; data?: unknown };
 
-// Hồ sơ tab đang hiện. Tab mở hồ sơ mà máy không còn token (tab khác vừa xoá) thì null: gửi đi thì trình duyệt tự gửi cookie của hồ sơ khác.
-function tabProfile(): DeviceProfile | null | undefined {
+// Hồ sơ tab đang hiện. Tab ở bước 1 của hồ sơ mới, hay máy không còn token (tab khác vừa xoá) thì null: gửi đi thì trình duyệt tự gửi cookie của hồ sơ đăng nhập sau cùng.
+function tabProfile(): DeviceProfile | null {
   const { customerId } = readTab(sessionStorage);
-  if (!customerId) return undefined;
+  if (!customerId) return null;
   return readProfiles(localStorage).find((p) => p.id === customerId) ?? null;
 }
 
