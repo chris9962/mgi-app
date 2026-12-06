@@ -346,11 +346,17 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
         ),
       );
   },
-  submitted: async (customerId, at) =>
-    db
+  submitted: async (customerId, at) => {
+    const id = await hsbCustomer(customerId);
+    await db
       .update(s.customers)
       .set({ submittedAt: new Date(at) })
-      .where(eq(s.customers.id, await hsbCustomer(customerId))),
+      .where(eq(s.customers.id, id));
+    await db
+      .update(s.customerBanks)
+      .set({ submittedAt: new Date(at) })
+      .where(and(eq(s.customerBanks.customerId, id), eq(s.customerBanks.status, "pending")));
+  },
   voucher: async (customerId) =>
     db.insert(s.vouchers).values({
       code: `ZZE2E-HSB-${customerId.slice(0, 8)}`,

@@ -737,13 +737,13 @@ export async function studentState(
   }
   const done = status === "pending_review" || status === "reviewed";
   const voucher = done ? await studentVoucher(customer, store) : null;
-  const [reviewed] =
-    status === "reviewed"
-      ? await db
-          .select({ at: max(customerBanks.reviewedAt) })
-          .from(customerBanks)
-          .where(eq(customerBanks.customerId, customer.id))
-      : [];
+  // Hồ sơ lưu giờ gửi lần đầu; ngân hàng mở thêm gửi sau có giờ gửi riêng.
+  const [pending] = chosen.some((b) => b.status === "pending")
+    ? await db
+        .select({ at: max(customerBanks.submittedAt) })
+        .from(customerBanks)
+        .where(and(eq(customerBanks.customerId, customer.id), eq(customerBanks.status, "pending")))
+    : [];
   return {
     customer: {
       id: customer.id,
@@ -752,8 +752,7 @@ export async function studentState(
       status,
     },
     school,
-    submittedAt: customer.submittedAt?.toISOString() ?? null,
-    reviewedAt: reviewed?.at ? new Date(reviewed.at).toISOString() : null,
+    pendingSince: pending?.at ? new Date(pending.at).toISOString() : null,
     parentPhone: customer.parentPhone,
     voucher,
     eligibleBanks,

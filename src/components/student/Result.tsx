@@ -218,7 +218,7 @@ export function Result({
         }
       />
       {/* Kiểm tra xong thì nhãn Đạt, Không đạt của từng ngân hàng đã đủ; chỉ lúc chờ mới cần dòng giờ gửi. */}
-      {!state.reviewedAt && state.submittedAt && (
+      {state.pendingSince && (
         <p className="flex items-center gap-2 text-sm text-text-2">
           <span
             aria-hidden
@@ -226,7 +226,7 @@ export function Result({
           >
             <Clock size={18} />
           </span>
-          {`Đã gửi ${formatDateTime(state.submittedAt)}. Nhân viên kiểm tra trong giờ làm việc.`}
+          {`Đã gửi ${formatDateTime(state.pendingSince)}. Nhân viên kiểm tra trong giờ làm việc.`}
         </p>
       )}
       <div className="my-4 overflow-hidden rounded-2xl border border-line bg-card shadow-sm">

@@ -308,12 +308,12 @@ describe("Màn kết quả", () => {
       [1, "pending", "", 0],
       [2, "pending", "", 0],
     ]);
-    expect(state.submittedAt).toBe(row.submittedAt!.toISOString());
+    expect(state.pendingSince).toBe(row.submittedAt!.toISOString());
     expect(state.parentPhone).toBe(row.parentPhone);
-    expect([state.voucher, state.reviewedAt]).toEqual([null, null]);
+    expect(state.voucher).toBeNull();
   });
 
-  test("có voucher: trả mã, câu nhắn tới Zalo OA và giờ kiểm tra xong", async () => {
+  test("có voucher: trả mã, câu nhắn tới Zalo OA; kiểm xong hết thì không còn giờ gửi đang chờ", async () => {
     const c = await student();
     await put(c, "A", "A1");
     await put(c, "A", "A2");
@@ -344,6 +344,6 @@ describe("Màn kết quả", () => {
       certificate: null,
     });
     expect(JSON.stringify(state)).not.toContain(`ZZTEST-${c.id.slice(0, 8)}`);
-    expect(state.reviewedAt).toBe(reviewedAt.toISOString());
+    expect(state.pendingSince).toBeNull();
   });
 });

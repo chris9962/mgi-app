@@ -86,4 +86,34 @@ describe("mở thêm ngân hàng từ màn Kết quả", () => {
     });
     expect(await eligible(c)).toEqual([]);
   });
+
+  test("dòng Đã gửi lấy giờ gửi muộn nhất của ngân hàng đang chờ kiểm tra; chỉ chọn thêm mà chưa gửi thì không có giờ", async () => {
+    const c = await student();
+    expect(await reserveBanks(c, [p.bank.a, p.bank.b], MONTH)).toEqual({ ok: true });
+    const sentAt = async (bankId: string, status: "pending" | "passed", at: string) => {
+      await db
+        .update(customerBanks)
+        .set({ status, submittedAt: new Date(at) })
+        .where(and(eq(customerBanks.customerId, c.id), eq(customerBanks.bankId, bankId)));
+      await db.update(customers).set({ status: "pending_review" }).where(eq(customers.id, c.id));
+    };
+    const pendingSince = async () =>
+      (await studentState(await fresh(c.id), MONTH, fakeStore().store)).pendingSince;
+
+    await sentAt(p.bank.a, "pending", "2026-12-03T13:40:00Z");
+    await sentAt(p.bank.b, "pending", "2026-12-03T14:10:00Z");
+    expect(await pendingSince()).toBe("2026-12-03T14:10:00.000Z");
+
+    await sentAt(p.bank.a, "passed", "2026-12-03T13:40:00Z");
+    await sentAt(p.bank.b, "passed", "2026-12-03T14:10:00Z");
+    await db.update(customers).set({ status: "reviewed" }).where(eq(customers.id, c.id));
+    expect(await pendingSince()).toBeNull();
+
+    expect(await reserveBanks(await fresh(c.id), [p.bank.c], MONTH)).toEqual({ ok: true });
+    expect((await fresh(c.id)).status).toBe("pending_review");
+    expect(await pendingSince()).toBeNull();
+
+    await sentAt(p.bank.c, "pending", "2026-12-06T02:05:00Z");
+    expect(await pendingSince()).toBe("2026-12-06T02:05:00.000Z");
+  });
 });
