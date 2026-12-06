@@ -283,7 +283,10 @@ export function OpenAccount({
         <div
           role="tablist"
           aria-label="Ngân hàng đã chọn"
-          className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-bg px-4 pt-1 pb-2.5 [scrollbar-width:none]"
+          className={clsx(
+            "sticky z-10 -mx-4 flex gap-2 overflow-x-auto bg-bg px-4 pt-1 pb-2.5 [scrollbar-width:none]",
+            inDialog ? "top-0" : "top-(--steps-h)",
+          )}
         >
           {banks.map((b, i) => (
             <button

@@ -231,6 +231,17 @@ async function resolveScreen({
 
 const ownTab = (customerId: string) => readTab(sessionStorage).customerId === customerId;
 
+// Nằm yên thì thanh bước không có nền để vẫn thấy dải màu của đầu trang; chỉ lúc dính ở mép trên mới có nền.
+function watchStuck(el: HTMLElement | null) {
+  if (!el) return;
+  const observer = new IntersectionObserver(
+    ([entry]) => el.toggleAttribute("data-stuck", entry.boundingClientRect.top < 1),
+    { rootMargin: "-1px 0px 0px 0px", threshold: 1 },
+  );
+  observer.observe(el);
+  return () => observer.disconnect();
+}
+
 export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?: string }) {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
   const [scanning, setScanning] = useState(false);
@@ -444,7 +455,14 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
           <div ref={setHeadSlot} className="flex flex-none empty:hidden" />
         </header>
         {showSteps && (
-          <div className={clsx("mt-0.5 mb-4.5", switching && "opacity-60")}>
+          <div
+            ref={watchStuck}
+            data-steps
+            className={clsx(
+              "sticky top-0 z-20 -mx-4 -mt-2 mb-2 flex h-(--steps-h) flex-col justify-center border-b border-transparent px-4 transition-colors data-stuck:border-line data-stuck:bg-bg",
+              switching && "opacity-60",
+            )}
+          >
             <Steps
               current={step as 1 | 2 | 3}
               pendingStep={pendingStep}

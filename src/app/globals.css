@@ -459,6 +459,15 @@ body {
   }
 }
 
+/* Thanh 3 bước của web học sinh dính ở mép trên khi cuộn; thanh tab ngân hàng ở bước 3 dính ngay dưới. */
+:root {
+  --steps-h: 2.875rem;
+}
+/* Phần tử nhận tiêu điểm khi cuộn tới không nằm dưới thanh bước (WCAG 2.4.11). */
+html:has([data-steps]) {
+  scroll-padding-top: var(--steps-h);
+}
+
 /* Nút trong hộp thoại (xem ảnh, quét QR) có vùng bấm lớn, không co lại khi bấm. */
 [data-student] :is(button:not(:disabled), a[href]):not(dialog *) {
   transition:
