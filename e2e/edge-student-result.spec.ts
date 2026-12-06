@@ -16,6 +16,7 @@ import {
   info,
   onDevice,
   confirmSend,
+  dismissSend,
   thanksDialog,
   withEdgeData,
   withZalo,
@@ -234,4 +235,28 @@ test("F10 gửi ngân hàng thứ hai rồi tới màn Kết quả: hộp Nhận
   await page.reload();
   await expect(banks(page).getByRole("listitem")).toHaveCount(2);
   await expect(thanksDialog(page)).toHaveCount(0);
+});
+
+test("F11 ngân hàng 1 đã gửi bị Không đạt, ngân hàng 2 chưa gửi: màn Mở tài khoản, tab ngân hàng 1 hiện lý do thay chữ Đã kiểm tra xong", async ({
+  page,
+  request,
+}) => {
+  const s = await apiCreate(request, SCHOOL.long, info("Lý Do Không Đạt"));
+  await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
+  await apiPhotos(request, s);
+  const [first] = (await s.me()).banks;
+  const sent = await request.post(`${STUDENT}/api/customers/me/banks/${first.id}/submit`, {
+    headers: s.auth,
+  });
+  expect(sent.status(), await sent.text()).toBe(200);
+  dbOp("review", s.id, "failed");
+  await onDevice(page, device(SCHOOL.long, s));
+  await page.goto("/");
+  await dismissSend(page);
+  await page.getByRole("tab").first().click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByText("Không đạt", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Lý do: Sai mã giới thiệu")).toBeVisible();
+  await expect(panel.getByText("Đã kiểm tra xong.")).toHaveCount(0);
+  await expectNoSideScroll(page);
 });

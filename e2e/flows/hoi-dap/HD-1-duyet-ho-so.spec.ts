@@ -50,7 +50,9 @@ test("Làm sao duyệt hồ sơ học sinh?", async ({ page }) => {
     await dialog
       .getByRole("button", { name: 'Thêm "Sai mã giới thiệu" vào lý do không đạt' })
       .click();
-    await expect(dialog.getByLabel("Lý do không đạt")).toHaveValue("Sai mã giới thiệu");
+    await expect(dialog.getByLabel("Lý do không đạt", { exact: true })).toHaveValue(
+      "Sai mã giới thiệu",
+    );
     await look(page);
     await dialog.getByRole("button", { name: "Không đạt", exact: true }).click();
     await expect(dialog).toHaveCount(0);

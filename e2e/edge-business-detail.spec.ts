@@ -409,7 +409,7 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       url: "**/review",
       button: bank1(page).getByRole("button", { name: "Không đạt" }),
       title: "Đánh dấu Không đạt",
-      fill: (d: Locator) => d.getByLabel("Lý do không đạt").fill("Ảnh mờ"),
+      fill: (d: Locator) => d.getByLabel("Lý do không đạt", { exact: true }).fill("Ảnh mờ"),
       submit: "Không đạt",
       busy: "Không đạt",
       error: { status: 409, message: TAKEN },
@@ -479,7 +479,7 @@ test("Trang 4 hộp Không đạt: lý do chỉ có dấu cách báo dưới ô,
   });
   await bank1(page).getByRole("button", { name: "Không đạt" }).click();
   const dialog = page.getByRole("dialog", { name: "Đánh dấu Không đạt" });
-  const reason = dialog.getByLabel("Lý do không đạt");
+  const reason = dialog.getByLabel("Lý do không đạt", { exact: true });
   const submit = dialog.getByRole("button", { name: "Không đạt", exact: true });
   const chip = (text: string) =>
     dialog.getByRole("button", { name: `Thêm "${text}" vào lý do không đạt` });
@@ -670,7 +670,8 @@ test("Trang 4 hai tab: tab A đánh dấu Đạt, tab B bấm Đạt hay Không 
   ]) {
     await bank1(b).getByRole("button", { name: button, exact: true }).click();
     const dialog = b.getByRole("dialog", { name: title });
-    if (button === "Không đạt") await dialog.getByLabel("Lý do không đạt").fill("Ảnh mờ");
+    if (button === "Không đạt")
+      await dialog.getByLabel("Lý do không đạt", { exact: true }).fill("Ảnh mờ");
     await dialog.getByRole("button", { name: button, exact: true }).click();
     await expect(dialog.getByRole("alert")).toHaveText(TAKEN);
     await dialog.getByRole("button", { name: "Huỷ" }).click();
@@ -865,7 +866,7 @@ test("Trang 4 mạng chậm: bấm Không đạt rồi bấm Đạt ngay thì Đ
   });
   await bank1(page).getByRole("button", { name: "Không đạt" }).click();
   const fail = page.getByRole("dialog", { name: "Đánh dấu Không đạt" });
-  await fail.getByLabel("Lý do không đạt").fill("Ảnh mờ");
+  await fail.getByLabel("Lý do không đạt", { exact: true }).fill("Ảnh mờ");
   await fail.getByRole("button", { name: "Không đạt", exact: true }).click();
   await bank1(page).getByRole("button", { name: "Đạt", exact: true }).click({ timeout: 30_000 });
   const confirm = page.getByRole("dialog", { name: "Đánh dấu Đạt" });
@@ -917,7 +918,7 @@ test("Trang 4 hai tab: tab A bấm Không đạt, tab B đang mở trang cũ b�
   await open(b, detail(B.B_IDS.failFirst));
   await bank1(a).getByRole("button", { name: "Không đạt" }).click();
   const fail = a.getByRole("dialog", { name: "Đánh dấu Không đạt" });
-  await fail.getByLabel("Lý do không đạt").fill("Ảnh mờ");
+  await fail.getByLabel("Lý do không đạt", { exact: true }).fill("Ảnh mờ");
   await fail.getByRole("button", { name: "Không đạt", exact: true }).click();
   await expect(a.getByRole("dialog")).toHaveCount(0);
 

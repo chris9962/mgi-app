@@ -235,6 +235,18 @@ describe("lý do không đạt", () => {
     expect((await banksOf(c.id)).map((b) => b.failReason)).toEqual([""]);
   });
 
+  test("dòng không ở trạng thái Không đạt mà cột còn lý do cũ: học sinh nhận lý do rỗng", async () => {
+    const c = await student("passed", "pending");
+    await db
+      .update(customerBanks)
+      .set({ failReason: "Lý do cũ" })
+      .where(inArray(customerBanks.id, [c.rows.A, c.rows.B]));
+    expect((await banksOf(c.id)).map((b) => [b.status, b.failReason])).toEqual([
+      ["passed", ""],
+      ["pending", ""],
+    ]);
+  });
+
   test("dòng Không đạt trước migration 0028 không có lý do: học sinh nhận lý do rỗng", async () => {
     const c = await student("failed", null);
     expect((await banksOf(c.id)).map((b) => [b.status, b.failReason])).toEqual([["failed", ""]]);

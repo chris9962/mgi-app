@@ -73,7 +73,9 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
     await fail
       .getByRole("button", { name: 'Thêm "Sai mã giới thiệu" vào lý do không đạt' })
       .click();
-    await expect(fail.getByLabel("Lý do không đạt")).toHaveValue("Sai mã giới thiệu");
+    await expect(fail.getByLabel("Lý do không đạt", { exact: true })).toHaveValue(
+      "Sai mã giới thiệu",
+    );
     await fail.getByRole("button", { name: "Không đạt", exact: true }).click();
     await expect(tpb.getByRole("button", { name: "Không đạt", exact: true })).toHaveCount(0);
     await expect(tpb.getByText("Không đạt").first()).toBeVisible();
