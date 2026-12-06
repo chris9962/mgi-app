@@ -98,7 +98,14 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
         <StatusTag size="md" tone={sent.tone}>
           {sent.label}
         </StatusTag>
-        <p className="text-sm text-text-2">{sent.hint}</p>
+        {bank.failReason ? (
+          <p className="text-sm whitespace-pre-line text-text-2 wrap-anywhere">
+            {"Lý do: "}
+            <span className="text-text">{bank.failReason}</span>
+          </p>
+        ) : (
+          <p className="text-sm text-text-2">{sent.hint}</p>
+        )}
       </div>
     );
   }

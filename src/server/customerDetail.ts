@@ -62,6 +62,7 @@ export type DetailBank = {
   reviewedAt: Date | null;
   managed: boolean;
   note: string;
+  failReason: string;
   slots: DetailSlot[];
   photos: DetailPhoto[];
   check: PhotoCheckView | null;
@@ -131,6 +132,7 @@ export async function getCustomerDetail(
       reviewer: users.fullName,
       reviewedAt: customerBanks.reviewedAt,
       note: customerBanks.note,
+      failReason: customerBanks.failReason,
     })
     .from(customerBanks)
     .innerJoin(banks, eq(banks.id, customerBanks.bankId))
@@ -283,6 +285,7 @@ export async function getCustomerDetail(
           .filter((m) => m.bankId === r.bankId)
           .map(({ id, fullName }) => ({ id, fullName })),
         note: managed ? r.note : "",
+        failReason: managed && r.status === "failed" ? r.failReason : "",
         photos: current,
         // Khung đã bỏ vẫn hiện nếu còn ảnh đang dùng: ảnh đã nộp giữ tên khung.
         slots: managed

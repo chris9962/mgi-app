@@ -391,6 +391,8 @@ export const customerBanks = pgTable(
     reviewedAt: at("reviewed_at"),
     reviewedBy: uuid("reviewed_by").references(() => users.id),
     note: text("note").notNull().default(""),
+    // Học sinh đọc được trên web, khác note là ghi chú nội bộ.
+    failReason: text("fail_reason").notNull().default(""),
   },
   (t) => [
     uniqueIndex("customer_banks_customer_bank").on(t.customerId, t.bankId),

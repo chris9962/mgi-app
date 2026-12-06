@@ -409,6 +409,7 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       url: "**/review",
       button: bank1(page).getByRole("button", { name: "Không đạt" }),
       title: "Đánh dấu Không đạt",
+      fill: (d: Locator) => d.getByLabel("Lý do không đạt").fill("Ảnh mờ"),
       submit: "Không đạt",
       busy: "Không đạt",
       error: { status: 409, message: TAKEN },
@@ -464,6 +465,46 @@ test("Trang 4 hộp Đạt đang gửi: nhấn Esc 4 lần hay trình duyệt t�
     await expect(page.getByRole("dialog"), how).toHaveCount(0);
     await page.unroute("**/review");
   }
+});
+
+test("Trang 4 hộp Không đạt: lý do chỉ có dấu cách báo dưới ô, không gửi request; bấm gợi ý chèn vào ô ngăn bằng dấu chấm phẩy, gợi ý đã chèn thì ẩn; request gửi đúng lý do", async ({
+  browser,
+}) => {
+  const page = await loginAs(browser, "zz_e2e_admin");
+  await open(page, detail(B.B_IDS.note));
+  const posts: unknown[] = [];
+  await page.route("**/review", async (route) => {
+    posts.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await bank1(page).getByRole("button", { name: "Không đạt" }).click();
+  const dialog = page.getByRole("dialog", { name: "Đánh dấu Không đạt" });
+  const reason = dialog.getByLabel("Lý do không đạt");
+  const submit = dialog.getByRole("button", { name: "Không đạt", exact: true });
+  const chip = (text: string) =>
+    dialog.getByRole("button", { name: `Thêm "${text}" vào lý do không đạt` });
+  await expect(reason).toBeFocused();
+  await reason.fill("   ");
+  await submit.click();
+  await expect(dialog.getByText("Nhập lý do không đạt.", { exact: true })).toBeVisible();
+  await expect(reason).toHaveAttribute("aria-invalid", "true");
+  expect(posts).toHaveLength(0);
+
+  await reason.fill("Ảnh mờ");
+  await chip("Sai mã giới thiệu").click();
+  await chip("Thiếu ảnh giao dịch").click();
+  await expect(reason).toHaveValue("Ảnh mờ; Sai mã giới thiệu; Thiếu ảnh giao dịch");
+  await expect(chip("Sai mã giới thiệu")).toHaveCount(0);
+  await expect(chip("Tên không đúng")).toBeVisible();
+  await submit.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(posts).toEqual([
+    expect.objectContaining({
+      result: "failed",
+      reason: "Ảnh mờ; Sai mã giới thiệu; Thiếu ảnh giao dịch",
+    }),
+  ]);
+  await page.unroute("**/review");
 });
 
 test("Trang 4 tải ảnh thay thế: không chọn file, file 0 byte, file chữ đổi đuôi .jpg, file 21 MB, 23 MB báo dưới ô Ảnh, file trên 20 MB không gửi lên máy chủ; Nginx trả 413 cũng báo dưới ô Ảnh; mất mạng báo ở dòng báo chung; chọn lại đúng ảnh đang chọn thì hộp thoại không đóng; tab khác vừa đánh dấu Đạt thì báo không thay được", async ({
@@ -629,6 +670,7 @@ test("Trang 4 hai tab: tab A đánh dấu Đạt, tab B bấm Đạt hay Không 
   ]) {
     await bank1(b).getByRole("button", { name: button, exact: true }).click();
     const dialog = b.getByRole("dialog", { name: title });
+    if (button === "Không đạt") await dialog.getByLabel("Lý do không đạt").fill("Ảnh mờ");
     await dialog.getByRole("button", { name: button, exact: true }).click();
     await expect(dialog.getByRole("alert")).toHaveText(TAKEN);
     await dialog.getByRole("button", { name: "Huỷ" }).click();
@@ -822,10 +864,9 @@ test("Trang 4 mạng chậm: bấm Không đạt rồi bấm Đạt ngay thì Đ
     await route.continue();
   });
   await bank1(page).getByRole("button", { name: "Không đạt" }).click();
-  await page
-    .getByRole("dialog", { name: "Đánh dấu Không đạt" })
-    .getByRole("button", { name: "Không đạt", exact: true })
-    .click();
+  const fail = page.getByRole("dialog", { name: "Đánh dấu Không đạt" });
+  await fail.getByLabel("Lý do không đạt").fill("Ảnh mờ");
+  await fail.getByRole("button", { name: "Không đạt", exact: true }).click();
   await bank1(page).getByRole("button", { name: "Đạt", exact: true }).click({ timeout: 30_000 });
   const confirm = page.getByRole("dialog", { name: "Đánh dấu Đạt" });
   await confirm.getByRole("button", { name: "Đạt", exact: true }).click();
@@ -875,10 +916,9 @@ test("Trang 4 hai tab: tab A bấm Không đạt, tab B đang mở trang cũ b�
   await open(a, detail(B.B_IDS.failFirst));
   await open(b, detail(B.B_IDS.failFirst));
   await bank1(a).getByRole("button", { name: "Không đạt" }).click();
-  await a
-    .getByRole("dialog", { name: "Đánh dấu Không đạt" })
-    .getByRole("button", { name: "Không đạt" })
-    .click();
+  const fail = a.getByRole("dialog", { name: "Đánh dấu Không đạt" });
+  await fail.getByLabel("Lý do không đạt").fill("Ảnh mờ");
+  await fail.getByRole("button", { name: "Không đạt", exact: true }).click();
   await expect(a.getByRole("dialog")).toHaveCount(0);
 
   await bank1(b).getByRole("button", { name: "Đạt", exact: true }).click();

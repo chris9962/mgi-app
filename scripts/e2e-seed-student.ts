@@ -386,7 +386,11 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
     for (const [i, result] of results.split(",").entries()) {
       await db
         .update(s.customerBanks)
-        .set({ status: result as "passed" | "failed", reviewedAt: now })
+        .set({
+          status: result as "passed" | "failed",
+          reviewedAt: now,
+          failReason: result === "failed" ? "Sai mã giới thiệu" : "",
+        })
         .where(eq(s.customerBanks.id, rows[i].id));
     }
     await db.update(s.customers).set({ status: "reviewed" }).where(eq(s.customers.id, id));

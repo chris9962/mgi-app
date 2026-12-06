@@ -5,7 +5,7 @@ import { CodeForm } from "../../src/lib/codeForm";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "../../src/lib/controlChars";
 import { CustomerEditForm, CustomerForm } from "../../src/lib/customerForm";
 import { InfoForm } from "../../src/lib/profileForm";
-import { NoteForm } from "../../src/lib/reviewForm";
+import { NoteForm, ReviewForm } from "../../src/lib/reviewForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { SettingsForm } from "../../src/lib/settingsForm";
 import { UserForm } from "../../src/lib/userForm";
@@ -89,6 +89,12 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
   ],
   ["Sửa thông tin", CustomerEditForm, INFO, ["fullName", "className"]],
   ["Ghi chú", NoteForm, { note: "Ghi chú" }, ["note"]],
+  [
+    "Lý do không đạt",
+    ReviewForm,
+    { result: "failed", expected: "pending", reason: "Ảnh mờ" },
+    ["reason"],
+  ],
 ];
 
 const withText = (base: Record<string, unknown>, path: string, text: string) => {

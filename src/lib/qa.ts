@@ -23,7 +23,7 @@ export const QA: QaItem[] = [
       "Mở Hồ sơ học sinh, mở hồ sơ.",
       "Mở tab Ngân hàng, xem ảnh của từng ngân hàng.",
       "Ảnh đúng: bấm Đạt. Ảnh sai: bấm Không đạt.",
-      "Bấm Đạt hoặc Không đạt ở hộp xác nhận.",
+      "Đạt: bấm Đạt ở hộp xác nhận. Không đạt: nhập lý do rồi bấm Không đạt.",
     ],
     clip: "HD-1-duyet-ho-so",
     poster: 17.5,

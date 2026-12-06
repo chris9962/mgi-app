@@ -44,6 +44,7 @@ export type ReviewInput = {
   result: "passed" | "failed";
   expected: CustomerBankStatus;
   photos?: string[];
+  reason?: string;
 };
 
 async function targetOf(actor: SessionUser, customerBankId: string) {
@@ -117,9 +118,10 @@ export async function reviewCustomerBank(
       return fail("Máy chủ chưa cài khoá voucher (VOUCHER_SECRET), chưa đánh dấu Đạt được.", 500);
 
     const now = new Date();
+    const failReason = input.result === "failed" ? (input.reason ?? "") : "";
     const updated = await tx
       .update(customerBanks)
-      .set({ status: input.result, reviewedAt: now, reviewedBy: actor.id })
+      .set({ status: input.result, reviewedAt: now, reviewedBy: actor.id, failReason })
       .where(and(eq(customerBanks.id, input.customerBankId), eq(customerBanks.status, from)))
       .returning({ id: customerBanks.id });
     if (!updated.length) return TAKEN;
@@ -167,7 +169,7 @@ export async function reviewCustomerBank(
       action: "review_customer_bank",
       targetType: "customer_banks",
       targetId: input.customerBankId,
-      detail: { from, to: input.result, voucher: code ?? null },
+      detail: { from, to: input.result, voucher: code ?? null, reason: failReason || null },
       ip,
     });
     return { ok: true as const };

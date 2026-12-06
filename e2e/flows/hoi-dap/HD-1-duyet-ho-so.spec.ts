@@ -40,15 +40,22 @@ test("Làm sao duyệt hồ sơ học sinh?", async ({ page }) => {
     await look(page, 2000);
   });
 
-  await test.step("Ảnh sai: bấm Không đạt", async () => {
+  await test.step("Ảnh sai: bấm Không đạt, nhập lý do", async () => {
     await show(tpb);
     await note(page, ["Ảnh sai: bấm Không đạt."], 2000);
     await tpb.getByRole("button", { name: "Không đạt", exact: true }).click();
     await expect(dialog).toContainText(`Đánh dấu Không đạt cho ${TPB}?`);
     await look(page);
+    await note(page, ["Nhập lý do hoặc bấm gợi ý."], 2000);
+    await dialog
+      .getByRole("button", { name: 'Thêm "Sai mã giới thiệu" vào lý do không đạt' })
+      .click();
+    await expect(dialog.getByLabel("Lý do không đạt")).toHaveValue("Sai mã giới thiệu");
+    await look(page);
     await dialog.getByRole("button", { name: "Không đạt", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(tpb.getByRole("button", { name: "Không đạt", exact: true })).toHaveCount(0);
+    await show(tpb.getByRole("region", { name: "Lý do không đạt" }));
     await look(page, 2500);
   });
 });

@@ -171,6 +171,14 @@ function BankCard({
             linkUsers={linkUsers}
           />
           {bank.check && <PhotoCheck check={bank.check} />}
+          {bank.failReason && (
+            <section aria-label="Lý do không đạt" className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-semibold">Lý do không đạt</h3>
+              <p className="rounded-xl bg-panel px-3 py-2.5 text-sm whitespace-pre-line">
+                {bank.failReason}
+              </p>
+            </section>
+          )}
           <section aria-label="Ghi chú nội bộ" className="flex flex-col gap-1.5">
             <h3 className="flex items-center gap-1 text-sm font-semibold">
               Ghi chú nội bộ

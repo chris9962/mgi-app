@@ -1,0 +1,1 @@
+ALTER TABLE "customer_banks" ADD COLUMN "fail_reason" text DEFAULT '' NOT NULL;

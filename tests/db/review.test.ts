@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
-import { cleanTestUsers, makeActor } from "./helpers";
+import { cleanTestUsers, fakeStore, makeActor } from "./helpers";
 import { insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
 import {
@@ -21,6 +21,7 @@ import {
   type AdminPhotoStore,
 } from "../../src/server/review";
 import { voucherCode } from "../../src/server/voucher";
+import { studentState } from "../../src/server/customers";
 import type { SessionUser } from "../../src/lib/types";
 
 let p: Program;
@@ -176,6 +177,67 @@ describe("đánh dấu", () => {
     } finally {
       process.env.VOUCHER_SECRET = secret;
     }
+  });
+});
+
+describe("lý do không đạt", () => {
+  const failWith = (actor: SessionUser, customerBankId: string, reason: string) =>
+    reviewCustomerBank(
+      actor,
+      { customerBankId, result: "failed", expected: "pending", reason },
+      null,
+    );
+  const banksOf = async (customerId: string) =>
+    (await studentState(await customerOf(customerId), undefined, fakeStore().store)).banks;
+
+  test("Không đạt lưu lý do và ghi vào audit_log; học sinh chỉ thấy lý do của dòng Không đạt", async () => {
+    const c = await student();
+    expect(await failWith(staffA, c.rows.A, "Sai mã giới thiệu; Thiếu ảnh giao dịch")).toEqual({
+      ok: true,
+    });
+    expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
+    expect((await rowOf(c.rows.A)).failReason).toBe("Sai mã giới thiệu; Thiếu ảnh giao dịch");
+    const [a] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "review_customer_bank"), eq(auditLog.targetId, c.rows.A)));
+    expect(a.detail).toMatchObject({
+      to: "failed",
+      reason: "Sai mã giới thiệu; Thiếu ảnh giao dịch",
+    });
+    expect((await banksOf(c.id)).map((b) => [b.id, b.status, b.failReason])).toEqual([
+      [c.rows.A, "failed", "Sai mã giới thiệu; Thiếu ảnh giao dịch"],
+      [c.rows.B, "passed", ""],
+    ]);
+  });
+
+  test("đổi Không đạt sang Đạt thì xoá lý do, audit_log của lượt Không đạt vẫn giữ lý do", async () => {
+    const c = await student("pending", null);
+    await failWith(staffA, c.rows.A, "Ảnh mờ");
+    expect(
+      await reviewCustomerBank(
+        staffA,
+        { customerBankId: c.rows.A, result: "passed", expected: "failed", reason: "Ảnh mờ" },
+        null,
+      ),
+    ).toEqual({ ok: true });
+    expect((await rowOf(c.rows.A)).failReason).toBe("");
+    const details = (
+      await db
+        .select()
+        .from(auditLog)
+        .where(and(eq(auditLog.action, "review_customer_bank"), eq(auditLog.targetId, c.rows.A)))
+    ).map((r) => r.detail as { to: string; reason: string | null });
+    expect(details.map((d) => [d.to, d.reason]).sort()).toEqual([
+      ["failed", "Ảnh mờ"],
+      ["passed", null],
+    ]);
+    expect((await banksOf(c.id)).map((b) => b.failReason)).toEqual([""]);
+  });
+
+  test("dòng Không đạt trước migration 0028 không có lý do: học sinh nhận lý do rỗng", async () => {
+    const c = await student("failed", null);
+    expect((await banksOf(c.id)).map((b) => [b.status, b.failReason])).toEqual([["failed", ""]]);
   });
 });
 

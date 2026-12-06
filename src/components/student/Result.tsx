@@ -262,6 +262,19 @@ export function Result({
                 ) : (
                   <div className="flex flex-col gap-2 px-4 py-3">
                     <div className="flex items-center gap-3">{row}</div>
+                    {b.failReason && (
+                      <p className="ml-[84px] flex gap-2 rounded-[10px] bg-surface px-2.5 py-2 text-[13px] text-text-2">
+                        <CircleAlert
+                          size={16}
+                          aria-hidden
+                          className="mt-px flex-none text-danger"
+                        />
+                        <span className="whitespace-pre-line wrap-anywhere">
+                          {"Lý do: "}
+                          <span className="text-text">{b.failReason}</span>
+                        </span>
+                      </p>
+                    )}
                     {gift && <GiftBox gift={gift} onGift={onGift} />}
                     {b.id === firstPassed?.id && (
                       <p className="ml-[84px] flex items-center gap-1.5 text-[13px] text-text-2">

@@ -39,6 +39,8 @@ export type StudentBank = {
   logoUrl: string | null;
   slot: number;
   status: CustomerBankStatus;
+  // Chỉ có khi Không đạt; dòng Không đạt trước migration 0028 không có lý do.
+  failReason: string;
   // Chọn từ màn Kết quả: mở trong hộp Mở thêm ngân hàng.
   added: boolean;
   referralCode: string;

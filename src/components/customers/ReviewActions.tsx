@@ -6,10 +6,12 @@ import { useId, useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, inputClass } from "@/components/ui/Field";
+import { NoteSuggestions } from "@/components/ui/NoteSuggestions";
 import { Select } from "@/components/ui/Select";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { apiSend } from "@/lib/api";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
+import { FAIL_REASON_MAX, FAIL_REASONS } from "@/lib/reviewForm";
 import type { CustomerBankStatus } from "@/lib/studentState";
 
 const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
@@ -187,6 +189,87 @@ export function NoteButton({ bank }: { bank: Bank }) {
   );
 }
 
+type MarkError = { message: string; field?: string };
+
+function FailDialog({
+  bank,
+  busy,
+  onClose,
+  onSubmit,
+}: {
+  bank: Bank;
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (reason: string) => Promise<MarkError | null>;
+}) {
+  const id = useId();
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<{ reason?: string; form?: string }>({});
+  const [pending, setPending] = useState(false);
+  const locked = pending || busy;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reason.trim()) return setErrors({ reason: "Nhập lý do không đạt." });
+    setErrors({});
+    setPending(true);
+    try {
+      const e = await onSubmit(reason);
+      if (e) setErrors(e.field === "reason" ? { reason: e.message } : { form: e.message });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      title="Đánh dấu Không đạt"
+      onClose={onClose}
+      dismissible={!locked}
+      footer={
+        <>
+          <Button variant="secondary" disabled={locked} onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" form="review-fail" variant="danger" disabled={locked}>
+            Không đạt
+          </Button>
+        </>
+      }
+    >
+      <form id="review-fail" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+        <p>{`Đánh dấu Không đạt cho ${bank.name}?`}</p>
+        <Field id={id} label="Lý do không đạt" error={errors.reason}>
+          <textarea
+            id={id}
+            name="reason"
+            rows={3}
+            maxLength={FAIL_REASON_MAX}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            data-autofocus
+            aria-invalid={errors.reason ? true : undefined}
+            aria-describedby={errors.reason ? `${id}-error` : undefined}
+            className={inputClass}
+          />
+        </Field>
+        <NoteSuggestions
+          value={reason}
+          options={FAIL_REASONS}
+          onChange={setReason}
+          fieldLabel="lý do không đạt"
+        />
+        {errors.form && (
+          <p role="alert" className="text-[12.5px] text-danger">
+            {errors.form}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
 export function ReviewActions({ bank }: { bank: Bank }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"passed" | "failed" | "replace" | null>(null);
@@ -194,13 +277,14 @@ export function ReviewActions({ bank }: { bank: Bank }) {
   const open = bank.status === "pending" || bank.status === "failed";
   if (!open) return null;
 
-  const mark = async (result: "passed" | "failed") => {
+  const mark = async (result: "passed" | "failed", reason?: string): Promise<MarkError | null> => {
     const r = await apiSend("POST", `/api/admin/customer-banks/${bank.id}/review`, {
       result,
       expected: bank.status,
       photos: bank.photos,
+      reason,
     });
-    if (!r.ok) return r.message;
+    if (!r.ok) return r;
     // Như hộp Tải ảnh thay thế: đóng trước khi trạng thái mới hiện thì mạng chậm, bấm Đạt trên trạng thái cũ nhận 409.
     startTransition(() => {
       setDialog(null);
@@ -231,19 +315,15 @@ export function ReviewActions({ bank }: { bank: Bank }) {
           confirmLabel="Đạt"
           busy={refreshing}
           onClose={() => setDialog(null)}
-          onConfirm={() => mark("passed")}
+          onConfirm={async () => (await mark("passed"))?.message ?? null}
         />
       )}
       {dialog === "failed" && (
-        <ConfirmDialog
-          open
-          title="Đánh dấu Không đạt"
-          text={`Đánh dấu Không đạt cho ${bank.name}?`}
-          confirmLabel="Không đạt"
-          danger
+        <FailDialog
+          bank={bank}
           busy={refreshing}
           onClose={() => setDialog(null)}
-          onConfirm={() => mark("failed")}
+          onSubmit={(reason) => mark("failed", reason)}
         />
       )}
       {dialog === "replace" && <ReplaceDialog bank={bank} onClose={() => setDialog(null)} />}
