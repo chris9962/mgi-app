@@ -106,6 +106,18 @@ test("Người quản ngân hàng đánh dấu Đạt, voucher hiện ở Trang 
   await expect(
     student.getByRole("region", { name: "Bảo hiểm PVI" }).getByText(code, { exact: true }),
   ).toBeVisible();
+
+  await student.getByRole("button", { name: "Sửa thông tin" }).click();
+  const details = student.getByRole("dialog", { name: "Sửa thông tin" });
+  await expect(details).toContainText("Hồ sơ đã duyệt, không thể thay đổi.");
+  await expect(details.getByLabel("Họ và tên")).toHaveValue(STUDENT);
+  await expect(details.getByLabel("Lớp")).toHaveValue("12C2");
+  await expect(details.getByLabel("SĐT phụ huynh")).toHaveValue("0977123456");
+  for (const label of ["Họ và tên", "Lớp", "SĐT phụ huynh"])
+    await expect(details.getByLabel(label)).toBeDisabled();
+  await expect(details.getByRole("button", { name: "Lưu" })).toHaveCount(0);
+  await details.getByRole("button", { name: "Đóng" }).last().click();
+  await expect(details).toHaveCount(0);
 });
 
 test("Bộ lọc hồ sơ ghi lên URL, chip bỏ được lọc, Esc đóng bảng và trả focus về nút", async ({

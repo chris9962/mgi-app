@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -8,13 +9,15 @@ import { CustomerEditForm } from "@/lib/customerForm";
 import { studentApi } from "@/lib/studentApi";
 import type { StudentState } from "@/lib/studentState";
 
-// Sửa ở màn Kết quả tới khi có ngân hàng Đạt (chốt 2026-12-04); ngân hàng đã có không sửa ở đây vì đổi nó là đổi danh sách ngân hàng được mở.
+// Sửa ở màn Kết quả tới khi có ngân hàng Đạt (chốt 2026-12-04), sau đó chỉ xem (chốt 2026-12-05); ngân hàng đã có không sửa ở đây vì đổi nó là đổi danh sách ngân hàng được mở.
 export function EditDetailsDialog({
   state,
+  locked,
   onClose,
   onChange,
 }: {
   state: StudentState;
+  locked: boolean;
   onClose: () => void;
   onChange: () => Promise<void>;
 }) {
@@ -43,7 +46,7 @@ export function EditDetailsDialog({
       setPending(false);
       if (r.field) return setErrors({ [r.field]: r.message });
       setFormError(r.message);
-      // Ngân hàng vừa được Đạt: tải lại để nút sửa ẩn theo.
+      // Ngân hàng vừa được Đạt: tải lại để hộp chuyển sang chỉ xem.
       if (r.status === 409) await onChange();
       return;
     }
@@ -59,24 +62,44 @@ export function EditDetailsDialog({
       dismissible={!pending}
       width={420}
       footer={
-        <>
-          <Button variant="secondary" disabled={pending} onClick={onClose}>
-            Huỷ
+        locked ? (
+          <Button variant="secondary" onClick={onClose}>
+            Đóng
           </Button>
-          <Button type="submit" form="details-form" disabled={pending}>
-            Lưu
-          </Button>
-        </>
+        ) : (
+          <>
+            <Button variant="secondary" disabled={pending} onClick={onClose}>
+              Huỷ
+            </Button>
+            <Button type="submit" form="details-form" disabled={pending}>
+              Lưu
+            </Button>
+          </>
+        )
       }
     >
-      <form id="details-form" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+      {/* key: hộp khoá lúc đang sửa thì ô hiện lại dữ liệu đã lưu, không giữ chữ vừa gõ. */}
+      <form
+        key={String(locked)}
+        id="details-form"
+        onSubmit={submit}
+        noValidate
+        className="flex flex-col gap-3.5 pb-1"
+      >
+        {locked && (
+          <p className="flex items-center gap-2.5 rounded-xl bg-surface px-3.5 py-3 text-sm">
+            <Lock size={18} aria-hidden className="flex-none text-text-2" />
+            Hồ sơ đã duyệt, không thể thay đổi.
+          </p>
+        )}
         <TextField
           name="fullName"
           label="Họ và tên"
           autoComplete="name"
           defaultValue={state.customer.fullName}
           error={errors.fullName}
-          data-autofocus
+          disabled={locked}
+          data-autofocus={locked ? undefined : true}
         />
         <TextField
           name="className"
@@ -85,6 +108,7 @@ export function EditDetailsDialog({
           autoCapitalize="characters"
           defaultValue={state.customer.className}
           error={errors.className}
+          disabled={locked}
         />
         <TextField
           name="parentPhone"
@@ -94,8 +118,9 @@ export function EditDetailsDialog({
           autoComplete="off"
           defaultValue={state.parentPhone}
           error={errors.parentPhone}
+          disabled={locked}
         />
-        {formError && (
+        {!locked && formError && (
           <p role="alert" className="text-sm text-danger">
             {formError}
           </p>

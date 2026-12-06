@@ -183,7 +183,7 @@ export function OrderDialog({
           />
           <TextField
             label="Ngày kết thúc"
-            readOnly
+            disabled
             value={isDay(values.startDate) ? formatDay(policyEndDate(values.startDate)) : ""}
           />
         </div>
@@ -193,7 +193,7 @@ export function OrderDialog({
               {text("fullName", "Họ tên học sinh")}
               {text("className", "Lớp")}
             </div>
-            <TextField label="Trường" readOnly value={schoolName} />
+            <TextField label="Trường" disabled value={schoolName} />
           </>
         ) : (
           <>

@@ -207,16 +207,14 @@ export function Result({
       <AppHead
         title={`${state.customer.fullName} - ${state.customer.className}`}
         action={
-          canEdit && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              aria-label="Sửa thông tin"
-              className="grid size-8 flex-none place-items-center rounded-full text-accent-ink hover:bg-accent-soft"
-            >
-              <Pencil size={16} aria-hidden />
-            </button>
-          )
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label="Sửa thông tin"
+            className="grid size-8 flex-none place-items-center rounded-full text-accent-ink hover:bg-accent-soft"
+          >
+            <Pencil size={16} aria-hidden />
+          </button>
         }
       />
       {/* Kiểm tra xong thì nhãn Đạt, Không đạt của từng ngân hàng đã đủ; chỉ lúc chờ mới cần dòng giờ gửi. */}
@@ -342,7 +340,12 @@ export function Result({
         />
       )}
       {editing && (
-        <EditDetailsDialog state={state} onClose={() => setEditing(false)} onChange={onChange} />
+        <EditDetailsDialog
+          state={state}
+          locked={!canEdit}
+          onClose={() => setEditing(false)}
+          onChange={onChange}
+        />
       )}
       <SupportButton state={state} />
     </>
