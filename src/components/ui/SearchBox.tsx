@@ -1,5 +1,6 @@
 "use client";
 
+import { clsx } from "clsx";
 import { Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,8 @@ type Props = {
   defaultValue: string;
   hidden?: Record<string, string>;
   label?: string;
+  // Ô tìm đứng riêng giữa trang (trang Hỏi đáp), không nằm trong thanh tiêu đề.
+  wide?: boolean;
 };
 
 // Như mgst-app: gõ xong 300 ms thì tự tìm. Vẫn là form GET: Enter tải lại trang, kết quả lọc ở máy chủ, giữ được trên URL. Số đo chép SearchField.module.scss của mgst-app; viền giữ --field-border để đạt 3:1.
@@ -22,6 +25,7 @@ export function SearchBox({
   defaultValue,
   hidden = {},
   label = placeholder,
+  wide = false,
 }: Props) {
   const router = useRouter();
   const id = `search${action.replace(/\W/g, "-")}`;
@@ -53,15 +57,21 @@ export function SearchBox({
       role="search"
       action={action}
       onSubmit={() => clearTimeout(timer.current)}
-      className="relative inline-flex items-center mobile:min-w-40"
+      className={clsx(
+        "relative items-center",
+        wide ? "flex w-full" : "inline-flex mobile:min-w-40",
+      )}
     >
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       <Search
-        size={15}
+        size={wide ? 18 : 15}
         aria-hidden
-        className="pointer-events-none absolute left-[11px] text-text-3"
+        className={clsx(
+          "pointer-events-none absolute text-text-3",
+          wide ? "left-[14px]" : "left-[11px]",
+        )}
       />
       <label htmlFor={id} className="sr-only">
         {label}
@@ -73,7 +83,12 @@ export function SearchBox({
         value={value}
         onChange={(e) => change(e.target.value)}
         placeholder={placeholder}
-        className="min-h-[34px] w-[210px] rounded-[10px] border border-field-border bg-card py-1.5 pr-[30px] pl-8 text-[13px] leading-[1.55] text-text caret-accent placeholder:text-text-3 hover:border-text/45 focus-visible:border-accent focus-visible:outline-offset-0 mobile:w-full"
+        className={clsx(
+          "rounded-[10px] border border-field-border bg-card py-1.5 leading-[1.55] text-text caret-accent placeholder:text-text-3 hover:border-text/45 focus-visible:border-accent focus-visible:outline-offset-0",
+          wide
+            ? "min-h-[46px] w-full pr-10 pl-11 text-[15px]"
+            : "min-h-[34px] w-[210px] pr-[30px] pl-8 text-[13px] mobile:w-full",
+        )}
       />
       {/* Vùng bấm 44 px bằng ::after, hình nút vẫn 24 px trong ô. */}
       {value !== "" && (
@@ -84,7 +99,10 @@ export function SearchBox({
             setValue("");
           }}
           aria-label="Xoá từ khoá tìm"
-          className="absolute right-[5px] grid size-6 place-items-center rounded-full text-text-2 after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-1/2 hover:bg-surface hover:text-text"
+          className={clsx(
+            "absolute grid size-6 place-items-center rounded-full text-text-2 after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-1/2 hover:bg-surface hover:text-text",
+            wide ? "right-[10px]" : "right-[5px]",
+          )}
         >
           <X size={15} aria-hidden />
         </Link>

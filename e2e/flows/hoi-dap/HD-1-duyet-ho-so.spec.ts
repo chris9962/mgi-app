@@ -1,0 +1,54 @@
+import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/video-data";
+import { apiStudent, expect, loginAs, note, openMenu, test } from "../support";
+import { MB, TPB, look, openCustomer, openTab, show } from "./support";
+
+const INFO = { fullName: "Nguyễn Minh Khang", className: "11A3", parentPhone: "0905123456" };
+
+test.beforeAll(async ({ playwright }) => {
+  const request = await playwright.request.newContext();
+  await apiStudent({ request }, INFO, [MB, TPB], { schoolId: VIDEO_SCHOOL.id });
+  await request.dispose();
+});
+
+test("Làm sao duyệt hồ sơ học sinh?", async ({ page }) => {
+  const dialog = page.getByRole("dialog");
+  const mb = page.getByRole("region", { name: MB });
+  const tpb = page.getByRole("region", { name: TPB });
+
+  await test.step("Mở Hồ sơ học sinh, mở hồ sơ", async () => {
+    await loginAs(page, VIDEO_USERS.lan.username, VIDEO_PASSWORD);
+    await openMenu(page, "Hồ sơ học sinh");
+    await look(page);
+    await openCustomer(page, INFO.parentPhone, INFO.fullName);
+    await look(page);
+  });
+
+  await test.step("Mở tab Ngân hàng, xem ảnh", async () => {
+    await openTab(page, "Ngân hàng");
+    await show(mb);
+    await note(page, ["Xem ảnh học sinh nộp cho từng ngân hàng."], 3000);
+  });
+
+  await test.step("Ảnh đúng: bấm Đạt", async () => {
+    await note(page, ["Ảnh đúng: bấm Đạt."], 2000);
+    await mb.getByRole("button", { name: "Đạt", exact: true }).click();
+    await expect(dialog).toContainText(`Đánh dấu Đạt cho ${MB}?`);
+    await look(page);
+    await dialog.getByRole("button", { name: "Đạt", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(mb.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
+    await look(page, 2000);
+  });
+
+  await test.step("Ảnh sai: bấm Không đạt", async () => {
+    await show(tpb);
+    await note(page, ["Ảnh sai: bấm Không đạt."], 2000);
+    await tpb.getByRole("button", { name: "Không đạt", exact: true }).click();
+    await expect(dialog).toContainText(`Đánh dấu Không đạt cho ${TPB}?`);
+    await look(page);
+    await dialog.getByRole("button", { name: "Không đạt", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(tpb.getByRole("button", { name: "Không đạt", exact: true })).toHaveCount(0);
+    await look(page, 2500);
+  });
+});

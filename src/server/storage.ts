@@ -9,6 +9,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { allowedExt, FOLDERS, isImageKey, MAX_IMAGE_BYTES, type Folder } from "@/lib/imageKey";
+import { isQaKey } from "@/lib/qa";
 import { toWebpOnServer } from "./toWebpOnServer";
 
 export { FOLDERS, MAX_IMAGE_BYTES, type Folder };
@@ -85,7 +86,7 @@ const SIGNATURES: { ext: string; mime: string; test: (b: Uint8Array) => boolean 
       ),
   },
 ];
-const MIME = new Map(SIGNATURES.map((s) => [s.ext, s.mime]));
+const MIME = new Map([...SIGNATURES.map((s) => [s.ext, s.mime] as const), ["mp4", "video/mp4"]]);
 
 export const imageExtOf = (bytes: Uint8Array): string | null =>
   SIGNATURES.find((s) => s.test(bytes))?.ext ?? null;
@@ -164,6 +165,21 @@ export async function readImage(key: string): Promise<Uint8Array | null> {
 
 export async function writeImage(key: string, bytes: Uint8Array): Promise<void> {
   if (!isValidKey(key)) throw new Error("Khoá ảnh không hợp lệ.");
+  const c = readConfig();
+  await client(c).send(
+    new PutObjectCommand({
+      Bucket: c.bucket,
+      Key: key,
+      Body: bytes,
+      ContentType: MIME.get(key.split(".").pop() ?? ""),
+    }),
+    deadline(),
+  );
+}
+
+// Clip và ảnh bìa của trang Hỏi đáp: tải lại cùng khoá thì đè bản cũ, link S3 ký mới mỗi lần nên trình duyệt không giữ bản cũ.
+export async function writeQaFile(key: string, bytes: Uint8Array): Promise<void> {
+  if (!isQaKey(key)) throw new Error("Khoá file Hỏi đáp không hợp lệ.");
   const c = readConfig();
   await client(c).send(
     new PutObjectCommand({

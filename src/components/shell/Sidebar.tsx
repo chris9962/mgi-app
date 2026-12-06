@@ -6,8 +6,10 @@ import {
   BriefcaseBusiness,
   Building2,
   ChevronDown,
+  CircleHelp,
   GraduationCap,
   Landmark,
+  LifeBuoy,
   MessageSquareText,
   Palette,
   QrCode,
@@ -35,6 +37,7 @@ const GROUP_ICON: Record<string, LucideIcon | undefined> = {
   data: Settings,
   manage: Building2,
   system: Server,
+  support: LifeBuoy,
 };
 
 const ITEM_ICON: Record<string, LucideIcon | undefined> = {
@@ -49,6 +52,7 @@ const ITEM_ICON: Record<string, LucideIcon | undefined> = {
   "/zalo": MessageSquareText,
   "/settings": SlidersHorizontal,
   "/ops": Activity,
+  "/qa": CircleHelp,
 };
 
 // Số đo mục menu tài khoản chép .item của AccountMenu.module.css bên mgst-app.

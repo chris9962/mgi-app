@@ -1,4 +1,5 @@
 import { can, canManageAnyBank } from "@/lib/permissions";
+import { qaFor } from "@/lib/qa";
 import type { SessionUser } from "@/lib/types";
 
 export type MenuItem = { href: string; label: string; exact?: boolean };
@@ -39,6 +40,11 @@ const MENU: { key: string; label: string; items: MenuEntry[] }[] = [
       { href: "/settings", label: "Cài đặt", allow: (u) => can(u, "system") },
       { href: "/ops", label: "Vận hành hệ thống", allow: (u) => can(u, "system") },
     ],
+  },
+  {
+    key: "support",
+    label: "Hỗ trợ",
+    items: [{ href: "/qa", label: "Hỏi đáp", allow: (u) => qaFor(u).length > 0 }],
   },
 ];
 
