@@ -318,7 +318,7 @@ test.describe("A. Trình duyệt trong app Zalo mở link đăng nhập", () => 
     await page.getByRole("button", { name: "Sao chép link" }).click();
     await expect(page.getByText("Không sao chép được")).toBeVisible();
     await expect(page.getByRole("button", { name: "Sao chép link" })).toBeVisible();
-    const input = page.getByRole("textbox", { name: "Link đăng nhập" });
+    const input = page.getByRole("textbox", { name: "Link của trang" });
     await expect(input).toBeFocused();
     const selected = await input.evaluate((el) => {
       const i = el as HTMLInputElement;
@@ -338,6 +338,34 @@ test.describe("A. Trình duyệt trong app Zalo mở link đăng nhập", () => 
     await expect(page.getByRole("button", { name: "Đã sao chép" })).toBeVisible();
     await expect(page.getByText("Không sao chép được")).toHaveCount(0);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${STUDENT}${LINK}`);
+  });
+
+  test("A22 link QR của trường mở trong Zalo: hiện màn mở bằng trình duyệt, không có ô khai thông tin", async ({
+    page,
+  }) => {
+    await page.goto(`/t/${SCHOOL.long}`);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Link của trang" })).toHaveValue(
+      `${STUDENT}/t/${SCHOOL.long}`,
+    );
+    await expect(page.getByRole("button", { name: "Tiếp tục" })).toHaveCount(0);
+  });
+});
+
+test.describe("A. Trình duyệt trong app Messenger", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.107 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/489.0.0.36.109;]",
+  });
+
+  test("A23 link QR của trường mở trong Messenger: hiện màn mở bằng trình duyệt", async ({
+    page,
+  }) => {
+    await page.goto(`/t/${SCHOOL.long}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Mở bằng Chrome hoặc Safari" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tiếp tục" })).toHaveCount(0);
   });
 });
 

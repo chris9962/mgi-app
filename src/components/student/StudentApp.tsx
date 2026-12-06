@@ -10,7 +10,7 @@ import type { CustomerSelfEditInput } from "@/lib/customerForm";
 import {
   clearProfile,
   decideLink,
-  inZaloBrowser,
+  inChatAppBrowser,
   isSchoolId,
   readDevice,
   saveCookieProfile,
@@ -82,9 +82,9 @@ async function fetchSchool(id: string): Promise<StudentSchool | null | { failed:
 }
 
 async function resolveScreen(linkId?: string, loginCode?: string): Promise<Screen> {
+  // Trình duyệt trong Zalo, Messenger không chung dữ liệu với Chrome, Safari: hồ sơ làm ở đó chỉ mở lại được trong app đó, link đăng nhập mở ở đó thì hết lượt.
+  if (inChatAppBrowser(navigator.userAgent)) return { kind: "openInBrowser", url: location.href };
   if (loginCode !== undefined) {
-    // Trình duyệt trong Zalo không chung dữ liệu với Chrome, Safari: dùng link ở đó thì hồ sơ chỉ mở được trong Zalo và link hết lượt.
-    if (inZaloBrowser(navigator.userAgent)) return { kind: "openInBrowser", url: location.href };
     const r = await studentApi<{ id: string; schoolId: string; token: string }>(
       "POST",
       "/api/customers/login",

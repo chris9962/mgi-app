@@ -86,5 +86,6 @@ export function decideLink({
     : { kind: "switch", schoolId: linkId };
 }
 
-// Trình duyệt trong Zalo gắn chữ Zalo vào user agent ở cả iPhone lẫn Android, như InAppBrowserGate của mgst-app.
-export const inZaloBrowser = (userAgent: string) => /zalo/i.test(userAgent);
+// Zalo gắn chữ Zalo vào user agent, như InAppBrowserGate của mgst-app; Messenger gắn FBAN/MessengerForiOS (iPhone), FB_IAB/Orca-Android (Android).
+export const inChatAppBrowser = (userAgent: string) =>
+  /zalo|FBAN\/Messenger|FB_IAB\/(?:Orca|MESSENGER)/i.test(userAgent);

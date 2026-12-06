@@ -19,7 +19,7 @@ export function OpenInBrowser({ url }: { url: string }) {
             ref={input}
             readOnly
             value={url}
-            aria-label="Link đăng nhập"
+            aria-label="Link của trang"
             onFocus={(e) => e.currentTarget.select()}
             className="h-11 min-w-0 flex-1 rounded-[10px] border border-field-border bg-surface px-3 font-mono text-[13px] text-text"
           />
