@@ -2,7 +2,6 @@ import { clsx } from "clsx";
 import { Check, Landmark } from "lucide-react";
 import { createContext, use, useImperativeHandle, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BRAND_SHORT } from "@/lib/brand";
 
 export function BankLogo({ src }: { src: string | null }) {
   if (!src)
@@ -25,43 +24,35 @@ export function BankLogo({ src }: { src: string | null }) {
   );
 }
 
-// Đầu trang đứng yên khi đổi bước: StudentApp giữ logo, thanh bước và chỗ chứa tiêu đề; mỗi màn đưa tiêu đề của mình vào chỗ chứa đó.
+// Đầu trang đứng yên khi đổi bước: StudentApp giữ logo, thông tin học sinh, thanh bước và chỗ chứa nút ở cuối đầu trang.
 // Ảnh đang tải lên báo về StudentApp để khoá thanh hồ sơ: đổi hồ sơ lúc này thì ảnh mất mà không báo.
 export const UploadContext = createContext<((busy: boolean) => void) | null>(null);
 
 export const HeadSlotContext = createContext<HTMLElement | null>(null);
 
-// subtitle: tên trường, để học sinh biết mình đang khai cho trường nào. action: nút nằm ngay sau tiêu đề.
+// Màn thuộc 3 bước đã có tên bước trên thanh bước, màn Kết quả có họ tên ở đầu trang: tiêu đề chỉ dành cho trình đọc màn hình.
+// shown: màn không thuộc 3 bước hiện tiêu đề ở đầu nội dung. action: nút ở cuối đầu trang.
 export function AppHead({
   title,
-  subtitle,
+  shown,
   action,
 }: {
   title: string;
-  subtitle?: string;
+  shown?: boolean;
   action?: ReactNode;
 }) {
   const slot = use(HeadSlotContext);
-  if (!slot) return null;
-  const heading = (
-    <h1 className="anim-fade text-lg leading-tight font-bold tracking-tight">{title}</h1>
-  );
-  return createPortal(
+  return (
     <>
-      <span className="text-xs font-semibold tracking-wide text-text-2">{BRAND_SHORT}</span>
-      {action ? (
-        <div className="flex items-center gap-1">
-          {heading}
-          {action}
-        </div>
-      ) : (
-        heading
-      )}
-      {subtitle && (
-        <p className="text-[12.5px] leading-snug text-text-2 wrap-anywhere">{subtitle}</p>
-      )}
-    </>,
-    slot,
+      <h1
+        className={
+          shown ? "anim-fade mb-3 text-lg leading-tight font-bold tracking-tight" : "sr-only"
+        }
+      >
+        {title}
+      </h1>
+      {action && slot && createPortal(action, slot)}
+    </>
   );
 }
 
@@ -84,10 +75,6 @@ export function useStepBack(nav: StepNav, onBack: (step: BackStep) => void) {
 }
 
 const STEP_LABEL = ["Thông tin", "Chọn ngân hàng", "Mở tài khoản"];
-// Mỗi bước cách nhau 44px: vòng tròn 28px và đoạn nối 16px.
-const DISC_AT = ["translate-x-0", "translate-x-11", "translate-x-22"];
-const CELL = "col-start-1 row-start-1 transition duration-300";
-const HIDDEN = "scale-50 opacity-0";
 
 // onBack: cho bấm các bước đã xong để quay lại; pendingStep là bước đang chờ máy chủ trước khi chuyển màn.
 export function Steps({
@@ -100,77 +87,65 @@ export function Steps({
   pendingStep?: BackStep | null;
 }) {
   return (
-    <div className="relative isolate flex-none">
-      <span
-        aria-hidden
-        className={clsx(
-          "absolute top-0 left-0 -z-10 size-7 rounded-full bg-accent ring-4 ring-accent/20 transition-transform duration-500 ease-(--ease-out)",
-          DISC_AT[current - 1],
-        )}
-      />
-      <ol aria-label="Các bước" className="flex items-center">
-        {STEP_LABEL.map((label, i) => {
-          const n = i + 1;
-          const state = n < current ? "done" : n === current ? "on" : "todo";
-          const pending = pendingStep === n;
-          const name = state === "done" ? `${label}, đã xong` : label;
-          const canBack = onBack && state === "done";
-          return (
-            <li
-              key={label}
-              aria-current={state === "on" ? "step" : undefined}
-              className="flex items-center"
-            >
-              <span
-                className={clsx(
-                  "relative grid size-7 flex-none place-items-center rounded-full border text-[13px] font-semibold transition-colors duration-300",
-                  state === "on" && "border-transparent text-on-accent delay-150",
-                  state === "done" && "border-ok bg-ok-soft text-ok-ink",
-                  state === "todo" && "border-field-border bg-card text-text-2",
-                )}
-              >
-                <span aria-hidden className={clsx(CELL, (state === "done" || pending) && HIDDEN)}>
-                  {n}
-                </span>
-                <Check
-                  size={16}
-                  strokeWidth={3}
-                  aria-hidden
-                  className={clsx(CELL, (state !== "done" || pending) && HIDDEN)}
-                />
-                {pending && (
-                  <span
-                    aria-hidden
-                    className="col-start-1 row-start-1 size-4 animate-spin rounded-full border-2 border-ok/30 border-t-ok-ink"
-                  />
-                )}
-                {canBack ? (
-                  <button
-                    type="button"
-                    aria-label={name}
-                    disabled={pendingStep != null}
-                    onClick={() => onBack(n as BackStep)}
-                    className="absolute inset-0 cursor-pointer rounded-full disabled:cursor-default"
-                  />
-                ) : (
-                  <span className="sr-only">{name}</span>
-                )}
-              </span>
-              {n < 3 && (
-                <span aria-hidden className="mx-0.5 h-0.5 w-3 overflow-hidden rounded bg-line">
-                  <span
-                    className={clsx(
-                      "block size-full origin-left bg-ok transition-transform duration-500 ease-(--ease-out)",
-                      n < current ? "scale-x-100" : "scale-x-0",
-                    )}
-                  />
-                </span>
+    // max-content: chữ bước không xuống dòng; ba chữ cần 271px, màn 320px còn 288px.
+    <ol aria-label="Các bước" className="grid grid-cols-[repeat(3,minmax(max-content,1fr))] gap-3">
+      {STEP_LABEL.map((label, i) => {
+        const n = i + 1;
+        const state = n < current ? "done" : n === current ? "on" : "todo";
+        const pending = pendingStep === n;
+        const look = (
+          <>
+            <span
+              aria-hidden
+              className={clsx(
+                "h-1 rounded-full transition-colors duration-500",
+                state === "done" && "bg-ok",
+                state === "on" && "bg-accent",
+                state === "todo" && "bg-line",
               )}
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+            />
+            <span
+              className={clsx(
+                "flex items-center gap-[3px] text-xs whitespace-nowrap",
+                state === "on" ? "font-bold text-text" : "text-text-2",
+              )}
+            >
+              {pending ? (
+                <span
+                  aria-hidden
+                  className="size-3 animate-spin rounded-full border-2 border-ok/30 border-t-ok-ink"
+                />
+              ) : (
+                state === "done" && (
+                  <Check aria-hidden size={12} strokeWidth={3} className="text-ok-ink" />
+                )
+              )}
+              {label}
+              {state === "done" && <span className="sr-only">, đã xong</span>}
+            </span>
+          </>
+        );
+        return (
+          <li key={label} aria-current={state === "on" ? "step" : undefined}>
+            {onBack && state === "done" ? (
+              // Đệm trên dưới để vùng bấm cao hơn vạch và chữ mà dòng bước không cao thêm.
+              // aria-label: tên tính từ chữ có thêm dấu cách trước phần ẩn ", đã xong".
+              <button
+                type="button"
+                aria-label={`${label}, đã xong`}
+                disabled={pendingStep != null}
+                onClick={() => onBack(n as BackStep)}
+                className="-my-2 grid w-full cursor-pointer gap-1.5 py-2 text-left disabled:cursor-default"
+              >
+                {look}
+              </button>
+            ) : (
+              <div className="grid gap-1.5">{look}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

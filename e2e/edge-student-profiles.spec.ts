@@ -17,7 +17,7 @@ test.use(PHONE);
 withEdgeData();
 test.afterEach(closeContexts);
 
-const bar = (page: Page) => page.getByRole("button", { name: /\d+ hồ sơ/ });
+const bar = (page: Page) => page.locator("header button[aria-haspopup=dialog]");
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Hồ sơ trên máy này" });
 const rowOf = (page: Page, name: string) =>
   sheet(page).getByRole("listitem").filter({ hasText: name });
@@ -40,7 +40,7 @@ async function threeProfiles(page: Page, request: APIRequestContext) {
   return [a, b, c] as const;
 }
 
-test("ba hồ sơ trên một máy: thanh hồ sơ, hộp hồ sơ, đổi hồ sơ, tải lại giữ hồ sơ của tab, Thêm hồ sơ vào B1 trường đang mở", async ({
+test("ba hồ sơ trên một máy: họ tên ở đầu trang, hộp hồ sơ, đổi hồ sơ, tải lại giữ hồ sơ của tab, Thêm hồ sơ vào B1 trường đang mở", async ({
   page,
   request,
 }) => {
@@ -48,7 +48,6 @@ test("ba hồ sơ trên một máy: thanh hồ sơ, hộp hồ sơ, đổi hồ 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
   await expect(bar(page)).toContainText("Trần Minh Anh");
-  await expect(bar(page)).toContainText("3 hồ sơ");
 
   await bar(page).click();
   await expect(sheet(page).getByRole("listitem")).toHaveCount(3);
@@ -93,7 +92,10 @@ test("hai tab hai hồ sơ: chọn ngân hàng ở tab của Huy chỉ ghi vào 
   await expect(bar(other)).toContainText("Lê Gia Huy");
 });
 
-test("ảnh đang tải lên thì thanh hồ sơ bị khoá, tải xong thì mở lại", async ({ page, request }) => {
+test("ảnh đang tải lên thì họ tên ở đầu trang bị khoá, tải xong thì mở lại", async ({
+  page,
+  request,
+}) => {
   await threeProfiles(page, request);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
@@ -135,7 +137,6 @@ test("nhân viên đăng xuất hồ sơ đang mở: web bỏ đúng hồ sơ đ
   await expect(sheet(page).getByRole("listitem")).toHaveCount(2);
   await expect(rowOf(page, "Trần Minh Anh")).toHaveCount(0);
   await expect(bar(page)).toContainText("Lê Gia Huy");
-  await expect(bar(page)).toContainText("2 hồ sơ");
   expect((await b.me()).customer.fullName).toBe("Lê Gia Huy");
 });
 
@@ -152,7 +153,7 @@ test("Xoá khỏi máy: hỏi lại, bỏ hồ sơ khỏi máy, tải lại tran
   await confirm.getByRole("button", { name: "Xoá khỏi máy" }).click();
   await expect(confirm).toHaveCount(0);
   await expect(rowOf(page, "Lê Gia Huy")).toHaveCount(0);
-  await expect(bar(page)).toContainText("2 hồ sơ");
+  await expect(sheet(page).getByRole("listitem")).toHaveCount(2);
 
   await page.reload();
   await bar(page).click();

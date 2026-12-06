@@ -76,7 +76,7 @@ test.describe("A. Mở link và chọn trường", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("A4, A5 máy có hồ sơ ở trường khác: QR trường mới mở B1 hồ sơ mới, hồ sơ cũ mở lại được từ thanh hồ sơ", async ({
+  test("A4, A5 máy có hồ sơ ở trường khác: QR trường mới mở B1 hồ sơ mới, hồ sơ cũ mở lại được từ họ tên ở đầu trang", async ({
     page,
     request,
   }) => {
@@ -87,7 +87,6 @@ test.describe("A. Mở link và chọn trường", () => {
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
     const bar = page.getByRole("button", { name: "Hồ sơ mới" });
     await expect(bar).toContainText(NAME.schoolPhoto);
-    await expect(bar).toContainText("1 hồ sơ");
     await expectNoSideScroll(page);
 
     await bar.click();
@@ -96,7 +95,9 @@ test.describe("A. Mở link và chọn trường", () => {
       .getByRole("button", { name: "Nguyễn Văn Đổi" })
       .click();
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
-    await expect(page.getByText(NAME.schoolLong, { exact: true })).toBeVisible();
+    await expect(page.locator("header button[aria-haspopup=dialog]")).toContainText(
+      `10A1 - ${NAME.schoolLong}`,
+    );
     await expectNoSideScroll(page);
     expect((await s.me()).customer.status).toBe("new");
     expect(dialogs).toEqual([]);

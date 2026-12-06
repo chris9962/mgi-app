@@ -277,7 +277,7 @@ export function OpenAccount({
   const tabbed = !inDialog || banks.length > 1;
   return (
     <>
-      <AppHead title="Mở tài khoản" subtitle={state.school.name} />
+      <AppHead title="Mở tài khoản" />
       {/* Tên đầy đủ dài và có thể nhiều ngân hàng: tab là thẻ logo cuộn ngang, tên hiện ở dòng dưới thanh tab; không có logo thì tab ghi tên. */}
       {tabbed && (
         <div

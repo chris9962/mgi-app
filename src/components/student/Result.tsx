@@ -211,9 +211,9 @@ export function Result({
             type="button"
             onClick={() => setEditing(true)}
             aria-label="Sửa thông tin"
-            className="grid size-8 flex-none place-items-center rounded-full text-accent-ink hover:bg-accent-soft"
+            className="-mr-2.5 grid size-11 flex-none place-items-center rounded-full text-accent-ink hover:bg-accent-soft"
           >
-            <Pencil size={16} aria-hidden />
+            <Pencil size={19} aria-hidden />
           </button>
         }
       />

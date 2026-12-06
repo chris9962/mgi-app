@@ -19,7 +19,7 @@ const pickedMark = (
 type Edit = () => Promise<string | null>;
 
 // Đầu trang của các màn dừng ở bước 2: bấm bước 1 thì chờ tải thông tin đã khai rồi mới chuyển màn.
-function EditHead({ onEdit, school }: { onEdit: Edit; school: string }) {
+function EditHead({ onEdit }: { onEdit: Edit }) {
   const nav = useStepNav();
   const [error, setError] = useState("");
   useStepBack(nav, async () => {
@@ -29,7 +29,7 @@ function EditHead({ onEdit, school }: { onEdit: Edit; school: string }) {
   });
   return (
     <>
-      <AppHead title="Chọn ngân hàng" subtitle={school} />
+      <AppHead title="Chọn ngân hàng" />
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -83,7 +83,7 @@ export function ChooseBanks({
   const message = error || notice;
   return (
     <>
-      <AppHead title="Chọn ngân hàng" subtitle={state.school.name} />
+      <AppHead title="Chọn ngân hàng" />
       <p className="text-sm text-text-2" aria-live="polite">
         {single
           ? "Chỉ còn 1 ngân hàng chưa có tài khoản."
@@ -164,7 +164,7 @@ export function ChooseBanks({
 export function NoBank({ state, onEdit }: { state: StudentState; onEdit: Edit }) {
   return (
     <>
-      <EditHead onEdit={onEdit} school={state.school.name} />
+      <EditHead onEdit={onEdit} />
       <EndBlock
         mark
         title="Không có ngân hàng nào phù hợp"
@@ -178,7 +178,7 @@ export function NoBank({ state, onEdit }: { state: StudentState; onEdit: Edit })
 export function BanksFull({ state, onEdit }: { state: StudentState; onEdit: Edit }) {
   return (
     <>
-      <EditHead onEdit={onEdit} school={state.school.name} />
+      <EditHead onEdit={onEdit} />
       <EndBlock mark title="Ngân hàng đã hết lượt trong tháng này" />
       <SupportButton state={state} />
     </>

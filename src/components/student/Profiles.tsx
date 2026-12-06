@@ -2,20 +2,11 @@
 
 import { clsx } from "clsx";
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { STAGE_LABEL, type DeviceSummary, type ProfileStage } from "@/lib/studentDevice";
-
-// Tên gọi của học sinh là hai chữ cuối của họ tên.
-export const initialsOf = (fullName: string) =>
-  fullName
-    .trim()
-    .split(/\s+/)
-    .slice(-2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
 
 const STAGE_TONE: Record<ProfileStage, string> = {
   choose: "bg-accent-soft text-accent-ink",
@@ -25,49 +16,38 @@ const STAGE_TONE: Record<ProfileStage, string> = {
   failed: "bg-danger-soft text-danger-ink",
 };
 
-function Avatar({ children }: { children: ReactNode }) {
-  return (
-    <span
-      aria-hidden
-      className="grid size-[30px] flex-none place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent-ink"
-    >
-      {children}
-    </span>
-  );
-}
-
-export function ProfileBar({
+// Thông tin học sinh cạnh logo. onOpen: máy có hồ sơ thì bấm để mở hộp hồ sơ; máy chưa có hồ sơ thì chỉ là chữ.
+export function ProfileHead({
   name,
   sub,
-  isNew,
-  count,
   locked,
   onOpen,
 }: {
   name: string;
   sub: string;
-  isNew: boolean;
-  count: number;
   locked: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
+  const text = (
+    <>
+      <span className="flex min-w-0 items-center gap-1 text-base leading-tight font-bold tracking-tight">
+        <span className="truncate">{name}</span>
+        {onOpen && <ChevronDown aria-hidden size={16} className="flex-none text-text-2" />}
+      </span>
+      {sub && <span className="truncate text-[12.5px] leading-snug text-text-2">{sub}</span>}
+    </>
+  );
+  const box = "-ml-1.5 grid min-h-11 min-w-0 flex-1 content-center rounded-lg px-1.5 text-left";
+  if (!onOpen) return <div className={box}>{text}</div>;
   return (
     <button
       type="button"
       aria-haspopup="dialog"
       disabled={locked}
       onClick={onOpen}
-      className="mb-4 flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-2.5 py-2 text-left text-text disabled:opacity-60"
+      className={clsx(box, "text-text enabled:hover:bg-accent-soft/50 disabled:opacity-60")}
     >
-      <Avatar>{isNew ? <Plus size={15} strokeWidth={2.5} /> : initialsOf(name)}</Avatar>
-      <span className="grid min-w-0 flex-1">
-        <span className="truncate text-[13.5px] leading-tight font-semibold">{name}</span>
-        {sub && <span className="truncate text-xs text-text-2">{sub}</span>}
-      </span>
-      <span className="flex flex-none items-center gap-0.5 text-xs whitespace-nowrap text-text-2">
-        {count} hồ sơ
-        <ChevronDown aria-hidden size={14} />
-      </span>
+      {text}
     </button>
   );
 }
@@ -108,9 +88,8 @@ export function ProfileSheet({
                   type="button"
                   aria-current={on || undefined}
                   onClick={() => onPick(p.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-2.5 text-left text-text"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-3.5 text-left text-text"
                 >
-                  <Avatar>{initialsOf(p.fullName)}</Avatar>
                   <span className="grid min-w-0 flex-1 gap-0.5">
                     <span
                       id={`profile-name-${p.id}`}

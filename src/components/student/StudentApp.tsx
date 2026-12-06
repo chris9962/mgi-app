@@ -40,7 +40,7 @@ import { GiftDialog } from "./GiftDialog";
 import { InfoForm } from "./InfoForm";
 import { OpenAccount } from "./OpenAccount";
 import { OpenInBrowser } from "./OpenInBrowser";
-import { ProfileBar, ProfileSheet } from "./Profiles";
+import { ProfileHead, ProfileSheet } from "./Profiles";
 import { Result, logoOf } from "./Result";
 import { QrScanner } from "./QrScanner";
 import { ZaloButton } from "./ZaloButton";
@@ -125,12 +125,15 @@ async function resolveScreen({
   login,
   known,
   dropped = false,
+  onSwitch,
 }: {
   link?: string;
   login?: string;
   // null: đọc lại danh sách hồ sơ từ máy chủ.
   known: DeviceSummary[] | null;
   dropped?: boolean;
+  // Gọi khi phải tải hồ sơ khác hồ sơ đang hiện.
+  onSwitch?: () => void;
 }): Promise<Resolved> {
   const done = (screen: Screen, profiles: DeviceSummary[] = known ?? []): Resolved => ({
     screen,
@@ -205,9 +208,11 @@ async function resolveScreen({
     if (school) saveSchool(localStorage, school);
     removeProfile(localStorage, tab.customerId);
     writeTab(sessionStorage, {});
+    onSwitch?.();
     return resolveScreen({
       known: profiles.filter((p) => p.id !== tab.customerId),
       dropped: true,
+      onSwitch,
     });
   }
   const schoolId = tab.schoolId ?? readSchool(localStorage);
@@ -242,7 +247,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   const [profiles, setProfiles] = useState<DeviceSummary[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
-  // Đổi hồ sơ: khoá màn cũ tới khi màn của hồ sơ mới hiện, bấm trên màn cũ sẽ đi bằng token của hồ sơ mới.
+  // Đang tải hồ sơ khác: khoá cả trang tới khi màn của hồ sơ mới hiện, bấm trên màn cũ sẽ đi bằng token của hồ sơ mới.
   const [switching, setSwitching] = useState(false);
   // Số ảnh đang tải lên: đổi hồ sơ lúc này thì ảnh mất mà không báo.
   const [uploads, setUploads] = useState(0);
@@ -263,6 +268,15 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     };
   }, [linkId, loginCode]);
 
+  // Khoá trên body: đầu trang và hộp mở qua portal nằm ngoài khung màn.
+  useEffect(() => {
+    if (!switching) return;
+    document.body.inert = true;
+    return () => {
+      document.body.inert = false;
+    };
+  }, [switching]);
+
   // Lần tải cũ về muộn (trang hiện lại lúc mạng chậm rồi ảnh vừa nộp xong) không được đè màn của lần tải mới.
   const go = async ({
     link,
@@ -271,7 +285,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     known = profiles,
   }: { link?: string; notice?: string; login?: string; known?: DeviceSummary[] | null } = {}) => {
     const load = ++loads.current;
-    const r = await resolveScreen({ link, login, known });
+    const r = await resolveScreen({ link, login, known, onSwitch: () => setSwitching(true) });
     if (load !== loads.current) return;
     setBack(stepOf(r.screen) < lastStep.current);
     lastStep.current = stepOf(r.screen);
@@ -280,6 +294,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     setCurrentId(r.current);
     if (r.pick) setSheet(true);
     setScreen(r.screen.kind === "profile" ? { ...r.screen, notice } : r.screen);
+    setSwitching(false);
   };
 
   const switchTo = async (tab: { customerId: string } | { schoolId: string }) => {
@@ -288,7 +303,6 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     setSwitching(true);
     writeTab(sessionStorage, tab);
     await go();
-    setSwitching(false);
   };
 
   const openSheet = async () => {
@@ -336,7 +350,6 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
       left.length ? { customerId: left[0].id } : { schoolId: profile.school.id },
     );
     await go({ known: left });
-    setSwitching(false);
     return null;
   };
 
@@ -373,11 +386,11 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     return () => document.removeEventListener("visibilitychange", refresh);
   }, [onProfile]);
 
-  const hasHead =
+  // Các màn này có trường hay hồ sơ để hiện cạnh logo, kể cả khi máy chưa có hồ sơ nào.
+  const ofStudent =
     screen.kind === "closed" ||
     screen.kind === "form" ||
     screen.kind === "duplicate" ||
-    screen.kind === "openInBrowser" ||
     screen.kind === "edit" ||
     screen.kind === "profile";
   const step = stepOf(screen);
@@ -386,14 +399,28 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   const showSteps = step >= 1 && step <= 3 && (!profile || profile.school.active || step === 3);
   const canBack = profile !== null && profile.school.active;
   const current = profiles.find((p) => p.id === currentId);
-  const showBar =
+  const pickable =
     profiles.length > 0 && screen.kind !== "loading" && screen.kind !== "openInBrowser";
+  const showWho = pickable || ofStudent;
+  const schoolName = "school" in screen ? screen.school.name : profile?.school.name;
+  const who =
+    currentId === null
+      ? { name: "Hồ sơ mới", sub: schoolName ?? "" }
+      : {
+          name: profile?.customer.fullName ?? current?.fullName ?? "",
+          sub: [
+            profile?.customer.className ?? current?.className,
+            schoolName ?? current?.school.name,
+          ]
+            .filter(Boolean)
+            .join(" - "),
+        };
   return (
     <HeadSlotContext value={headSlot}>
       <StepNavContext
         value={{ pending: pendingStep, setPending: setPendingStep, handle: backHandle }}
       >
-        <header className="mb-4 flex items-center gap-2.5 py-3">
+        <header className={clsx("flex items-center gap-2.5 pt-3 pb-2", switching && "opacity-60")}>
           <Image
             src="/brand/logo.png"
             alt=""
@@ -402,42 +429,28 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
             priority
             className="flex-none rounded-full shadow-sm"
           />
-          {!hasHead && (
-            <span className="text-[13px] font-semibold tracking-wide text-text-2">
+          {showWho ? (
+            <ProfileHead
+              name={who.name}
+              sub={who.sub}
+              locked={switching || uploads > 0}
+              onOpen={pickable ? openSheet : undefined}
+            />
+          ) : (
+            <span className="flex-1 text-[13px] font-semibold tracking-wide text-text-2">
               {BRAND_SHORT}
             </span>
           )}
-          <div
-            ref={setHeadSlot}
-            className={clsx("min-w-0 flex-1 flex-col", hasHead ? "flex" : "hidden")}
-          />
-          {showSteps && (
+          <div ref={setHeadSlot} className="flex flex-none empty:hidden" />
+        </header>
+        {showSteps && (
+          <div className={clsx("mt-0.5 mb-4.5", switching && "opacity-60")}>
             <Steps
               current={step as 1 | 2 | 3}
               pendingStep={pendingStep}
               onBack={canBack ? (target) => backHandle.current?.(target) : undefined}
             />
-          )}
-        </header>
-        {showBar && (
-          <ProfileBar
-            isNew={currentId === null}
-            name={
-              currentId === null
-                ? "Hồ sơ mới"
-                : (profile?.customer.fullName ?? current?.fullName ?? "")
-            }
-            sub={
-              currentId === null
-                ? "school" in screen
-                  ? screen.school.name
-                  : ""
-                : (profile?.customer.className ?? current?.className ?? "")
-            }
-            count={profiles.length}
-            locked={switching || uploads > 0}
-            onOpen={openSheet}
-          />
+          </div>
         )}
         <ProfileSheet
           open={sheet}
@@ -453,9 +466,12 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
           <div
             key={`${currentId ?? "new"}:${screen.kind}:${step}`}
             data-dir={back ? "back" : undefined}
-            inert={switching || undefined}
             aria-busy={switching || undefined}
-            className={clsx("flex flex-1 flex-col", screen.kind !== "loading" && "anim-step")}
+            className={clsx(
+              "flex flex-1 flex-col",
+              screen.kind !== "loading" && "anim-step",
+              switching && "opacity-60",
+            )}
           >
             {body()}
           </div>
@@ -534,12 +550,12 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
           </>
         );
       case "closed":
-        return <AppHead title="Trường đã đóng" subtitle={screen.school.name} />;
+        return <AppHead shown title="Trường đã đóng" />;
       case "form": {
         const { school } = screen;
         return (
           <>
-            <AppHead title="Thông tin" subtitle={school.name} />
+            <AppHead title="Thông tin" />
             <InfoForm
               school={school}
               draft={screen.draft}
@@ -556,7 +572,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
         const { school, draft } = screen;
         return (
           <>
-            <AppHead title="Thông tin đã có hồ sơ" subtitle={school.name} />
+            <AppHead shown title="Thông tin đã có hồ sơ" />
             <DuplicateProfile
               school={school}
               draft={draft}
@@ -576,7 +592,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
       case "openInBrowser":
         return (
           <>
-            <AppHead title="Mở bằng Chrome hoặc Safari" />
+            <AppHead shown title="Mở bằng Chrome hoặc Safari" />
             <OpenInBrowser url={screen.url} />
           </>
         );
@@ -594,7 +610,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
       case "edit":
         return (
           <>
-            <AppHead title="Thông tin" subtitle={screen.school.name} />
+            <AppHead title="Thông tin" />
             <InfoForm
               school={screen.school}
               initial={screen.info}
@@ -646,7 +662,7 @@ type ProfileProps = {
 function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfileProps) {
   const { status } = state.customer;
   if (!state.school.active && (status === "new" || status === "no_bank"))
-    return <AppHead title="Trường đã đóng" subtitle={state.school.name} />;
+    return <AppHead shown title="Trường đã đóng" />;
   const giftTarget = giftFor && state.gifts.find((g) => !g.claim && g.bankId === giftFor.bankId);
   const gift = giftTarget && (
     <GiftDialog
