@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { BRAND_NAME } from "@/lib/brand";
 import "@/fonts/google-sans.css";
 import "./globals.css";
@@ -6,6 +6,13 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: BRAND_NAME, template: `%s - ${BRAND_NAME}` },
   icons: { icon: "/brand/logo.png" },
+};
+
+// Khoá zoom như mgst-app: iPhone tự zoom khi chạm ô nhập có chữ dưới 16px, ô nhập ở đây dùng 14px.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 // Đặt theme trước khi vẽ để trang không chớp màu sáng rồi mới sang tối.
