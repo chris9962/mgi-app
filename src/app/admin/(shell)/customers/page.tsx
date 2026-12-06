@@ -135,7 +135,10 @@ export default async function CustomersPage({
             />
             <UrlFilters path="/customers" params={{ ...params, ...(q ? { q } : {}) }} defs={DEFS} />
             {can(user, "export_excel") && (
-              <ExportButton href={`/api/admin/customers/export?${customerFilterQuery(f)}`} />
+              <ExportButton
+                screen="customers"
+                href={`/api/admin/customers/export?${customerFilterQuery(f)}`}
+              />
             )}
           </>
         }

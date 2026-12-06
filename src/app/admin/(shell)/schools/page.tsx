@@ -37,6 +37,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
             <SearchBox action="/schools" placeholder="Tên trường, xã…" defaultValue={q} />
             {can(user, "export_excel") && (
               <ExportButton
+                screen="schools"
                 href={`/api/admin/schools/export?${new URLSearchParams(q ? { q } : {})}`}
               />
             )}

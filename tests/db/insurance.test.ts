@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import ExcelJS from "exceljs";
 import { and, desc, eq } from "drizzle-orm";
 import { cleanTestUsers, FAKE_WEBP, fakeStore, makeActor } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
@@ -12,6 +13,7 @@ import {
   zaloMessages,
 } from "../../src/server/db/schema";
 import { deleteCustomer } from "../../src/server/customerDelete";
+import { exportInsurance } from "../../src/server/exports";
 import { getCustomerDetail } from "../../src/server/customerDetail";
 import { studentState } from "../../src/server/customers";
 import {
@@ -28,6 +30,7 @@ import {
 } from "../../src/server/insuranceOrders";
 import { getOrder, listOrders, orderCertificate } from "../../src/server/insuranceList";
 import { listVouchers } from "../../src/server/vouchers";
+import { EXPORT_COLUMNS } from "../../src/lib/exportColumns";
 import { type InsuranceProduct } from "../../src/lib/insurance";
 import { InsuranceOrderForm } from "../../src/lib/insuranceForm";
 import { parseInsuranceFilters } from "../../src/lib/insuranceFilters";
@@ -457,6 +460,56 @@ describe("Trang Bảo hiểm", () => {
     const d = (await getOrder(seller, o.id))!;
     expect([d.voucherCode, d.createdByName]).toEqual([o.code, seller.fullName]);
     expect(d.events.map((e) => e.toStatus)).toEqual(["manual_queued", "queued"]);
+  });
+
+  test("Xuất Excel lấy đơn theo bộ lọc của trang, đúng cột đã tick, cần quyền Bảo hiểm và Xuất Excel", async () => {
+    const exporter = await makeActor("baohiem_export", "staff", ["insurance", "export_excel"]);
+    const o = await ordered();
+    await set(o.id, { status: "done", serialNumber: "SERI-XUAT-01" });
+    const { code } = await orderRow(o.id);
+    const f = parseInsuranceFilters({ q: code });
+    const read = async (keys?: string[]) => {
+      const r = await exportInsurance(exporter, f, "10.0.0.3", keys);
+      if (!r.ok) throw new Error(r.message);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(r.bytes as unknown as ArrayBuffer);
+      const ws = wb.worksheets[0];
+      const headers = (ws.getRow(3).values as unknown[]).slice(1);
+      const cell = (h: string) => ws.getRow(4).getCell(headers.indexOf(h) + 1).value;
+      return { r, ws, headers, cell };
+    };
+    const all = await read();
+    expect(all.r.ok && all.r.fileName).toMatch(/^don-bao-hiem-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    expect(all.headers).toEqual([
+      "STT",
+      ...EXPORT_COLUMNS.insurance.map((c) => c.label.toUpperCase()),
+    ]);
+    expect(all.ws.rowCount).toBe(4);
+    expect(
+      ["MÃ ĐƠN", "BIỂN SỐ XE", "LOẠI BẢO HIỂM", "PHÍ", "HIỆU LỰC TỪ", "TRẠNG THÁI"].map(all.cell),
+    ).toEqual([code, "84B1-12345", "Bảo hiểm xe máy 1 năm", 100000, "26/11/2026", "Hoàn thành"]);
+    expect(["SỐ GIẤY CHỨNG NHẬN", "HỌ TÊN", "NGƯỜI TẠO", "NGƯỜI XỬ LÝ"].map(all.cell)).toEqual([
+      "SERI-XUAT-01",
+      "BHDS TRAN MINH ANH",
+      seller.fullName,
+      "",
+    ]);
+    const [audit] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.userId, exporter.id), eq(auditLog.action, "export_excel")));
+    expect([audit.targetType, (audit.detail as { rows: number }).rows]).toEqual([
+      "insurance_orders",
+      1,
+    ]);
+
+    expect((await read(["fee", "code"])).headers).toEqual(["STT", "MÃ ĐƠN", "PHÍ"]);
+    expect(await exportInsurance(exporter, f, null, [])).toMatchObject({
+      ok: false,
+      status: 400,
+      message: "Chọn ít nhất một cột.",
+    });
+    expect(await exportInsurance(seller, f, null)).toMatchObject({ ok: false, status: 403 });
   });
 });
 

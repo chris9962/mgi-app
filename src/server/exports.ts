@@ -5,14 +5,18 @@ import { writeAudit } from "./audit";
 import { allCustomerBanks, countCustomerBanks, type CustomerBankRow } from "./customerBankList";
 import { banksOf, customerOrder, customerWhere } from "./customerList";
 import { joinCustomerRows } from "./exportRows";
+import { allOrders, countOrders, type ExportOrderRow } from "./insuranceList";
 import { allSchools } from "./schools";
 import { voucherRows, voucherWhere, type VoucherRow } from "./vouchers";
 import { buildExcel, EXCEL_GROUP_COLORS, type ExcelColumn } from "@/lib/excel";
 import { CUSTOMER_BANK_STATUS_LABEL, type CustomerBankFilters } from "@/lib/customerBankFilters";
 import { CUSTOMER_STATUS_LABEL, type CustomerFilters } from "@/lib/customerFilters";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTime, formatDay } from "@/lib/dates";
+import { EXPORT_COLUMNS, type ExportScreen } from "@/lib/exportColumns";
 import { GIFT_AMOUNT } from "@/lib/giftForm";
 import { giftSlots } from "@/lib/giftSlots";
+import { certificateNo, ORDER_STATUS_LABEL, PRODUCT_LABEL } from "@/lib/insurance";
+import type { InsuranceFilters } from "@/lib/insuranceFilters";
 import { studentLink } from "@/lib/links";
 import { can } from "@/lib/permissions";
 import type { SessionUser } from "@/lib/types";
@@ -32,9 +36,48 @@ const tooMany = (n: number): Fail => ({
   message: `Danh sách có ${n} dòng, quá ${EXPORT_LIMIT} dòng một file. Lọc bớt rồi xuất lại.`,
   status: 400,
 });
+const NO_COLUMN: Fail = { ok: false, message: "Chọn ít nhất một cột.", status: 400 };
 const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
-const STUDENT = { group: "HỌC SINH", groupColor: EXCEL_GROUP_COLORS.customer };
+type Column<T> = ExcelColumn<T> & { key: string };
+
+const GROUP_COLOR: Record<string, string> = {
+  "Học sinh": EXCEL_GROUP_COLORS.customer,
+  "Ngân hàng": EXCEL_GROUP_COLORS.account,
+  Trường: EXCEL_GROUP_COLORS.customer,
+  "Hồ sơ học sinh": EXCEL_GROUP_COLORS.account,
+  Voucher: EXCEL_GROUP_COLORS.gift,
+  "Đơn bảo hiểm": EXCEL_GROUP_COLORS.insurance,
+  "Nhân sự": EXCEL_GROUP_COLORS.staff,
+};
+
+// Tên cột và tên nhóm lấy từ danh sách của hộp Xuất Excel, file ghi VIẾT HOA.
+function named(screen: ExportScreen, key: string) {
+  const c = EXPORT_COLUMNS[screen].find((o) => o.key === key);
+  if (!c) throw new Error(`Thiếu cột ${screen}.${key} trong EXPORT_COLUMNS`);
+  return {
+    key,
+    header: c.label.toUpperCase(),
+    group: c.group.toUpperCase(),
+    groupColor: GROUP_COLOR[c.group],
+  };
+}
+
+// keys null: người gọi không chọn cột, lấy đủ.
+const picked = <T>(columns: Column<T>[], keys: string[] | null): Column<T>[] =>
+  keys ? columns.filter((c) => keys.includes(c.key)) : columns;
+
+const withStt = <T>(first: Column<T>, columns: Column<T>[]): ExcelColumn<T>[] => [
+  {
+    group: first.group,
+    groupColor: first.groupColor,
+    header: "STT",
+    width: 6,
+    value: (_, i) => i + 1,
+    total: (rows) => rows.length,
+  },
+  ...columns,
+];
 
 type CustomerExportRow = Awaited<ReturnType<typeof customerRows>>[number];
 
@@ -100,19 +143,19 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
 type ExportBank = { id: string; code: string };
 
 // Mỗi ngân hàng một nhóm cột chuyển khoản quà (chốt 2026-12-04, docs/2026-12-04-customer-export-bank-transfer.html).
-const bankColumns = (bank: ExportBank, index: number): ExcelColumn<CustomerExportRow>[] => {
-  const g = {
+const bankColumns = (bank: ExportBank, index: number): Column<CustomerExportRow>[] => {
+  const g = (key: string) => ({
+    ...named("customers", key),
     group: bank.code,
     groupColor: index % 2 ? EXCEL_GROUP_COLORS.app : EXCEL_GROUP_COLORS.account,
-  };
+  });
   const row = (r: CustomerExportRow) => r.banks.find((b) => b.bankId === bank.id);
   const gift = (r: CustomerExportRow) => r.gifts.find((s) => s.bankId === bank.id);
   const claim = (r: CustomerExportRow) => gift(r)?.claim;
   const amount = (r: CustomerExportRow) => (gift(r) && !claim(r)?.paidAt ? GIFT_AMOUNT : 0);
   return [
     {
-      ...g,
-      header: "TRẠNG THÁI",
+      ...g("bankStatus"),
       width: 14,
       value: (r) => {
         const b = row(r);
@@ -121,30 +164,26 @@ const bankColumns = (bank: ExportBank, index: number): ExcelColumn<CustomerExpor
       total: (rows) => rows.filter((r) => row(r)?.status === "passed").length,
     },
     {
-      ...g,
-      header: "NGÂN HÀNG NHẬN",
+      ...g("receiveBank"),
       width: 16,
       value: (r) => claim(r)?.receiveBankName ?? "",
     },
     {
-      ...g,
-      header: "SỐ TÀI KHOẢN",
+      ...g("accountNumber"),
       width: 18,
       type: "text",
       value: (r) => claim(r)?.accountNumber ?? "",
     },
-    { ...g, header: "TÊN CHỦ TÀI KHOẢN", width: 24, value: (r) => claim(r)?.accountName ?? "" },
+    { ...g("accountName"), width: 24, value: (r) => claim(r)?.accountName ?? "" },
     {
-      ...g,
-      header: "SỐ TIỀN CẦN CK",
+      ...g("giftAmount"),
       width: 14,
       type: "number",
       value: (r) => amount(r) || "",
       total: (rows) => rows.reduce((n, r) => n + amount(r), 0),
     },
     {
-      ...g,
-      header: "CHUYỂN QUÀ",
+      ...g("giftTransfer"),
       width: 22,
       value: (r) => {
         if (r.firstPassedBankId === bank.id) return "Đạt đầu, không có quà";
@@ -158,28 +197,28 @@ const bankColumns = (bank: ExportBank, index: number): ExcelColumn<CustomerExpor
   ];
 };
 
-const customerColumns = (exportBanks: ExportBank[]): ExcelColumn<CustomerExportRow>[] => [
-  { ...STUDENT, header: "STT", width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
-  { ...STUDENT, header: "HỌ TÊN", width: 24, transform: "name", value: (r) => r.fullName },
-  { ...STUDENT, header: "LỚP", width: 8, value: (r) => r.className },
-  { ...STUDENT, header: "TRƯỜNG", width: 26, value: (r) => r.schoolName },
-  { ...STUDENT, header: "SĐT PHỤ HUYNH", width: 14, type: "text", value: (r) => r.parentPhone },
-  { ...STUDENT, header: "TRẠNG THÁI", width: 16, value: (r) => CUSTOMER_STATUS_LABEL[r.status] },
+const customer = (key: string) => named("customers", key);
+const CUSTOMER_COLUMNS: Column<CustomerExportRow>[] = [
+  { ...customer("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
+  { ...customer("className"), width: 8, value: (r) => r.className },
+  { ...customer("schoolName"), width: 26, value: (r) => r.schoolName },
+  { ...customer("parentPhone"), width: 14, type: "text", value: (r) => r.parentPhone },
+  { ...customer("status"), width: 16, value: (r) => CUSTOMER_STATUS_LABEL[r.status] },
   {
-    ...STUDENT,
-    header: "GỬI LÚC",
+    ...customer("submittedAt"),
     width: 17,
     value: (r) => (r.submittedAt ? formatDateTime(r.submittedAt) : ""),
   },
-  ...exportBanks.flatMap(bankColumns),
 ];
 
 export async function exportCustomers(
   actor: SessionUser,
   f: CustomerFilters,
   ip: string | null,
+  keys: string[] | null = null,
 ): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "customers")) return DENIED;
+  if (keys?.length === 0) return NO_COLUMN;
   const [{ n }] = await db.select({ n: count() }).from(customers).where(customerWhere(actor, f));
   if (n > EXPORT_LIMIT) return tooMany(n);
   const rows = await customerRows(actor, f);
@@ -194,7 +233,10 @@ export async function exportCustomers(
     : [];
   const bytes = await buildExcel({
     sheetName: "Hồ sơ học sinh",
-    columns: customerColumns(exportBanks),
+    columns: withStt(
+      CUSTOMER_COLUMNS[0],
+      picked([...CUSTOMER_COLUMNS, ...exportBanks.flatMap(bankColumns)], keys),
+    ),
     rows,
   });
   await writeAudit(db, {
@@ -208,27 +250,24 @@ export async function exportCustomers(
   return { ok: true, bytes, fileName: `ho-so-hoc-sinh-${today()}.xlsx` };
 }
 
-const BANK = { group: "NGÂN HÀNG", groupColor: EXCEL_GROUP_COLORS.account };
 const CHECK_TEXT = { pending: "Đang kiểm", failed: "Không kiểm được" } as const;
-const CUSTOMER_BANK_COLUMNS: ExcelColumn<CustomerBankRow>[] = [
-  { ...STUDENT, header: "STT", width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
-  { ...STUDENT, header: "NGÀY", width: 17, value: (r) => formatDateTime(r.createdAt) },
-  { ...STUDENT, header: "HỌ TÊN", width: 24, transform: "name", value: (r) => r.fullName },
-  { ...STUDENT, header: "LỚP", width: 8, value: (r) => r.className },
-  { ...STUDENT, header: "TRƯỜNG", width: 26, value: (r) => r.schoolName },
-  { ...STUDENT, header: "SĐT PHỤ HUYNH", width: 14, type: "text", value: (r) => r.parentPhone },
-  { ...BANK, header: "NGÂN HÀNG", width: 16, value: (r) => r.bankName },
-  { ...BANK, header: "MÃ GIỚI THIỆU", width: 16, type: "text", value: (r) => r.referralCode },
+const customerBank = (key: string) => named("customer-banks", key);
+const CUSTOMER_BANK_COLUMNS: Column<CustomerBankRow>[] = [
+  { ...customerBank("createdAt"), width: 17, value: (r) => formatDateTime(r.createdAt) },
+  { ...customerBank("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
+  { ...customerBank("className"), width: 8, value: (r) => r.className },
+  { ...customerBank("schoolName"), width: 26, value: (r) => r.schoolName },
+  { ...customerBank("parentPhone"), width: 14, type: "text", value: (r) => r.parentPhone },
+  { ...customerBank("bankName"), width: 16, value: (r) => r.bankName },
+  { ...customerBank("referralCode"), width: 16, type: "text", value: (r) => r.referralCode },
   {
-    ...BANK,
-    header: "TRẠNG THÁI",
+    ...customerBank("status"),
     width: 14,
     value: (r) => CUSTOMER_BANK_STATUS_LABEL[r.status],
     total: (rows) => rows.filter((r) => r.status === "passed").length,
   },
   {
-    ...BANK,
-    header: "XÁC THỰC ẢNH",
+    ...customerBank("photoCheck"),
     width: 14,
     value: (r) =>
       !r.check
@@ -237,10 +276,9 @@ const CUSTOMER_BANK_COLUMNS: ExcelColumn<CustomerBankRow>[] = [
           ? `${r.check.passed}/${r.check.total}`
           : CHECK_TEXT[r.check.status],
   },
-  { ...BANK, header: "NGƯỜI KIỂM", width: 20, value: (r) => r.reviewer ?? "" },
+  { ...customerBank("reviewer"), width: 20, value: (r) => r.reviewer ?? "" },
   {
-    ...BANK,
-    header: "KIỂM LÚC",
+    ...customerBank("reviewedAt"),
     width: 17,
     value: (r) => (r.reviewedAt ? formatDateTime(r.reviewedAt) : ""),
   },
@@ -250,12 +288,18 @@ export async function exportCustomerBanks(
   actor: SessionUser,
   f: CustomerBankFilters,
   ip: string | null,
+  keys: string[] | null = null,
 ): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "customers")) return DENIED;
+  if (keys?.length === 0) return NO_COLUMN;
   const n = await countCustomerBanks(actor, f);
   if (n > EXPORT_LIMIT) return tooMany(n);
   const rows = await allCustomerBanks(actor, f);
-  const bytes = await buildExcel({ sheetName: "Ngân hàng", columns: CUSTOMER_BANK_COLUMNS, rows });
+  const bytes = await buildExcel({
+    sheetName: "Ngân hàng",
+    columns: withStt(CUSTOMER_BANK_COLUMNS[0], picked(CUSTOMER_BANK_COLUMNS, keys)),
+    rows,
+  });
   await writeAudit(db, {
     userId: actor.id,
     action: "export_excel",
@@ -268,33 +312,28 @@ export async function exportCustomerBanks(
 }
 
 type SchoolExportRow = Awaited<ReturnType<typeof allSchools>>[number];
-const SCHOOL = { group: "TRƯỜNG", groupColor: EXCEL_GROUP_COLORS.customer };
-const COUNTS = { group: "HỒ SƠ HỌC SINH", groupColor: EXCEL_GROUP_COLORS.account };
-const SCHOOL_COLUMNS: ExcelColumn<SchoolExportRow>[] = [
-  { ...SCHOOL, header: "STT", width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
-  { ...SCHOOL, header: "TRƯỜNG", width: 30, value: (r) => r.name },
-  { ...SCHOOL, header: "XÃ/PHƯỜNG", width: 22, value: (r) => r.wardName },
-  { ...SCHOOL, header: "TỈNH", width: 20, value: (r) => r.provinceName },
-  { ...SCHOOL, header: "NGƯỜI LIÊN HỆ", width: 22, value: (r) => r.contactName },
-  { ...SCHOOL, header: "SĐT LIÊN HỆ", width: 14, type: "text", value: (r) => r.contactPhone },
-  { ...SCHOOL, header: "TRẠNG THÁI", width: 12, value: (r) => (r.active ? "Đang mở" : "Đã đóng") },
+const school = (key: string) => named("schools", key);
+const SCHOOL_COLUMNS: Column<SchoolExportRow>[] = [
+  { ...school("name"), width: 30, value: (r) => r.name },
+  { ...school("wardName"), width: 22, value: (r) => r.wardName },
+  { ...school("provinceName"), width: 20, value: (r) => r.provinceName },
+  { ...school("contactName"), width: 22, value: (r) => r.contactName },
+  { ...school("contactPhone"), width: 14, type: "text", value: (r) => r.contactPhone },
+  { ...school("active"), width: 12, value: (r) => (r.active ? "Đang mở" : "Đã đóng") },
   {
-    ...SCHOOL,
-    header: "LINK QR",
+    ...school("qrLink"),
     width: 40,
     value: (r) => studentLink(r.id),
     link: (r) => studentLink(r.id),
   },
   {
-    ...COUNTS,
-    header: "HỒ SƠ",
+    ...school("customerCount"),
     width: 10,
     value: (r) => r.customerCount,
     total: (rows) => rows.reduce((s, r) => s + r.customerCount, 0),
   },
   {
-    ...COUNTS,
-    header: "ĐẠT ≥ 1",
+    ...school("passedCount"),
     width: 10,
     value: (r) => r.passedCount,
     total: (rows) => rows.reduce((s, r) => s + r.passedCount, 0),
@@ -305,11 +344,17 @@ export async function exportSchools(
   actor: SessionUser,
   q: string,
   ip: string | null,
+  keys: string[] | null = null,
 ): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "schools")) return DENIED;
+  if (keys?.length === 0) return NO_COLUMN;
   const rows = await allSchools(q, EXPORT_LIMIT + 1);
   if (rows.length > EXPORT_LIMIT) return tooMany(rows.length);
-  const bytes = await buildExcel({ sheetName: "Trường", columns: SCHOOL_COLUMNS, rows });
+  const bytes = await buildExcel({
+    sheetName: "Trường",
+    columns: withStt(SCHOOL_COLUMNS[0], picked(SCHOOL_COLUMNS, keys)),
+    rows,
+  });
   await writeAudit(db, {
     userId: actor.id,
     action: "export_excel",
@@ -321,39 +366,42 @@ export async function exportSchools(
   return { ok: true, bytes, fileName: `truong-${today()}.xlsx` };
 }
 
-const VOUCHER = { group: "VOUCHER", groupColor: EXCEL_GROUP_COLORS.gift };
-const VOUCHER_COLUMNS: ExcelColumn<VoucherRow>[] = [
-  { ...VOUCHER, header: "STT", width: 6, value: (_, i) => i + 1, total: (rows) => rows.length },
-  { ...VOUCHER, header: "NGÀY CẤP", width: 17, value: (r) => formatDateTime(r.issuedAt) },
-  { ...VOUCHER, header: "MÃ VOUCHER", width: 24, type: "text", value: (r) => r.code },
+const voucher = (key: string) => named("vouchers", key);
+const VOUCHER_COLUMNS: Column<VoucherRow>[] = [
+  { ...voucher("issuedAt"), width: 17, value: (r) => formatDateTime(r.issuedAt) },
+  { ...voucher("code"), width: 24, type: "text", value: (r) => r.code },
   {
-    ...VOUCHER,
-    header: "TIN ZALO",
+    ...voucher("zalo"),
     width: 12,
     value: (r) => (r.zaloStatus ? ZALO_STATUS_LABEL[r.zaloStatus] : ""),
   },
-  { ...VOUCHER, header: "TRẠNG THÁI", width: 18, value: (r) => VOUCHER_STATE_LABEL[r.state] },
+  { ...voucher("state"), width: 18, value: (r) => VOUCHER_STATE_LABEL[r.state] },
   {
-    ...VOUCHER,
-    header: "GIẤY CHỨNG NHẬN",
+    ...voucher("certificate"),
     width: 26,
     type: "text",
     value: (r) => r.order?.certificateNo ?? "",
   },
-  { ...STUDENT, header: "HỌ TÊN", width: 24, transform: "name", value: (r) => r.fullName },
-  { ...STUDENT, header: "LỚP", width: 8, value: (r) => r.className },
-  { ...STUDENT, header: "TRƯỜNG", width: 26, value: (r) => r.schoolName },
+  { ...voucher("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
+  { ...voucher("className"), width: 8, value: (r) => r.className },
+  { ...voucher("schoolName"), width: 26, value: (r) => r.schoolName },
 ];
 
 export async function exportVouchers(
   actor: SessionUser,
   f: VoucherFilters,
   ip: string | null,
+  keys: string[] | null = null,
 ): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "vouchers")) return DENIED;
+  if (keys?.length === 0) return NO_COLUMN;
   const rows = await voucherRows(voucherWhere(f), { limit: EXPORT_LIMIT + 1, offset: 0 });
   if (rows.length > EXPORT_LIMIT) return tooMany(rows.length);
-  const bytes = await buildExcel({ sheetName: "Mã voucher", columns: VOUCHER_COLUMNS, rows });
+  const bytes = await buildExcel({
+    sheetName: "Mã voucher",
+    columns: withStt(VOUCHER_COLUMNS[0], picked(VOUCHER_COLUMNS, keys)),
+    rows,
+  });
   await writeAudit(db, {
     userId: actor.id,
     action: "export_excel",
@@ -363,4 +411,56 @@ export async function exportVouchers(
     ip,
   });
   return { ok: true, bytes, fileName: `ma-voucher-${today()}.xlsx` };
+}
+
+const order = (key: string) => named("insurance", key);
+const INSURANCE_COLUMNS: Column<ExportOrderRow>[] = [
+  { ...order("createdAt"), width: 17, value: (r) => formatDateTime(r.createdAt) },
+  { ...order("code"), width: 14, type: "text", value: (r) => r.code },
+  { ...order("licensePlate"), width: 14, type: "text", value: (r) => r.licensePlate },
+  { ...order("product"), width: 34, value: (r) => PRODUCT_LABEL[r.product] },
+  {
+    ...order("fee"),
+    width: 12,
+    type: "number",
+    value: (r) => r.fee,
+    total: (rows) => rows.reduce((n, r) => n + r.fee, 0),
+  },
+  { ...order("startDate"), width: 13, value: (r) => formatDay(r.startDate) },
+  { ...order("endDate"), width: 13, value: (r) => formatDay(r.endDate) },
+  { ...order("status"), width: 14, value: (r) => ORDER_STATUS_LABEL[r.status] },
+  { ...order("certificateNo"), width: 26, type: "text", value: (r) => certificateNo(r) },
+  { ...order("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
+  { ...order("className"), width: 8, value: (r) => r.className },
+  { ...order("schoolName"), width: 26, value: (r) => r.schoolName },
+  // Đơn không có người tạo là đơn học sinh tự lấy, trang chi tiết đơn ghi "Học sinh".
+  { ...order("createdBy"), width: 24, value: (r) => r.createdByName ?? "Học sinh" },
+  { ...order("handledBy"), width: 24, value: (r) => r.handledByName ?? "" },
+];
+
+export async function exportInsurance(
+  actor: SessionUser,
+  f: InsuranceFilters,
+  ip: string | null,
+  keys: string[] | null = null,
+): Promise<ExportResult> {
+  if (!can(actor, "export_excel") || !can(actor, "insurance")) return DENIED;
+  if (keys?.length === 0) return NO_COLUMN;
+  const n = await countOrders(f);
+  if (n > EXPORT_LIMIT) return tooMany(n);
+  const rows = await allOrders(f);
+  const bytes = await buildExcel({
+    sheetName: "Đơn bảo hiểm",
+    columns: withStt(INSURANCE_COLUMNS[0], picked(INSURANCE_COLUMNS, keys)),
+    rows,
+  });
+  await writeAudit(db, {
+    userId: actor.id,
+    action: "export_excel",
+    targetType: "insurance_orders",
+    targetId: "list",
+    detail: { filters: f, rows: rows.length },
+    ip,
+  });
+  return { ok: true, bytes, fileName: `don-bao-hiem-${today()}.xlsx` };
 }

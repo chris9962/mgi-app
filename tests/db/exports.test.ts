@@ -12,6 +12,7 @@ import {
   exportVouchers,
 } from "../../src/server/exports";
 import { parseCustomerBankFilters } from "../../src/lib/customerBankFilters";
+import { EXPORT_COLUMNS, type ExportScreen } from "../../src/lib/exportColumns";
 import { parseCustomerFilters } from "../../src/lib/customerFilters";
 import { parseVoucherFilters } from "../../src/lib/voucherFilters";
 import type { SessionUser } from "../../src/lib/types";
@@ -334,5 +335,66 @@ describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng",
       "ZXORDEB",
       "ZXORDEA",
     ]);
+  });
+});
+
+describe("xuất Excel theo hộp chọn cột", () => {
+  const headers = (ws: ExcelJS.Worksheet) => (ws.getRow(3).values as unknown[]).slice(1);
+  const labels = (screen: ExportScreen, group?: string) =>
+    EXPORT_COLUMNS[screen]
+      .filter((c) => !group || c.group === group)
+      .map((c) => c.label.toUpperCase());
+
+  test("không gửi cột thì file có đủ cột như hộp chọn cột, đúng thứ tự", async () => {
+    const schools = await exportSchools(p.manager, "thpt export", null);
+    const vouchers = await exportVouchers(voucherExporter, parseVoucherFilters({}), null);
+    const rows = await exportCustomerBanks(exporterA, parseCustomerBankFilters({}), null);
+    const customers = await exportCustomers(exporterA, parseCustomerFilters({ q: "xuatds" }), null);
+    for (const [screen, r] of [
+      ["schools", schools],
+      ["vouchers", vouchers],
+      ["customer-banks", rows],
+    ] as const) {
+      if (!r.ok) throw new Error(r.message);
+      expect([screen, headers(await sheet(r.bytes))]).toEqual([screen, ["STT", ...labels(screen)]]);
+    }
+    if (!customers.ok) throw new Error(customers.message);
+    // Mỗi ngân hàng có trong file lặp lại các cột của nhóm Ngân hàng.
+    expect(headers(await sheet(customers.bytes))).toEqual([
+      "STT",
+      ...labels("customers", "Học sinh"),
+      ...labels("customers", "Ngân hàng"),
+      ...labels("customers", "Ngân hàng"),
+    ]);
+  });
+
+  test("chỉ dựng cột đã tick, STT luôn đứng đầu; cột của nhóm Ngân hàng áp cho mọi ngân hàng", async () => {
+    const schools = await exportSchools(p.manager, "thpt export", null, ["customerCount", "name"]);
+    if (!schools.ok) throw new Error(schools.message);
+    expect(headers(await sheet(schools.bytes))).toEqual(["STT", "TRƯỜNG", "HỒ SƠ"]);
+    const customers = await exportCustomers(
+      exporterA,
+      parseCustomerFilters({ q: "xuatds" }),
+      null,
+      ["fullName", "bankStatus"],
+    );
+    if (!customers.ok) throw new Error(customers.message);
+    const ws = await sheet(customers.bytes);
+    expect(headers(ws)).toEqual(["STT", "HỌ TÊN", "TRẠNG THÁI", "TRẠNG THÁI"]);
+    expect([...new Set((ws.getRow(1).values as unknown[]).filter(Boolean))]).toEqual([
+      "HỌC SINH",
+      CODE_A,
+      CODE_B,
+    ]);
+  });
+
+  test("không tick cột nào thì 400, không ghi audit", async () => {
+    const before = (await audits(exporterA.id)).length;
+    expect(await exportCustomers(exporterA, parseCustomerFilters({}), null, [])).toEqual({
+      ok: false,
+      message: "Chọn ít nhất một cột.",
+      status: 400,
+    });
+    expect((await audits(exporterA.id)).length).toBe(before);
   });
 });

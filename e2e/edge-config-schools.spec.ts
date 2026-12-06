@@ -433,9 +433,13 @@ test("Trường: xuất Excel theo từ khoá, không khớp thì file chỉ có
 
   const read = async (q: string) => {
     await searchFor(page, q);
+    await page.getByRole("button", { name: "Xuất Excel" }).click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Xuất Excel" }).click(),
+      page
+        .getByRole("dialog", { name: "Xuất Excel" })
+        .getByRole("button", { name: "Xuất Excel" })
+        .click(),
     ]);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.readFile((await download.path())!);

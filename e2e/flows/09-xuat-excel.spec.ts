@@ -16,12 +16,16 @@ const VPB = "ZZE2E HS VPBank";
 const TPB = "ZZE2E HS TPBank";
 const MB = "ZZE2E HS MB";
 
-// Tải file qua nút Xuất Excel, đọc lại bằng ExcelJS: 3 dòng đầu là nhóm, tổng, tên cột; dữ liệu từ dòng 4.
-async function exportFile(page: Page, info: TestInfo, total: number) {
+// Bấm Xuất Excel, bỏ tick các cột trong hộp chọn cột rồi tải file; đọc lại bằng ExcelJS: 3 dòng đầu là nhóm, tổng, tên cột; dữ liệu từ dòng 4.
+async function exportFile(page: Page, info: TestInfo, total: number, untick: string[] = []) {
+  await page.getByRole("button", { name: "Xuất Excel" }).click();
+  const dialog = page.getByRole("dialog", { name: "Xuất Excel" });
+  for (const label of untick) await dialog.getByLabel(label, { exact: true }).uncheck();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Xuất Excel" }).click(),
+    dialog.getByRole("button", { name: "Xuất Excel" }).click(),
   ]);
+  await expect(dialog).toHaveCount(0);
   const path = info.outputPath(download.suggestedFilename());
   await download.saveAs(path);
   const wb = new ExcelJS.Workbook();
@@ -55,12 +59,12 @@ const metaCount = async (page: Page, card: string) =>
     /^(\d+)/.exec(
       (await page
         .getByRole("region", { name: card, exact: true })
-        .getByText(/^\d+ (hồ sơ|dòng|trường|mã)$/)
+        .getByText(/^\d+ (hồ sơ|dòng|trường|mã|đơn)$/)
         .textContent())!,
     )![1],
   );
 
-test("Flow 9: Xuất Excel ở Trang 3, Trang 5, Trang 12 và trang Ngân hàng: đầu bảng 3 tầng, đúng số dòng", async ({
+test("Flow 9: Xuất Excel ở Trang 3, Trang 5, Trang 12, trang Ngân hàng và trang Bảo hiểm: hộp chọn cột, đầu bảng 3 tầng, đúng số dòng", async ({
   page,
 }, info) => {
   await loginAs(page, "zz_e2e_admin");
@@ -107,7 +111,23 @@ test("Flow 9: Xuất Excel ở Trang 3, Trang 5, Trang 12 và trang Ngân hàng:
     await search(page, "Tên trường, xã…", "ZZE2E");
     const total = await metaCount(page, "Trường");
     expect(total).toBeGreaterThan(0);
-    const file = await exportFile(page, info, total);
+    const file = await exportFile(page, info, total, ["Link QR"]);
     expect(file.groups).toEqual(["TRƯỜNG", "HỒ SƠ HỌC SINH"]);
+    expect(file.headers.includes("LINK QR")).toBe(false);
+  });
+
+  await test.step("Trang Trường mở lại hộp: cột đã bỏ tick vẫn bỏ", async () => {
+    await page.getByRole("button", { name: "Xuất Excel" }).click();
+    const dialog = page.getByRole("dialog", { name: "Xuất Excel" });
+    await expect(dialog.getByLabel("Link QR", { exact: true })).not.toBeChecked();
+    await expect(dialog.getByLabel("Người liên hệ", { exact: true })).toBeChecked();
+    await dialog.getByRole("button", { name: "Huỷ" }).click();
+  });
+
+  await test.step("Trang Bảo hiểm: nhóm Đơn bảo hiểm, Học sinh, Nhân sự", async () => {
+    await openMenu(page, "Bảo hiểm");
+    const total = await metaCount(page, "Đơn bảo hiểm");
+    const file = await exportFile(page, info, total);
+    expect(file.groups).toEqual(["ĐƠN BẢO HIỂM", "HỌC SINH", "NHÂN SỰ"]);
   });
 });

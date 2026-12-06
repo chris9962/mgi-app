@@ -174,6 +174,7 @@ export default async function CustomerBanksPage({
             />
             {can(user, "export_excel") && (
               <ExportButton
+                screen="customer-banks"
                 href={`/api/admin/customer-banks/export?${customerBankFilterQuery(f)}`}
               />
             )}

@@ -132,7 +132,10 @@ export default async function VouchersPage({
               defs={defs}
             />
             {can(user, "export_excel") && (
-              <ExportButton href={`/api/admin/vouchers/export?${voucherFilterQuery(f)}`} />
+              <ExportButton
+                screen="vouchers"
+                href={`/api/admin/vouchers/export?${voucherFilterQuery(f)}`}
+              />
             )}
           </>
         }

@@ -121,6 +121,46 @@ export async function listOrders(
   };
 }
 
+export const countOrders = async (f: InsuranceFilters): Promise<number> =>
+  (
+    await db
+      .select({ n: count() })
+      .from(insuranceOrders)
+      .innerJoin(customers, eq(customers.id, insuranceOrders.customerId))
+      .where(orderWhere(f))
+  )[0].n;
+
+export type ExportOrderRow = Awaited<ReturnType<typeof allOrders>>[number];
+
+// Xuất Excel lấy trọn danh sách theo bộ lọc đang xem, xếp như trang Bảo hiểm.
+export async function allOrders(f: InsuranceFilters) {
+  return db
+    .select({
+      code: insuranceOrders.code,
+      product: insuranceOrders.product,
+      status: insuranceOrders.status,
+      fee: insuranceOrders.fee,
+      startDate: insuranceOrders.startDate,
+      endDate: insuranceOrders.endDate,
+      licensePlate: insuranceOrders.licensePlate,
+      policyNumber: insuranceOrders.policyNumber,
+      policyGcn: insuranceOrders.policyGcn,
+      serialNumber: insuranceOrders.serialNumber,
+      fullName: insuranceOrders.fullName,
+      className: insuranceOrders.className,
+      schoolName: insuranceOrders.schoolName,
+      createdByName: creator.fullName,
+      handledByName: handler.fullName,
+      createdAt: insuranceOrders.createdAt,
+    })
+    .from(insuranceOrders)
+    .innerJoin(customers, eq(customers.id, insuranceOrders.customerId))
+    .leftJoin(creator, eq(creator.id, insuranceOrders.createdBy))
+    .leftJoin(handler, eq(handler.id, insuranceOrders.handledBy))
+    .where(orderWhere(f))
+    .orderBy(desc(insuranceOrders.createdAt), desc(insuranceOrders.id));
+}
+
 // Id trường trên URL không còn trong DB thì bỏ khỏi bộ lọc, chip không hiện id trần.
 export async function readInsuranceFilters(sp: Params) {
   const parsed = parseInsuranceFilters(sp);

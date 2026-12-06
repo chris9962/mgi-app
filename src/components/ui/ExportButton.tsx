@@ -2,18 +2,22 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import type { ExportScreen } from "@/lib/exportColumns";
 import { Button } from "./Button";
+import { ExcelColumnsDialog } from "./ExcelColumnsDialog";
 
-// Tải file qua fetch thay vì link: máy chủ từ chối (quá số dòng, hết phiên) thì báo ngay cạnh nút, không mở trang JSON.
-export function ExportButton({ href }: { href: string }) {
+// Tải file qua fetch thay vì link: máy chủ từ chối (quá số dòng, hết phiên) thì báo ngay trong hộp, không mở trang JSON.
+export function ExportButton({ href, screen }: { href: string; screen: ExportScreen }) {
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  async function download() {
+  async function download(keys: string[]) {
     setPending(true);
     setError("");
     try {
-      const res = await fetch(href);
+      const url = `${href}${href.includes("?") ? "&" : "?"}cols=${encodeURIComponent(keys.join(","))}`;
+      const res = await fetch(url);
       if (!res.ok)
         return setError(
           (await res.json().catch(() => null))?.message ??
@@ -22,12 +26,13 @@ export function ExportButton({ href }: { href: string }) {
       const name =
         /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ??
         "danh-sach.xlsx";
-      const url = URL.createObjectURL(await res.blob());
+      const blobUrl = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
-      a.href = url;
+      a.href = blobUrl;
       a.download = name;
       a.click();
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(blobUrl);
+      setOpen(false);
     } catch {
       setError("Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.");
     } finally {
@@ -35,27 +40,31 @@ export function ExportButton({ href }: { href: string }) {
     }
   }
 
-  // Màn hẹp: nút xuống hàng thứ hai, neo lời báo vào nút thì tràn mép trái; neo vào thanh tiêu đề để rộng hết màn hình.
+  function close() {
+    setOpen(false);
+    setError("");
+  }
+
   return (
-    <span className="relative narrow:static">
+    <>
       {/* Dưới 900 px nút chỉ còn icon như mgst-app; chữ vẫn là tên nút cho trình đọc màn hình. */}
       <Button
         variant="secondary"
-        disabled={pending}
-        onClick={download}
+        onClick={() => setOpen(true)}
         className="mobile:h-9 mobile:w-9 mobile:px-0 pointer-coarse:min-w-11"
       >
         <Download size={16} aria-hidden />
-        <span className="mobile:sr-only">{pending ? "Đang xuất…" : "Xuất Excel"}</span>
+        <span className="mobile:sr-only">Xuất Excel</span>
       </Button>
-      {error && (
-        <span
-          role="alert"
-          className="absolute top-full right-0 z-10 mt-1 w-72 rounded-[10px] border border-danger bg-card px-3 py-2 text-[13px] text-danger shadow-(--elev-sm) narrow:right-4 narrow:left-4 narrow:w-auto"
-        >
-          {error}
-        </span>
+      {open && (
+        <ExcelColumnsDialog
+          screen={screen}
+          exporting={pending}
+          error={error}
+          onClose={close}
+          onExport={(keys) => void download(keys)}
+        />
       )}
-    </span>
+    </>
   );
 }

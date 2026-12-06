@@ -4,6 +4,7 @@ import { orderTag } from "@/components/insurance/orderView";
 import { TopBar } from "@/components/shell/TopBar";
 import { Card } from "@/components/ui/Card";
 import { DataTable, EmptyRow, TableHead } from "@/components/ui/DataTable";
+import { ExportButton } from "@/components/ui/ExportButton";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { Pager } from "@/components/ui/Pager";
 import { SearchBox } from "@/components/ui/SearchBox";
@@ -113,6 +114,12 @@ export default async function InsurancePage({
               params={{ ...params, ...(f.q ? { q: f.q } : {}) }}
               defs={defs}
             />
+            {can(user, "export_excel") && (
+              <ExportButton
+                screen="insurance"
+                href={`/api/admin/insurance/export?${insuranceFilterQuery(f)}`}
+              />
+            )}
           </>
         }
       />

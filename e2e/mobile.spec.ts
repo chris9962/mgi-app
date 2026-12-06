@@ -485,6 +485,10 @@ test("điện thoại 360 và 390 px: báo lỗi xuất Excel nằm trọn trong
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Xuất Excel" }).click();
+    await page
+      .getByRole("dialog", { name: "Xuất Excel" })
+      .getByRole("button", { name: "Xuất Excel" })
+      .click();
     const alert = await box(page.locator('[role="alert"]').filter({ hasText: "Quá số dòng" }));
     expect([path, alert.left >= 0, alert.right <= width]).toEqual([path, true, true]);
   }
