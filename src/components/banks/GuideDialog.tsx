@@ -211,7 +211,7 @@ export function GuideDialog({
                           <img
                             src={sampleSrc(s.sampleKey)}
                             alt=""
-                            className="size-full object-cover"
+                            className="size-full object-contain"
                           />
                         )}
                       </button>

@@ -182,7 +182,11 @@ export function CodeFormDialog({
                     onClick={() => setZoomedQr(true)}
                     className="flex min-h-[72px] min-w-0 flex-1 cursor-zoom-in items-center justify-center overflow-hidden rounded-[10px] border border-line bg-surface hover:border-accent"
                   >
-                    <img src={qrSrc} alt="Ảnh QR đã chọn" className="h-[68px] w-auto" />
+                    <img
+                      src={qrSrc}
+                      alt="Ảnh QR đã chọn"
+                      className="h-[68px] w-auto object-contain"
+                    />
                   </button>
                   <button
                     type="button"
