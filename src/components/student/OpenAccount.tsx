@@ -49,8 +49,12 @@ function CodeBox({ bank }: { bank: StudentBank }) {
           <>
             <span className="text-[13px] text-text-2">Mã giới thiệu</span>
             {/* Như CopyValue của mgst-app: không chép được bằng nút thì một cú bấm chọn hết mã để chép tay. */}
-            <strong className="break-all font-mono text-lg select-all">{bank.referralCode}</strong>
-            <CopyButton value={bank.referralCode} />
+            <div className="flex max-w-full items-center gap-2">
+              <strong className="min-w-0 break-all font-mono text-lg select-all">
+                {bank.referralCode}
+              </strong>
+              <CopyButton value={bank.referralCode} label="mã giới thiệu" />
+            </div>
           </>
         )}
         {bank.openUrl && (
