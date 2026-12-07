@@ -82,13 +82,13 @@ export function PhotoSlot({
           <button
             type="button"
             onClick={onViewSample}
-            className="relative h-40 overflow-hidden rounded-xl border border-line bg-surface"
+            className="flex h-40 flex-col overflow-hidden rounded-xl border border-line bg-surface"
             aria-label={`Xem ảnh mẫu ${slot.name}`}
           >
             {/* Link S3 có hạn, không đi qua bộ tối ưu ảnh của Next. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={slot.sampleUrl} alt="" className="size-full object-cover" />
-            <span className="absolute inset-x-0 bottom-0 bg-card/90 py-1 text-center text-xs font-semibold text-text">
+            <img src={slot.sampleUrl} alt="" className="min-h-0 w-full flex-1 object-contain" />
+            <span className="bg-card/90 py-1 text-center text-xs font-semibold text-text">
               Ảnh mẫu
             </span>
           </button>
@@ -99,10 +99,10 @@ export function PhotoSlot({
         )}
         <label
           className={clsx(
-            "relative flex h-40 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 text-center text-sm transition-colors duration-300 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
+            "relative flex h-40 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center text-sm transition-colors duration-300 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
             slot.photo
               ? "border-ok bg-card"
-              : "border-dashed border-field-border bg-card text-text-2",
+              : "gap-1 border-dashed border-field-border bg-card text-text-2",
           )}
         >
           <input
@@ -119,9 +119,9 @@ export function PhotoSlot({
               <img
                 src={slot.photo.url}
                 alt=""
-                className="anim-fade absolute inset-0 size-full object-cover"
+                className="anim-fade min-h-0 w-full flex-1 object-contain"
               />
-              <span className="absolute inset-x-0 bottom-0 flex flex-col bg-card/90 py-1 text-xs font-semibold text-text">
+              <span className="flex w-full flex-col bg-card/90 py-1 text-xs font-semibold text-text">
                 <span className="text-ok-ink">
                   <span aria-hidden>✓ </span>Đã gửi
                 </span>
