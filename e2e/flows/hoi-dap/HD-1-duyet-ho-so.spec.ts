@@ -1,13 +1,24 @@
+import type { Cookie } from "@playwright/test";
 import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/video-data";
-import { apiStudent, expect, loginAs, note, openMenu, test } from "../support";
+import { ADMIN, apiStudent, expect, note, test } from "../support";
 import { MB, TPB, look, openCustomer, openTab, show } from "./support";
 
 const INFO = { fullName: "Nguyễn Minh Khang", className: "11A3", parentPhone: "0905123456" };
+let staffCookies: Cookie[] = [];
 
+// Clip không có cảnh đăng nhập và cảnh mở hết nhóm menu (chốt 2026-12-06): đăng nhập trước khi quay, mở thẳng trang.
 test.beforeAll(async ({ playwright }) => {
   const request = await playwright.request.newContext();
   await apiStudent({ request }, INFO, [MB, TPB], { schoolId: VIDEO_SCHOOL.id });
   await request.dispose();
+  const staff = await playwright.request.newContext();
+  const login = await staff.post(`${ADMIN}/api/admin/login`, {
+    headers: { Origin: ADMIN },
+    data: { username: VIDEO_USERS.lan.username, password: VIDEO_PASSWORD },
+  });
+  expect(login.ok(), await login.text()).toBe(true);
+  staffCookies = (await staff.storageState()).cookies;
+  await staff.dispose();
 });
 
 test("Làm sao duyệt hồ sơ học sinh?", async ({ page }) => {
@@ -16,8 +27,9 @@ test("Làm sao duyệt hồ sơ học sinh?", async ({ page }) => {
   const tpb = page.getByRole("region", { name: TPB });
 
   await test.step("Mở Hồ sơ học sinh, mở hồ sơ", async () => {
-    await loginAs(page, VIDEO_USERS.lan.username, VIDEO_PASSWORD);
-    await openMenu(page, "Hồ sơ học sinh");
+    await page.context().addCookies(staffCookies);
+    await page.goto(`${ADMIN}/customers`);
+    await page.waitForLoadState("networkidle");
     await look(page);
     await openCustomer(page, INFO.parentPhone, INFO.fullName);
     await look(page);

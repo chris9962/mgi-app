@@ -26,7 +26,7 @@ export const QA: QaItem[] = [
       "Đạt: bấm Đạt ở hộp xác nhận. Không đạt: nhập lý do rồi bấm Không đạt.",
     ],
     clip: "HD-1-duyet-ho-so",
-    poster: 17.5,
+    poster: 16.5,
     visibleTo: (u) => can(u, "customers"),
   },
   {
