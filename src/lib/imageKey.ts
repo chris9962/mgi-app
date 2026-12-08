@@ -1,8 +1,21 @@
-export const FOLDERS = ["samples", "qr", "logos", "proofs", "certificates", "releases"] as const;
+export const FOLDERS = [
+  "samples",
+  "qr",
+  "logos",
+  "proofs",
+  "certificates",
+  "releases",
+  "guides",
+] as const;
 export type Folder = (typeof FOLDERS)[number];
 
 // Ảnh chứng minh của học sinh chỉ đi qua route của học sinh; trang quản lý chỉ tải ảnh mẫu, ảnh QR và logo ngân hàng.
-export const ADMIN_FOLDERS = ["samples", "qr", "logos"] as const satisfies readonly Folder[];
+export const ADMIN_FOLDERS = [
+  "samples",
+  "qr",
+  "logos",
+  "guides",
+] as const satisfies readonly Folder[];
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
@@ -14,9 +27,15 @@ const KEY = new RegExp(
 export const isImageKey = (key: string, folder?: Folder): boolean =>
   KEY.test(key) && (!folder || key.startsWith(`${folder}/`));
 
+// Thư mục guides chỉ chứa clip MP4 của bước 3 hướng dẫn mở tài khoản.
+const GUIDE_CLIP_KEY =
+  /^guides\/\d{4}-\d{2}-\d{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp4$/;
+
+export const isGuideClipKey = (key: string): boolean => GUIDE_CLIP_KEY.test(key);
+
 // Ảnh học sinh chỉ người quản ngân hàng của dòng đó được xem: route chung của trang quản lý không đọc thư mục proofs.
 export const isAdminImageKey = (key: string): boolean =>
-  [...ADMIN_FOLDERS, "releases" as const].some((f) => isImageKey(key, f));
+  isGuideClipKey(key) || [...ADMIN_FOLDERS, "releases" as const].some((f) => isImageKey(key, f));
 
 // Ảnh mẫu, ảnh QR và logo hiện cho học sinh trên mọi trình duyệt; Chrome và Android không hiện được HEIC.
 // Ảnh học sinh giữ HEIC gốc khi máy chủ không đổi được sang WebP: nhân viên vẫn có ảnh để xem.

@@ -1,0 +1,79 @@
+[
+  {
+    "code": "MB",
+    "linkKind": "one",
+    "url": "https://mbbank.onelink.me/QPF5/eKYCInstall",
+    "clip": {
+      "key": "guides/2026-12-08/508e574f-57ca-4d51-a18c-6f07344d6f89.mp4",
+      "name": "2aOboRI04yE9OzrIr4h6QgRrunOUf1Ots6HOgNs0.mp4"
+    }
+  },
+  {
+    "code": "TPB",
+    "linkKind": "one",
+    "url": "https://tpb-ebankx.onelink.me/As35/F",
+    "clip": {
+      "key": "guides/2026-12-08/ac1e56ef-7f89-4cd0-9917-fcf6ead6c3f9.mp4",
+      "name": "TP bank.mp4"
+    }
+  },
+  {
+    "code": "BIDV",
+    "linkKind": "two",
+    "appStoreUrl": "https://apps.apple.com/vn/app/bidv-smartbanking/id1061867449",
+    "googlePlayUrl": "https://play.google.com/store/apps/details?id=com.vnpay.bidv"
+  },
+  {
+    "code": "LPB",
+    "linkKind": "one",
+    "url": "https://content.lpbank.com.vn/share/down_app/index.html"
+  },
+  {
+    "code": "MBV",
+    "linkKind": "one",
+    "url": "https://mbvbank.onelink.me/pHBh/8kjhi0s0"
+  },
+  {
+    "code": "MSBA",
+    "linkKind": "one",
+    "url": "https://msbdigibank.onelink.me/UpcX?af_xp=social&pid=msbdigibank&c=msbdigibank&deep_link_value=Onboarding&af_dp=msbdigibank%3A%2F%2Fmbank.onelink.me&af_force_deeplink=true"
+  },
+  {
+    "code": "MSBB",
+    "linkKind": "one",
+    "url": "https://msbdigibank.onelink.me/UpcX?af_xp=social&pid=msbdigibank&c=msbdigibank&deep_link_value=Onboarding&af_dp=msbdigibank%3A%2F%2Fmbank.onelink.me&af_force_deeplink=true"
+  },
+  {
+    "code": "SHB",
+    "linkKind": "two",
+    "appStoreUrl": "https://apps.apple.com/vn/app/shb-saha/id1661457183",
+    "googlePlayUrl": "https://play.google.com/store/apps/details?id=vn.shb.saha.mbanking"
+  },
+  {
+    "code": "TCB",
+    "linkKind": "one",
+    "url": "https://tcbmobile.onelink.me/TBS9/9dti7iua"
+  },
+  {
+    "code": "VIB",
+    "linkKind": "one",
+    "url": "https://myvib.onelink.me/OPVS/1nmbfziv"
+  },
+  {
+    "code": "VPA",
+    "linkKind": "two",
+    "appStoreUrl": "https://apps.apple.com/vn/app/vpbank-neo/id1209349510",
+    "googlePlayUrl": "https://play.google.com/store/apps/details?id=com.vnpay.vpbankonline"
+  },
+  {
+    "code": "VPB",
+    "linkKind": "two",
+    "appStoreUrl": "https://apps.apple.com/vn/app/vpbank-neo/id1209349510",
+    "googlePlayUrl": "https://play.google.com/store/apps/details?id=com.vnpay.vpbankonline"
+  },
+  {
+    "code": "SHOPEEPAY",
+    "linkKind": "one",
+    "url": "https://shopeepayvn.onelink.me/Wnz3/3a9jlgz3"
+  }
+]

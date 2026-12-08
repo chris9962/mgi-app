@@ -3,17 +3,20 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 // html chỉ dùng lúc mở: sau đó CKEditor giữ nội dung và báo bản mới qua onChange.
+// label là tên ô cho trình đọc màn hình.
 export function GuideEditor({
   html,
   onChange,
+  label,
 }: {
   html: string;
   onChange: (html: string) => void;
+  label: string;
 }) {
   const toolbar = useRef<HTMLDivElement>(null);
   const editable = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  const initialHtml = useEffectEvent(() => html);
+  const initial = useEffectEvent(() => ({ html, label }));
   const changed = useEffectEvent(onChange);
 
   // CKEditor nằm ngoài React: tải và tạo khi hộp mở, huỷ khi hộp đóng.
@@ -22,9 +25,11 @@ export function GuideEditor({
     const el = editable.current?.appendChild(document.createElement("div"));
     if (!bar || !el) return;
     let gone = false;
-    const ready = import("@/lib/guideEditor").then((m) =>
-      gone ? null : m.createGuideEditor(el, initialHtml()),
-    );
+    const start = initial();
+    const ready = import("@/lib/guideEditor").then((m) => {
+      if (gone) return null;
+      return m.createStepEditor(el, start.html, start.label);
+    });
     ready.then(
       (editor) => {
         if (!editor || gone) return;
@@ -32,6 +37,8 @@ export function GuideEditor({
         editor.model.document.on("change:data", () =>
           changed(editor.getData({ skipListItemIds: true })),
         );
+        // Bản đã qua CKEditor: màn xem trước chỉ hiện HTML do CKEditor dựng, không hiện thẳng chuỗi đọc từ máy chủ.
+        changed(editor.getData({ skipListItemIds: true }));
       },
       () => !gone && setFailed(true),
     );

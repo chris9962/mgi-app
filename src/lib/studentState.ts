@@ -1,3 +1,4 @@
+import type { StudentGuideSteps } from "./guideSteps";
 import type { VoucherState } from "./voucherState";
 
 export type CustomerStatus = "new" | "banks_selected" | "pending_review" | "reviewed" | "no_bank";
@@ -20,7 +21,7 @@ export type StudentBankInfo = {
   appName: string | null;
   foundedYear: number | null;
   headquarters: string | null;
-  guide: string;
+  steps: StudentGuideSteps | null;
 };
 
 export type CustomerBankStatus = "selected" | "pending" | "passed" | "failed";
@@ -36,6 +37,7 @@ export type StudentBank = {
   id: string;
   bankId: string;
   name: string;
+  appName: string | null;
   logoUrl: string | null;
   slot: number;
   status: CustomerBankStatus;
@@ -46,7 +48,7 @@ export type StudentBank = {
   referralCode: string;
   qrUrl: string | null;
   openUrl: string | null;
-  guide: string;
+  steps: StudentGuideSteps | null;
   slots: StudentPhotoSlot[];
 };
 

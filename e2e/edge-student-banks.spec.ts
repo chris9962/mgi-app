@@ -235,7 +235,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(panel.locator('[contenteditable="true"]')).toHaveCount(0);
     await expect(panel.getByText(LONG_CODE, { exact: true })).toBeVisible();
     await expectInsideScreen(page, panel.getByRole("button", { name: "Sao chép" }));
-    const open = panel.getByRole("link", { name: "Quét QR code" });
+    const open = panel.getByRole("link", { name: "Mở link QR" });
     expect(await open.evaluate((a: HTMLAnchorElement) => a.href)).toBe(
       "https://example.com/mo%20tai%20khoan?ref=HSB%20LONG",
     );
@@ -255,9 +255,9 @@ test.describe("D. B3 mở tài khoản", () => {
 
     await tab(page, NAME.bankLongWord).click();
     await expect(tab(page, NAME.bankLongWord)).toHaveAttribute("aria-selected", "true");
-    await expect(
-      page.getByRole("tabpanel").getByRole("link", { name: "Quét QR code" }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("tabpanel").getByRole("link", { name: "Mở link QR" })).toHaveCount(
+      0,
+    );
     const guide = page.getByRole("group", { name: /^Hướng dẫn/ });
     await expect(guide.getByRole("heading", { name: "Mở tài khoản", level: 3 })).toBeVisible();
     await expect(guide.locator("mark.marker-yellow")).toHaveText("Quét QR");
@@ -314,11 +314,11 @@ test.describe("D. B3 mở tài khoản", () => {
     const copy = panel.getByRole("button", { name: "Sao chép" });
     const status = panel.locator('[aria-live="polite"]');
     await expect(status).toHaveText("");
-    // Vùng báo rỗng không được thêm một hàng trống giữa nút Sao chép và nút Quét QR code.
+    // Vùng báo rỗng không được thêm một hàng trống giữa nút Sao chép và nút Mở link QR: chỉ còn khoảng cách 12 px giữa hai hàng.
     const gap = async () =>
-      (await panel.getByRole("link", { name: "Quét QR code" }).boundingBox())!.y -
+      (await panel.getByRole("link", { name: "Mở link QR" }).boundingBox())!.y -
       ((await copy.boundingBox())!.y + (await copy.boundingBox())!.height);
-    expect(await gap()).toBeLessThanOrEqual(8);
+    expect(await gap()).toBeLessThanOrEqual(12);
     await copy.click();
     await expect(status).toHaveText("Đã sao chép");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LONG_CODE);

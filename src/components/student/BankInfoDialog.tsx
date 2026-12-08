@@ -2,7 +2,8 @@
 
 import { clsx } from "clsx";
 import { useId, useState, type ReactNode } from "react";
-import { GuideView } from "@/components/guide/GuideView";
+import { GuideSteps, guideItems, useGuideMode } from "@/components/guide/GuideSteps";
+import { emptyGuideSteps } from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import type { StudentBankInfo } from "@/lib/studentState";
@@ -104,7 +105,7 @@ export function BankInfoDialog({
         aria-labelledby={`${id}-tab-${tab}`}
         className="anim-fade flex flex-col gap-4"
       >
-        {tab === "about" ? <AboutTab bank={bank} /> : <GuideTab html={bank.guide} />}
+        {tab === "about" ? <AboutTab bank={bank} /> : <GuideTab bank={bank} />}
       </div>
     </Dialog>
   );
@@ -191,7 +192,9 @@ function Overview({ text }: { text: string | null }) {
   );
 }
 
-function GuideTab({ html }: { html: string }) {
-  if (!html) return <p className="text-sm text-text-3">Chưa có hướng dẫn.</p>;
-  return <GuideView html={html} />;
+// Học sinh chưa chọn ngân hàng nên chưa có mã: bước Mã giới thiệu chỉ có chữ, không có bước Nộp ảnh.
+function GuideTab({ bank }: { bank: StudentBankInfo }) {
+  const [mode] = useGuideMode();
+  const steps = bank.steps ?? emptyGuideSteps(bank.appName);
+  return <GuideSteps mode={mode} items={guideItems(steps, bank.appName)} />;
 }

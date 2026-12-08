@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 /* Bộ màu sáng chép từ organic.css của mgst-app. Component chỉ dùng tên token, không viết mã màu cứng. */
+/* [data-student-colors]: màn xem trước ở trang quản lý theo màu web học sinh, kể cả khi trang quản lý đang tối hay đổi màu nhấn. */
+[data-student-colors],
 :root {
   --bg: #f8f5f0;
   --card: #ffffff;
@@ -224,6 +226,7 @@
 }
 
 /* Bóng và lớp phủ hộp thoại chép --shadow-sm, --shadow-lg, ::backdrop của mgst-app; tên --elev-* để không đè --shadow-* của Tailwind. */
+[data-student-colors],
 :root {
   --elev-sm: 0 1px 2px rgb(32 30 29 / 8%);
   --elev-lg: 0 12px 32px rgb(32 30 29 / 24%);
@@ -260,6 +263,7 @@
 }
 
 /* Token của thẻ bao và nhãn trạng thái, giá trị chép organic.css và các khối [data-accent] của mgst-app. */
+[data-student-colors],
 :root {
   --shadow-color: 32 30 29;
   --chip-bg: #fbece5;

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { isBlankGuide, MAX_GUIDE_CHARS } from "./guide";
-import { isImageKey } from "./imageKey";
+import { isBlankGuide } from "./guide";
+import { isGuideClipKey, isImageKey } from "./imageKey";
 import { blankAsNaN } from "./numberField";
 import { CONTROL_CHAR_MESSAGE, noControlChar, wellFormed } from "./controlChars";
 
@@ -90,18 +90,70 @@ export const GuideSlot = z.object({
   checkCode: z.boolean(),
 });
 
-export const GuideForm = z.object({
-  // Chữ dán từ Word kèm tab, xuống dòng: trong HTML chỉ là dấu cách, không báo lỗi ký tự điều khiển.
-  guide: z
+// Chữ dán từ Word kèm tab, xuống dòng: trong HTML chỉ là dấu cách, không báo lỗi ký tự điều khiển.
+const richText = (max: number, message: string) =>
+  z
     .string()
     .transform((v) => v.replace(/[\t\r\n]/g, " ").trim())
-    .pipe(
-      z
-        .string()
-        .max(MAX_GUIDE_CHARS, "Hướng dẫn tối đa 20.000 ký tự")
-        .refine(noControlChar, CONTROL_CHAR_MESSAGE),
-    )
-    .transform((v) => (isBlankGuide(v) ? "" : v)),
+    .pipe(z.string().max(max, message).refine(noControlChar, CONTROL_CHAR_MESSAGE))
+    .transform((v) => (isBlankGuide(v) ? "" : v));
+
+const link = z.string().trim().max(500, "Tối đa 500 ký tự");
+const HTTPS = /^https:\/\/[^\s]+$/;
+
+const stepTitle = z
+  .string()
+  .trim()
+  .min(1, "Nhập tiêu đề bước")
+  .max(200, "Tiêu đề tối đa 200 ký tự")
+  .refine(noControlChar, CONTROL_CHAR_MESSAGE);
+const stepDescription = richText(5000, "Mô tả tối đa 5.000 ký tự");
+
+// Bước 1 luôn có nút Tải app: Một link thì phải có link tải app, Hai link thì phải đủ link App Store và Google Play (chốt 2026-12-08).
+export const GuideSteps = z.object({
+  download: z
+    .object({
+      title: stepTitle,
+      description: stepDescription,
+      linkKind: z.enum(["one", "two"], { error: "Chọn Một link hoặc Hai link" }),
+      url: link,
+      appStoreUrl: link,
+      googlePlayUrl: link,
+    })
+    // Chỉ kiểm ô đang dùng: ô của lựa chọn kia đang ẩn, báo lỗi ở đó thì người sửa không thấy.
+    .superRefine((d, ctx) => {
+      const used =
+        d.linkKind === "one"
+          ? ([["url", "Nhập link tải app"]] as const)
+          : ([
+              ["appStoreUrl", "Nhập link App Store"],
+              ["googlePlayUrl", "Nhập link Google Play"],
+            ] as const);
+      for (const [key, empty] of used) {
+        const message = !d[key] ? empty : HTTPS.test(d[key]) ? null : "Link bắt đầu bằng https://";
+        if (message) ctx.addIssue({ code: "custom", path: [key], message });
+      }
+    })
+    .transform((d) =>
+      d.linkKind === "one" ? { ...d, appStoreUrl: "", googlePlayUrl: "" } : { ...d, url: "" },
+    ),
+  code: z.object({ title: stepTitle, description: stepDescription, showCode: z.boolean() }),
+  clip: z.object({
+    title: stepTitle,
+    description: stepDescription,
+    clipKey: z.string().refine(isGuideClipKey, "Clip không hợp lệ").nullable(),
+    // Tên file gốc chỉ để người sửa nhận ra clip: ký tự điều khiển trong tên file thì bỏ, không báo lỗi.
+    clipName: z
+      .string()
+      .transform((v) => v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 200))
+      .nullable(),
+  }),
+});
+export type GuideStepsValues = z.output<typeof GuideSteps>;
+
+export const GuideForm = z.object({
+  // Không gửi thì giữ các bước đang lưu.
+  steps: GuideSteps.optional(),
   slots: z.array(GuideSlot).min(1, "Cần ít nhất 1 ảnh cần nộp").max(10, "Tối đa 10 ảnh"),
   // Khung ảnh người sửa thấy lúc mở hộp: máy chủ chỉ lưu khi bộ khung vẫn như vậy.
   seenSlotIds: z.array(z.uuid()).max(10),

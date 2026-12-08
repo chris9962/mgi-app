@@ -4,7 +4,7 @@ import { customType } from "drizzle-orm/pg-core";
 const wellFormed = (_key: string, value: unknown) =>
   typeof value === "string" ? value.toWellFormed().replaceAll("\u0000", "\ufffd") : value;
 
-// Như jsonb của drizzle, thêm bước đổi chuỗi: chuỗi lọt qua form ở audit_log, banks.guide, settings không thành lỗi 500.
+// Như jsonb của drizzle, thêm bước đổi chuỗi: chuỗi lọt qua form ở audit_log, banks.guide_steps, settings không thành lỗi 500.
 export const jsonb = customType<{ data: unknown; driverData: unknown }>({
   dataType: () => "jsonb",
   toDriver: (value) => JSON.stringify(value, wellFormed),

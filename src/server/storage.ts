@@ -91,6 +91,15 @@ const MIME = new Map([...SIGNATURES.map((s) => [s.ext, s.mime] as const), ["mp4"
 export const imageExtOf = (bytes: Uint8Array): string | null =>
   SIGNATURES.find((s) => s.test(bytes))?.ext ?? null;
 
+// MP4 cùng khung ftyp với HEIC và MOV: chỉ nhận brand của MP4 để trình duyệt nào cũng phát được.
+const MP4_BRANDS = ["isom", "iso2", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "dash", "M4V "];
+export const isMp4 = (b: Uint8Array): boolean =>
+  b[4] === 0x66 &&
+  b[5] === 0x74 &&
+  b[6] === 0x79 &&
+  b[7] === 0x70 &&
+  MP4_BRANDS.includes(String.fromCharCode(b[8], b[9], b[10], b[11]));
+
 export const isValidKey = (key: string): boolean => isImageKey(key);
 
 export const newKey = (folder: Folder, ext: string): string =>
@@ -121,6 +130,24 @@ export async function putImage(raw: Uint8Array, folder: Folder): Promise<PutResu
     return { ok: false, message: "Không tải được ảnh lên kho lưu trữ. Thử lại sau ít phút." };
   }
   return { ok: true, key, size: bytes.length };
+}
+
+// Clip của bước hướng dẫn: giữ nguyên file, không nén lại ở máy chủ.
+export async function putClip(raw: Uint8Array, folder: Folder): Promise<PutResult> {
+  if (raw.length > MAX_IMAGE_BYTES) return { ok: false, message: "Clip lớn hơn 20 MB." };
+  if (!isMp4(raw)) return { ok: false, message: "Chỉ nhận clip mp4." };
+  const c = readConfig();
+  const key = newKey(folder, "mp4");
+  try {
+    await client(c).send(
+      new PutObjectCommand({ Bucket: c.bucket, Key: key, Body: raw, ContentType: "video/mp4" }),
+      deadline(),
+    );
+  } catch (e) {
+    console.error("[storage] không đẩy được clip lên S3:", e);
+    return { ok: false, message: "Không tải được clip lên kho lưu trữ. Thử lại sau ít phút." };
+  }
+  return { ok: true, key, size: raw.length };
 }
 
 // Content-Type trả về theo đuôi khoá, không theo loại lúc tải lên: file lạ mang đuôi ảnh không được trình duyệt chạy như trang web.

@@ -69,7 +69,7 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
   await page.getByRole("tab", { name: /ZZE2E HS VPBank/ }).click();
   const panel = page.getByRole("tabpanel");
   await expect(panel.getByText("HS-VPBANK-01")).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Quét QR code" })).toHaveAttribute(
+  await expect(panel.getByRole("link", { name: "Mở link QR" })).toHaveAttribute(
     "href",
     "https://example.com/mo-tai-khoan",
   );

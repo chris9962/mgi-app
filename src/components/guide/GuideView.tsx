@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 
+// Mô tả của một bước: không hiện chữ "Đang tải…" vì một màn có nhiều bước.
 export function GuideView({ html }: { html: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
@@ -12,9 +13,10 @@ export function GuideView({ html }: { html: string }) {
     const el = host.current?.appendChild(document.createElement("div"));
     if (!el) return;
     let gone = false;
-    const ready = import("@/lib/guideEditor").then((m) =>
-      gone ? null : m.createGuideView(el, html),
-    );
+    const ready = import("@/lib/guideEditor").then((m) => {
+      if (gone) return null;
+      return m.createStepView(el, html);
+    });
     ready.then(
       () => !gone && setStatus("ready"),
       () => !gone && setStatus("failed"),
@@ -30,7 +32,6 @@ export function GuideView({ html }: { html: string }) {
 
   return (
     <>
-      {status === "loading" && <p className="text-sm text-text-3">Đang tải…</p>}
       {status === "failed" && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
           Không tải được hướng dẫn.
@@ -39,7 +40,7 @@ export function GuideView({ html }: { html: string }) {
           </Button>
         </div>
       )}
-      <div ref={host} className="guide-content guide-view" hidden={status !== "ready"} />
+      <div ref={host} className="guide-content guide-view guide-step" hidden={status !== "ready"} />
     </>
   );
 }

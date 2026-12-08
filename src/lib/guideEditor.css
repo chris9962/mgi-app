@@ -2,13 +2,6 @@
   /* Học sinh chỉ có bộ sáng: ô soạn luôn dùng nền và chữ của bộ sáng để người quản lý thấy đúng màu học sinh thấy. */
   --guide-paper: #ffffff;
   --guide-ink: #201e1d;
-  --guide-number: #963317;
-  --ck-content-highlight-marker-yellow: #fef08a;
-  --ck-content-highlight-marker-green: #bbf7d0;
-  --ck-content-highlight-marker-blue: #bfdbfe;
-  --ck-content-highlight-marker-pink: #fbcfe8;
-  --ck-content-highlight-marker-orange: #fed7aa;
-  --ck-content-highlight-marker-purple: #e0d7fe;
   --ck-border-radius: 8px;
   --ck-font-face: inherit;
   --ck-color-focus-border: var(--accent);
@@ -48,9 +41,10 @@
   padding: 3px;
 }
 
+/* Mô tả của bước: ô soạn thấp như phác thảo 2026-12-07. */
 .guide-edit {
-  min-height: 52dvh;
-  max-height: 62dvh;
+  min-height: 72px;
+  max-height: 220px;
   overflow-y: auto;
   border-radius: 0 0 10px 10px;
   background: var(--guide-paper);
@@ -58,11 +52,11 @@
 }
 
 .guide-edit .ck.ck-editor__editable {
-  min-height: 52dvh;
+  min-height: 72px;
   border: 0 !important;
   background: transparent;
   box-shadow: none !important;
-  padding: 14px 18px;
+  padding: 8px 12px;
   outline: none;
 }
 
@@ -95,63 +89,8 @@
   margin-bottom: 0;
 }
 
-/* Preflight của Tailwind xoá kiểu danh sách và tiêu đề. */
-.guide-content .ck-content :is(p, h3, h4, ol, ul) {
+.guide-content .ck-content p {
   margin: 0 0 10px;
-}
-
-.guide-content .ck-content h3 {
-  font-size: 1.15em;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.guide-content .ck-content h4 {
-  font-size: 1em;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.guide-content .ck-content ol {
-  list-style: decimal;
-  padding-left: 2.1em;
-}
-
-.guide-content .ck-content ul {
-  list-style: disc;
-  padding-left: 1.4em;
-}
-
-.guide-content .ck-content ol ol {
-  list-style: lower-alpha;
-}
-
-.guide-content .ck-content li {
-  margin-bottom: 6px;
-}
-
-.guide-content .ck-content li::marker {
-  color: var(--guide-number);
-  font-weight: 600;
-}
-
-.guide-content .ck-content li :is(ol, ul) {
-  margin: 6px 0 0;
-}
-
-.guide-content .ck-content mark {
-  border-radius: 4px;
-  padding: 1px 3px;
-  color: inherit;
-}
-
-/* CSS của CKEditor chỉ có sẵn vàng, xanh lá, hồng, xanh dương. */
-.ck-content .marker-orange {
-  background-color: var(--ck-content-highlight-marker-orange);
-}
-
-.ck-content .marker-purple {
-  background-color: var(--ck-content-highlight-marker-purple);
 }
 
 .ck.ck-button,
@@ -159,62 +98,19 @@
   font-size: 13px;
 }
 
-.ck.ck-dropdown .ck-heading_heading3 .ck-button__label {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.ck.ck-dropdown .ck-heading_heading4 .ck-button__label {
+/* Mô tả của bước ở web học sinh: chữ nhỏ và màu phụ như phác thảo 2026-12-07. */
+.guide-content.guide-step .ck.ck-content {
   font-size: 14px;
-  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text-2);
 }
 
-/* Bề rộng mặc định của danh sách Tiêu đề tràn khỏi hộp ở màn 390 px. */
-.ck.ck-dropdown.ck-heading-dropdown .ck-dropdown__panel .ck-list__item {
-  min-width: 11em;
+.guide-content.guide-step .ck-content p {
+  margin: 0 0 6px;
 }
 
-/* Icon sáu cây bút gần giống nhau: tô nền nút bằng đúng màu highlight. Bảng Highlight là bảng nút duy nhất ngoài Canh lề và không có class riêng. */
-.guide-shell .ck-toolbar-dropdown:not(.ck-alignment-dropdown) .ck-toolbar__items > .ck-button {
-  margin: 2px;
-}
-
-.guide-shell
-  .ck-toolbar-dropdown:not(.ck-alignment-dropdown)
-  .ck-toolbar__items
-  > .ck-button.ck-on {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.guide-shell
-  .ck-toolbar-dropdown:not(.ck-alignment-dropdown)
-  .ck-toolbar__items
-  > .ck-button:nth-child(-n + 6) {
-  background: var(--marker) !important;
-  color: var(--guide-ink);
-}
-
-.guide-shell .ck-toolbar-dropdown .ck-toolbar__items > .ck-button:nth-child(1) {
-  --marker: var(--ck-content-highlight-marker-yellow);
-}
-
-.guide-shell .ck-toolbar-dropdown .ck-toolbar__items > .ck-button:nth-child(2) {
-  --marker: var(--ck-content-highlight-marker-green);
-}
-
-.guide-shell .ck-toolbar-dropdown .ck-toolbar__items > .ck-button:nth-child(3) {
-  --marker: var(--ck-content-highlight-marker-blue);
-}
-
-.guide-shell .ck-toolbar-dropdown .ck-toolbar__items > .ck-button:nth-child(4) {
-  --marker: var(--ck-content-highlight-marker-pink);
-}
-
-.guide-shell .ck-toolbar-dropdown .ck-toolbar__items > .ck-button:nth-child(5) {
-  --marker: var(--ck-content-highlight-marker-orange);
-}
-
-.guide-shell .ck-toolbar-dropdown .ck-toolbar__items > .ck-button:nth-child(6) {
-  --marker: var(--ck-content-highlight-marker-purple);
+.guide-content .ck-content a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

@@ -3,7 +3,13 @@
 import { clsx } from "clsx";
 import { Check, ExternalLink, Send } from "lucide-react";
 import { use, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { GuideView } from "@/components/guide/GuideView";
+import {
+  GuideModeToggle,
+  GuideSteps,
+  guideItems,
+  useGuideMode,
+} from "@/components/guide/GuideSteps";
+import { emptyGuideSteps } from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
@@ -30,45 +36,44 @@ const SENT: Record<
   failed: { label: "Không đạt", tone: "danger", hint: "Đã kiểm tra xong." },
 };
 
-function CodeBox({ bank }: { bank: StudentBank }) {
-  if (!bank.referralCode && !bank.qrUrl && !bank.openUrl) return null;
+// showCode false: quản trị ẩn mã ở bước 2, ô chỉ còn QR và nút mở link chứa trong QR.
+function CodeBox({ bank, showCode = true }: { bank: StudentBank; showCode?: boolean }) {
+  const code = showCode ? bank.referralCode : null;
+  if (!code && !bank.qrUrl && !bank.openUrl) return null;
   return (
-    <div className="flex gap-3 rounded-2xl border border-line bg-card p-3 shadow-sm">
+    // Xếp dọc: màn 320 px không còn chỗ cho QR, mã và nút trên một hàng (đo 2026-12-08).
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-3 shadow-sm">
       {bank.qrUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={bank.qrUrl}
           alt={`QR mã giới thiệu ${bank.name}`}
-          width={96}
-          height={96}
-          className="size-24 flex-none rounded-lg border border-line bg-white object-contain"
+          width={160}
+          height={160}
+          className="size-40 self-center rounded-lg border border-line bg-white object-contain"
         />
       )}
-      <div className="flex min-w-0 flex-col items-start gap-1.5">
-        {bank.referralCode && (
-          <>
-            <span className="text-[13px] text-text-2">Mã giới thiệu</span>
-            {/* Như CopyValue của mgst-app: không chép được bằng nút thì một cú bấm chọn hết mã để chép tay. */}
-            <div className="flex max-w-full items-center gap-2">
-              <strong className="min-w-0 break-all font-mono text-lg select-all">
-                {bank.referralCode}
-              </strong>
-              <CopyButton value={bank.referralCode} label="mã giới thiệu" />
-            </div>
-          </>
-        )}
-        {bank.openUrl && (
-          <a
-            href={bank.openUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-card px-3.5 text-sm font-semibold text-text hover:bg-surface"
-          >
-            <ExternalLink size={14} aria-hidden />
-            Quét QR code
-          </a>
-        )}
-      </div>
+      {code && (
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <span className="text-[13px] text-text-2">Mã giới thiệu</span>
+          {/* Như CopyValue của mgst-app: không chép được bằng nút thì một cú bấm chọn hết mã để chép tay. */}
+          <div className="flex max-w-full items-center gap-2">
+            <strong className="min-w-0 break-all font-mono text-lg select-all">{code}</strong>
+            <CopyButton value={code} label="mã giới thiệu" />
+          </div>
+        </div>
+      )}
+      {bank.openUrl && (
+        <a
+          href={bank.openUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line bg-card px-3.5 text-sm font-semibold text-text hover:bg-surface"
+        >
+          <ExternalLink size={14} aria-hidden />
+          Mở link QR
+        </a>
+      )}
     </div>
   );
 }
@@ -95,6 +100,7 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
       : [],
   );
   const [sampleAt, setSampleAt] = useState<number | null>(null);
+  const [mode, setMode] = useGuideMode();
   if (!isOpen(bank)) {
     const sent = SENT[bank.status as Exclude<CustomerBankStatus, "selected">];
     return (
@@ -113,34 +119,41 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
       </div>
     );
   }
+  const photoList = (
+    <ul className="flex flex-col gap-4">
+      {bank.slots.map((slot, i) => (
+        <PhotoSlot
+          key={slot.id}
+          index={i + 1}
+          customerBankId={bank.id}
+          slot={slot}
+          onSaved={onSaved}
+          onBusy={onBusy}
+          onViewSample={() => setSampleAt(samples.findIndex((s) => s.slotId === slot.id))}
+        />
+      ))}
+    </ul>
+  );
+  const lightbox = sampleAt !== null && (
+    <ImageLightbox photos={samples} startIndex={sampleAt} onClose={() => setSampleAt(null)} />
+  );
+  // Nộp ảnh là bước cuối, đánh số tiếp theo (phác thảo 2026-12-07).
+  const items = guideItems(bank.steps ?? emptyGuideSteps(bank.appName), bank.appName, {
+    code: (showCode) => <CodeBox bank={bank} showCode={showCode} />,
+    showText: visible,
+  });
+  if (bank.slots.length)
+    items.push({
+      key: "photos",
+      title: `Nộp ảnh ${done}/${bank.slots.length}`,
+      label: "Nộp ảnh",
+      body: photoList,
+    });
   return (
-    <div className="flex flex-col gap-4">
-      {/* Tab của ngân hàng khác vẫn nằm trong trang: chỉ dựng CKEditor cho ngân hàng đang xem. */}
-      {visible && bank.guide && <GuideView html={bank.guide} />}
-      <CodeBox bank={bank} />
-      {bank.slots.length > 0 && (
-        <section aria-label={`Ảnh cần nộp ${bank.name}`} className="flex flex-col gap-2">
-          <h3 className="text-[13px] text-text-2">
-            Ảnh cần nộp {done}/{bank.slots.length}
-          </h3>
-          <ul className="flex flex-col gap-4">
-            {bank.slots.map((slot, i) => (
-              <PhotoSlot
-                key={slot.id}
-                index={i + 1}
-                customerBankId={bank.id}
-                slot={slot}
-                onSaved={onSaved}
-                onBusy={onBusy}
-                onViewSample={() => setSampleAt(samples.findIndex((s) => s.slotId === slot.id))}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-      {sampleAt !== null && (
-        <ImageLightbox photos={samples} startIndex={sampleAt} onClose={() => setSampleAt(null)} />
-      )}
+    <div className="flex flex-col gap-2">
+      <GuideModeToggle mode={mode} onChange={setMode} />
+      <GuideSteps items={items} mode={mode} storageKey={bank.id} />
+      {lightbox}
     </div>
   );
 }
@@ -347,7 +360,6 @@ export function OpenAccount({
           ))}
         </div>
       )}
-      <h2 className="mb-3 text-[15px] leading-snug font-semibold">{current.name}</h2>
       {banks.map((b) => (
         <div
           key={b.id}

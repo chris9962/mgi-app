@@ -33,7 +33,6 @@ describe("khoá ảnh trong form", () => {
   test("ảnh mẫu phải nằm trong thư mục samples", () => {
     const g = (sampleKey: unknown) =>
       GuideForm.safeParse({
-        guide: "",
         slots: [{ name: "A", sampleKey, checkName: false, checkCode: false }],
         seenSlotIds: [],
       }).success;
@@ -139,7 +138,6 @@ describe("ảnh học sinh", () => {
 test("tên ảnh cần nộp có tab thì báo lỗi ở ô tên ảnh", () => {
   expect(
     GuideForm.safeParse({
-      guide: "<p>Tải app</p>",
       slots: [{ name: "Ảnh\tmột", sampleKey: null, checkName: false, checkCode: false }],
       seenSlotIds: [],
     }).error?.issues.map((i) => [i.path.join("."), i.message]),

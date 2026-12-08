@@ -66,6 +66,7 @@ export function BankActions({
         <GuideDialog
           bankId={bank.id}
           bankName={bank.name}
+          appName={bank.appName}
           onClose={() => {
             close();
             router.refresh();

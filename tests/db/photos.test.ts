@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, isNull } from "drizzle-orm";
 import { FAKE_WEBP, TEST_NAME, cleanTestUsers, fakeStore, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { bankPhotoSlots, customerBanks, customers, proofPhotos } from "../../src/server/db/schema";
+import {
+  bankPhotoSlots,
+  banks,
+  customerBanks,
+  customers,
+  proofPhotos,
+} from "../../src/server/db/schema";
 import { createBank } from "../../src/server/banks";
 import { createSchool } from "../../src/server/schools";
 import { createCode } from "../../src/server/referralCodes";
@@ -330,6 +336,62 @@ describe("nộp ảnh", () => {
       [slot.A2, 241_000],
     ]);
     expect(state.banks[0].slots[1].photo?.url).toContain(stored!);
+  });
+});
+
+describe("các bước hướng dẫn trên web học sinh", () => {
+  const CLIP = "guides/2026-12-08/0b9f3f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b.mp4";
+  const URL = "https://x.onelink.me/A1/b2";
+  const STEPS = {
+    download: {
+      title: "Tải app",
+      description: "<p>Cài app.</p>",
+      linkKind: "one",
+      url: URL,
+      appStoreUrl: "",
+      googlePlayUrl: "",
+    },
+    code: { title: "Quét QR code", description: "", showCode: false },
+    clip: { title: "Đăng ký", description: "", clipKey: CLIP, clipName: "dang-ky.mp4" },
+  };
+
+  test("ngân hàng đang mở và hộp thông tin ngân hàng có 3 bước, clip kèm link xem; ngân hàng chưa nhập bước thì null", async () => {
+    await db.update(banks).set({ guideSteps: STEPS }).where(eq(banks.id, bank.A));
+    try {
+      const c = await student();
+      const state = await studentState(c, MONTH, fakeStore().store);
+      const a = state.banks.find((b) => b.bankId === bank.A)!;
+      const expected = {
+        download: {
+          title: "Tải app",
+          description: "<p>Cài app.</p>",
+          links: { kind: "one" as const, url: URL },
+        },
+        code: { title: "Quét QR code", description: "", showCode: false },
+        clip: { title: "Đăng ký", description: "", clipUrl: `https://s3.test/${CLIP}?get` },
+      };
+      expect(a.steps).toEqual(expected);
+      expect(state.banks.find((b) => b.bankId === bank.B)!.steps).toBeNull();
+      phoneSeq += 1;
+      const fresh = await createCustomer(
+        CustomerForm.parse({
+          schoolId,
+          fullName: "Học Sinh Bước",
+          className: "10A1",
+          parentPhone: `0910000${phoneSeq}`,
+          consent: true,
+          existingBankIds: [],
+        }),
+        null,
+        MONTH,
+      );
+      if (!fresh.ok) throw new Error(fresh.message);
+      const [freshRow] = await db.select().from(customers).where(eq(customers.id, fresh.id));
+      const info = (await studentState(freshRow, MONTH, fakeStore().store)).eligibleBanks;
+      expect(info.find((b) => b.id === bank.A)!.steps).toEqual(expected);
+    } finally {
+      await db.update(banks).set({ guideSteps: null }).where(eq(banks.id, bank.A));
+    }
   });
 });
 

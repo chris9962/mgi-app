@@ -66,7 +66,7 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
     await expect(viewer).toHaveCount(0);
   });
 
-  await test.step("Bấm Quét QR code mở trang mở tài khoản của ngân hàng", async () => {
+  await test.step("Bấm Mở link QR mở trang mở tài khoản của ngân hàng", async () => {
     await page.context().route("https://example.com/**", (route) =>
       route.fulfill({
         contentType: "text/html",
@@ -75,7 +75,7 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
     );
     const [popup] = await Promise.all([
       page.context().waitForEvent("page"),
-      panel.getByRole("link", { name: "Quét QR code" }).click(),
+      panel.getByRole("link", { name: "Mở link QR" }).click(),
     ]);
     await popup.waitForLoadState();
     expect(popup.url()).toBe("https://example.com/mo-tai-khoan");

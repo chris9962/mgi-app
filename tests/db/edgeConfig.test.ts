@@ -138,7 +138,6 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
         admin,
         MISSING,
         GuideForm.parse({
-          guide: "",
           slots: [{ name: "A", sampleKey: null, checkName: false, checkCode: false }],
           seenSlotIds: [],
         }),
@@ -157,7 +156,7 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
       checkCode: false,
     });
     const save = (slots: object[], seenSlotIds: string[]) =>
-      saveGuide(admin, bank.id, GuideForm.parse({ guide: "<p>Tải app</p>", slots, seenSlotIds }));
+      saveGuide(admin, bank.id, GuideForm.parse({ slots, seenSlotIds }));
     expect((await save([slot("Một")], [])).ok).toBe(true);
     const seen = (await getGuide(bank.id))!.slots.map((s) => s.id);
     expect((await save([slot("Một", seen[0]), slot("Hai")], seen)).ok).toBe(true);
@@ -410,14 +409,26 @@ describe("ca biên cấu hình: chuỗi Postgres từ chối trong jsonb", () =>
     expect(rows.map((r) => r.detail)).toEqual([{ name: CLEAN, list: [CLEAN, "🎓"], n: 1 }]);
   });
 
-  test("hướng dẫn: nội dung có NUL, nửa cặp surrogate lưu được vào banks.guide và audit_log", async () => {
+  test("hướng dẫn: mô tả bước có NUL, nửa cặp surrogate lưu được vào banks.guide_steps và audit_log", async () => {
     const bank = await createBank(admin, bankForm("ZZTJSON", "Chuỗi jsonb"));
     if (!bank.ok) throw new Error(bank.message);
     const slots = [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }];
-    expect(
-      await saveGuide(admin, bank.id, { guide: `<p>${BAD} 🎓</p>`, slots, seenSlotIds: [] }),
-    ).toEqual({ ok: true });
-    expect((await getGuide(bank.id))?.guide).toBe(`<p>${CLEAN} 🎓</p>`);
+    const steps = {
+      download: {
+        title: "Tải app",
+        description: `<p>${BAD} 🎓</p>`,
+        linkKind: "one" as const,
+        url: "https://x.onelink.me/A1/b2",
+        appStoreUrl: "",
+        googlePlayUrl: "",
+      },
+      code: { title: "Mã", description: "", showCode: true },
+      clip: { title: "Đăng ký", description: "", clipKey: null, clipName: null },
+    };
+    expect(await saveGuide(admin, bank.id, { steps, slots, seenSlotIds: [] })).toEqual({
+      ok: true,
+    });
+    expect((await getGuide(bank.id))?.steps?.download.description).toBe(`<p>${CLEAN} 🎓</p>`);
   });
 });
 

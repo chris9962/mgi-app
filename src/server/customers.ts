@@ -30,7 +30,12 @@ import { getSettings } from "./settings";
 import { giftState } from "./gift";
 import { certificateNo, PRODUCT_ISSUING, PRODUCT_LABEL } from "@/lib/insurance";
 import { CONSENT_VERSION } from "@/lib/consent";
-import { guideHtml } from "@/lib/guide";
+import {
+  appLinksOf,
+  storedGuideSteps,
+  type StoredGuideSteps,
+  type StudentGuideSteps,
+} from "@/lib/guideSteps";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
 import { plain } from "@/lib/text";
 import type {
@@ -72,7 +77,7 @@ type Candidate = {
   bankAppName: string | null;
   bankFoundedYear: number | null;
   bankHeadquarters: string | null;
-  bankGuide: unknown;
+  bankGuideSteps: unknown;
   bankSort: number;
   code: string | null;
   priority: number;
@@ -100,7 +105,7 @@ async function loadCandidates(
       bankAppName: banks.appName,
       bankFoundedYear: banks.foundedYear,
       bankHeadquarters: banks.headquarters,
-      bankGuide: banks.guide,
+      bankGuideSteps: banks.guideSteps,
       bankSort: banks.sortOrder,
       code: referralCodes.code,
       priority: referralCodes.priority,
@@ -147,7 +152,10 @@ async function loadCandidates(
   }));
 }
 
-type ProgramBank = Omit<StudentBankInfo, "logoUrl"> & { logoKey: string | null };
+type ProgramBank = Omit<StudentBankInfo, "logoUrl" | "steps"> & {
+  logoKey: string | null;
+  steps: StoredGuideSteps | null;
+};
 
 function banksOf(candidates: Candidate[]): ProgramBank[] {
   const unique = new Map<string, Candidate>();
@@ -164,18 +172,40 @@ function banksOf(candidates: Candidate[]): ProgramBank[] {
       appName: c.bankAppName,
       foundedYear: c.bankFoundedYear,
       headquarters: c.bankHeadquarters,
-      guide: guideHtml(c.bankGuide),
+      steps: storedGuideSteps(c.bankGuideSteps),
     }));
 }
 
 const openBanksOf = (candidates: Candidate[], exclude: Set<string>) =>
   banksOf(candidates.filter((c) => c.used < c.quota && !exclude.has(c.bankId)));
 
+async function studentSteps(
+  steps: StoredGuideSteps | null,
+  store: PhotoStore,
+): Promise<StudentGuideSteps | null> {
+  if (!steps) return null;
+  const { download, code, clip } = steps;
+  return {
+    download: {
+      title: download.title,
+      description: download.description,
+      links: appLinksOf(download),
+    },
+    code,
+    clip: {
+      title: clip.title,
+      description: clip.description,
+      clipUrl: clip.clipKey ? await store.signGet(clip.clipKey) : null,
+    },
+  };
+}
+
 const withLogoUrls = (list: ProgramBank[], store: PhotoStore) =>
   Promise.all(
-    list.map(async ({ logoKey, ...b }) => ({
+    list.map(async ({ logoKey, steps, ...b }) => ({
       ...b,
       logoUrl: logoKey ? await store.signGet(logoKey) : null,
+      steps: await studentSteps(steps, store),
     })),
   );
 
@@ -614,13 +644,14 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       id: customerBanks.id,
       bankId: customerBanks.bankId,
       name: banks.name,
+      appName: banks.appName,
       logoKey: banks.logoKey,
       slot: customerBanks.slot,
       status: customerBanks.status,
       failReason: customerBanks.failReason,
       added: customerBanks.added,
       referralCode: customerBanks.referralCode,
-      guide: banks.guide,
+      guideSteps: banks.guideSteps,
       qrKey: referralCodes.qrKey,
       openUrl: referralCodes.openUrl,
     })
@@ -666,6 +697,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       id: r.id,
       bankId: r.bankId,
       name: r.name,
+      appName: r.appName,
       logoUrl: await sign(r.logoKey),
       slot: r.slot,
       status: r.status,
@@ -674,7 +706,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       referralCode: r.status === "selected" ? r.referralCode : "",
       qrUrl: r.status === "selected" ? await sign(r.qrKey) : null,
       openUrl: r.status === "selected" ? r.openUrl : null,
-      guide: r.status === "selected" ? guideHtml(r.guide) : "",
+      steps:
+        r.status === "selected" ? await studentSteps(storedGuideSteps(r.guideSteps), store) : null,
       slots: await Promise.all(
         slots
           .filter((s) => r.status === "selected" && s.bankId === r.bankId)

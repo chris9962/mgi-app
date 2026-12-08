@@ -4,7 +4,6 @@ import { FAKE_WEBP, TEST_NAME, cleanTestUsers, fakeStore, makeActor } from "./he
 import { db } from "../../src/server/db/client";
 import {
   bankPhotoSlots,
-  banks,
   customerBanks,
   customers,
   photoChecks,
@@ -270,31 +269,6 @@ describe("Gửi kiểm tra từng ngân hàng (chốt 2026-11-17)", () => {
   });
 });
 
-describe("Hướng dẫn ở màn mở tài khoản", () => {
-  test("ngân hàng đang mở trả HTML, bản cũ dạng mảng đổi thành danh sách; ngân hàng đã gửi không trả hướng dẫn", async () => {
-    const html = '<p><mark class="marker-yellow">Tải app</mark></p>';
-    await db.update(banks).set({ guide: html }).where(eq(banks.id, bank.A));
-    await db
-      .update(banks)
-      .set({ guide: ["Tải app"] })
-      .where(eq(banks.id, bank.B));
-    const c = await student();
-    const guides = async () =>
-      (
-        await studentState(
-          (await db.select().from(customers).where(eq(customers.id, c.id)))[0],
-          MONTH,
-          fakeStore().store,
-        )
-      ).banks.map((b) => b.guide);
-    expect(await guides()).toEqual([html, "<ol><li>Tải app</li></ol>"]);
-    await put(c, "A", "A1");
-    await put(c, "A", "A2");
-    await submitBank(c, (await rowOf(c, "A")).id);
-    expect(await guides()).toEqual(["", "<ol><li>Tải app</li></ol>"]);
-  });
-});
-
 describe("Màn kết quả", () => {
   test("chờ kiểm tra: trạng thái từng ngân hàng, thời điểm gửi, SĐT phụ huynh của hồ sơ, chưa có voucher", async () => {
     const c = await student();
@@ -304,9 +278,9 @@ describe("Màn kết quả", () => {
     await submitForReview(c);
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     const state = await studentState(row, MONTH, fakeStore().store);
-    expect(state.banks.map((b) => [b.slot, b.status, b.guide, b.slots.length])).toEqual([
-      [1, "pending", "", 0],
-      [2, "pending", "", 0],
+    expect(state.banks.map((b) => [b.slot, b.status, b.steps, b.slots.length])).toEqual([
+      [1, "pending", null, 0],
+      [2, "pending", null, 0],
     ]);
     expect(state.pendingSince).toBe(row.submittedAt!.toISOString());
     expect(state.parentPhone).toBe(row.parentPhone);

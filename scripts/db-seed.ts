@@ -5,6 +5,7 @@ import { db, pool } from "../src/server/db/client";
 import { banks, provinces, wards } from "../src/server/db/schema";
 import { putImage } from "../src/server/storage";
 import bankList from "./data/banks.json";
+import { guideSeeds, seedGuideSteps } from "./lib/bankGuideSteps";
 import vnAddress from "./data/vnAddress.json";
 
 // Danh mục 34 tỉnh, 3.321 xã sau sáp nhập 2025, chép từ mgst-app. Chỉ nạp khi bảng tỉnh còn rỗng.
@@ -85,9 +86,37 @@ async function seedBanks(): Promise<string> {
   return `Thêm ${added.length} ngân hàng, tải logo cho ${missing.length} ngân hàng.`;
 }
 
+// Hướng dẫn 4 bước khởi đầu (2026-12-08): link tải app của mọi ngân hàng, clip của TPBank và MB Bank. Ngân hàng đã có hướng dẫn thì giữ.
+async function seedGuides(): Promise<string> {
+  const empty = await db
+    .select({ code: banks.code, appName: banks.appName })
+    .from(banks)
+    .where(
+      and(
+        inArray(
+          banks.code,
+          guideSeeds.map((g) => g.code),
+        ),
+        isNull(banks.guideSteps),
+      ),
+    );
+  for (const { code, appName } of empty) {
+    const steps = seedGuideSteps(
+      guideSeeds.find((g) => g.code === code)!,
+      appName,
+    );
+    await db
+      .update(banks)
+      .set({ guideSteps: steps })
+      .where(and(eq(banks.code, code), isNull(banks.guideSteps)));
+  }
+  return `Điền hướng dẫn cho ${empty.length} ngân hàng.`;
+}
+
 async function main() {
   console.log(await seedAddress());
   console.log(await seedBanks());
+  console.log(await seedGuides());
   await pool.end();
 }
 

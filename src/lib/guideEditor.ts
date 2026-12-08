@@ -1,59 +1,25 @@
 import {
-  Alignment,
   Bold,
   DecoupledEditor,
   Essentials,
   FontColor,
-  FontSize,
-  Heading,
-  Highlight,
   InlineEditor,
   Italic,
-  List,
+  Link,
   Paragraph,
   PasteFromOffice,
-  RemoveFormat,
   ShiftEnter,
-  Strikethrough,
-  Underline,
   type EditorConfig,
 } from "ckeditor5";
 import vi from "ckeditor5/translations/vi.js";
-import { GUIDE_MARKERS, GUIDE_TEXT_COLORS } from "./guide";
+import { GUIDE_TEXT_COLORS } from "./guide";
 import "ckeditor5/ckeditor5.css";
 import "./guideEditor.css";
-
-// Không nạp plugin ảnh, video, liên kết, bảng: CKEditor bỏ mọi thẻ không có plugin, kể cả khi dán hay gọi API.
-const FORMAT = [
-  Paragraph,
-  ShiftEnter,
-  Heading,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  FontSize,
-  FontColor,
-  Highlight,
-  List,
-  Alignment,
-];
 
 // Bản tiếng Việt của CKEditor thiếu hoặc dịch sai các chữ này.
 const LABELS = {
   vi: {
     dictionary: {
-      Highlight: "Highlight",
-      "Remove highlight": "Bỏ highlight",
-      "Text highlight toolbar": "Màu highlight",
-      "Remove Format": "Xoá định dạng",
-      "Numbered List": "Danh sách đánh số",
-      "Bulleted List": "Danh sách gạch đầu dòng",
-      "Text alignment": "Canh lề",
-      "Font Size": "Cỡ chữ",
-      Huge: "Rất lớn",
-      Underline: "Gạch chân",
-      Redo: "Làm lại",
       "Remove color": "Bỏ màu",
       "Editor toolbar": "Thanh công cụ",
     },
@@ -61,39 +27,25 @@ const LABELS = {
   },
 };
 
-const BASE: EditorConfig = {
+// Mô tả của bước: một hai câu, chỉ đậm, nghiêng, màu chữ và liên kết như phác thảo 2026-12-07.
+// Không nạp plugin ảnh, video, bảng: CKEditor bỏ mọi thẻ không có plugin, kể cả khi dán hay gọi API.
+const STEP_FORMAT = [Paragraph, ShiftEnter, Bold, Italic, FontColor, Link];
+const STEP: EditorConfig = {
   licenseKey: "GPL",
   language: { ui: "vi", content: "vi" },
   translations: [vi, LABELS],
-  heading: {
-    options: [
-      { model: "paragraph", title: "Đoạn văn", class: "ck-heading_paragraph" },
-      { model: "heading3", view: "h3", title: "Tiêu đề lớn", class: "ck-heading_heading3" },
-      { model: "heading4", view: "h4", title: "Tiêu đề nhỏ", class: "ck-heading_heading4" },
-    ],
-  },
-  fontSize: { options: ["small", "default", "big", "huge"] },
   fontColor: { colors: GUIDE_TEXT_COLORS, columns: 4, documentColors: 0, colorPicker: false },
-  highlight: {
-    options: GUIDE_MARKERS.map(({ key, title }) => ({
-      model: `${key}Marker`,
-      class: `marker-${key}`,
-      title,
-      color: `var(--ck-content-highlight-marker-${key})`,
-      type: "marker",
-    })),
-  },
-  alignment: { options: ["left", "center", "right"] },
+  // Link mở tab mới và có noopener; CKEditor tự thay link javascript: bằng #.
+  link: { addTargetToExternalLinks: true, defaultProtocol: "https://" },
 };
 
-export const createGuideEditor = (element: HTMLElement, html: string) =>
+export const createStepEditor = (element: HTMLElement, html: string, label: string) =>
   DecoupledEditor.create({
-    ...BASE,
-    root: { element, initialData: html, label: "Các bước" },
+    ...STEP,
+    root: { element, initialData: html, label },
     ui: {
-      // Hộp mở bằng showModal nằm trên mọi phần tử của body: chú thích nút và bảng nổi phải gắn trong chính hộp.
-      overlayContainer: element.closest("dialog") ?? document.body,
-      // Mặc định logo nằm trên viền dưới, viền đó nằm ngoài vùng cuộn của ô soạn nên logo bị che.
+      // Hộp của trang quản lý là Radix: ô nhập link nằm ngoài hộp thì Radix kéo tiêu điểm về, không gõ được.
+      overlayContainer: element.closest<HTMLElement>("dialog, [role='dialog']") ?? document.body,
       poweredBy: {
         position: "inside",
         side: "right",
@@ -102,43 +54,20 @@ export const createGuideEditor = (element: HTMLElement, html: string) =>
         horizontalOffset: 5,
       },
     },
-    plugins: [Essentials, ...FORMAT, RemoveFormat, PasteFromOffice],
-    toolbar: {
-      items: [
-        "undo",
-        "redo",
-        "|",
-        "heading",
-        "fontSize",
-        "|",
-        "bold",
-        "italic",
-        "underline",
-        "strikethrough",
-        "|",
-        "fontColor",
-        "highlight",
-        "|",
-        "alignment",
-        "bulletedList",
-        "numberedList",
-        "|",
-        "removeFormat",
-      ],
-      shouldNotGroupWhenFull: true,
-    },
+    plugins: [Essentials, ...STEP_FORMAT, PasteFromOffice],
+    toolbar: { items: ["bold", "italic", "fontColor", "link"], shouldNotGroupWhenFull: true },
   });
 
-// Không nạp Essentials: gói này thêm "Press Alt+0 for help" vào tên vùng hướng dẫn mà học sinh không có gì để bấm.
-export async function createGuideView(element: HTMLElement, html: string) {
+// Không nạp Essentials: gói này thêm "Press Alt+0 for help" vào tên vùng mô tả mà học sinh không có gì để bấm.
+export async function createStepView(element: HTMLElement, html: string) {
   const editor = await InlineEditor.create({
-    ...BASE,
-    root: { element, initialData: html, label: "Hướng dẫn" },
-    plugins: FORMAT,
+    ...STEP,
+    root: { element, initialData: html, label: "Mô tả bước" },
+    plugins: STEP_FORMAT,
     toolbar: [],
   });
   editor.enableReadOnlyMode("student");
-  // CKEditor ghi role textbox: trình đọc màn hình coi là ô nhập và không đọc danh sách bên trong.
+  // CKEditor ghi role textbox: trình đọc màn hình coi là ô nhập và không đọc nội dung bên trong.
   editor.editing.view.change((writer) =>
     writer.setAttribute("role", "group", editor.editing.view.document.getRoot()!),
   );

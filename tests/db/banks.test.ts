@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { TEST_NAME, cleanTestUsers, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { bankPhotoSlots, banks } from "../../src/server/db/schema";
+import { bankPhotoSlots } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
 import {
   createBank,
@@ -150,10 +150,8 @@ describe("ngân hàng", () => {
   test("bỏ khung ảnh thì ghi removed_at, không xoá dòng", async () => {
     const bank = await createBank(manager, form("ZZTG", "G"));
     if (!bank.ok) throw new Error(bank.message);
-    const GUIDE =
-      '<ol><li><mark class="marker-yellow">Tải app</mark></li><li>Mở tài khoản</li></ol>';
     const g = (slots: object[], seenSlotIds: string[] = []) =>
-      GuideForm.parse({ guide: GUIDE, slots, seenSlotIds });
+      GuideForm.parse({ slots, seenSlotIds });
     expect(
       (
         await saveGuide(
@@ -167,7 +165,6 @@ describe("ngân hàng", () => {
       ).ok,
     ).toBe(true);
     const first = (await getGuide(bank.id))!;
-    expect(first.guide).toBe(GUIDE);
     expect(first.slots.map((s) => s.name)).toEqual(["Ảnh màn hình chính", "Ảnh chuyển khoản"]);
     expect(
       (
@@ -189,16 +186,35 @@ describe("ngân hàng", () => {
     expect((await listBanks(manager)).find((b) => b.id === bank.id)?.slotCount).toBe(1);
   });
 
-  test("hướng dẫn cũ dạng mảng bước đọc ra thành danh sách đánh số", async () => {
-    const bank = await createBank(manager, form("ZZTGC", "Hướng dẫn cũ"));
+  test("3 bước hướng dẫn: lưu, đọc lại; form không gửi steps thì giữ các bước đang có", async () => {
+    const bank = await createBank(manager, form("ZZTGS", "Bước"));
     if (!bank.ok) throw new Error(bank.message);
-    await db
-      .update(banks)
-      .set({ guide: ["Tải app", "Nhập <mã>"] })
-      .where(eq(banks.id, bank.id));
-    expect((await getGuide(bank.id))?.guide).toBe(
-      "<ol><li>Tải app</li><li>Nhập &lt;mã&gt;</li></ol>",
+    expect((await getGuide(bank.id))!.steps).toBeNull();
+    const slots = [{ name: "Ảnh", sampleKey: null, checkName: false, checkCode: false }];
+    const steps = {
+      download: {
+        title: "Tải app",
+        description: "<p>Cài app.</p>",
+        linkKind: "two" as const,
+        url: "",
+        appStoreUrl: "https://apps.apple.com/vn/app/x/id1",
+        googlePlayUrl: "https://play.google.com/store/apps/details?id=x",
+      },
+      code: { title: "Quét QR code", description: "", showCode: false },
+      clip: { title: "Đăng ký", description: "", clipKey: null, clipName: null },
+    };
+    expect(
+      (await saveGuide(manager, bank.id, GuideForm.parse({ slots, seenSlotIds: [], steps }))).ok,
+    ).toBe(true);
+    const saved = (await getGuide(bank.id))!;
+    expect(saved.steps).toEqual(steps);
+    const kept = await saveGuide(
+      manager,
+      bank.id,
+      GuideForm.parse({ slots: saved.slots, seenSlotIds: saved.slots.map((s) => s.id) }),
     );
+    expect(kept.ok).toBe(true);
+    expect((await getGuide(bank.id))!.steps).toEqual(steps);
   });
 
   test("khung ảnh của ngân hàng khác bị từ chối", async () => {
@@ -209,7 +225,6 @@ describe("ngân hàng", () => {
       manager,
       a.id,
       GuideForm.parse({
-        guide: "",
         slots: [{ name: "A1", sampleKey: null, checkName: false, checkCode: false }],
         seenSlotIds: [],
       }),
@@ -218,7 +233,7 @@ describe("ngân hàng", () => {
     const r = await saveGuide(
       manager,
       b.id,
-      GuideForm.parse({ guide: "", slots: [{ ...slotOfA }], seenSlotIds: [] }),
+      GuideForm.parse({ slots: [{ ...slotOfA }], seenSlotIds: [] }),
     );
     expect(r.ok).toBe(false);
   });

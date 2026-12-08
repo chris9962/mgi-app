@@ -165,7 +165,10 @@ export const banks = pgTable("banks", {
   name: text("name").notNull(),
   // Ví điện tử (ShopeePay) không nhận chuyển khoản: quà 20.000 đồng của ví chuyển vào một ngân hàng Đạt khác (chốt 2026-12-04).
   kind: bankKind("kind").notNull().default("bank"),
+  // Hướng dẫn CKEditor cũ: từ 2026-12-08 không màn nào đọc hay ghi, giữ cột để không mất dữ liệu.
   guide: jsonb("guide").notNull().default([]),
+  // Hướng dẫn 4 bước cố định; null thì web học sinh hiện 4 bước với nội dung trống.
+  guideSteps: jsonb("guide_steps"),
   sortOrder: smallint("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
   logoKey: text("logo_key"),

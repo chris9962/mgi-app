@@ -13,7 +13,7 @@ import { writeAudit } from "./audit";
 import { isUniqueViolation } from "./db/errors";
 import { matchesEachTerm } from "./search";
 import { can, canManageBank } from "@/lib/permissions";
-import { guideHtml } from "@/lib/guide";
+import { storedGuideSteps, type StoredGuideSteps } from "@/lib/guideSteps";
 import { currentYearMonth } from "@/lib/month";
 import type { SessionUser } from "@/lib/types";
 import type { BankFormValues, GuideFormValues } from "@/lib/bankForm";
@@ -268,8 +268,11 @@ export async function setBankActive(
 
 export async function getGuide(
   bankId: string,
-): Promise<{ guide: string; slots: GuideSlotRow[] } | null> {
-  const [bank] = await db.select({ guide: banks.guide }).from(banks).where(eq(banks.id, bankId));
+): Promise<{ steps: StoredGuideSteps | null; slots: GuideSlotRow[] } | null> {
+  const [bank] = await db
+    .select({ steps: banks.guideSteps })
+    .from(banks)
+    .where(eq(banks.id, bankId));
   if (!bank) return null;
   const slots = await db
     .select({
@@ -282,7 +285,7 @@ export async function getGuide(
     .from(bankPhotoSlots)
     .where(and(eq(bankPhotoSlots.bankId, bankId), isNull(bankPhotoSlots.removedAt)))
     .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name));
-  return { guide: guideHtml(bank.guide), slots };
+  return { steps: storedGuideSteps(bank.steps), slots };
 }
 
 export async function saveGuide(
@@ -302,7 +305,8 @@ export async function saveGuide(
   if (values.slots.some((s) => s.id && !currentIds.has(s.id)))
     return fail("Khung ảnh không thuộc ngân hàng này.", 400, "slots");
   await db.transaction(async (tx) => {
-    await tx.update(banks).set({ guide: values.guide }).where(eq(banks.id, bankId));
+    if (values.steps)
+      await tx.update(banks).set({ guideSteps: values.steps }).where(eq(banks.id, bankId));
     const kept = new Set(values.slots.flatMap((s) => (s.id ? [s.id] : [])));
     // Bỏ khung thì đánh dấu removed_at: ảnh học sinh đã nộp vào khung đó vẫn giữ tên khung.
     const removed = current.slots.filter((s) => !kept.has(s.id)).map((s) => s.id);

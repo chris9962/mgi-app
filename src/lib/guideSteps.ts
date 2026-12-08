@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { isGuideClipKey } from "./imageKey";
+
+// Hướng dẫn cố định 4 bước (chốt 2026-12-08): 1 Tải app, 2 Mã giới thiệu, 3 Clip; bước 4 Nộp ảnh lấy từ khung ảnh của ngân hàng.
+const StoredGuide = z.object({
+  download: z.object({
+    title: z.string().min(1),
+    description: z.string(),
+    linkKind: z.enum(["one", "two"]),
+    url: z.string(),
+    appStoreUrl: z.string(),
+    googlePlayUrl: z.string(),
+  }),
+  code: z.object({ title: z.string().min(1), description: z.string(), showCode: z.boolean() }),
+  clip: z.object({
+    title: z.string().min(1),
+    description: z.string(),
+    clipKey: z.string().refine(isGuideClipKey).nullable(),
+    clipName: z.string().nullable(),
+  }),
+});
+export type StoredGuideSteps = z.output<typeof StoredGuide>;
+
+// Cột jsonb không có ràng buộc kiểu: dữ liệu hỏng thì coi như chưa nhập.
+export function storedGuideSteps(stored: unknown): StoredGuideSteps | null {
+  const r = StoredGuide.safeParse(stored);
+  return r.success ? r.data : null;
+}
+
+// one: link chung của ngân hàng tự chọn store theo máy. two: ngân hàng không có link chung (BIDV, SHB, VPBank), web học sinh tự chọn store.
+export type AppLinks =
+  { kind: "one"; url: string } | { kind: "two"; appStoreUrl: string; googlePlayUrl: string };
+
+export function appLinksOf(
+  download: Pick<
+    StoredGuideSteps["download"],
+    "linkKind" | "url" | "appStoreUrl" | "googlePlayUrl"
+  >,
+): AppLinks {
+  return download.linkKind === "two"
+    ? { kind: "two", appStoreUrl: download.appStoreUrl, googlePlayUrl: download.googlePlayUrl }
+    : { kind: "one", url: download.url };
+}
+
+// iPadOS báo mình là Macintosh; máy Mac không có màn cảm ứng nên maxTouchPoints là 0.
+export function appLinkFor(links: AppLinks, userAgent: string, maxTouchPoints: number) {
+  if (links.kind === "one") return links.url;
+  const apple =
+    /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+  return apple ? links.appStoreUrl : links.googlePlayUrl;
+}
+
+// Bản gửi cho học sinh: link clip đã ký sẵn. links null: ngân hàng chưa nhập hướng dẫn, không có nút Tải app.
+export type StudentGuideSteps = {
+  download: { title: string; description: string; links: AppLinks | null };
+  code: { title: string; description: string; showCode: boolean };
+  clip: { title: string; description: string; clipUrl: string | null };
+};
+
+// Tiêu đề mẫu chép từ phác thảo 2026-12-07: ô Tiêu đề điền sẵn ở trang quản lý, và là tiêu đề học sinh thấy khi ngân hàng chưa nhập hướng dẫn.
+export const STEP_TITLES = {
+  download: (appName: string | null) => (appName ? `Tải ứng dụng ${appName}` : "Tải ứng dụng"),
+  code: "Sao chép mã giới thiệu",
+  clip: "Đăng ký tài khoản trong app",
+};
+
+// Chỉ có một kiểu hướng dẫn (chốt 2026-12-08): ngân hàng chưa nhập thì học sinh vẫn thấy 4 bước, nội dung để trống.
+export const emptyGuideSteps = (appName: string | null): StudentGuideSteps => ({
+  download: { title: STEP_TITLES.download(appName), description: "", links: null },
+  code: { title: STEP_TITLES.code, description: "", showCode: true },
+  clip: { title: STEP_TITLES.clip, description: "", clipUrl: null },
+});

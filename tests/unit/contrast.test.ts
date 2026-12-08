@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { GUIDE_MARKERS, GUIDE_TEXT_COLORS } from "../../src/lib/guide";
+import { GUIDE_TEXT_COLORS } from "../../src/lib/guide";
 
 const css = readFileSync(new URL("../../src/app/globals.css", import.meta.url), "utf8");
 const block = (selector: string) =>
@@ -50,12 +50,11 @@ describe("tương phản WCAG AA trong hướng dẫn mở tài khoản", () => 
     if (!m) throw new Error(`thiếu --${name} trong guideEditor.css`);
     return m[1];
   };
-  // Học sinh đọc trên nền trang và nền thẻ của bộ sáng, hoặc trên một màu highlight.
+  // Học sinh đọc trên nền trang và nền thẻ của bộ sáng.
   const grounds = [
     ["nền trang", token(":root {", "bg")],
     ["nền thẻ", token(":root {", "card")],
     ["nền ô soạn", value("guide-paper")],
-    ...GUIDE_MARKERS.map((m) => [m.title, value(`ck-content-highlight-marker-${m.key}`)]),
   ];
   for (const { color, label } of [
     ...GUIDE_TEXT_COLORS,
@@ -65,8 +64,4 @@ describe("tương phản WCAG AA trong hướng dẫn mở tài khoản", () => 
       for (const [name, ground] of grounds)
         expect([name, ratio(color, ground) >= 4.5]).toEqual([name, true]);
     });
-  test("số thứ tự của danh sách trên nền trang, nền thẻ ≥ 4.5", () => {
-    for (const [, ground] of grounds.slice(0, 3))
-      expect(ratio(value("guide-number"), ground)).toBeGreaterThanOrEqual(4.5);
-  });
 });

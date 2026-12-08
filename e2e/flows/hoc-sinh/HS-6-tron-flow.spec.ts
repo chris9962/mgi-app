@@ -157,7 +157,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await look(page);
   });
 
-  await test.step("Bấm Quét QR code, mở tài khoản trong app ngân hàng", async () => {
+  await test.step("Bấm Mở link QR, mở tài khoản trong app ngân hàng", async () => {
     // Trang ngân hàng mở ở tab mới, ngoài khung quay; chặn lại để lượt quay không gọi ra ngoài.
     await page
       .context()
@@ -166,7 +166,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
       );
     const [popup] = await Promise.all([
       page.context().waitForEvent("page"),
-      panel.getByRole("link", { name: "Quét QR code" }).click(),
+      panel.getByRole("link", { name: "Mở link QR" }).click(),
     ]);
     await popup.close();
     await card(page, "Mở tài khoản trong app ngân hàng", "Chụp màn hình từng bước để nộp ảnh.");
