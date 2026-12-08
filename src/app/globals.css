@@ -467,6 +467,10 @@ body {
 :root {
   --steps-h: 2.875rem;
 }
+/* Màn mới trượt ngang vào không làm trang cuộn ngang. Cắt ở body (trình duyệt chuyển lên khung nhìn), không cắt ở thẻ bao: thẻ cha có overflow-x: clip làm thanh dính rung 1-2 px khi cuộn trên Safari iPhone (WebKit bug 330142, sửa 2026-11-04). */
+body:has([data-student]) {
+  overflow-x: hidden;
+}
 /* Phần tử nhận tiêu điểm khi cuộn tới không nằm dưới thanh bước (WCAG 2.4.11). */
 html:has([data-steps]) {
   scroll-padding-top: var(--steps-h);
