@@ -119,6 +119,16 @@ describe("kho mã giới thiệu", () => {
     ).toBe(false);
   });
 
+  test("người chuyển quà: mã mới mặc định Công ty chuyển, sửa sang Ngân hàng tự chuyển thì lưu", async () => {
+    const r = await createCode(manager, codeForm(bankA, "Payer"));
+    if (!r.ok) throw new Error(r.message);
+    expect((await find(manager, "Payer")).giftPayer).toBe("company");
+    expect(
+      (await updateCode(manager, r.id, codeForm(bankA, "Payer", { giftPayer: "bank" }))).ok,
+    ).toBe(true);
+    expect((await find(manager, "Payer")).giftPayer).toBe("bank");
+  });
+
   test("sửa số lượt đổi tháng đang chạy, tháng đã qua giữ nguyên", async () => {
     const r = await createCode(manager, codeForm(bankA, "A2"));
     if (!r.ok) throw new Error(r.message);

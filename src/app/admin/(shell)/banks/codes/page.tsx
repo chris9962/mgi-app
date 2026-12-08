@@ -152,6 +152,7 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
                         id: c.id,
                         bankId: c.bankId,
                         guideId: c.guideId,
+                        giftPayer: c.giftPayer,
                         displayName: c.displayName,
                         code: c.code ?? "",
                         qrKey: c.qrKey,

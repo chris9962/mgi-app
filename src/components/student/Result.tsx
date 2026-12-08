@@ -148,6 +148,13 @@ function GiftBox({ gift, onGift }: { gift: StudentGift; onGift: (bankId: string)
     </strong>
   );
   const box = "ml-[84px] rounded-[10px] bg-surface px-2.5 py-2";
+  if (!gift.claim && gift.bankPays)
+    return (
+      <div className={`${box} flex flex-col gap-0.5 text-[13px] text-text-2`}>
+        {amount}
+        <span>Ngân hàng chuyển trong 2-5 ngày làm việc</span>
+      </div>
+    );
   if (!gift.claim)
     return (
       <div className={`${box} flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5`}>

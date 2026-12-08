@@ -24,6 +24,28 @@ const code = (qrKey: unknown, codeText = "") =>
     schoolIds: [],
   });
 
+describe("người chuyển quà của mã", () => {
+  const payer = (giftPayer?: unknown) =>
+    CodeForm.safeParse({
+      bankId: BANK,
+      guideId: UUID,
+      displayName: "x",
+      code: "ND",
+      qrKey: null,
+      openUrl: "",
+      monthlyQuota: "1",
+      priority: "0",
+      schoolIds: [],
+      ...(giftPayer === undefined ? {} : { giftPayer }),
+    });
+  test("không gửi thì Công ty chuyển; nhận company, bank; giá trị khác bị từ chối", () => {
+    expect(payer().data?.giftPayer).toBe("company");
+    expect(payer("bank").data?.giftPayer).toBe("bank");
+    expect(payer("company").data?.giftPayer).toBe("company");
+    expect(payer("school").success).toBe(false);
+  });
+});
+
 describe("khoá ảnh trong form", () => {
   test("mã chỉ có qrKey rỗng thì bị từ chối", () => expect(code("").success).toBe(false));
   test("qrKey phải nằm trong thư mục qr", () => {

@@ -52,6 +52,7 @@ export const permission = pgEnum("permission", [
 ]);
 export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
 export const bankKind = pgEnum("bank_kind", ["bank", "wallet"]);
+export const giftPayer = pgEnum("gift_payer", ["company", "bank"]);
 export const insuranceOrderStatus = pgEnum("insurance_order_status", [
   "queued",
   "creating",
@@ -265,6 +266,8 @@ export const referralCodes = pgTable(
     openUrl: text("open_url"),
     monthlyQuota: integer("monthly_quota").notNull(),
     priority: smallint("priority").notNull().default(0),
+    // bank: ngân hàng tự chuyển quà vào tài khoản vừa mở, học sinh không khai số tài khoản (chốt 2026-12-08).
+    giftPayer: giftPayer("gift_payer").notNull().default("company"),
     active: boolean("active").notNull().default(true),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: createdAt(),

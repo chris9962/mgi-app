@@ -74,6 +74,8 @@ export type StudentGift = {
   // Quà của ví: học sinh chọn một trong receivers (ngân hàng loại Ngân hàng đã Đạt) để nhận.
   wallet: boolean;
   receivers: { bankId: string; bankName: string }[];
+  // Mã của ngân hàng này ghi Ngân hàng tự chuyển: không khai tài khoản; claim chỉ còn ở dòng khai trước khi mã đổi.
+  bankPays: boolean;
   // bankId, bankName của claim là ngân hàng nhận.
   claim: {
     bankId: string;

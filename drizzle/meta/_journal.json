@@ -218,6 +218,13 @@
       "when": 1796717283165,
       "tag": "0030_bank_guides",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796724264709,
+      "tag": "0031_referral_code_gift_payer",
+      "breakpoints": true
     }
   ]
 }

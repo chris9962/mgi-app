@@ -10,7 +10,7 @@ import { MultiSelect, type Option } from "@/components/ui/MultiSelect";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
-import { CodeForm } from "@/lib/codeForm";
+import { CodeForm, GIFT_PAYERS, GIFT_PAYER_LABEL, type GiftPayer } from "@/lib/codeForm";
 import { httpLinkIn, readQrImage } from "@/lib/readQrImage";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
 
@@ -22,6 +22,7 @@ export type CodeDefaults = {
   id?: string;
   bankId: string;
   guideId: string;
+  giftPayer: GiftPayer;
   displayName: string;
   code: string;
   qrKey: string | null;
@@ -53,6 +54,7 @@ export function CodeFormDialog({
   const start: CodeDefaults = initial ?? {
     bankId: banks[0]?.id ?? "",
     guideId: onlyGuideOf(banks[0]),
+    giftPayer: "company",
     displayName: "",
     code: "",
     qrKey: null,
@@ -111,6 +113,7 @@ export function CodeFormDialog({
     const raw = {
       bankId: start.id ? start.bankId : bankId,
       guideId,
+      giftPayer: f.get("giftPayer"),
       displayName: f.get("displayName"),
       code: f.get("code"),
       qrKey,
@@ -181,6 +184,13 @@ export function CodeFormDialog({
               ...guides.map((g) => ({ value: g.id, label: g.name })),
             ]}
             error={errors.guideId}
+          />
+          <Select
+            name="giftPayer"
+            label="Người chuyển quà"
+            defaultValue={start.giftPayer}
+            options={GIFT_PAYERS.map((p) => ({ value: p, label: GIFT_PAYER_LABEL[p] }))}
+            error={errors.giftPayer}
           />
           <TextField
             name="displayName"

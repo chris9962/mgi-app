@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, gte, inArray, like, lt, sql, type SQL } from "drizzle-orm";
 import { db } from "./db/client";
-import { banks, customerBanks, customers, schools, users } from "./db/schema";
+import { banks, customerBanks, customers, referralCodes, schools, users } from "./db/schema";
 import { containsPattern, likeEachTerm, phoneDigits } from "./search";
 import { customerScope, reviewsBank } from "@/lib/permissions";
 import { dayRange, type CustomerFilters } from "@/lib/customerFilters";
@@ -110,6 +110,7 @@ export async function banksOf(actor: SessionUser, customerIds: string[]) {
       name: banks.name,
       status: customerBanks.status,
       referralCode: customerBanks.referralCode,
+      giftPayer: referralCodes.giftPayer,
       reviewedAt: customerBanks.reviewedAt,
       reviewerId: customerBanks.reviewedBy,
       reviewer: users.fullName,
@@ -117,6 +118,7 @@ export async function banksOf(actor: SessionUser, customerIds: string[]) {
     })
     .from(customerBanks)
     .innerJoin(banks, eq(banks.id, customerBanks.bankId))
+    .innerJoin(referralCodes, eq(referralCodes.id, customerBanks.referralCodeId))
     .leftJoin(users, eq(users.id, customerBanks.reviewedBy))
     .where(inArray(customerBanks.customerId, customerIds))
     .orderBy(asc(customerBanks.slot));

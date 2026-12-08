@@ -19,7 +19,7 @@ import { schoolLabels } from "./schools";
 import { can, canManageBank } from "@/lib/permissions";
 import { currentYearMonth } from "@/lib/month";
 import type { SessionUser } from "@/lib/types";
-import type { CodeFormValues } from "@/lib/codeForm";
+import type { CodeFormValues, GiftPayer } from "@/lib/codeForm";
 
 export const PAGE_SIZE = 15;
 
@@ -29,6 +29,7 @@ export type CodeRow = {
   id: string;
   bankId: string;
   guideId: string;
+  giftPayer: GiftPayer;
   bankName: string;
   displayName: string;
   code: string | null;
@@ -117,6 +118,7 @@ export async function listCodes(
       id: referralCodes.id,
       bankId: referralCodes.bankId,
       guideId: referralCodes.guideId,
+      giftPayer: referralCodes.giftPayer,
       bankName: banks.name,
       displayName: referralCodes.displayName,
       code: referralCodes.code,
@@ -195,6 +197,7 @@ async function nameTaken(bankId: string, displayName: string, exceptId?: string)
 
 const record = (v: CodeFormValues) => ({
   guideId: v.guideId,
+  giftPayer: v.giftPayer,
   displayName: v.displayName,
   code: v.code,
   qrKey: v.qrKey,

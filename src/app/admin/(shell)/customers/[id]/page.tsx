@@ -31,6 +31,7 @@ import { StatusTag } from "@/components/ui/StatusTag";
 import { UserLink, UserLinks } from "@/components/users/UserLink";
 import { SendVoucherButton } from "@/components/zalo/SendVoucherButton";
 import { formatDateTime, formatDay } from "@/lib/dates";
+import { GIFT_PAYER_LABEL } from "@/lib/codeForm";
 import { giftAmountLabel } from "@/lib/giftForm";
 import { ORDER_STATUS_LABEL, PRODUCT_LABEL } from "@/lib/insurance";
 import { can } from "@/lib/permissions";
@@ -505,6 +506,8 @@ export default async function CustomerPage({
                         <StatusTag tone="ok">Đã chuyển</StatusTag>
                       ) : g.claim ? (
                         <StatusTag tone="progress">Chờ chuyển</StatusTag>
+                      ) : g.bankPays ? (
+                        <StatusTag tone="neutral">{GIFT_PAYER_LABEL.bank}</StatusTag>
                       ) : (
                         <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
                       )}

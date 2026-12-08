@@ -9,10 +9,18 @@ const optionalText = z
   .refine(noControlChar, CONTROL_CHAR_MESSAGE)
   .transform((v) => (v === "" ? null : v));
 
+export const GIFT_PAYERS = ["company", "bank"] as const;
+export type GiftPayer = (typeof GIFT_PAYERS)[number];
+export const GIFT_PAYER_LABEL: Record<GiftPayer, string> = {
+  company: "Công ty chuyển",
+  bank: "Ngân hàng tự chuyển",
+};
+
 export const CodeForm = z
   .object({
     bankId: z.uuid("Chọn ngân hàng"),
     guideId: z.uuid("Chọn hướng dẫn"),
+    giftPayer: z.enum(GIFT_PAYERS, "Chọn người chuyển quà").default("company"),
     displayName: z
       .string()
       .trim()

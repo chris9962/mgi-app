@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "./db/client";
-import { banks, customerBanks, customers, giftClaims, users } from "./db/schema";
+import { banks, customerBanks, customers, giftClaims, referralCodes, users } from "./db/schema";
 import { writeAudit } from "./audit";
 import { isUniqueViolation } from "./db/errors";
 import type { Customer } from "./customers";
@@ -25,11 +25,17 @@ type Executor = Pick<typeof db, "select">;
 async function passedBanks(
   ex: Executor,
   customerId: string,
-): Promise<{ id: string; name: string; kind: "bank" | "wallet" }[]> {
+): Promise<{ id: string; name: string; kind: "bank" | "wallet"; bankPays: boolean }[]> {
   return ex
-    .select({ id: banks.id, name: banks.name, kind: banks.kind })
+    .select({
+      id: banks.id,
+      name: banks.name,
+      kind: banks.kind,
+      bankPays: sql<boolean>`${referralCodes.giftPayer} = 'bank'`,
+    })
     .from(customerBanks)
     .innerJoin(banks, eq(banks.id, customerBanks.bankId))
+    .innerJoin(referralCodes, eq(referralCodes.id, customerBanks.referralCodeId))
     .where(and(eq(customerBanks.customerId, customerId), eq(customerBanks.status, "passed")))
     .orderBy(asc(customerBanks.reviewedAt), asc(customerBanks.slot));
 }
@@ -60,8 +66,13 @@ const claimsOf = (ex: Executor, customerId: string) =>
 
 type Claim = Awaited<ReturnType<typeof claimsOf>>[number];
 
-const receiversOf = (passed: Awaited<ReturnType<typeof passedBanks>>) =>
+type Passed = Awaited<ReturnType<typeof passedBanks>>;
+
+const receiversOf = (passed: Passed) =>
   passed.filter((b) => b.kind === "bank").map((b) => ({ bankId: b.id, bankName: b.name }));
+
+const bankPaysOf = (passed: Passed, bankId: string) =>
+  passed.some((b) => b.id === bankId && b.bankPays);
 
 export async function giftState(customerId: string): Promise<StudentGift[]> {
   const [passed, claims] = await Promise.all([
@@ -74,6 +85,7 @@ export async function giftState(customerId: string): Promise<StudentGift[]> {
       bankId,
       bankName,
       wallet,
+      bankPays: bankPaysOf(passed, bankId),
       receivers: wallet ? receiversOf(passed) : [],
       claim: claim && {
         bankId: claim.receiveBankId,
@@ -88,7 +100,7 @@ export async function giftState(customerId: string): Promise<StudentGift[]> {
 
 // waiting: dòng đã khai mà chưa thành quà, như dòng khai trước 2026-12-04 của ngân hàng chưa Đạt; chưa đánh dấu chuyển được.
 export type GiftDetail = {
-  slots: GiftSlot<Claim>[];
+  slots: (GiftSlot<Claim> & { bankPays: boolean })[];
   waiting: (Claim & { bankPassed: boolean })[];
 };
 
@@ -101,7 +113,7 @@ export async function giftDetail(customerId: string): Promise<GiftDetail> {
   const waiting = claims
     .filter((c) => !slots.some((s) => s.claim === c))
     .map((c) => ({ ...c, bankPassed: passed.some((b) => b.id === c.bankId) }));
-  return { slots, waiting };
+  return { slots: slots.map((s) => ({ ...s, bankPays: bankPaysOf(passed, s.bankId) })), waiting };
 }
 
 export async function claimGift(
@@ -121,6 +133,7 @@ export async function claimGift(
       const slot = slots.find((s) => s.bankId === values.bankId);
       if (!slot) return fail("Ngân hàng này không có quà.", 400, "bankId");
       if (slot.claim) return fail("Đã nhập thông tin nhận quà.", 409);
+      if (bankPaysOf(passed, slot.bankId)) return fail("Ngân hàng tự chuyển quà này.", 409);
       const wallet = passed.some((b) => b.id === slot.bankId && b.kind === "wallet");
       const receiveBankId = wallet ? values.receiveBankId : slot.bankId;
       if (!receiveBankId || !receiversOf(passed).some((b) => b.bankId === receiveBankId))

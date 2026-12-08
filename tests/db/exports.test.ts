@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { auditLog, banks, giftClaims, vouchers } from "../../src/server/db/schema";
+import { auditLog, banks, giftClaims, referralCodes, vouchers } from "../../src/server/db/schema";
 import {
   exportCustomerBanks,
   exportCustomers,
@@ -305,6 +305,28 @@ describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng",
     expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TIỀN CẦN CK").idx).numFmt).toBe("#,##0");
     // Số tài khoản là chữ: Excel không bỏ số 0 ở đầu.
     expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TÀI KHOẢN").idx).numFmt).toBe("@");
+  });
+
+  test("quà của mã Ngân hàng tự chuyển: không tính tiền cần chuyển, cột Chuyển quà ghi Ngân hàng tự chuyển", async () => {
+    const q = await setupProgram("xbank", ["A", "B"]);
+    await db.update(referralCodes).set({ giftPayer: "bank" }).where(eq(referralCodes.id, q.code.B));
+    await insertCustomer(q, {
+      fullName: "Xuatnh Một",
+      status: "reviewed",
+      banks: [
+        { key: "A", status: "passed", reviewedAt: new Date("2026-12-04T01:00:00Z") },
+        { key: "B", status: "passed", reviewedAt: new Date("2026-12-04T02:00:00Z") },
+      ],
+    });
+    const r = await exportCustomers(q.manager, parseCustomerFilters({ q: "xuatnh" }), null);
+    if (!r.ok) throw new Error(r.message);
+    const ws = await sheet(r.bytes);
+    const cells = (row: number) =>
+      ["TRẠNG THÁI", "SỐ TÀI KHOẢN", "SỐ TIỀN CẦN CK", "CHUYỂN QUÀ"].map((h) =>
+        groupColumn(ws, "ZXBANKB", h).cell(row),
+      );
+    expect(cells(4)).toEqual(["Đạt", "", "", "Ngân hàng tự chuyển"]);
+    expect(cells(2)).toEqual([1, "", 0, 0]);
   });
 
   test("chỉ ngân hàng có hồ sơ trong file mới có nhóm, xếp như Cấu hình ngân hàng: đang dùng trước, rồi thứ tự, rồi tên", async () => {
