@@ -38,7 +38,7 @@ describe("hướng dẫn 4 bước seed sẵn", () => {
     expect(tpb.download.title).toBe("Tải ứng dụng TPBank Mobile");
     expect([tpb.download.description, tpb.code, tpb.clip.title]).toEqual([
       "",
-      { title: "Quét QR mở tài khoản", description: "", showCode: false },
+      { title: "Mở app bằng nút Mở link QR", description: "", showCode: false },
       "Đăng ký tài khoản trong app",
     ]);
     const withClip = guideSeeds.filter((g) => g.clip).map((g) => g.code);

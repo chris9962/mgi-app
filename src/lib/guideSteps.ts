@@ -58,9 +58,10 @@ export type StudentGuideSteps = {
 };
 
 // Hướng dẫn mặc định là Không nhập mã (chốt 2026-12-08): ngân hàng mới, seed và migration 0030 dùng chung tên và bước 2 này.
+// Tiêu đề bước 2 đổi từ "Quét QR mở tài khoản" (migration 0030) ngày 2026-12-08: học sinh mở trang trên chính điện thoại nên bấm nút, không quét được QR.
 export const DEFAULT_GUIDE_NAME = "Không nhập mã";
 export const DEFAULT_CODE_STEP = {
-  title: "Quét QR mở tài khoản",
+  title: "Mở app bằng nút Mở link QR",
   description: "",
   showCode: false,
 };

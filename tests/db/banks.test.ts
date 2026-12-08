@@ -191,7 +191,7 @@ describe("ngân hàng", () => {
             appStoreUrl: "",
             googlePlayUrl: "",
           },
-          code: { title: "Quét QR mở tài khoản", description: "", showCode: false },
+          code: { title: "Mở app bằng nút Mở link QR", description: "", showCode: false },
           clip: {
             title: "Đăng ký tài khoản trong app",
             description: "",
