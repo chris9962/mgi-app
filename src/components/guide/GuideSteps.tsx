@@ -1,137 +1,20 @@
 "use client";
 
 import { clsx } from "clsx";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  GalleryHorizontalEnd,
-  Play,
-  Rows3,
-} from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type ReactNode, type TouchEvent } from "react";
+import { ChevronLeft, ChevronRight, Download, Play } from "lucide-react";
+import { useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { VideoLightbox } from "@/components/ui/VideoLightbox";
 import { appLinkFor, type AppLinks, type StudentGuideSteps } from "@/lib/guideSteps";
 import { GuideView } from "./GuideView";
 
-// list: các bước xếp dọc (cách A). pager: mỗi lần một bước (cách B). Dùng thử cả hai rồi chốt (2026-12-08).
-export type GuideMode = "list" | "pager";
-
-const MODE_KEY = "guide-mode";
-const MODE_EVENT = "guide-mode-change";
-// Trình duyệt chặn localStorage (chế độ riêng tư) thì vẫn đổi được cách xem trong lượt đang mở.
-let memoryMode: GuideMode | null = null;
-
-function readMode(): GuideMode {
-  if (memoryMode) return memoryMode;
-  try {
-    return localStorage.getItem(MODE_KEY) === "pager" ? "pager" : "list";
-  } catch {
-    return "list";
-  }
-}
-
-function subscribeMode(onChange: () => void) {
-  window.addEventListener(MODE_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(MODE_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-export function useGuideMode(): [GuideMode, (mode: GuideMode) => void] {
-  const mode = useSyncExternalStore(subscribeMode, readMode, () => "list" as const);
-  const setMode = (next: GuideMode) => {
-    memoryMode = next;
-    try {
-      localStorage.setItem(MODE_KEY, next);
-    } catch {}
-    window.dispatchEvent(new Event(MODE_EVENT));
-  };
-  return [mode, setMode];
-}
-
-export function GuideModeToggle({
-  mode,
-  onChange,
-}: {
-  mode: GuideMode;
-  onChange: (mode: GuideMode) => void;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      className="self-end text-[13.5px]"
-      onClick={() => onChange(mode === "list" ? "pager" : "list")}
-    >
-      {mode === "list" ? (
-        <>
-          <GalleryHorizontalEnd size={16} aria-hidden />
-          Xem từng bước
-        </>
-      ) : (
-        <>
-          <Rows3 size={16} aria-hidden />
-          Xem tất cả bước
-        </>
-      )}
-    </Button>
-  );
-}
-
-// label: chữ thường của tiêu đề cho nút số ở cách B.
+// label: chữ thường của tiêu đề cho nút số.
 export type GuideItem = { key: string; title: ReactNode; label: string; body: ReactNode };
 
-export function GuideSteps({
-  items,
-  mode,
-  storageKey,
-}: {
-  items: GuideItem[];
-  mode: GuideMode;
-  storageKey?: string;
-}) {
+// Chỉ còn cách xem từng bước, bỏ cách xếp dọc và nút đổi cách xem (chốt 2026-12-08).
+export function GuideSteps({ items, storageKey }: { items: GuideItem[]; storageKey?: string }) {
   if (!items.length) return null;
-  return mode === "pager" ? (
-    <GuidePager items={items} storageKey={storageKey} />
-  ) : (
-    <GuideList items={items} />
-  );
-}
-
-function GuideList({ items }: { items: GuideItem[] }) {
-  return (
-    <ol aria-label="Các bước" className="flex flex-col">
-      {items.map((item, i) => (
-        <li key={item.key} className="relative grid grid-cols-[28px_1fr] gap-x-3 pb-5 last:pb-0">
-          {i < items.length - 1 && (
-            <span
-              aria-hidden
-              className="absolute top-[30px] bottom-0.5 left-[13px] w-0.5 bg-line"
-            />
-          )}
-          <StepNumber n={i + 1} />
-          <div className="flex min-w-0 flex-col gap-2.5 pt-[3px]">
-            <h3 className="text-[15.5px] leading-snug font-bold">{item.title}</h3>
-            {item.body}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function StepNumber({ n }: { n: number }) {
-  return (
-    <span
-      aria-hidden
-      className="grid size-7 place-items-center rounded-full bg-accent text-sm font-bold text-on-accent"
-    >
-      {n}
-    </span>
-  );
+  return <GuidePager items={items} storageKey={storageKey} />;
 }
 
 const stepStorage = (key: string) => `guide-step:${key}`;
@@ -238,13 +121,13 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
           {at > 0 ? (
             <Button variant="secondary" onClick={() => go(at - 1)}>
               <ChevronLeft size={16} aria-hidden />
-              Bước trước
+              Quay lại
             </Button>
           ) : (
             <span />
           )}
           {at < items.length - 1 && (
-            <Button variant="secondary" onClick={() => go(at + 1)}>
+            <Button onClick={() => go(at + 1)}>
               Tiếp tục
               <ChevronRight size={16} aria-hidden />
             </Button>

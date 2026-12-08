@@ -2,7 +2,7 @@
 
 import { clsx } from "clsx";
 import { useId, useState, type ReactNode } from "react";
-import { GuideSteps, guideItems, useGuideMode } from "@/components/guide/GuideSteps";
+import { GuideSteps, guideItems } from "@/components/guide/GuideSteps";
 import { emptyGuideSteps } from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -194,7 +194,6 @@ function Overview({ text }: { text: string | null }) {
 
 // Học sinh chưa chọn ngân hàng nên chưa có mã: bước Mã giới thiệu chỉ có chữ, không có bước Nộp ảnh.
 function GuideTab({ bank }: { bank: StudentBankInfo }) {
-  const [mode] = useGuideMode();
   const steps = bank.steps ?? emptyGuideSteps(bank.appName);
-  return <GuideSteps mode={mode} items={guideItems(steps, bank.appName)} />;
+  return <GuideSteps items={guideItems(steps, bank.appName)} />;
 }

@@ -3,12 +3,7 @@
 import { clsx } from "clsx";
 import { Check, ExternalLink, Send } from "lucide-react";
 import { use, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import {
-  GuideModeToggle,
-  GuideSteps,
-  guideItems,
-  useGuideMode,
-} from "@/components/guide/GuideSteps";
+import { GuideSteps, guideItems } from "@/components/guide/GuideSteps";
 import { emptyGuideSteps } from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
@@ -100,7 +95,6 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
       : [],
   );
   const [sampleAt, setSampleAt] = useState<number | null>(null);
-  const [mode, setMode] = useGuideMode();
   if (!isOpen(bank)) {
     const sent = SENT[bank.status as Exclude<CustomerBankStatus, "selected">];
     return (
@@ -151,8 +145,7 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
     });
   return (
     <div className="flex flex-col gap-2">
-      <GuideModeToggle mode={mode} onChange={setMode} />
-      <GuideSteps items={items} mode={mode} storageKey={bank.id} />
+      <GuideSteps items={items} storageKey={bank.id} />
       {lightbox}
     </div>
   );
