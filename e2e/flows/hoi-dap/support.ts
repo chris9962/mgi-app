@@ -5,6 +5,9 @@ import { ADMIN, expect } from "../support";
 export const MB = "Ngân hàng TMCP Quân đội (MB Bank)";
 export const TPB = "Ngân hàng TMCP Tiên Phong (TPBank)";
 
+// HD-6 tạo hướng dẫn này cho MB trên màn hình, HD-7 chọn nó cho mã của MB.
+export const GUIDE_WITH_CODE = { name: "Nhập mã trong app", codeTitle: "Sao chép mã giới thiệu" };
+
 export const look = (page: Page, ms = 1500) => page.waitForTimeout(ms);
 
 export async function show(target: Locator) {

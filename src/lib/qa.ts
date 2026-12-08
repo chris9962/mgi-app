@@ -1,4 +1,4 @@
-import { can } from "./permissions";
+import { can, canManageAnyBank } from "./permissions";
 import { searchTerms } from "./search";
 import { plain } from "./text";
 import type { SessionUser } from "./types";
@@ -75,6 +75,32 @@ export const QA: QaItem[] = [
     clip: "HD-5-xuat-excel-chon-cot",
     poster: 11,
     visibleTo: (u) => can(u, "export_excel"),
+  },
+  {
+    id: "bank-guide",
+    question: "Làm sao thêm hướng dẫn mở tài khoản cho ngân hàng?",
+    steps: [
+      "Mở Ngân hàng, bấm icon sách ở ngân hàng cần sửa.",
+      "Bấm Thêm hướng dẫn, đặt tên hướng dẫn.",
+      "Ở Bước 2, bật hoặc tắt Hiện mã giới thiệu.",
+      "Sửa clip và Ảnh cần nộp nếu cần, rồi bấm Lưu.",
+    ],
+    clip: "HD-6-them-huong-dan",
+    poster: 24,
+    visibleTo: canManageAnyBank,
+  },
+  {
+    id: "code-guide",
+    question: "Làm sao chọn hướng dẫn và người chuyển quà cho mã giới thiệu?",
+    steps: [
+      "Mở Mã giới thiệu, bấm icon bút của mã. Mã mới thì bấm Thêm mã.",
+      "Chọn Hướng dẫn.",
+      "Chọn Người chuyển quà: Công ty chuyển hoặc Ngân hàng tự chuyển.",
+      "Bấm Lưu.",
+    ],
+    clip: "HD-7-ma-chon-huong-dan",
+    poster: 15,
+    visibleTo: canManageAnyBank,
   },
 ];
 

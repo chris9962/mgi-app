@@ -20,13 +20,15 @@ const support = (user: SessionUser) =>
     ?.items.map((i) => [i.href, i.label]);
 
 describe("trang Hỏi đáp", () => {
-  test("5 câu theo thứ tự của phác thảo, mỗi câu có bước và clip riêng", () => {
+  test("7 câu theo thứ tự của phác thảo, mỗi câu có bước và clip riêng", () => {
     expect(QA.map((q) => q.question)).toEqual([
       "Làm sao duyệt hồ sơ học sinh?",
       "Làm sao đánh dấu đã chuyển khoản quà?",
       "Làm sao tặng bảo hiểm cho học sinh?",
       "Học sinh nhắn Zalo OA xin vào lại hồ sơ thì làm sao?",
       "Làm sao xuất Excel chỉ một số cột?",
+      "Làm sao thêm hướng dẫn mở tài khoản cho ngân hàng?",
+      "Làm sao chọn hướng dẫn và người chuyển quà cho mã giới thiệu?",
     ]);
     expect(new Set(QA.map((q) => q.id)).size).toBe(QA.length);
     for (const q of QA) {
@@ -40,12 +42,19 @@ describe("trang Hỏi đáp", () => {
   test("nhân viên chỉ thấy câu về trang mình mở được", () => {
     const banks = { ...staff, managedBankIds: ["b1"] };
     expect(ids(staff)).toEqual([]);
-    expect(ids(banks)).toEqual(["review-customer", "student-login-link"]);
+    expect(ids(banks)).toEqual([
+      "review-customer",
+      "student-login-link",
+      "bank-guide",
+      "code-guide",
+    ]);
     expect(ids({ ...banks, permissions: ["vouchers"] })).toEqual([
       "review-customer",
       "gift-paid",
       "gift-insurance",
       "student-login-link",
+      "bank-guide",
+      "code-guide",
     ]);
     expect(ids({ ...staff, permissions: ["vouchers"] })).toEqual(["gift-insurance"]);
     expect(ids({ ...staff, permissions: ["export_excel"] })).toEqual(["export-columns"]);
