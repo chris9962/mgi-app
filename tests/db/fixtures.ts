@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { TEST_NAME, makeActor } from "./helpers";
+import { TEST_NAME, firstGuideId, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
   bankPhotoSlots,
@@ -24,6 +24,7 @@ export type Program = {
   schoolId: string;
   schoolName: string;
   bank: Record<string, string>;
+  guide: Record<string, string>;
   code: Record<string, string>;
   slot: Record<string, string>;
 };
@@ -44,6 +45,7 @@ export async function setupProgram(tag: string, keys: string[]): Promise<Program
   );
   if (!s.ok) throw new Error(s.message);
   const bank: Record<string, string> = {};
+  const guide: Record<string, string> = {};
   const code: Record<string, string> = {};
   const slot: Record<string, string> = {};
   for (const [i, k] of keys.entries()) {
@@ -58,10 +60,12 @@ export async function setupProgram(tag: string, keys: string[]): Promise<Program
     );
     if (!b.ok) throw new Error(b.message);
     bank[k] = b.id;
+    guide[k] = await firstGuideId(b.id);
     const c = await createCode(
       manager,
       CodeForm.parse({
         bankId: b.id,
+        guideId: guide[k],
         displayName: `${TEST_NAME}${tag} ${k}`,
         code: `${tag.toUpperCase()}-${k}`,
         qrKey: null,
@@ -75,11 +79,11 @@ export async function setupProgram(tag: string, keys: string[]): Promise<Program
     code[k] = c.id;
     const [row] = await db
       .insert(bankPhotoSlots)
-      .values({ bankId: b.id, name: `Ảnh ${k}`, checkName: true })
+      .values({ bankId: b.id, guideId: guide[k], name: `Ảnh ${k}`, checkName: true })
       .returning({ id: bankPhotoSlots.id });
     slot[k] = row.id;
   }
-  return { manager, schoolId: s.id, schoolName, bank, code, slot };
+  return { manager, schoolId: s.id, schoolName, bank, guide, code, slot };
 }
 
 let phoneSeq = 0;
@@ -133,6 +137,7 @@ export async function insertCustomer(
         slot: i + 1,
         referralCodeId: p.code[b.key],
         referralCode: `CODE-${b.key}`,
+        guideId: p.guide[b.key],
         yearMonth: "2026-11",
         status: b.status,
         submittedAt: values.submittedAt ?? null,

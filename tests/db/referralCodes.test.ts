@@ -1,12 +1,19 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { TEST_NAME, cleanTestUsers, makeActor } from "./helpers";
+import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
+import { eq } from "drizzle-orm";
 import { db } from "../../src/server/db/client";
-import { customerBanks, customers, referralCodeMonths } from "../../src/server/db/schema";
+import {
+  bankGuides,
+  customerBanks,
+  customers,
+  proofPhotos,
+  referralCodeMonths,
+} from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
-import { createBank } from "../../src/server/banks";
+import { createBank, getGuides, saveGuides } from "../../src/server/banks";
 import { createSchool } from "../../src/server/schools";
 import { createCode, listCodes, setCodeActive, updateCode } from "../../src/server/referralCodes";
-import { BankForm } from "../../src/lib/bankForm";
+import { BankForm, GuideForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { currentYearMonth } from "../../src/lib/month";
@@ -18,10 +25,12 @@ let staff: SessionUser;
 let bankA: string;
 let bankB: string;
 let schoolId: string;
+const guideOf: Record<string, string> = {};
 
 const codeForm = (bankId: string, name: string, extra: Record<string, unknown> = {}) =>
   CodeForm.parse({
     bankId,
+    guideId: guideOf[bankId],
     displayName: TEST_NAME + name,
     code: "ND-" + name,
     qrKey: null,
@@ -61,6 +70,8 @@ beforeAll(async () => {
   );
   if (!a.ok || !b.ok || !s.ok) throw new Error("dựng dữ liệu lỗi");
   [bankA, bankB, schoolId] = [a.id, b.id, s.id];
+  guideOf[bankA] = await firstGuideId(bankA);
+  guideOf[bankB] = await firstGuideId(bankB);
   staff = (await loadSessionUser(staff.id))!;
 });
 afterAll(cleanTestUsers);
@@ -96,6 +107,7 @@ describe("kho mã giới thiệu", () => {
     expect(
       CodeForm.safeParse({
         bankId: bankA,
+        guideId: guideOf[bankA],
         displayName: "x",
         code: "",
         qrKey: null,
@@ -143,6 +155,7 @@ describe("kho mã giới thiệu", () => {
         slot: 1,
         referralCodeId: r.id,
         referralCode: "ND-A3",
+        guideId: guideOf[bankA],
         yearMonth: MONTH,
         status,
       });
@@ -187,5 +200,159 @@ describe("kho mã giới thiệu", () => {
     expect(seen.rows.length).toBeGreaterThan(0);
     expect((await createCode(staff, codeForm(bankB, "B2"))).ok).toBe(false);
     expect((await updateCode(staff, b.id, codeForm(bankB, "B1"))).ok).toBe(false);
+  });
+});
+
+describe("hướng dẫn của mã", () => {
+  const slot = { name: "Ảnh", sampleKey: null, checkName: false, checkCode: false };
+  // Thêm hướng dẫn "Nhập mã trong app" cho ngân hàng A, trả id của nó.
+  async function secondGuide(): Promise<string> {
+    const { guides } = (await getGuides(bankA))!;
+    const found = guides.find((g) => g.name === "Nhập mã trong app");
+    if (found) return found.id;
+    const r = await saveGuides(
+      manager,
+      bankA,
+      GuideForm.parse({
+        guides: [
+          ...guides.map((g) => ({
+            id: g.id,
+            name: g.name,
+            slots: g.slots.length ? g.slots : [slot],
+            seenSlotIds: g.slots.map((s) => s.id),
+          })),
+          { name: "Nhập mã trong app", slots: [slot], seenSlotIds: [] },
+        ],
+        seenGuideIds: guides.map((g) => g.id),
+      }),
+    );
+    if (!r.ok) throw new Error(r.message);
+    return (await getGuides(bankA))!.guides.find((g) => g.name === "Nhập mã trong app")!.id;
+  }
+
+  test("mã chọn hướng dẫn của ngân hàng khác, hướng dẫn không có hoặc đã xoá thì báo ở ô Hướng dẫn", async () => {
+    const bad = {
+      ok: false as const,
+      status: 400 as const,
+      field: "guideId",
+      message: "Không tìm thấy hướng dẫn.",
+    };
+    expect(await createCode(manager, codeForm(bankA, "G1", { guideId: guideOf[bankB] }))).toEqual(
+      bad,
+    );
+    expect(
+      await createCode(
+        manager,
+        codeForm(bankA, "G1", { guideId: "00000000-0000-4000-8000-00000000c0de" }),
+      ),
+    ).toEqual(bad);
+    const [gone] = await db
+      .insert(bankGuides)
+      .values({ bankId: bankA, name: "Đã xoá", removedAt: new Date() })
+      .returning({ id: bankGuides.id });
+    expect(await createCode(manager, codeForm(bankA, "G1", { guideId: gone.id }))).toEqual(bad);
+    const r = await createCode(manager, codeForm(bankA, "G1"));
+    if (!r.ok) throw new Error(r.message);
+    expect(await updateCode(manager, r.id, codeForm(bankA, "G1", { guideId: gone.id }))).toEqual(
+      bad,
+    );
+    expect((await find(manager, "G1")).guideId).toBe(guideOf[bankA]);
+  });
+
+  test("đổi hướng dẫn của mã: dòng chưa nộp ảnh theo hướng dẫn mới; dòng đã có ảnh, dòng đã gửi giữ hướng dẫn cũ", async () => {
+    const next = await secondGuide();
+    const r = await createCode(manager, codeForm(bankA, "G2"));
+    if (!r.ok) throw new Error(r.message);
+    const rows: string[] = [];
+    for (const [i, status] of (["selected", "selected", "pending"] as const).entries()) {
+      const [c] = await db
+        .insert(customers)
+        .values({
+          schoolId,
+          fullName: "HS",
+          nameSearch: "hs",
+          className: "11A1",
+          parentPhone: `09100001${10 + i}`,
+          tokenHash: `zz-guide-${r.id}-${i}`,
+        })
+        .returning({ id: customers.id });
+      const [cb] = await db
+        .insert(customerBanks)
+        .values({
+          customerId: c.id,
+          bankId: bankA,
+          slot: 1,
+          referralCodeId: r.id,
+          referralCode: "ND-G2",
+          guideId: guideOf[bankA],
+          yearMonth: MONTH,
+          status,
+        })
+        .returning({ id: customerBanks.id });
+      rows.push(cb.id);
+    }
+    const [oldSlot] = (await getGuides(bankA))!.guides.find((g) => g.id === guideOf[bankA])!.slots;
+    await db.insert(proofPhotos).values({
+      customerBankId: rows[1],
+      slotId: oldSlot.id,
+      s3Key: `proofs/2026-12-08/${r.id}.webp`,
+    });
+    expect((await updateCode(manager, r.id, codeForm(bankA, "G2", { guideId: next }))).ok).toBe(
+      true,
+    );
+    expect((await find(manager, "G2")).guideId).toBe(next);
+    const guideNow = async (id: string) =>
+      (
+        await db
+          .select({ guideId: customerBanks.guideId })
+          .from(customerBanks)
+          .where(eq(customerBanks.id, id))
+      )[0].guideId;
+    expect([await guideNow(rows[0]), await guideNow(rows[1]), await guideNow(rows[2])]).toEqual([
+      next,
+      guideOf[bankA],
+      guideOf[bankA],
+    ]);
+  });
+
+  test("hướng dẫn còn mã chọn thì không xoá được; hết mã thì xoá được", async () => {
+    const next = await secondGuide();
+    const r = await createCode(manager, codeForm(bankA, "G3", { guideId: next }));
+    if (!r.ok) throw new Error(r.message);
+    const save = async () => {
+      const { guides } = (await getGuides(bankA))!;
+      const keep = guides.filter((g) => g.id !== next);
+      return saveGuides(
+        manager,
+        bankA,
+        GuideForm.parse({
+          guides: keep.map((g) => ({
+            id: g.id,
+            name: g.name,
+            slots: g.slots,
+            seenSlotIds: g.slots.map((s) => s.id),
+          })),
+          seenGuideIds: guides.map((g) => g.id),
+        }),
+      );
+    };
+    expect(await save()).toEqual({
+      ok: false,
+      status: 409,
+      field: "guides",
+      message: "Hướng dẫn còn mã giới thiệu đang chọn.",
+    });
+    const counted = (await getGuides(bankA))!.guides.find((g) => g.id === next)!.codeCount;
+    expect(counted).toBeGreaterThan(0);
+    for (const name of ["G2", "G3"]) {
+      const code = await find(manager, name);
+      expect(
+        (await updateCode(manager, code.id, codeForm(bankA, name, { guideId: guideOf[bankA] }))).ok,
+      ).toBe(true);
+    }
+    expect(await save()).toEqual({ ok: true });
+    const [row] = await db.select().from(bankGuides).where(eq(bankGuides.id, next));
+    expect(row.removedAt).not.toBeNull();
+    expect((await getGuides(bankA))!.guides.map((g) => g.id)).toEqual([guideOf[bankA]]);
   });
 });

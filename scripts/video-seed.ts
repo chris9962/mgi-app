@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { eq, inArray } from "drizzle-orm";
 import { db, pool } from "../src/server/db/client";
 import {
+  bankGuides,
   bankPhotoSlots,
   banks,
   referralCodeSchools,
@@ -52,6 +53,17 @@ async function main() {
       ),
     );
   const bankId = (code: string) => bankRows.find((b) => b.code === code)!.id;
+  // db-seed tạo sẵn một hướng dẫn cho mỗi ngân hàng; mã và khung ảnh của video gắn vào hướng dẫn đó.
+  const guideRows = await db
+    .select({ id: bankGuides.id, bankId: bankGuides.bankId })
+    .from(bankGuides)
+    .where(
+      inArray(
+        bankGuides.bankId,
+        bankRows.map((b) => b.id),
+      ),
+    );
+  const guideId = (code: string) => guideRows.find((g) => g.bankId === bankId(code))!.id;
 
   // Hướng dẫn nguyên bản của mgst-app (chủ dự án chốt 2026-11-10). Ảnh mẫu thật có dữ liệu khách nên ảnh mẫu do code vẽ.
   for (const g of guides) {
@@ -73,6 +85,7 @@ async function main() {
       await db.insert(bankPhotoSlots).values(
         g.slots.map((s, i) => ({
           bankId: bankId(g.code),
+          guideId: guideId(g.code),
           name: s.name,
           sortOrder: i,
           checkName: s.checkName,
@@ -108,6 +121,7 @@ async function main() {
       .insert(referralCodes)
       .values({
         bankId: bankId(c.bank),
+        guideId: guideId(c.bank),
         displayName: c.displayName,
         code: c.code,
         qrKey: qr.key,

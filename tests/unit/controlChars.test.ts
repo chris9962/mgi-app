@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
-import { BankForm, GuideForm } from "../../src/lib/bankForm";
+import { BankForm, GuideItem } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "../../src/lib/controlChars";
 import { CustomerEditForm, CustomerForm } from "../../src/lib/customerForm";
@@ -37,18 +37,20 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
   ],
   [
     "Hướng dẫn",
-    GuideForm,
+    GuideItem,
     {
+      name: "Nhập mã trong app",
       slots: [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }],
       seenSlotIds: [],
     },
-    ["slots.0.name"],
+    ["name", "slots.0.name"],
   ],
   [
     "Kho mã",
     CodeForm,
     {
       bankId: UUID,
+      guideId: UUID,
       displayName: "Mã",
       code: "ABC",
       qrKey: null,

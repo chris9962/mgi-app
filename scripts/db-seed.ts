@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, pool } from "../src/server/db/client";
-import { banks, provinces, wards } from "../src/server/db/schema";
+import { bankGuides, banks, provinces, wards } from "../src/server/db/schema";
 import { putImage } from "../src/server/storage";
 import bankList from "./data/banks.json";
 import { guideSeeds, seedGuideSteps } from "./lib/bankGuideSteps";
+import { DEFAULT_GUIDE_NAME, newBankGuide } from "../src/lib/guideSteps";
 import vnAddress from "./data/vnAddress.json";
 
 // Danh mục 34 tỉnh, 3.321 xã sau sáp nhập 2025, chép từ mgst-app. Chỉ nạp khi bảng tỉnh còn rỗng.
@@ -86,31 +87,32 @@ async function seedBanks(): Promise<string> {
   return `Thêm ${added.length} ngân hàng, tải logo cho ${missing.length} ngân hàng.`;
 }
 
-// Hướng dẫn 4 bước khởi đầu (2026-12-08): link tải app của mọi ngân hàng, clip của TPBank và MB Bank. Ngân hàng đã có hướng dẫn thì giữ.
+// Mỗi ngân hàng một hướng dẫn 4 bước khởi đầu (2026-12-08): link tải app, clip của TPBank và MB Bank. Ngân hàng đã có hướng dẫn thì giữ.
 async function seedGuides(): Promise<string> {
   const empty = await db
-    .select({ code: banks.code, appName: banks.appName })
+    .select({ id: banks.id, code: banks.code, appName: banks.appName })
     .from(banks)
     .where(
       and(
         inArray(
           banks.code,
-          guideSeeds.map((g) => g.code),
+          bankList.map((b) => b.code),
         ),
-        isNull(banks.guideSteps),
+        sql`not exists (select 1 from ${bankGuides} g where g.bank_id = ${sql.raw(`"banks"."id"`)})`,
       ),
     );
-  for (const { code, appName } of empty) {
-    const steps = seedGuideSteps(
-      guideSeeds.find((g) => g.code === code)!,
-      appName,
-    );
+  for (const { id, code, appName } of empty) {
+    const seed = guideSeeds.find((g) => g.code === code);
+    const steps = seed ? seedGuideSteps(seed, appName) : null;
     await db
-      .update(banks)
-      .set({ guideSteps: steps })
-      .where(and(eq(banks.code, code), isNull(banks.guideSteps)));
+      .insert(bankGuides)
+      .values(
+        steps
+          ? { bankId: id, name: DEFAULT_GUIDE_NAME, steps }
+          : { bankId: id, ...newBankGuide(appName) },
+      );
   }
-  return `Điền hướng dẫn cho ${empty.length} ngân hàng.`;
+  return `Tạo hướng dẫn cho ${empty.length} ngân hàng.`;
 }
 
 async function main() {

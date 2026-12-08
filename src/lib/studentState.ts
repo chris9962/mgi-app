@@ -10,7 +10,7 @@ export type StudentSchool = {
   banks: { id: string; name: string; logoUrl: string | null }[];
 };
 
-// Ngân hàng ở bước 2: thông tin và hướng dẫn hiện trong hộp xem trước khi chọn.
+// Ngân hàng ở bước 2: thông tin hiện trong hộp xem trước khi chọn.
 export type StudentBankInfo = {
   id: string;
   name: string;
@@ -21,7 +21,6 @@ export type StudentBankInfo = {
   appName: string | null;
   foundedYear: number | null;
   headquarters: string | null;
-  steps: StudentGuideSteps | null;
 };
 
 export type CustomerBankStatus = "selected" | "pending" | "passed" | "failed";

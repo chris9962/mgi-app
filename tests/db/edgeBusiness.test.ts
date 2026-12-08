@@ -326,8 +326,8 @@ describe("xuất Excel quá 20.000 dòng", () => {
       select ${big.schoolId}, 'Bigx ' || g, 'bigx ' || g, '10A1', '08' || lpad(g::text, 8, '0'), 'reviewed', md5('bigx-' || g || '-' || random()), now()
       from generate_series(1, ${EXPORT_LIMIT + 1}) g`);
     await db.execute(sql`
-      insert into customer_banks (customer_id, bank_id, slot, referral_code_id, referral_code, year_month, status, submitted_at)
-      select id, ${big.bank.A}, 1, ${big.code.A}, 'BIGX-A', '2026-11', 'pending', now() from customers where school_id = ${big.schoolId}`);
+      insert into customer_banks (customer_id, bank_id, slot, referral_code_id, referral_code, guide_id, year_month, status, submitted_at)
+      select id, ${big.bank.A}, 1, ${big.code.A}, 'BIGX-A', ${big.guide.A}, '2026-11', 'pending', now() from customers where school_id = ${big.schoolId}`);
     await db.execute(
       sql`insert into vouchers (code, customer_id) select 'ZZTESTBIGX-' || id, id from customers where school_id = ${big.schoolId}`,
     );

@@ -1,17 +1,24 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, isNull } from "drizzle-orm";
-import { FAKE_WEBP, TEST_NAME, cleanTestUsers, fakeStore, makeActor } from "./helpers";
+import {
+  FAKE_WEBP,
+  TEST_NAME,
+  cleanTestUsers,
+  firstGuideId,
+  fakeStore,
+  makeActor,
+} from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
+  bankGuides,
   bankPhotoSlots,
-  banks,
   customerBanks,
   customers,
   proofPhotos,
 } from "../../src/server/db/schema";
 import { createBank } from "../../src/server/banks";
 import { createSchool } from "../../src/server/schools";
-import { createCode } from "../../src/server/referralCodes";
+import { createCode, updateCode } from "../../src/server/referralCodes";
 import {
   createCustomer,
   reserveBanks,
@@ -32,6 +39,8 @@ let manager: SessionUser;
 let schoolId: string;
 let phoneSeq = 300;
 const bank: Record<string, string> = {};
+const guide: Record<string, string> = {};
+const code: Record<string, string> = {};
 const slot: Record<string, string> = {};
 
 async function student(): Promise<Customer> {
@@ -127,6 +136,7 @@ beforeAll(async () => {
       manager,
       CodeForm.parse({
         bankId: b.id,
+        guideId: (guide[k] = await firstGuideId(b.id)),
         displayName: TEST_NAME + "Ảnh " + k,
         code: "PH-" + k,
         qrKey: null,
@@ -137,14 +147,27 @@ beforeAll(async () => {
       }),
     );
     if (!c.ok) throw new Error(c.message);
+    code[k] = c.id;
   }
   const rows = await db
     .insert(bankPhotoSlots)
     .values([
-      { bankId: bank.A, name: "Ảnh màn hình chính", sortOrder: 0, checkName: true },
-      { bankId: bank.A, name: "Ảnh chuyển khoản", sortOrder: 1 },
-      { bankId: bank.A, name: "Khung đã bỏ", sortOrder: 2, removedAt: new Date() },
-      { bankId: bank.B, name: "Ảnh B", sortOrder: 0 },
+      {
+        bankId: bank.A,
+        guideId: guide.A,
+        name: "Ảnh màn hình chính",
+        sortOrder: 0,
+        checkName: true,
+      },
+      { bankId: bank.A, guideId: guide.A, name: "Ảnh chuyển khoản", sortOrder: 1 },
+      {
+        bankId: bank.A,
+        guideId: guide.A,
+        name: "Khung đã bỏ",
+        sortOrder: 2,
+        removedAt: new Date(),
+      },
+      { bankId: bank.B, guideId: guide.B, name: "Ảnh B", sortOrder: 0 },
     ])
     .returning({ id: bankPhotoSlots.id });
   [slot.A1, slot.A2, slot.Agone, slot.B1] = rows.map((r) => r.id);
@@ -355,13 +378,15 @@ describe("các bước hướng dẫn trên web học sinh", () => {
     clip: { title: "Đăng ký", description: "", clipKey: CLIP, clipName: "dang-ky.mp4" },
   };
 
-  test("ngân hàng đang mở và hộp thông tin ngân hàng có 3 bước, clip kèm link xem; ngân hàng chưa nhập bước thì null", async () => {
-    await db.update(banks).set({ guideSteps: STEPS }).where(eq(banks.id, bank.A));
+  test("bước 3 có 3 bước của hướng dẫn mà mã chọn, clip kèm link xem; hướng dẫn chưa nhập bước thì null; hộp thông tin ngân hàng ở bước 2 không có bước", async () => {
+    await db.update(bankGuides).set({ steps: STEPS }).where(eq(bankGuides.id, guide.A));
+    // Cột steps cho phép null: e2e seed tạo hướng dẫn không có bước.
+    await db.update(bankGuides).set({ steps: null }).where(eq(bankGuides.id, guide.B));
     try {
       const c = await student();
       const state = await studentState(c, MONTH, fakeStore().store);
       const a = state.banks.find((b) => b.bankId === bank.A)!;
-      const expected = {
+      expect(a.steps).toEqual({
         download: {
           title: "Tải app",
           description: "<p>Cài app.</p>",
@@ -369,8 +394,7 @@ describe("các bước hướng dẫn trên web học sinh", () => {
         },
         code: { title: "Quét QR code", description: "", showCode: false },
         clip: { title: "Đăng ký", description: "", clipUrl: `https://s3.test/${CLIP}?get` },
-      };
-      expect(a.steps).toEqual(expected);
+      });
       expect(state.banks.find((b) => b.bankId === bank.B)!.steps).toBeNull();
       phoneSeq += 1;
       const fresh = await createCustomer(
@@ -388,9 +412,74 @@ describe("các bước hướng dẫn trên web học sinh", () => {
       if (!fresh.ok) throw new Error(fresh.message);
       const [freshRow] = await db.select().from(customers).where(eq(customers.id, fresh.id));
       const info = (await studentState(freshRow, MONTH, fakeStore().store)).eligibleBanks;
-      expect(info.find((b) => b.id === bank.A)!.steps).toEqual(expected);
+      expect(info.find((b) => b.id === bank.A)).not.toHaveProperty("steps");
     } finally {
-      await db.update(banks).set({ guideSteps: null }).where(eq(banks.id, bank.A));
+      await db.update(bankGuides).set({ steps: null }).where(eq(bankGuides.id, guide.A));
+    }
+  });
+
+  test("hướng dẫn chưa có link tải app thì không có nút Tải app", async () => {
+    const noLink = { ...STEPS, download: { ...STEPS.download, url: "" } };
+    await db.update(bankGuides).set({ steps: noLink }).where(eq(bankGuides.id, guide.A));
+    try {
+      const state = await studentState(await student(), MONTH, fakeStore().store);
+      expect(state.banks.find((b) => b.bankId === bank.A)!.steps!.download.links).toBeNull();
+    } finally {
+      await db.update(bankGuides).set({ steps: null }).where(eq(bankGuides.id, guide.A));
+    }
+  });
+
+  test("mã đổi hướng dẫn: lần đọc sau thấy bước của hướng dẫn mới; dòng chưa có ảnh nộp theo khung mới, dòng đã có ảnh giữ khung cũ", async () => {
+    const [g2] = await db
+      .insert(bankGuides)
+      .values({
+        bankId: bank.A,
+        name: TEST_NAME + "Không nhập mã",
+        steps: {
+          ...STEPS,
+          code: { title: "Quét QR mở tài khoản", description: "", showCode: false },
+        },
+      })
+      .returning({ id: bankGuides.id });
+    const [s2] = await db
+      .insert(bankPhotoSlots)
+      .values({ bankId: bank.A, guideId: g2.id, name: "Ảnh huỷ liên kết thiết bị" })
+      .returning({ id: bankPhotoSlots.id });
+    slot.G2 = s2.id;
+    const fake = fakeStore();
+    const started = await student();
+    expect((await upload(started, "A", "A1", fake)).result.ok).toBe(true);
+    const fresh = await student();
+    const moveTo = (guideId: string) =>
+      updateCode(
+        manager,
+        code.A,
+        CodeForm.parse({
+          bankId: bank.A,
+          guideId,
+          displayName: TEST_NAME + "Ảnh A",
+          code: "PH-A",
+          qrKey: null,
+          openUrl: "",
+          monthlyQuota: "100",
+          priority: "0",
+          schoolIds: [schoolId],
+        }),
+      );
+    const bankAOf = async (c: Customer) =>
+      (await studentState(c, MONTH, fake.store)).banks.find((b) => b.bankId === bank.A)!;
+    try {
+      expect((await moveTo(g2.id)).ok).toBe(true);
+      const a = await bankAOf(fresh);
+      expect(a.steps?.code.title).toBe("Quét QR mở tài khoản");
+      expect(a.slots.map((s) => s.id)).toEqual([s2.id]);
+      expect((await upload(fresh, "A", "A1", fake)).result.ok).toBe(false);
+      expect((await upload(fresh, "A", "G2", fake)).result.ok).toBe(true);
+      const kept = await bankAOf(started);
+      expect(kept.steps?.code.title).toBe("Quét QR mở tài khoản");
+      expect(kept.slots.map((s) => s.id)).toEqual([slot.A1, slot.A2]);
+    } finally {
+      expect((await moveTo(guide.A)).ok).toBe(true);
     }
   });
 });

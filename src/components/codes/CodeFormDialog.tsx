@@ -16,9 +16,12 @@ import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
 
 const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
 
+export type CodeBank = { id: string; name: string; guides: { id: string; name: string }[] };
+
 export type CodeDefaults = {
   id?: string;
   bankId: string;
+  guideId: string;
   displayName: string;
   code: string;
   qrKey: string | null;
@@ -27,6 +30,10 @@ export type CodeDefaults = {
   priority: number;
   schools: Option[];
 };
+
+// Ngân hàng chỉ có một hướng dẫn thì ô Hướng dẫn chọn sẵn (phác thảo 2026-12-08).
+const onlyGuideOf = (bank: CodeBank | undefined) =>
+  bank?.guides.length === 1 ? bank.guides[0].id : "";
 
 const searchSchools = async (q: string): Promise<Option[]> => {
   const res = await fetch(`/api/admin/schools/options?q=${encodeURIComponent(q)}`);
@@ -38,13 +45,14 @@ export function CodeFormDialog({
   initial,
   onClose,
 }: {
-  banks: { id: string; name: string }[];
+  banks: CodeBank[];
   initial?: CodeDefaults;
   onClose: () => void;
 }) {
   const router = useRouter();
   const start: CodeDefaults = initial ?? {
     bankId: banks[0]?.id ?? "",
+    guideId: onlyGuideOf(banks[0]),
     displayName: "",
     code: "",
     qrKey: null,
@@ -53,6 +61,9 @@ export function CodeFormDialog({
     priority: 0,
     schools: [],
   };
+  const [bankId, setBankId] = useState(start.bankId);
+  const [guideId, setGuideId] = useState(start.guideId);
+  const guides = banks.find((b) => b.id === bankId)?.guides ?? [];
   const [schools, setSchools] = useState<Option[]>(start.schools);
   const [qrKey, setQrKey] = useState(start.qrKey);
   const [openUrl, setOpenUrl] = useState(start.openUrl);
@@ -98,7 +109,8 @@ export function CodeFormDialog({
     event.preventDefault();
     const f = new FormData(event.currentTarget);
     const raw = {
-      bankId: start.id ? start.bankId : f.get("bankId"),
+      bankId: start.id ? start.bankId : bankId,
+      guideId,
       displayName: f.get("displayName"),
       code: f.get("code"),
       qrKey,
@@ -148,10 +160,27 @@ export function CodeFormDialog({
           <Select
             name="bankId"
             label="Ngân hàng"
-            defaultValue={start.bankId}
+            value={bankId}
+            onChange={(e) => {
+              setBankId(e.target.value);
+              setGuideId(onlyGuideOf(banks.find((b) => b.id === e.target.value)));
+            }}
             disabled={Boolean(start.id)}
             options={banks.map((b) => ({ value: b.id, label: b.name }))}
             error={errors.bankId}
+          />
+          <Select
+            name="guideId"
+            label="Hướng dẫn"
+            value={guideId}
+            onChange={(e) => setGuideId(e.target.value)}
+            options={[
+              ...(guides.some((g) => g.id === guideId)
+                ? []
+                : [{ value: "", label: "Chọn hướng dẫn" }]),
+              ...guides.map((g) => ({ value: g.id, label: g.name })),
+            ]}
+            error={errors.guideId}
           />
           <TextField
             name="displayName"

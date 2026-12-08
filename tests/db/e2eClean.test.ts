@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { count, eq, inArray, like } from "drizzle-orm";
 import { db } from "../../src/server/db/client";
 import {
+  bankGuides,
   bankPhotoSlots,
   banks,
   customerBanks,
@@ -53,6 +54,7 @@ async function realProfile() {
     key: newKey("proofs", "webp"),
     school: "",
     bank: "",
+    guide: "",
     code: "",
     slot: "",
     customer: "",
@@ -72,10 +74,15 @@ async function realProfile() {
     .insert(banks)
     .values({ code: `KD${tag}`, name: `Kiểm Dọn ${tag}` })
     .returning({ id: banks.id });
+  [{ id: ids.guide }] = await db
+    .insert(bankGuides)
+    .values({ bankId: ids.bank, name: "Nhập mã trong app" })
+    .returning({ id: bankGuides.id });
   [{ id: ids.code }] = await db
     .insert(referralCodes)
     .values({
       bankId: ids.bank,
+      guideId: ids.guide,
       displayName: `Kiểm Dọn ${tag}`,
       code: `KD-${tag}`,
       monthlyQuota: 10,
@@ -83,7 +90,7 @@ async function realProfile() {
     .returning({ id: referralCodes.id });
   [{ id: ids.slot }] = await db
     .insert(bankPhotoSlots)
-    .values({ bankId: ids.bank, name: "Ảnh" })
+    .values({ bankId: ids.bank, guideId: ids.guide, name: "Ảnh" })
     .returning({ id: bankPhotoSlots.id });
   [{ id: ids.customer }] = await db
     .insert(customers)
@@ -105,6 +112,7 @@ async function realProfile() {
       slot: 1,
       referralCodeId: ids.code,
       referralCode: `KD-${tag}`,
+      guideId: ids.guide,
       yearMonth: "2026-11",
       status: "selected",
     })
@@ -123,6 +131,7 @@ async function removeProfile(ids: Partial<Awaited<ReturnType<typeof realProfile>
   if (ids.customer) await db.delete(customers).where(eq(customers.id, ids.customer));
   if (ids.slot) await db.delete(bankPhotoSlots).where(eq(bankPhotoSlots.id, ids.slot));
   if (ids.code) await db.delete(referralCodes).where(eq(referralCodes.id, ids.code));
+  if (ids.guide) await db.delete(bankGuides).where(eq(bankGuides.id, ids.guide));
   if (ids.bank) await db.delete(banks).where(eq(banks.id, ids.bank));
   if (ids.school) await db.delete(schools).where(eq(schools.id, ids.school));
 }

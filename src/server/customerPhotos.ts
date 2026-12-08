@@ -40,7 +40,7 @@ async function hasSelectedRows(ex: Executor, customerId: string): Promise<boolea
   return rows.length > 0;
 }
 
-// Dòng ngân hàng phải là của học sinh và đang chọn; khung phải thuộc đúng ngân hàng đó và chưa bỏ. DB không ràng buộc được điều này.
+// Dòng ngân hàng phải là của học sinh và đang chọn; khung phải thuộc đúng hướng dẫn của dòng đó và chưa bỏ. DB không ràng buộc được điều này.
 async function targetFound(ex: Executor, customerId: string, t: PhotoTarget): Promise<boolean> {
   const [row] = await ex
     .select({ id: bankPhotoSlots.id })
@@ -48,7 +48,7 @@ async function targetFound(ex: Executor, customerId: string, t: PhotoTarget): Pr
     .innerJoin(
       bankPhotoSlots,
       and(
-        eq(bankPhotoSlots.bankId, customerBanks.bankId),
+        eq(bankPhotoSlots.guideId, customerBanks.guideId),
         eq(bankPhotoSlots.id, t.slotId),
         isNull(bankPhotoSlots.removedAt),
       ),

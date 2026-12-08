@@ -144,7 +144,7 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
       body: photoList,
     });
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-1 flex-col gap-2">
       <GuideSteps items={items} storageKey={bank.id} />
       {lightbox}
     </div>
@@ -360,7 +360,7 @@ export function OpenAccount({
           id={`panel-${b.id}`}
           aria-labelledby={tabbed ? `tab-${b.id}` : undefined}
           hidden={b.id !== current.id}
-          className="anim-rise"
+          className="anim-rise flex flex-1 flex-col"
         >
           <BankPanel
             bank={b}

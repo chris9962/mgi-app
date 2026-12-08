@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CodeForm } from "../../src/lib/codeForm";
-import { BankForm, GuideForm } from "../../src/lib/bankForm";
+import { BankForm, GuideItem } from "../../src/lib/bankForm";
 import {
   ADMIN_FOLDERS,
   allowedExt,
@@ -14,6 +14,7 @@ const BANK = "6c7d8e9f-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 const code = (qrKey: unknown, codeText = "") =>
   CodeForm.safeParse({
     bankId: BANK,
+    guideId: UUID,
     displayName: "x",
     code: codeText,
     qrKey,
@@ -32,7 +33,8 @@ describe("khoá ảnh trong form", () => {
   });
   test("ảnh mẫu phải nằm trong thư mục samples", () => {
     const g = (sampleKey: unknown) =>
-      GuideForm.safeParse({
+      GuideItem.safeParse({
+        name: "A",
         slots: [{ name: "A", sampleKey, checkName: false, checkCode: false }],
         seenSlotIds: [],
       }).success;
@@ -137,7 +139,8 @@ describe("ảnh học sinh", () => {
 
 test("tên ảnh cần nộp có tab thì báo lỗi ở ô tên ảnh", () => {
   expect(
-    GuideForm.safeParse({
+    GuideItem.safeParse({
+      name: "A",
       slots: [{ name: "Ảnh\tmột", sampleKey: null, checkName: false, checkCode: false }],
       seenSlotIds: [],
     }).error?.issues.map((i) => [i.path.join("."), i.message]),

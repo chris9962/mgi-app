@@ -71,7 +71,7 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-1 flex-col gap-3">
       <ol
         ref={track}
         aria-label="Các bước"
@@ -102,7 +102,11 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
           </li>
         ))}
       </ol>
-      <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="flex flex-col gap-3">
+      <div
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        className="flex flex-1 flex-col gap-3"
+      >
         <div
           key={item.key}
           data-dir={back ? "back" : undefined}
@@ -117,7 +121,8 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
           </h3>
           {item.body}
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
+        {/* Nút nằm ở đáy vùng còn trống: đổi bước ngắn dài không làm nút nhảy lên xuống (chốt 2026-12-08). */}
+        <div className="mt-auto grid grid-cols-2 gap-2.5">
           {at > 0 ? (
             <Button variant="secondary" onClick={() => go(at - 1)}>
               <ChevronLeft size={16} aria-hidden />

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { db, pool } from "../src/server/db/client";
 import {
+  bankGuides,
   bankPhotoSlots,
   banks,
   customers,
@@ -71,9 +72,14 @@ async function seedStudentWeb(adminId: string): Promise<Record<string, string>> 
         ],
       })
       .returning({ id: banks.id });
+    const [guide] = await db
+      .insert(bankGuides)
+      .values({ bankId: bank.id, name: "Nhập mã trong app" })
+      .returning({ id: bankGuides.id });
     await db.insert(bankPhotoSlots).values(
       b.slots.map((name, n) => ({
         bankId: bank.id,
+        guideId: guide.id,
         name,
         sortOrder: n,
         checkName: n === 0,
@@ -85,6 +91,7 @@ async function seedStudentWeb(adminId: string): Promise<Record<string, string>> 
       .insert(referralCodes)
       .values({
         bankId: bank.id,
+        guideId: guide.id,
         displayName: `${E2E_NAME}HS ${b.key}`,
         code: `HS-${b.key.toUpperCase()}-01`,
         openUrl: b.openUrl,

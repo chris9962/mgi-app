@@ -118,6 +118,7 @@ export async function cleanStudentEdge() {
   if (banks.length) {
     await db.delete(s.userManagedBanks).where(inArray(s.userManagedBanks.bankId, banks));
     await db.delete(s.bankPhotoSlots).where(inArray(s.bankPhotoSlots.bankId, banks));
+    await db.delete(s.bankGuides).where(inArray(s.bankGuides.bankId, banks));
     await db.delete(s.banks).where(inArray(s.banks.id, banks));
   }
   if (schools.length) await db.delete(s.schools).where(inArray(s.schools.id, schools));
@@ -170,13 +171,24 @@ export async function seedStudentEdge() {
   await db
     .insert(s.banks)
     .values(banks.map((b, i) => ({ ...b, code: `ZZE2EHB${i + 1}`, sortOrder: 80 + i })));
+  // Hướng dẫn mượn id của ngân hàng (khác bảng nên không trùng khoá): khung và mã gắn hướng dẫn mà không cần thêm hằng id.
+  await db
+    .insert(s.bankGuides)
+    .values(banks.map((b) => ({ id: b.id, bankId: b.id, name: "Nhập mã trong app" })));
   const slot = (
     id: string,
     bankId: string,
     name: string,
     sortOrder: number,
     withSample: boolean,
-  ) => ({ id, bankId, name, sortOrder, sampleKey: withSample ? sample.key : null });
+  ) => ({
+    id,
+    bankId,
+    guideId: bankId,
+    name,
+    sortOrder,
+    sampleKey: withSample ? sample.key : null,
+  });
   await db
     .insert(s.bankPhotoSlots)
     .values([
@@ -245,6 +257,7 @@ export async function seedStudentEdge() {
     codes.map((c) => ({
       id: c.id,
       bankId: c.bankId,
+      guideId: c.bankId,
       displayName: `${HSB}${c.code}`,
       code: c.code,
       openUrl: c.openUrl,
@@ -307,7 +320,7 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
       throw new Error(`Không phải khung HSB: ${slotId}`);
     await db
       .insert(s.bankPhotoSlots)
-      .values({ id: slotId, bankId, name, sortOrder: 9 })
+      .values({ id: slotId, bankId, guideId: bankId, name, sortOrder: 9 })
       .onConflictDoUpdate({ target: s.bankPhotoSlots.id, set: { name, removedAt: null } });
   },
   // Khung của ngân hàng Đổi khung về như lúc seed: test thêm hay bỏ khung chạy thứ tự nào cũng được. Khung đã thêm có ảnh nên đánh dấu bỏ, không xoá.

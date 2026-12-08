@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/server/db/client";
-import { bankPhotoSlots, banks } from "../../src/server/db/schema";
+import { bankGuides, bankPhotoSlots, banks } from "../../src/server/db/schema";
 import { BANK } from "../../scripts/e2e-data-student";
 import { TEST_NAME, cleanTestUsers } from "./helpers";
 
@@ -15,10 +15,14 @@ describe("scripts/e2e-seed-student.ts", () => {
       .insert(banks)
       .values({ code: `ZT${tag}`, name: `${TEST_NAME}Khung thật ${tag}` })
       .returning({ id: banks.id });
+    const [guide] = await db
+      .insert(bankGuides)
+      .values({ bankId: bank.id, name: "Nhập mã trong app" })
+      .returning({ id: bankGuides.id });
     const removedAt = new Date("2026-11-01T00:00:00Z");
     const [slot] = await db
       .insert(bankPhotoSlots)
-      .values({ bankId: bank.id, name: "Ảnh thật", removedAt })
+      .values({ bankId: bank.id, guideId: guide.id, name: "Ảnh thật", removedAt })
       .returning({ id: bankPhotoSlots.id });
     const run = Bun.spawnSync(
       ["bun", "scripts/e2e-seed-student.ts", "slot-add", BANK.stale, slot.id, "Ảnh e2e"],

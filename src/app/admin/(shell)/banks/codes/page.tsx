@@ -13,7 +13,7 @@ import { can, canManageAnyBank } from "@/lib/permissions";
 import { currentYearMonth, isYearMonth } from "@/lib/month";
 import { readParam, type Params } from "@/lib/urlParams";
 import { requirePageWhere } from "@/server/auth/current";
-import { listBanks } from "@/server/banks";
+import { guideOptions, listBanks } from "@/server/banks";
 import { listCodes, PAGE_SIZE, type CodeRow } from "@/server/referralCodes";
 
 export const metadata = { title: "Mã giới thiệu" };
@@ -61,9 +61,15 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
     });
     return `/banks/codes?${p}`;
   };
-  const activeBanks = banks.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }));
+  const guides = await guideOptions(banks.map((b) => b.id));
+  const withGuides = (b: { id: string; name: string }) => ({
+    id: b.id,
+    name: b.name,
+    guides: guides.filter((g) => g.bankId === b.id).map((g) => ({ id: g.id, name: g.name })),
+  });
+  const activeBanks = banks.filter((b) => b.active).map(withGuides);
   // Hộp Sửa khoá ô ngân hàng nhưng vẫn phải có ngân hàng đã tắt của mã trong danh sách, không thì ô hiện nhầm ngân hàng đầu.
-  const allBanks = banks.map((b) => ({ id: b.id, name: b.name }));
+  const allBanks = banks.map(withGuides);
   const linkUsers = can(user, "users");
 
   return (
@@ -145,6 +151,7 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
                       code={{
                         id: c.id,
                         bankId: c.bankId,
+                        guideId: c.guideId,
                         displayName: c.displayName,
                         code: c.code ?? "",
                         qrKey: c.qrKey,

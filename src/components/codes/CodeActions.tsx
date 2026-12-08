@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { rowActions, rowIconButton } from "@/components/ui/DataTable";
 import { apiSend } from "@/lib/api";
-import { CodeFormDialog, type CodeDefaults } from "./CodeFormDialog";
+import { CodeFormDialog, type CodeBank, type CodeDefaults } from "./CodeFormDialog";
 
-type Banks = { id: string; name: string }[];
+type Banks = CodeBank[];
 
 export function AddCodeButton({ banks }: { banks: Banks }) {
   const [open, setOpen] = useState(false);

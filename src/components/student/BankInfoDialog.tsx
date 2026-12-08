@@ -1,19 +1,10 @@
 "use client";
 
-import { clsx } from "clsx";
-import { useId, useState, type ReactNode } from "react";
-import { GuideSteps, guideItems } from "@/components/guide/GuideSteps";
-import { emptyGuideSteps } from "@/lib/guideSteps";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import type { StudentBankInfo } from "@/lib/studentState";
 import { BankLogo } from "./parts";
-
-const TABS = [
-  { key: "about", label: "Giới thiệu" },
-  { key: "guide", label: "Hướng dẫn" },
-] as const;
-type Tab = (typeof TABS)[number]["key"];
 
 // Tên cấu hình dạng "Ngân hàng TMCP Quân đội (MB Bank)": tên ngắn trong ngoặc làm tiêu đề, tên dài làm dòng phụ.
 export function splitBankName(name: string): { short: string; long: string | null } {
@@ -35,8 +26,6 @@ export function BankInfoDialog({
   pick?: BankPick;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("about");
-  const id = useId();
   const name = splitBankName(bank.name);
   const footer = pick && (
     <div className="w-full">
@@ -63,55 +52,19 @@ export function BankInfoDialog({
             <p>
               {[bank.foundedYear && `Thành lập ${bank.foundedYear}`, bank.headquarters]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(" - ")}
             </p>
           )}
         </div>
       </div>
-      <div
-        role="tablist"
-        aria-label="Nội dung ngân hàng"
-        className="grid grid-cols-2 rounded-xl bg-surface p-1 text-sm font-semibold"
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            id={`${id}-tab-${t.key}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            aria-controls={`${id}-panel-${t.key}`}
-            tabIndex={tab === t.key ? 0 : -1}
-            onClick={() => setTab(t.key)}
-            onKeyDown={(e) => {
-              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-              e.preventDefault();
-              const next = TABS[(TABS.findIndex((x) => x.key === tab) + 1) % TABS.length].key;
-              setTab(next);
-              document.getElementById(`${id}-tab-${next}`)?.focus();
-            }}
-            className={clsx(
-              "min-h-10 rounded-lg px-2 transition-colors duration-200",
-              tab === t.key ? "bg-card text-text shadow-sm" : "text-text-2",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div
-        id={`${id}-panel-${tab}`}
-        role="tabpanel"
-        aria-labelledby={`${id}-tab-${tab}`}
-        className="anim-fade flex flex-col gap-4"
-      >
-        {tab === "about" ? <AboutTab bank={bank} /> : <GuideTab bank={bank} />}
+      <div className="flex flex-col gap-4">
+        <About bank={bank} />
       </div>
     </Dialog>
   );
 }
 
-function AboutTab({ bank }: { bank: StudentBankInfo }) {
+function About({ bank }: { bank: StudentBankInfo }) {
   const tel = bank.hotline?.replace(/[^0-9+*#]/g, "");
   const rows: [string, ReactNode][] = [];
   if (bank.hotline)
@@ -190,10 +143,4 @@ function Overview({ text }: { text: string | null }) {
       })}
     </div>
   );
-}
-
-// Học sinh chưa chọn ngân hàng nên chưa có mã: bước Mã giới thiệu chỉ có chữ, không có bước Nộp ảnh.
-function GuideTab({ bank }: { bank: StudentBankInfo }) {
-  const steps = bank.steps ?? emptyGuideSteps(bank.appName);
-  return <GuideSteps items={guideItems(steps, bank.appName)} />;
 }

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "../src/server/db/client";
 import {
+  bankGuides,
   bankPhotoSlots,
   banks,
   customerBanks,
@@ -78,15 +79,20 @@ export async function seedBusiness(adminId: string) {
   await db
     .insert(banks)
     .values(bankRows.map((b) => ({ ...b, guide: ["Tải app.", "Mở tài khoản."] })));
+  // Hướng dẫn mượn id của ngân hàng (khác bảng nên không trùng khoá): seed lại không cần thêm hằng id.
+  await db
+    .insert(bankGuides)
+    .values(bankRows.map((b) => ({ id: b.id, bankId: b.id, name: "Nhập mã trong app" })));
   const slots = await db
     .insert(bankPhotoSlots)
-    .values(bankRows.map((b) => ({ bankId: b.id, name: "Ảnh màn hình chính" })))
+    .values(bankRows.map((b) => ({ bankId: b.id, guideId: b.id, name: "Ảnh màn hình chính" })))
     .returning({ id: bankPhotoSlots.id, bankId: bankPhotoSlots.bankId });
   const codes = await db
     .insert(referralCodes)
     .values(
       bankRows.map((b, i) => ({
         bankId: b.id,
+        guideId: b.id,
         displayName: `ZZE2E Biên B${i + 1}`,
         code: `BIEN-B${i + 1}-01`,
         monthlyQuota: 100,
@@ -381,6 +387,7 @@ export async function seedBusiness(adminId: string) {
         slot: i + 1,
         referralCodeId: code.id,
         referralCode: code.code!,
+        guideId: bankId[r.bank],
         yearMonth: "2026-10",
         status: r.status,
         submittedAt: r.status === "selected" ? null : (s.createdAt ?? new Date()),

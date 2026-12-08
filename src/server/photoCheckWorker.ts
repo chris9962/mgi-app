@@ -75,7 +75,7 @@ async function photoBytes(
 async function judgeBank(customerBankId: string, deps: PhotoCheckDeps): Promise<PhotoCheckItem[]> {
   const [cb] = await db
     .select({
-      bankId: customerBanks.bankId,
+      guideId: customerBanks.guideId,
       referralCode: customerBanks.referralCode,
       fullName: customers.fullName,
     })
@@ -92,7 +92,7 @@ async function judgeBank(customerBankId: string, deps: PhotoCheckDeps): Promise<
       checkCode: bankPhotoSlots.checkCode,
     })
     .from(bankPhotoSlots)
-    .where(and(eq(bankPhotoSlots.bankId, cb.bankId), isNull(bankPhotoSlots.removedAt)))
+    .where(and(eq(bankPhotoSlots.guideId, cb.guideId), isNull(bankPhotoSlots.removedAt)))
     .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name));
   const checked = slots.filter((s) => {
     const parts = partsOf(s, values);

@@ -1,5 +1,5 @@
 import { GuideSteps, type GuideStepsValues } from "../../src/lib/bankForm";
-import { STEP_TITLES } from "../../src/lib/guideSteps";
+import { DEFAULT_CODE_STEP, STEP_TITLES } from "../../src/lib/guideSteps";
 import data from "../data/bank-guide-steps.json";
 
 // Link tải app lấy từ docs/2026-12-07-app-download-link-plan.html. Clip đã tải sẵn lên bucket mgi-bank-dev và mgi-bank-images ở đúng khoá này.
@@ -25,7 +25,7 @@ export function seedGuideSteps(seed: BankGuideSeed, appName: string | null): Gui
       appStoreUrl: seed.appStoreUrl ?? "",
       googlePlayUrl: seed.googlePlayUrl ?? "",
     },
-    code: { title: STEP_TITLES.code, description: "", showCode: true },
+    code: { ...DEFAULT_CODE_STEP },
     clip: {
       title: STEP_TITLES.clip,
       description: "",

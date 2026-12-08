@@ -1,7 +1,10 @@
-import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import {
+  bankGuides,
   banks,
+  customerBanks,
+  proofPhotos,
   referralCodeMonths,
   referralCodeSchools,
   referralCodes,
@@ -9,6 +12,7 @@ import {
   users,
 } from "./db/schema";
 import { writeAudit } from "./audit";
+import type { Tx } from "./photoChecks";
 import { isUniqueViolation } from "./db/errors";
 import { matchesEachTerm } from "./search";
 import { schoolLabels } from "./schools";
@@ -24,6 +28,7 @@ export type CodeStatus = "open" | "full" | "stopped";
 export type CodeRow = {
   id: string;
   bankId: string;
+  guideId: string;
   bankName: string;
   displayName: string;
   code: string | null;
@@ -111,6 +116,7 @@ export async function listCodes(
     .select({
       id: referralCodes.id,
       bankId: referralCodes.bankId,
+      guideId: referralCodes.guideId,
       bankName: banks.name,
       displayName: referralCodes.displayName,
       code: referralCodes.code,
@@ -188,6 +194,7 @@ async function nameTaken(bankId: string, displayName: string, exceptId?: string)
 }
 
 const record = (v: CodeFormValues) => ({
+  guideId: v.guideId,
   displayName: v.displayName,
   code: v.code,
   qrKey: v.qrKey,
@@ -195,6 +202,35 @@ const record = (v: CodeFormValues) => ({
   monthlyQuota: v.monthlyQuota,
   priority: v.priority,
 });
+
+const GUIDE_BAD = fail("Không tìm thấy hướng dẫn.", 400, "guideId");
+
+// Khoá dòng hướng dẫn tới hết transaction: hộp Hướng dẫn xoá hướng dẫn cùng lúc phải chờ rồi đếm lại mã.
+async function guideUsable(tx: Tx, bankId: string, guideId: string) {
+  const [row] = await tx
+    .select({ id: bankGuides.id })
+    .from(bankGuides)
+    .where(
+      and(eq(bankGuides.id, guideId), eq(bankGuides.bankId, bankId), isNull(bankGuides.removedAt)),
+    )
+    .for("share");
+  return Boolean(row);
+}
+
+// Học sinh đã chia mã mà chưa nộp ảnh nào thì nộp theo hướng dẫn mới; dòng đã có ảnh giữ bộ ảnh cũ (phác thảo 2026-12-08).
+const CB_ID = sql.raw(`"customer_banks"."id"`);
+async function moveUnstartedRows(tx: Tx, codeId: string, guideId: string) {
+  await tx
+    .update(customerBanks)
+    .set({ guideId })
+    .where(
+      and(
+        eq(customerBanks.referralCodeId, codeId),
+        eq(customerBanks.status, "selected"),
+        sql`not exists (select 1 from ${proofPhotos} p where p.customer_bank_id = ${CB_ID} and p.replaced_at is null)`,
+      ),
+    );
+}
 
 export async function createCode(
   actor: SessionUser,
@@ -213,6 +249,7 @@ export async function createCode(
   if (!(await schoolsOk(values.schoolIds))) return SCHOOLS_BAD;
   return db
     .transaction(async (tx) => {
+      if (!(await guideUsable(tx, values.bankId, values.guideId))) return GUIDE_BAD;
       const [row] = await tx
         .insert(referralCodes)
         .values({ ...record(values), bankId: values.bankId, createdBy: actor.id })
@@ -255,7 +292,9 @@ export async function updateCode(
   if (!(await schoolsOk(values.schoolIds, linked))) return SCHOOLS_BAD;
   return db
     .transaction(async (tx) => {
+      if (!(await guideUsable(tx, before.bankId, values.guideId))) return GUIDE_BAD;
       await tx.update(referralCodes).set(record(values)).where(eq(referralCodes.id, id));
+      if (values.guideId !== before.guideId) await moveUnstartedRows(tx, id, values.guideId);
       // Sửa số lượt chỉ đổi tháng đang chạy; tháng đã qua giữ số đã chốt.
       if (values.monthlyQuota !== before.monthlyQuota) {
         await tx

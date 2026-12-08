@@ -30,15 +30,15 @@ describe("hướng dẫn 4 bước seed sẵn", () => {
     for (const g of guideSeeds) expect(() => seedGuideSteps(g, "App")).not.toThrow();
   });
 
-  test("tiêu đề lấy tên app, mô tả trống, hiện mã; TPBank và MB Bank có clip", () => {
+  test("tiêu đề lấy tên app, mô tả trống, bước 2 Không nhập mã; TPBank và MB Bank có clip", () => {
     const tpb = seedGuideSteps(
       guideSeeds.find((g) => g.code === "TPB")!,
       "TPBank Mobile",
     );
     expect(tpb.download.title).toBe("Tải ứng dụng TPBank Mobile");
-    expect([tpb.download.description, tpb.code.showCode, tpb.clip.title]).toEqual([
+    expect([tpb.download.description, tpb.code, tpb.clip.title]).toEqual([
       "",
-      true,
+      { title: "Quét QR mở tài khoản", description: "", showCode: false },
       "Đăng ký tài khoản trong app",
     ]);
     const withClip = guideSeeds.filter((g) => g.clip).map((g) => g.code);

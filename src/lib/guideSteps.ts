@@ -57,12 +57,36 @@ export type StudentGuideSteps = {
   clip: { title: string; description: string; clipUrl: string | null };
 };
 
+// Hướng dẫn mặc định là Không nhập mã (chốt 2026-12-08): ngân hàng mới, seed và migration 0030 dùng chung tên và bước 2 này.
+export const DEFAULT_GUIDE_NAME = "Không nhập mã";
+export const DEFAULT_CODE_STEP = {
+  title: "Quét QR mở tài khoản",
+  description: "",
+  showCode: false,
+};
+
 // Tiêu đề mẫu chép từ phác thảo 2026-12-07: ô Tiêu đề điền sẵn ở trang quản lý, và là tiêu đề học sinh thấy khi ngân hàng chưa nhập hướng dẫn.
 export const STEP_TITLES = {
   download: (appName: string | null) => (appName ? `Tải ứng dụng ${appName}` : "Tải ứng dụng"),
   code: "Sao chép mã giới thiệu",
   clip: "Đăng ký tài khoản trong app",
 };
+
+export const newBankGuide = (appName: string | null) => ({
+  name: DEFAULT_GUIDE_NAME,
+  steps: {
+    download: {
+      title: STEP_TITLES.download(appName),
+      description: "",
+      linkKind: "one",
+      url: "",
+      appStoreUrl: "",
+      googlePlayUrl: "",
+    },
+    code: { ...DEFAULT_CODE_STEP },
+    clip: { title: STEP_TITLES.clip, description: "", clipKey: null, clipName: null },
+  } satisfies StoredGuideSteps,
+});
 
 // Chỉ có một kiểu hướng dẫn (chốt 2026-12-08): ngân hàng chưa nhập thì học sinh vẫn thấy 4 bước, nội dung để trống.
 export const emptyGuideSteps = (appName: string | null): StudentGuideSteps => ({

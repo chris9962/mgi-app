@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { FAKE_WEBP, TEST_NAME, cleanTestUsers, fakeStore, makeActor } from "./helpers";
+import {
+  FAKE_WEBP,
+  TEST_NAME,
+  cleanTestUsers,
+  firstGuideId,
+  fakeStore,
+  makeActor,
+} from "./helpers";
 import { db } from "../../src/server/db/client";
 import { bankPhotoSlots, customerBanks, customers } from "../../src/server/db/schema";
 import { createBank } from "../../src/server/banks";
@@ -72,6 +79,7 @@ beforeAll(async () => {
     manager,
     CodeForm.parse({
       bankId,
+      guideId: await firstGuideId(bankId),
       displayName: TEST_NAME + "Đóng",
       code: "CL-1",
       qrKey: null,
@@ -84,7 +92,7 @@ beforeAll(async () => {
   if (!c.ok) throw new Error(c.message);
   [{ id: slotId }] = await db
     .insert(bankPhotoSlots)
-    .values({ bankId, name: "Ảnh", checkName: true })
+    .values({ bankId, guideId: await firstGuideId(bankId), name: "Ảnh", checkName: true })
     .returning({ id: bankPhotoSlots.id });
 });
 afterAll(cleanTestUsers);

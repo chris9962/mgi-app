@@ -53,6 +53,7 @@ async function submitted(slots: SlotSpec[], opts: { fullName?: string; code?: st
       .insert(bankPhotoSlots)
       .values({
         bankId: p.bank.A,
+        guideId: p.guide.A,
         name: s.name,
         sortOrder: i,
         checkName: s.checkName ?? false,

@@ -124,6 +124,7 @@ export async function getCustomerDetail(
       id: customerBanks.id,
       slot: customerBanks.slot,
       bankId: customerBanks.bankId,
+      guideId: customerBanks.guideId,
       name: banks.name,
       logoKey: banks.logoKey,
       status: customerBanks.status,
@@ -170,8 +171,8 @@ export async function getCustomerDetail(
           .from(bankPhotoSlots)
           .where(
             inArray(
-              bankPhotoSlots.bankId,
-              mine.map((r) => r.bankId),
+              bankPhotoSlots.guideId,
+              mine.map((r) => r.guideId),
             ),
           )
           .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name))
@@ -292,7 +293,7 @@ export async function getCustomerDetail(
           ? slots
               .filter(
                 (s) =>
-                  s.bankId === r.bankId &&
+                  s.guideId === r.guideId &&
                   (!s.removedAt || current.some((ph) => ph.slotId === s.id)),
               )
               .map((s) => ({
@@ -349,7 +350,7 @@ type CustomerInfoPatch = Partial<
 export async function writeCustomerInfo(
   tx: Tx,
   before: { id: string; fullName: string },
-  rows: { id: string; bankId: string; status: CustomerBankStatus }[],
+  rows: { id: string; guideId: string; status: CustomerBankStatus }[],
   patch: CustomerInfoPatch,
 ) {
   await tx
@@ -361,13 +362,13 @@ export async function writeCustomerInfo(
   const sent = rows.filter((r) => r.status === "pending" || r.status === "failed");
   if (!sent.length) return;
   const named = await tx
-    .selectDistinct({ bankId: bankPhotoSlots.bankId })
+    .selectDistinct({ guideId: bankPhotoSlots.guideId })
     .from(bankPhotoSlots)
     .where(
       and(
         inArray(
-          bankPhotoSlots.bankId,
-          sent.map((r) => r.bankId),
+          bankPhotoSlots.guideId,
+          sent.map((r) => r.guideId),
         ),
         isNull(bankPhotoSlots.removedAt),
         eq(bankPhotoSlots.checkName, true),
@@ -375,7 +376,7 @@ export async function writeCustomerInfo(
     );
   await queuePhotoChecks(
     tx,
-    sent.filter((r) => named.some((n) => n.bankId === r.bankId)).map((r) => r.id),
+    sent.filter((r) => named.some((n) => n.guideId === r.guideId)).map((r) => r.id),
   );
 }
 

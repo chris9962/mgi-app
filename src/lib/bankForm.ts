@@ -151,11 +151,38 @@ export const GuideSteps = z.object({
 });
 export type GuideStepsValues = z.output<typeof GuideSteps>;
 
-export const GuideForm = z.object({
+export const GuideItem = z.object({
+  id: z.uuid().optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Nhập tên hướng dẫn")
+    .max(100, "Tên hướng dẫn tối đa 100 ký tự")
+    .refine(noControlChar, CONTROL_CHAR_MESSAGE),
   // Không gửi thì giữ các bước đang lưu.
   steps: GuideSteps.optional(),
   slots: z.array(GuideSlot).min(1, "Cần ít nhất 1 ảnh cần nộp").max(10, "Tối đa 10 ảnh"),
   // Khung ảnh người sửa thấy lúc mở hộp: máy chủ chỉ lưu khi bộ khung vẫn như vậy.
   seenSlotIds: z.array(z.uuid()).max(10),
+});
+export type GuideItemValues = z.output<typeof GuideItem>;
+
+// Ô Hướng dẫn của hộp mã chỉ ghi tên: hai hướng dẫn trùng tên thì người tạo mã không phân biệt được.
+export const GuideForm = z.object({
+  guides: z
+    .array(GuideItem)
+    .min(1, "Cần ít nhất 1 hướng dẫn")
+    .max(10, "Tối đa 10 hướng dẫn")
+    .superRefine((list, ctx) => {
+      const seen = new Set<string>();
+      for (const [i, g] of list.entries()) {
+        const key = g.name.toLocaleLowerCase("vi");
+        if (seen.has(key))
+          ctx.addIssue({ code: "custom", path: [i, "name"], message: "Tên hướng dẫn bị trùng" });
+        seen.add(key);
+      }
+    }),
+  // Hướng dẫn người sửa thấy lúc mở hộp: máy chủ chỉ lưu khi bộ hướng dẫn vẫn như vậy.
+  seenGuideIds: z.array(z.uuid()).max(10),
 });
 export type GuideFormValues = z.output<typeof GuideForm>;

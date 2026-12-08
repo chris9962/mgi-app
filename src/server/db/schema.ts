@@ -167,7 +167,7 @@ export const banks = pgTable("banks", {
   kind: bankKind("kind").notNull().default("bank"),
   // Hướng dẫn CKEditor cũ: từ 2026-12-08 không màn nào đọc hay ghi, giữ cột để không mất dữ liệu.
   guide: jsonb("guide").notNull().default([]),
-  // Hướng dẫn 4 bước cố định; null thì web học sinh hiện 4 bước với nội dung trống.
+  // Từ 2026-12-08 chép sang bank_guides, không màn nào đọc; giữ cột để bản lùi vẫn chạy.
   guideSteps: jsonb("guide_steps"),
   sortOrder: smallint("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
@@ -179,6 +179,23 @@ export const banks = pgTable("banks", {
   foundedYear: smallint("founded_year"),
   headquarters: text("headquarters"),
 });
+
+// Một ngân hàng có nhiều hướng dẫn 4 bước, mỗi mã giới thiệu chọn một (chốt 2026-12-08).
+export const bankGuides = pgTable(
+  "bank_guides",
+  {
+    id: id(),
+    bankId: uuid("bank_id")
+      .notNull()
+      .references(() => banks.id),
+    name: text("name").notNull(),
+    // null thì web học sinh hiện 4 bước với nội dung trống.
+    steps: jsonb("steps"),
+    sortOrder: smallint("sort_order").notNull().default(0),
+    removedAt: at("removed_at"),
+  },
+  (t) => [index("bank_guides_bank").on(t.bankId)],
+);
 
 export const userManagedBanks = pgTable(
   "user_managed_banks",
@@ -203,6 +220,9 @@ export const bankPhotoSlots = pgTable(
     bankId: uuid("bank_id")
       .notNull()
       .references(() => banks.id),
+    guideId: uuid("guide_id")
+      .notNull()
+      .references(() => bankGuides.id),
     name: text("name").notNull(),
     sampleKey: text("sample_key"),
     checkName: boolean("check_name").notNull().default(false),
@@ -210,7 +230,10 @@ export const bankPhotoSlots = pgTable(
     sortOrder: smallint("sort_order").notNull().default(0),
     removedAt: at("removed_at"),
   },
-  (t) => [index("bank_photo_slots_bank").on(t.bankId)],
+  (t) => [
+    index("bank_photo_slots_bank").on(t.bankId),
+    index("bank_photo_slots_guide").on(t.guideId),
+  ],
 );
 
 export const schools = pgTable("schools", {
@@ -233,6 +256,9 @@ export const referralCodes = pgTable(
     bankId: uuid("bank_id")
       .notNull()
       .references(() => banks.id),
+    guideId: uuid("guide_id")
+      .notNull()
+      .references(() => bankGuides.id),
     displayName: text("display_name").notNull(),
     code: text("code"),
     qrKey: text("qr_key"),
@@ -386,6 +412,10 @@ export const customerBanks = pgTable(
       .notNull()
       .references(() => referralCodes.id),
     referralCode: text("referral_code").notNull().default(""),
+    // Hướng dẫn của mã lúc chia mã: mã đổi hướng dẫn thì dòng đã có ảnh giữ bộ khung ảnh cũ.
+    guideId: uuid("guide_id")
+      .notNull()
+      .references(() => bankGuides.id),
     yearMonth: text("year_month").notNull(),
     status: customerBankStatus("status").notNull().default("selected"),
     // Chọn từ màn Kết quả sau khi đã gửi kiểm tra: web mở dòng này trong hộp Mở thêm ngân hàng, không về thanh 3 bước.

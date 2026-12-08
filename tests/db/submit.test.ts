@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
-import { FAKE_WEBP, TEST_NAME, cleanTestUsers, fakeStore, makeActor } from "./helpers";
+import {
+  FAKE_WEBP,
+  TEST_NAME,
+  cleanTestUsers,
+  firstGuideId,
+  fakeStore,
+  makeActor,
+} from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
   bankPhotoSlots,
@@ -32,6 +39,7 @@ let manager: SessionUser;
 let schoolId: string;
 let phoneSeq = 400;
 const bank: Record<string, string> = {};
+const guide: Record<string, string> = {};
 const slot: Record<string, string> = {};
 
 async function student(): Promise<Customer> {
@@ -105,6 +113,7 @@ beforeAll(async () => {
       manager,
       CodeForm.parse({
         bankId: b.id,
+        guideId: (guide[k] = await firstGuideId(b.id)),
         displayName: TEST_NAME + "Gửi " + k,
         code: "SU-" + k,
         qrKey: null,
@@ -119,10 +128,10 @@ beforeAll(async () => {
   const rows = await db
     .insert(bankPhotoSlots)
     .values([
-      { bankId: bank.A, name: "A kiểm tên", sortOrder: 0, checkName: true },
-      { bankId: bank.A, name: "A không kiểm", sortOrder: 1 },
-      { bankId: bank.A, name: "A đã bỏ", sortOrder: 2, removedAt: new Date() },
-      { bankId: bank.B, name: "B không kiểm", sortOrder: 0 },
+      { bankId: bank.A, guideId: guide.A, name: "A kiểm tên", sortOrder: 0, checkName: true },
+      { bankId: bank.A, guideId: guide.A, name: "A không kiểm", sortOrder: 1 },
+      { bankId: bank.A, guideId: guide.A, name: "A đã bỏ", sortOrder: 2, removedAt: new Date() },
+      { bankId: bank.B, guideId: guide.B, name: "B không kiểm", sortOrder: 0 },
     ])
     .returning({ id: bankPhotoSlots.id });
   [slot.A1, slot.A2, slot.Agone, slot.B1] = rows.map((r) => r.id);

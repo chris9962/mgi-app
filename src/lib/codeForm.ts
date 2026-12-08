@@ -12,6 +12,7 @@ const optionalText = z
 export const CodeForm = z
   .object({
     bankId: z.uuid("Chọn ngân hàng"),
+    guideId: z.uuid("Chọn hướng dẫn"),
     displayName: z
       .string()
       .trim()

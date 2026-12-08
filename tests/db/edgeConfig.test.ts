@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { TEST_NAME, TEST_PREFIX, cleanTestUsers, makeActor } from "./helpers";
+import { TEST_NAME, TEST_PREFIX, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
 import { auditLog, settings, users } from "../../src/server/db/schema";
 import { writeAudit } from "../../src/server/audit";
 import {
   createBank,
-  getGuide,
+  getGuides,
   managerOptions,
-  saveGuide,
+  saveGuides,
   setBankActive,
   updateBank,
 } from "../../src/server/banks";
@@ -41,9 +41,10 @@ import type { SessionUser } from "../../src/lib/types";
 const MISSING = "00000000-0000-4000-8000-00000000c0de";
 const bankForm = (code: string, name: string, managerIds: string[] = []) =>
   BankForm.parse({ code, name: TEST_NAME + name, sortOrder: "1", managerIds });
-const codeForm = (bankId: string, name: string, schoolIds: string[] = []) =>
+const codeForm = async (bankId: string, name: string, schoolIds: string[] = []) =>
   CodeForm.parse({
     bankId,
+    guideId: bankId === MISSING ? MISSING : await firstGuideId(bankId),
     displayName: TEST_NAME + name,
     code: "EDGE",
     qrKey: null,
@@ -90,7 +91,7 @@ describe("ca biên cấu hình: ghi cùng lúc", () => {
     const bank = await createBank(admin, bankForm("ZZTRACE2", "Đồng thời mã"));
     if (!bank.ok) throw new Error(bank.message);
     const results = await Promise.all(
-      [1, 2, 3].map(() => createCode(admin, codeForm(bank.id, "Mã đồng thời"))),
+      [1, 2, 3].map(async () => createCode(admin, await codeForm(bank.id, "Mã đồng thời"))),
     );
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok)).toEqual([
@@ -132,14 +133,20 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
   });
 
   test("hướng dẫn của ngân hàng không có: đọc ra null, lưu trả 404", async () => {
-    expect(await getGuide(MISSING)).toBeNull();
+    expect(await getGuides(MISSING)).toBeNull();
     expect(
-      await saveGuide(
+      await saveGuides(
         admin,
         MISSING,
         GuideForm.parse({
-          slots: [{ name: "A", sampleKey: null, checkName: false, checkCode: false }],
-          seenSlotIds: [],
+          guides: [
+            {
+              name: "A",
+              slots: [{ name: "A", sampleKey: null, checkName: false, checkCode: false }],
+              seenSlotIds: [],
+            },
+          ],
+          seenGuideIds: [],
         }),
       ),
     ).toMatchObject({ ok: false, status: 404 });
@@ -155,21 +162,30 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
       checkName: false,
       checkCode: false,
     });
+    const guideId = await firstGuideId(bank.id);
+    const slotsNow = async () => (await getGuides(bank.id))!.guides[0].slots;
     const save = (slots: object[], seenSlotIds: string[]) =>
-      saveGuide(admin, bank.id, GuideForm.parse({ slots, seenSlotIds }));
+      saveGuides(
+        admin,
+        bank.id,
+        GuideForm.parse({
+          guides: [{ id: guideId, name: "Nhập mã trong app", slots, seenSlotIds }],
+          seenGuideIds: [guideId],
+        }),
+      );
     expect((await save([slot("Một")], [])).ok).toBe(true);
-    const seen = (await getGuide(bank.id))!.slots.map((s) => s.id);
+    const seen = (await slotsNow()).map((s) => s.id);
     expect((await save([slot("Một", seen[0]), slot("Hai")], seen)).ok).toBe(true);
     expect(await save([slot("Một sửa", seen[0])], seen)).toEqual({
       ok: false,
       status: 409,
       message: "Hướng dẫn đã có người sửa. Mở lại để xem bản mới.",
     });
-    expect((await getGuide(bank.id))!.slots.map((s) => s.name)).toEqual(["Một", "Hai"]);
+    expect((await slotsNow()).map((s) => s.name)).toEqual(["Một", "Hai"]);
   });
 
   test("mã với ngân hàng không có trả 404 ở ô ngân hàng; trường không có, trường đã đóng bị từ chối khi gắn thêm, trường đã gắn rồi mới đóng vẫn giữ", async () => {
-    expect(await createCode(admin, codeForm(MISSING, "Ngân hàng lạ"))).toMatchObject({
+    expect(await createCode(admin, await codeForm(MISSING, "Ngân hàng lạ"))).toMatchObject({
       ok: false,
       status: 404,
       field: "bankId",
@@ -186,18 +202,18 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
       }),
     );
     if (!bank.ok || !school.ok) throw new Error("tạo dữ liệu lỗi");
-    expect(await createCode(admin, codeForm(bank.id, "Trường lạ", [MISSING]))).toMatchObject({
+    expect(await createCode(admin, await codeForm(bank.id, "Trường lạ", [MISSING]))).toMatchObject({
       ok: false,
       field: "schoolIds",
     });
-    const code = await createCode(admin, codeForm(bank.id, "Gắn trường", [school.id]));
+    const code = await createCode(admin, await codeForm(bank.id, "Gắn trường", [school.id]));
     if (!code.ok) throw new Error(code.message);
     expect((await setSchoolActive(admin, school.id, false)).ok).toBe(true);
     expect(
-      (await updateCode(admin, code.id, codeForm(bank.id, "Gắn trường sửa", [school.id]))).ok,
+      (await updateCode(admin, code.id, await codeForm(bank.id, "Gắn trường sửa", [school.id]))).ok,
     ).toBe(true);
     expect(
-      await createCode(admin, codeForm(bank.id, "Gắn trường đóng", [school.id])),
+      await createCode(admin, await codeForm(bank.id, "Gắn trường đóng", [school.id])),
     ).toMatchObject({ ok: false, field: "schoolIds" });
   });
 });
@@ -206,16 +222,18 @@ describe("ca biên cấu hình: ngân hàng đã tắt", () => {
   test("tạo mã cho ngân hàng đã tắt trả 400 ở ô ngân hàng; mã đã có của ngân hàng đó vẫn sửa được", async () => {
     const bank = await createBank(admin, bankForm("ZZTTAT", "Ngân hàng tắt"));
     if (!bank.ok) throw new Error(bank.message);
-    const code = await createCode(admin, codeForm(bank.id, "Mã có trước"));
+    const code = await createCode(admin, await codeForm(bank.id, "Mã có trước"));
     if (!code.ok) throw new Error(code.message);
     expect((await setBankActive(admin, bank.id, false)).ok).toBe(true);
-    expect(await createCode(admin, codeForm(bank.id, "Mã sau khi tắt"))).toEqual({
+    expect(await createCode(admin, await codeForm(bank.id, "Mã sau khi tắt"))).toEqual({
       ok: false,
       status: 400,
       field: "bankId",
       message: "Ngân hàng đã tắt.",
     });
-    expect((await updateCode(admin, code.id, codeForm(bank.id, "Mã có trước sửa"))).ok).toBe(true);
+    expect((await updateCode(admin, code.id, await codeForm(bank.id, "Mã có trước sửa"))).ok).toBe(
+      true,
+    );
   });
 });
 
@@ -290,7 +308,7 @@ describe("ca biên cấu hình: thứ tự Kho mã", () => {
     for (let i = 0; i < 16; i++) {
       const bank = await createBank(admin, bankForm(`ZZTORD${i}`, `Thứ tự ${i}`));
       if (!bank.ok) throw new Error(bank.message);
-      const code = await createCode(admin, codeForm(bank.id, "Mã trùng thứ tự"));
+      const code = await createCode(admin, await codeForm(bank.id, "Mã trùng thứ tự"));
       if (!code.ok) throw new Error(code.message);
       ids.push(code.id);
     }
@@ -368,6 +386,7 @@ describe("ca biên cấu hình: tìm nhiều từ như mgst-app, mỗi từ mộ
       admin,
       CodeForm.parse({
         bankId: bank.id,
+        guideId: await firstGuideId(bank.id),
         displayName: TEST_NAME + "Mã Nguyễn Thị Anh Táchds",
         code: "TACHCODE",
         qrKey: null,
@@ -409,7 +428,7 @@ describe("ca biên cấu hình: chuỗi Postgres từ chối trong jsonb", () =>
     expect(rows.map((r) => r.detail)).toEqual([{ name: CLEAN, list: [CLEAN, "🎓"], n: 1 }]);
   });
 
-  test("hướng dẫn: mô tả bước có NUL, nửa cặp surrogate lưu được vào banks.guide_steps và audit_log", async () => {
+  test("hướng dẫn: mô tả bước có NUL, nửa cặp surrogate lưu được vào bank_guides.steps và audit_log", async () => {
     const bank = await createBank(admin, bankForm("ZZTJSON", "Chuỗi jsonb"));
     if (!bank.ok) throw new Error(bank.message);
     const slots = [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }];
@@ -425,10 +444,16 @@ describe("ca biên cấu hình: chuỗi Postgres từ chối trong jsonb", () =>
       code: { title: "Mã", description: "", showCode: true },
       clip: { title: "Đăng ký", description: "", clipKey: null, clipName: null },
     };
-    expect(await saveGuide(admin, bank.id, { steps, slots, seenSlotIds: [] })).toEqual({
-      ok: true,
-    });
-    expect((await getGuide(bank.id))?.steps?.download.description).toBe(`<p>${CLEAN} 🎓</p>`);
+    const guideId = await firstGuideId(bank.id);
+    expect(
+      await saveGuides(admin, bank.id, {
+        guides: [{ id: guideId, name: "Nhập mã trong app", steps, slots, seenSlotIds: [] }],
+        seenGuideIds: [guideId],
+      }),
+    ).toEqual({ ok: true });
+    expect((await getGuides(bank.id))?.guides[0].steps?.download.description).toBe(
+      `<p>${CLEAN} 🎓</p>`,
+    );
   });
 });
 

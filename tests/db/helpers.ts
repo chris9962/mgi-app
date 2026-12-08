@@ -11,6 +11,20 @@ export const TEST_NAME = "ZZTEST ";
 // LIKE coi _ là ký tự đại diện: không thoát thì zz_test_% chọn cả zzxtestx... không phải dữ liệu test.
 const startsWith = (prefix: string) => `${escapeLike(prefix)}%`;
 
+// Ngân hàng tạo bằng createBank có sẵn một hướng dẫn; mã và khung ảnh của test gắn vào hướng dẫn đó.
+export async function firstGuideId(bankId: string): Promise<string> {
+  const { db } = await import("../../src/server/db/client");
+  const { bankGuides } = await import("../../src/server/db/schema");
+  const { asc, eq } = await import("drizzle-orm");
+  const [row] = await db
+    .select({ id: bankGuides.id })
+    .from(bankGuides)
+    .where(eq(bankGuides.bankId, bankId))
+    .orderBy(asc(bankGuides.sortOrder));
+  if (!row) throw new Error(`Ngân hàng ${bankId} chưa có hướng dẫn.`);
+  return row.id;
+}
+
 export async function cleanTestUsers() {
   const { db } = await import("../../src/server/db/client");
   const s = await import("../../src/server/db/schema");
@@ -88,6 +102,7 @@ export async function cleanTestUsers() {
   if (banks.length) {
     await db.delete(s.userManagedBanks).where(inArray(s.userManagedBanks.bankId, banks));
     await db.delete(s.bankPhotoSlots).where(inArray(s.bankPhotoSlots.bankId, banks));
+    await db.delete(s.bankGuides).where(inArray(s.bankGuides.bankId, banks));
     await db.delete(s.banks).where(inArray(s.banks.id, banks));
   }
   await db.delete(s.settings).where(like(s.settings.key, startsWith(TEST_PREFIX)));

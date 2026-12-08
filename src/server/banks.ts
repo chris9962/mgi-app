@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import {
+  bankGuides,
   bankPhotoSlots,
   banks,
   customerBanks,
@@ -10,13 +11,14 @@ import {
   users,
 } from "./db/schema";
 import { writeAudit } from "./audit";
+import type { Tx } from "./photoChecks";
 import { isUniqueViolation } from "./db/errors";
 import { matchesEachTerm } from "./search";
 import { can, canManageBank } from "@/lib/permissions";
-import { storedGuideSteps, type StoredGuideSteps } from "@/lib/guideSteps";
+import { newBankGuide, storedGuideSteps, type StoredGuideSteps } from "@/lib/guideSteps";
 import { currentYearMonth } from "@/lib/month";
 import type { SessionUser } from "@/lib/types";
-import type { BankFormValues, GuideFormValues } from "@/lib/bankForm";
+import type { BankFormValues, GuideFormValues, GuideItemValues } from "@/lib/bankForm";
 
 export type BankRow = {
   id: string;
@@ -32,7 +34,6 @@ export type BankRow = {
   headquarters: string | null;
   sortOrder: number;
   active: boolean;
-  slotCount: number;
   openCodeCount: number;
   managers: { id: string; fullName: string }[];
 };
@@ -44,6 +45,16 @@ export type GuideSlotRow = {
   checkName: boolean;
   checkCode: boolean;
 };
+
+export type GuideRow = {
+  id: string;
+  name: string;
+  steps: StoredGuideSteps | null;
+  slots: GuideSlotRow[];
+  codeCount: number;
+};
+
+export type GuideOption = { id: string; bankId: string; name: string };
 
 type Fail = { ok: false; message: string; field?: string; status: 400 | 403 | 404 | 409 };
 const fail = (message: string, status: Fail["status"], field?: string): Fail => ({
@@ -94,7 +105,6 @@ export async function listBanks(actor: SessionUser): Promise<BankRow[]> {
       headquarters: banks.headquarters,
       sortOrder: banks.sortOrder,
       active: banks.active,
-      slotCount: sql<number>`(select count(*)::int from ${bankPhotoSlots} s where s.bank_id = ${BANK_ID} and s.removed_at is null)`,
       openCodeCount: openCodes(currentYearMonth()),
     })
     .from(banks)
@@ -171,6 +181,10 @@ export async function createBank(
           ...profileOf(values),
         })
         .returning({ id: banks.id });
+      // Mã giới thiệu phải chọn hướng dẫn: ngân hàng mới có sẵn một hướng dẫn để tạo mã được ngay.
+      await tx
+        .insert(bankGuides)
+        .values({ bankId: row.id, ...newBankGuide(values.appName ?? null) });
       if (values.managerIds.length)
         await tx
           .insert(userManagedBanks)
@@ -266,76 +280,173 @@ export async function setBankActive(
   return { ok: true };
 }
 
-export async function getGuide(
-  bankId: string,
-): Promise<{ steps: StoredGuideSteps | null; slots: GuideSlotRow[] } | null> {
-  const [bank] = await db
-    .select({ steps: banks.guideSteps })
-    .from(banks)
-    .where(eq(banks.id, bankId));
+export async function getGuides(bankId: string): Promise<{ guides: GuideRow[] } | null> {
+  const [bank] = await db.select({ id: banks.id }).from(banks).where(eq(banks.id, bankId));
   if (!bank) return null;
-  const slots = await db
-    .select({
-      id: bankPhotoSlots.id,
-      name: bankPhotoSlots.name,
-      sampleKey: bankPhotoSlots.sampleKey,
-      checkName: bankPhotoSlots.checkName,
-      checkCode: bankPhotoSlots.checkCode,
-    })
-    .from(bankPhotoSlots)
-    .where(and(eq(bankPhotoSlots.bankId, bankId), isNull(bankPhotoSlots.removedAt)))
-    .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name));
-  return { steps: storedGuideSteps(bank.steps), slots };
+  const guides = await db
+    .select({ id: bankGuides.id, name: bankGuides.name, steps: bankGuides.steps })
+    .from(bankGuides)
+    .where(and(eq(bankGuides.bankId, bankId), isNull(bankGuides.removedAt)))
+    .orderBy(asc(bankGuides.sortOrder), asc(bankGuides.name));
+  const ids = guides.map((g) => g.id);
+  const [slots, codes] = ids.length
+    ? await Promise.all([
+        db
+          .select({
+            id: bankPhotoSlots.id,
+            guideId: bankPhotoSlots.guideId,
+            name: bankPhotoSlots.name,
+            sampleKey: bankPhotoSlots.sampleKey,
+            checkName: bankPhotoSlots.checkName,
+            checkCode: bankPhotoSlots.checkCode,
+          })
+          .from(bankPhotoSlots)
+          .where(and(inArray(bankPhotoSlots.guideId, ids), isNull(bankPhotoSlots.removedAt)))
+          .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name)),
+        db
+          .select({ guideId: referralCodes.guideId, n: count() })
+          .from(referralCodes)
+          .where(inArray(referralCodes.guideId, ids))
+          .groupBy(referralCodes.guideId),
+      ])
+    : [[], []];
+  return {
+    guides: guides.map((g) => ({
+      id: g.id,
+      name: g.name,
+      steps: storedGuideSteps(g.steps),
+      slots: slots
+        .filter((s) => s.guideId === g.id)
+        .map(({ id, name, sampleKey, checkName, checkCode }) => ({
+          id,
+          name,
+          sampleKey,
+          checkName,
+          checkCode,
+        })),
+      codeCount: codes.find((c) => c.guideId === g.id)?.n ?? 0,
+    })),
+  };
 }
 
-export async function saveGuide(
+const sameIds = (seen: string[], current: string[]) => {
+  const set = new Set(seen);
+  return set.size === current.length && current.every((id) => set.has(id));
+};
+
+// Hộp Hướng dẫn gửi cả bộ hướng dẫn của ngân hàng: hướng dẫn không còn trong bộ là bị xoá.
+export async function saveGuides(
   actor: SessionUser,
   bankId: string,
   values: GuideFormValues,
   ip?: string | null,
 ): Promise<{ ok: true } | Fail> {
   if (!canManageBank(actor, bankId)) return fail("Không tìm thấy ngân hàng.", 404);
-  const current = await getGuide(bankId);
+  const current = await getGuides(bankId);
   if (!current) return fail("Không tìm thấy ngân hàng.", 404);
-  const currentIds = new Set(current.slots.map((s) => s.id));
-  // Bản cũ ở tab khác không còn khung vừa thêm: lưu đè thì khung đó bị bỏ mà không ai biết.
-  const seen = new Set(values.seenSlotIds);
-  if (seen.size !== currentIds.size || [...currentIds].some((id) => !seen.has(id)))
+  // Bản cũ ở tab khác không có hướng dẫn hoặc khung vừa thêm: lưu đè thì phần đó bị bỏ mà không ai biết.
+  if (
+    !sameIds(
+      values.seenGuideIds,
+      current.guides.map((g) => g.id),
+    )
+  )
     return GUIDE_CHANGED;
-  if (values.slots.some((s) => s.id && !currentIds.has(s.id)))
-    return fail("Khung ảnh không thuộc ngân hàng này.", 400, "slots");
-  await db.transaction(async (tx) => {
-    if (values.steps)
-      await tx.update(banks).set({ guideSteps: values.steps }).where(eq(banks.id, bankId));
-    const kept = new Set(values.slots.flatMap((s) => (s.id ? [s.id] : [])));
-    // Bỏ khung thì đánh dấu removed_at: ảnh học sinh đã nộp vào khung đó vẫn giữ tên khung.
-    const removed = current.slots.filter((s) => !kept.has(s.id)).map((s) => s.id);
-    if (removed.length)
+  for (const g of values.guides) {
+    const before = g.id ? current.guides.find((c) => c.id === g.id) : undefined;
+    if (g.id && !before) return fail("Hướng dẫn không thuộc ngân hàng này.", 400, "guides");
+    const slotIds = before?.slots.map((s) => s.id) ?? [];
+    if (!sameIds(g.seenSlotIds, slotIds)) return GUIDE_CHANGED;
+    if (g.slots.some((s) => s.id && !slotIds.includes(s.id)))
+      return fail("Khung ảnh không thuộc hướng dẫn này.", 400, "slots");
+  }
+  const kept = new Set(values.guides.flatMap((g) => (g.id ? [g.id] : [])));
+  const removed = current.guides.filter((g) => !kept.has(g.id)).map((g) => g.id);
+  return db.transaction(async (tx) => {
+    // Khoá hướng dẫn trước khi đếm mã: hộp mã ghi mã mới cùng lúc phải chờ, không gắn vào hướng dẫn đang xoá.
+    await tx
+      .select({ id: bankGuides.id })
+      .from(bankGuides)
+      .where(eq(bankGuides.bankId, bankId))
+      .for("update");
+    if (removed.length) {
+      const [used] = await tx
+        .select({ n: count() })
+        .from(referralCodes)
+        .where(inArray(referralCodes.guideId, removed));
+      if (used.n > 0) return fail("Hướng dẫn còn mã giới thiệu đang chọn.", 409, "guides");
+      // Xoá mềm: dòng học sinh đã nộp ảnh theo hướng dẫn này vẫn đọc được khung ảnh cũ.
       await tx
-        .update(bankPhotoSlots)
+        .update(bankGuides)
         .set({ removedAt: new Date() })
-        .where(inArray(bankPhotoSlots.id, removed));
-    for (const [sortOrder, s] of values.slots.entries()) {
-      const fields = {
-        name: s.name,
-        sampleKey: s.sampleKey,
-        checkName: s.checkName,
-        checkCode: s.checkCode,
-        sortOrder,
-      };
-      if (s.id) await tx.update(bankPhotoSlots).set(fields).where(eq(bankPhotoSlots.id, s.id));
-      else await tx.insert(bankPhotoSlots).values({ ...fields, bankId });
+        .where(inArray(bankGuides.id, removed));
     }
+    for (const [sortOrder, g] of values.guides.entries())
+      await writeGuide(
+        tx,
+        bankId,
+        g,
+        sortOrder,
+        current.guides.find((c) => c.id === g.id),
+      );
     await writeAudit(tx, {
       userId: actor.id,
-      action: "save_bank_guide",
+      action: "save_bank_guides",
       targetType: "banks",
       targetId: bankId,
       detail: { before: current, after: values },
       ip,
     });
+    return { ok: true as const };
   });
-  return { ok: true };
+}
+
+async function writeGuide(
+  tx: Tx,
+  bankId: string,
+  g: GuideItemValues,
+  sortOrder: number,
+  before: GuideRow | undefined,
+) {
+  const fields = { name: g.name, sortOrder, ...(g.steps ? { steps: g.steps } : {}) };
+  const guideId = before
+    ? before.id
+    : (
+        await tx
+          .insert(bankGuides)
+          .values({ ...fields, bankId })
+          .returning({ id: bankGuides.id })
+      )[0].id;
+  if (before) await tx.update(bankGuides).set(fields).where(eq(bankGuides.id, guideId));
+  const kept = new Set(g.slots.flatMap((s) => (s.id ? [s.id] : [])));
+  // Bỏ khung thì đánh dấu removed_at: ảnh học sinh đã nộp vào khung đó vẫn giữ tên khung.
+  const removed = (before?.slots ?? []).filter((s) => !kept.has(s.id)).map((s) => s.id);
+  if (removed.length)
+    await tx
+      .update(bankPhotoSlots)
+      .set({ removedAt: new Date() })
+      .where(inArray(bankPhotoSlots.id, removed));
+  for (const [order, s] of g.slots.entries()) {
+    const slot = {
+      name: s.name,
+      sampleKey: s.sampleKey,
+      checkName: s.checkName,
+      checkCode: s.checkCode,
+      sortOrder: order,
+    };
+    if (s.id) await tx.update(bankPhotoSlots).set(slot).where(eq(bankPhotoSlots.id, s.id));
+    else await tx.insert(bankPhotoSlots).values({ ...slot, bankId, guideId });
+  }
+}
+
+// Ô Hướng dẫn của hộp mã: hướng dẫn đang dùng của các ngân hàng người thao tác quản.
+export async function guideOptions(bankIds: string[]): Promise<GuideOption[]> {
+  if (!bankIds.length) return [];
+  return db
+    .select({ id: bankGuides.id, bankId: bankGuides.bankId, name: bankGuides.name })
+    .from(bankGuides)
+    .where(and(inArray(bankGuides.bankId, bankIds), isNull(bankGuides.removedAt)))
+    .orderBy(asc(bankGuides.sortOrder), asc(bankGuides.name));
 }
 
 export async function managerOptions(q: string): Promise<{ id: string; label: string }[]> {

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { TEST_NAME, cleanTestUsers, fakeStore, makeActor } from "./helpers";
+import { TEST_NAME, cleanTestUsers, firstGuideId, fakeStore, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
 import { banks, customerBanks, customers, referralCodeMonths } from "../../src/server/db/schema";
 import { createBank, setBankActive } from "../../src/server/banks";
@@ -63,6 +63,7 @@ const addCode = async (
     manager,
     CodeForm.parse({
       bankId: bank[bankKey],
+      guideId: await firstGuideId(bank[bankKey]),
       displayName: TEST_NAME + "B2 " + key,
       code: key,
       qrKey: null,
@@ -123,6 +124,7 @@ beforeAll(async () => {
     slot: 1,
     referralCodeId: code["D-FULL"],
     referralCode: "D-FULL",
+    guideId: await firstGuideId(bank.D),
     yearMonth: MONTH,
   });
   await addCode("E-RACE", "E", "RACE", 3);
@@ -135,6 +137,7 @@ beforeAll(async () => {
       manager,
       CodeForm.parse({
         bankId: bank[k],
+        guideId: await firstGuideId(bank[k]),
         displayName: TEST_NAME + "B2 " + k + "-SHARED",
         code: k + "-SHARED",
         qrKey: null,

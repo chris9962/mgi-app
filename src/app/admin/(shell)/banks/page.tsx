@@ -30,13 +30,12 @@ export default async function BanksPage() {
           icon={<Landmark size={17} aria-hidden />}
           meta={`${rows.length} ngân hàng`}
         >
-          <DataTable caption="Ngân hàng, ảnh cần nộp, mã còn chỗ, người quản và trạng thái">
+          <DataTable caption="Ngân hàng, mã còn chỗ, người quản và trạng thái">
             <TableHead
               columns={[
                 "Mã ngân hàng",
                 "Tên ngân hàng",
                 "Ưu tiên",
-                "Ảnh cần nộp",
                 "Mã còn chỗ",
                 "Người quản",
                 "Trạng thái",
@@ -66,13 +65,6 @@ export default async function BanksPage() {
                     </span>
                   </td>
                   <td className="tabular-nums">{b.sortOrder}</td>
-                  <td>
-                    {b.slotCount ? (
-                      `${b.slotCount} ảnh`
-                    ) : (
-                      <span className="text-text-3">Chưa cài</span>
-                    )}
-                  </td>
                   <td className="tabular-nums">{b.openCodeCount}</td>
                   <td>
                     {b.managers.length ? (

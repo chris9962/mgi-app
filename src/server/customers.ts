@@ -3,6 +3,7 @@ import path from "node:path";
 import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import {
+  bankGuides,
   bankPhotoSlots,
   banks,
   customerBanks,
@@ -77,9 +78,9 @@ type Candidate = {
   bankAppName: string | null;
   bankFoundedYear: number | null;
   bankHeadquarters: string | null;
-  bankGuideSteps: unknown;
   bankSort: number;
   code: string | null;
+  guideId: string;
   priority: number;
   createdAt: Date;
   quota: number;
@@ -105,9 +106,9 @@ async function loadCandidates(
       bankAppName: banks.appName,
       bankFoundedYear: banks.foundedYear,
       bankHeadquarters: banks.headquarters,
-      bankGuideSteps: banks.guideSteps,
       bankSort: banks.sortOrder,
       code: referralCodes.code,
+      guideId: referralCodes.guideId,
       priority: referralCodes.priority,
       monthlyQuota: referralCodes.monthlyQuota,
       createdAt: referralCodes.createdAt,
@@ -152,10 +153,7 @@ async function loadCandidates(
   }));
 }
 
-type ProgramBank = Omit<StudentBankInfo, "logoUrl" | "steps"> & {
-  logoKey: string | null;
-  steps: StoredGuideSteps | null;
-};
+type ProgramBank = Omit<StudentBankInfo, "logoUrl"> & { logoKey: string | null };
 
 function banksOf(candidates: Candidate[]): ProgramBank[] {
   const unique = new Map<string, Candidate>();
@@ -172,7 +170,6 @@ function banksOf(candidates: Candidate[]): ProgramBank[] {
       appName: c.bankAppName,
       foundedYear: c.bankFoundedYear,
       headquarters: c.bankHeadquarters,
-      steps: storedGuideSteps(c.bankGuideSteps),
     }));
 }
 
@@ -189,7 +186,8 @@ async function studentSteps(
     download: {
       title: download.title,
       description: download.description,
-      links: appLinksOf(download),
+      // Hướng dẫn tạo sẵn cho ngân hàng mới chưa có link: không hiện nút Tải app.
+      links: download.url || download.appStoreUrl ? appLinksOf(download) : null,
     },
     code,
     clip: {
@@ -202,10 +200,9 @@ async function studentSteps(
 
 const withLogoUrls = (list: ProgramBank[], store: PhotoStore) =>
   Promise.all(
-    list.map(async ({ logoKey, steps, ...b }) => ({
+    list.map(async ({ logoKey, ...b }) => ({
       ...b,
       logoUrl: logoKey ? await store.signGet(logoKey) : null,
-      steps: await studentSteps(steps, store),
     })),
   );
 
@@ -419,7 +416,11 @@ export async function updateOwnDetails(
       .limit(1);
     if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true as const };
     const rows = await tx
-      .select({ id: customerBanks.id, bankId: customerBanks.bankId, status: customerBanks.status })
+      .select({
+        id: customerBanks.id,
+        guideId: customerBanks.guideId,
+        status: customerBanks.status,
+      })
       .from(customerBanks)
       .where(eq(customerBanks.customerId, customer.id));
     const pick = ({ fullName, className, parentPhone }: CustomerEditValues) => ({
@@ -516,6 +517,7 @@ export async function reserveBanks(
         added: taken.length > 0,
         referralCodeId: code.id,
         referralCode: code.code ?? "",
+        guideId: code.guideId,
         yearMonth: month,
       });
     }
@@ -535,7 +537,7 @@ export async function submitForReview(customer: Customer): Promise<{ ok: true } 
       .for("update");
     if (!current) return fail("Không tìm thấy hồ sơ.", 404);
     const rows = await tx
-      .select({ id: customerBanks.id, bankId: customerBanks.bankId })
+      .select({ id: customerBanks.id, guideId: customerBanks.guideId })
       .from(customerBanks)
       .where(and(eq(customerBanks.customerId, customer.id), eq(customerBanks.status, "selected")));
     if (!rows.length) return fail("Hồ sơ đã gửi kiểm tra.", 409);
@@ -556,7 +558,11 @@ export async function submitBank(
       .for("update");
     if (!current) return fail("Không tìm thấy hồ sơ.", 404);
     const [row] = await tx
-      .select({ id: customerBanks.id, bankId: customerBanks.bankId, status: customerBanks.status })
+      .select({
+        id: customerBanks.id,
+        guideId: customerBanks.guideId,
+        status: customerBanks.status,
+      })
       .from(customerBanks)
       .where(and(eq(customerBanks.id, customerBankId), eq(customerBanks.customerId, customer.id)));
     if (!row) return fail("Không tìm thấy ngân hàng.", 404);
@@ -575,14 +581,14 @@ export async function submitBank(
 async function submitRows(
   tx: Tx,
   customerId: string,
-  rows: { id: string; bankId: string }[],
+  rows: { id: string; guideId: string }[],
 ): Promise<{ ok: true } | Fail> {
   {
     const [slots, photos] = await Promise.all([
       tx
         .select({
           id: bankPhotoSlots.id,
-          bankId: bankPhotoSlots.bankId,
+          guideId: bankPhotoSlots.guideId,
           checkName: bankPhotoSlots.checkName,
           checkCode: bankPhotoSlots.checkCode,
         })
@@ -590,8 +596,8 @@ async function submitRows(
         .where(
           and(
             inArray(
-              bankPhotoSlots.bankId,
-              rows.map((r) => r.bankId),
+              bankPhotoSlots.guideId,
+              rows.map((r) => r.guideId),
             ),
             isNull(bankPhotoSlots.removedAt),
           ),
@@ -611,7 +617,7 @@ async function submitRows(
     ]);
     const has = new Set(photos.map((p) => `${p.customerBankId}:${p.slotId}`));
     const missing = rows.some((r) =>
-      slots.some((sl) => sl.bankId === r.bankId && !has.has(`${r.id}:${sl.id}`)),
+      slots.some((sl) => sl.guideId === r.guideId && !has.has(`${r.id}:${sl.id}`)),
     );
     if (missing) return fail("Còn khung chưa có ảnh.", 400);
     const now = new Date();
@@ -631,7 +637,7 @@ async function submitRows(
     await syncCustomerStatus(tx, customerId);
     // Ngân hàng không có khung nào bật kiểm thì không xếp lượt kiểm ảnh.
     const checked = rows
-      .filter((r) => slots.some((sl) => sl.bankId === r.bankId && (sl.checkName || sl.checkCode)))
+      .filter((r) => slots.some((sl) => sl.guideId === r.guideId && (sl.checkName || sl.checkCode)))
       .map((r) => r.id);
     await queuePhotoChecks(tx, checked);
     return { ok: true as const };
@@ -651,13 +657,16 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       failReason: customerBanks.failReason,
       added: customerBanks.added,
       referralCode: customerBanks.referralCode,
-      guideSteps: banks.guideSteps,
+      guideId: customerBanks.guideId,
+      guideSteps: bankGuides.steps,
       qrKey: referralCodes.qrKey,
       openUrl: referralCodes.openUrl,
     })
     .from(customerBanks)
     .innerJoin(banks, eq(banks.id, customerBanks.bankId))
     .innerJoin(referralCodes, eq(referralCodes.id, customerBanks.referralCodeId))
+    // Các bước đọc theo hướng dẫn mã đang chọn; khung ảnh theo hướng dẫn lưu ở dòng, để dòng đã nộp ảnh giữ bộ ảnh cũ (phác thảo 2026-12-08).
+    .innerJoin(bankGuides, eq(bankGuides.id, referralCodes.guideId))
     .where(eq(customerBanks.customerId, customer.id))
     .orderBy(asc(customerBanks.slot));
   // Hướng dẫn, mã và khung ảnh chỉ cần cho dòng đang chọn ở B3; dòng đã gửi web chỉ hiện trạng thái.
@@ -670,8 +679,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
           .where(
             and(
               inArray(
-                bankPhotoSlots.bankId,
-                rows.map((r) => r.bankId),
+                bankPhotoSlots.guideId,
+                rows.map((r) => r.guideId),
               ),
               isNull(bankPhotoSlots.removedAt),
             ),
@@ -710,7 +719,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
         r.status === "selected" ? await studentSteps(storedGuideSteps(r.guideSteps), store) : null,
       slots: await Promise.all(
         slots
-          .filter((s) => r.status === "selected" && s.bankId === r.bankId)
+          .filter((s) => r.status === "selected" && s.guideId === r.guideId)
           .map(async (s) => {
             const photo = photos.find((p) => p.customerBankId === r.id && p.slotId === s.id);
             return {

@@ -52,6 +52,7 @@ async function targetOf(actor: SessionUser, customerBankId: string) {
     .select({
       customerId: customerBanks.customerId,
       bankId: customerBanks.bankId,
+      guideId: customerBanks.guideId,
       status: customerBanks.status,
     })
     .from(customerBanks)
@@ -229,7 +230,7 @@ export async function replacePhoto(
     .where(
       and(
         eq(bankPhotoSlots.id, input.slotId),
-        eq(bankPhotoSlots.bankId, target.bankId),
+        eq(bankPhotoSlots.guideId, target.guideId),
         isNull(bankPhotoSlots.removedAt),
       ),
     );
@@ -279,7 +280,7 @@ export async function replacePhoto(
       .from(bankPhotoSlots)
       .where(
         and(
-          eq(bankPhotoSlots.bankId, target.bankId),
+          eq(bankPhotoSlots.guideId, target.guideId),
           isNull(bankPhotoSlots.removedAt),
           or(eq(bankPhotoSlots.checkName, true), eq(bankPhotoSlots.checkCode, true)),
         ),

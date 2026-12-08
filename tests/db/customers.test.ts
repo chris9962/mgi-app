@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { TEST_NAME, cleanTestUsers, makeActor } from "./helpers";
+import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
 import { customerBanks, customerExistingBanks, customers } from "../../src/server/db/schema";
 import { createBank, setBankActive } from "../../src/server/banks";
@@ -58,6 +58,7 @@ const addCode = async (bankKey: string, name: string, schoolIds: string[], quota
     manager,
     CodeForm.parse({
       bankId: bank[bankKey],
+      guideId: await firstGuideId(bank[bankKey]),
       displayName: TEST_NAME + name,
       code: name,
       qrKey: null,
@@ -116,6 +117,7 @@ beforeAll(async () => {
     slot: 1,
     referralCodeId: full,
     referralCode: "B1-FULL",
+    guideId: await firstGuideId(bank.FULL),
     yearMonth: MONTH,
   });
 });
@@ -136,11 +138,9 @@ describe("ngân hàng mở ở trường", () => {
       bank.VPB,
       bank.FULL,
     ]);
-    expect((await programBanksAtSchool(schoolId, MONTH))[0]).toMatchObject({
-      hotline: null,
-      overview: null,
-      steps: null,
-    });
+    const first = (await programBanksAtSchool(schoolId, MONTH))[0];
+    expect(first).toMatchObject({ hotline: null, overview: null });
+    expect(first).not.toHaveProperty("steps");
     expect(await programBanksAtSchool(emptySchoolId, MONTH)).toEqual([]);
   });
 });

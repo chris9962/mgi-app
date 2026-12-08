@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { GuideForm, GuideSteps } from "../../src/lib/bankForm";
+import { GuideForm, GuideItem, GuideSteps } from "../../src/lib/bankForm";
 import { isGuideClipKey, isImageKey } from "../../src/lib/imageKey";
 import { appLinkFor, appLinksOf, storedGuideSteps } from "../../src/lib/guideSteps";
 import { isMp4 } from "../../src/server/storage";
@@ -100,11 +100,37 @@ describe("3 bước cố định trong form", () => {
   });
 
   test("form không gửi steps thì steps là undefined", () => {
-    const form = GuideForm.parse({
+    const form = GuideItem.parse({
+      name: "Nhập mã trong app",
       slots: [{ name: "Ảnh", sampleKey: null, checkName: false, checkCode: false }],
       seenSlotIds: [],
     });
     expect(form.steps).toBeUndefined();
+  });
+});
+
+describe("bộ hướng dẫn của một ngân hàng", () => {
+  const guide = (name: string) => ({
+    name,
+    slots: [{ name: "Ảnh", sampleKey: null, checkName: false, checkCode: false }],
+    seenSlotIds: [],
+  });
+  const guideIssues = (guides: object[]) =>
+    GuideForm.safeParse({ guides, seenGuideIds: [] }).error?.issues.map((i) => [
+      i.path.join("."),
+      i.message,
+    ]);
+
+  test("tên hướng dẫn bắt buộc, không trùng trong ngân hàng, kể cả khác hoa thường", () => {
+    expect(guideIssues([guide("Nhập mã trong app"), guide("Không nhập mã")])).toBeUndefined();
+    expect(guideIssues([guide(" ")])).toEqual([["guides.0.name", "Nhập tên hướng dẫn"]]);
+    expect(guideIssues([guide("Không nhập mã"), guide("không nhập MÃ ")])).toEqual([
+      ["guides.1.name", "Tên hướng dẫn bị trùng"],
+    ]);
+  });
+
+  test("ngân hàng phải còn ít nhất 1 hướng dẫn", () => {
+    expect(guideIssues([])).toEqual([["guides", "Cần ít nhất 1 hướng dẫn"]]);
   });
 });
 
