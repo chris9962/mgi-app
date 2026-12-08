@@ -110,7 +110,7 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
         <div
           key={item.key}
           data-dir={back ? "back" : undefined}
-          className="anim-step flex min-w-0 flex-col gap-2.5"
+          className="anim-step flex min-w-0 flex-1 flex-col gap-2.5"
         >
           <h3
             ref={heading}
@@ -190,33 +190,43 @@ export function guideItems(
 }
 
 // Ô clip chỉ là ảnh bìa: bấm thì mở hộp xem clip, không phát trong bước và không mở toàn màn hình của trình duyệt (chốt 2026-12-08).
-export function StepClip({ url, alt, width = 150 }: { url: string; alt: string; width?: number }) {
+// Không truyền width: ảnh bìa cao hết phần trống phía trên hàng nút, thấp nhất bằng bản rộng 150 px cũ (chốt 2026-12-08).
+// Đặt absolute theo chiều cao khung: đơn vị cqh trong khung flex của Chromium ra 0 (đo 2026-12-08).
+export function StepClip({ url, alt, width }: { url: string; alt: string; width?: number }) {
   const [open, setOpen] = useState(false);
+  const cover = (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label={`Xem clip: ${alt}`}
+      style={width ? { width } : undefined}
+      className={clsx(
+        "aspect-[9/16] overflow-hidden rounded-[14px] border border-line bg-black",
+        width
+          ? "relative self-center"
+          : "absolute top-0 left-1/2 h-full max-h-[640px] max-w-full -translate-x-1/2",
+      )}
+    >
+      {/* #t=0.1: Safari trên iPhone chỉ vẽ khung đầu làm ảnh bìa khi có mốc thời gian. */}
+      <video
+        src={`${url}#t=0.1`}
+        preload="metadata"
+        muted
+        playsInline
+        aria-hidden
+        tabIndex={-1}
+        className="pointer-events-none size-full object-contain"
+      />
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
+        <span className="grid size-12 place-items-center rounded-full bg-black/55 text-on-accent">
+          <Play size={22} className="fill-current" />
+        </span>
+      </span>
+    </button>
+  );
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`Xem clip: ${alt}`}
-        style={{ width }}
-        className="relative aspect-[9/16] self-center overflow-hidden rounded-[14px] border border-line bg-black"
-      >
-        {/* #t=0.1: Safari trên iPhone chỉ vẽ khung đầu làm ảnh bìa khi có mốc thời gian. */}
-        <video
-          src={`${url}#t=0.1`}
-          preload="metadata"
-          muted
-          playsInline
-          aria-hidden
-          tabIndex={-1}
-          className="pointer-events-none size-full object-contain"
-        />
-        <span aria-hidden className="absolute inset-0 grid place-items-center">
-          <span className="grid size-12 place-items-center rounded-full bg-black/55 text-on-accent">
-            <Play size={22} className="fill-current" />
-          </span>
-        </span>
-      </button>
+      {width ? cover : <div className="relative min-h-[267px] flex-1">{cover}</div>}
       {open && <VideoLightbox src={url} title={alt} onClose={() => setOpen(false)} />}
     </>
   );

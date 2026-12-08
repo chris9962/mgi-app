@@ -50,7 +50,7 @@ export function GuidePreview({
             {clip.clipKey && <StepClip width={110} alt={clip.title} url={mediaSrc(clip.clipKey)} />}
           </PreviewStep>
           {slotCount > 0 && (
-            <PreviewStep n={4} last active={false} title={`Nộp ảnh 0/${slotCount}`} />
+            <PreviewStep n={4} last active={false} title={`Gửi ảnh chụp màn hình 0/${slotCount}`} />
           )}
         </ol>
       </div>

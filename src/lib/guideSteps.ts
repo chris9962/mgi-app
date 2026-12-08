@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isGuideClipKey } from "./imageKey";
 
-// Hướng dẫn cố định 4 bước (chốt 2026-12-08): 1 Tải app, 2 Mã giới thiệu, 3 Clip; bước 4 Nộp ảnh lấy từ khung ảnh của ngân hàng.
+// Hướng dẫn cố định 4 bước (chốt 2026-12-08): 1 Tải app, 2 Mã giới thiệu, 3 Clip; bước 4 Gửi ảnh chụp màn hình lấy từ khung ảnh của ngân hàng.
 const StoredGuide = z.object({
   download: z.object({
     title: z.string().min(1),

@@ -522,7 +522,7 @@ export function GuideDialog({
               </GuideStepCard>
               <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-field-border px-3.5 py-3 text-sm text-text-2">
                 <StepNumberBadge n={4} muted />
-                Nộp ảnh: lấy từ mục Ảnh cần nộp bên dưới
+                Gửi ảnh chụp màn hình: lấy từ mục Ảnh cần nộp bên dưới
               </div>
               <fieldset className="flex flex-col gap-3">
                 <legend className="mb-1.5 text-[13px] text-text-2">Ảnh cần nộp</legend>

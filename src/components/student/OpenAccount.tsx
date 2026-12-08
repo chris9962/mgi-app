@@ -131,7 +131,7 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
   const lightbox = sampleAt !== null && (
     <ImageLightbox photos={samples} startIndex={sampleAt} onClose={() => setSampleAt(null)} />
   );
-  // Nộp ảnh là bước cuối, đánh số tiếp theo (phác thảo 2026-12-07).
+  // Gửi ảnh là bước cuối, đánh số tiếp theo (phác thảo 2026-12-07).
   const items = guideItems(bank.steps ?? emptyGuideSteps(bank.appName), bank.appName, {
     code: (showCode) => <CodeBox bank={bank} showCode={showCode} />,
     showText: visible,
@@ -139,8 +139,8 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
   if (bank.slots.length)
     items.push({
       key: "photos",
-      title: `Nộp ảnh ${done}/${bank.slots.length}`,
-      label: "Nộp ảnh",
+      title: `Gửi ảnh chụp màn hình ${done}/${bank.slots.length}`,
+      label: "Gửi ảnh chụp màn hình",
       body: photoList,
     });
   return (
