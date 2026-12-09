@@ -39,7 +39,7 @@ export function GuidePreview({
         <ol className="flex flex-col">
           <PreviewStep n={1} active={activeKey === "download"} title={download.title}>
             {text("download")}
-            <DownloadLink appName={appName} links={appLinksOf(download)} />
+            <DownloadLink newTab appName={appName} links={appLinksOf(download)} />
           </PreviewStep>
           <PreviewStep n={2} active={activeKey === "code"} title={code.title}>
             {text("code")}

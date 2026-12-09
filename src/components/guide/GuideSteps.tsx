@@ -232,7 +232,16 @@ export function StepClip({ url, alt, width }: { url: string; alt: string; width?
   );
 }
 
-export function DownloadLink({ links, appName }: { links: AppLinks; appName: string | null }) {
+// Web học sinh mở link ngay trong trang vì tab mới để lại trang trắng sau khi sang App Store (việc #94, 2026-12-09); Xem trước của admin giữ tab mới để không rời hộp chưa lưu.
+export function DownloadLink({
+  links,
+  appName,
+  newTab = false,
+}: {
+  links: AppLinks;
+  appName: string | null;
+  newTab?: boolean;
+}) {
   const href =
     typeof navigator === "undefined"
       ? appLinkFor(links, "", 0)
@@ -240,7 +249,7 @@ export function DownloadLink({ links, appName }: { links: AppLinks; appName: str
   return (
     <a
       href={href}
-      target="_blank"
+      target={newTab ? "_blank" : undefined}
       rel="noopener noreferrer"
       className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-accent p-3.5 text-[15px] leading-[1.2] font-semibold text-on-accent hover:bg-accent-hover active:bg-accent-ink"
     >
