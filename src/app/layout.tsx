@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: BRAND_NAME, template: `%s - ${BRAND_NAME}` },
-  icons: { icon: "/brand/logo.png" },
+  icons: { icon: "/brand/logo.png", apple: "/brand/apple-touch-icon.png" },
 };
 
 // Khoá zoom như mgst-app: iPhone tự zoom khi chạm ô nhập có chữ dưới 16px, ô nhập ở đây dùng 14px.
