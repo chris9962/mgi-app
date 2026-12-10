@@ -34,4 +34,11 @@ export const GiftForm = z.object(
 );
 export type GiftFormValues = z.output<typeof GiftForm>;
 
-export const GiftPaidForm = z.object({ claimId: z.uuid({ error: BAD }) }, { error: BAD });
+// claimId: dòng khai tài khoản của mã Công ty chuyển. customerBankId: dòng ngân hàng của mã Ngân hàng tự chuyển.
+export const GiftPaidForm = z.union(
+  [
+    z.object({ claimId: z.uuid({ error: BAD }) }, { error: BAD }),
+    z.object({ customerBankId: z.uuid({ error: BAD }) }, { error: BAD }),
+  ],
+  { error: BAD },
+);

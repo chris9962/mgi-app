@@ -424,6 +424,9 @@ export const customerBanks = pgTable(
     note: text("note").notNull().default(""),
     // Học sinh đọc được trên web, khác note là ghi chú nội bộ.
     failReason: text("fail_reason").notNull().default(""),
+    // Mã Ngân hàng tự chuyển: nhân viên tra trang của đối tác rồi đánh dấu ngân hàng đã chuyển quà.
+    giftPaidAt: at("gift_paid_at"),
+    giftPaidBy: uuid("gift_paid_by").references(() => users.id),
   },
   (t) => [
     uniqueIndex("customer_banks_customer_bank").on(t.customerId, t.bankId),

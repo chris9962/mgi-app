@@ -188,3 +188,42 @@ export async function markGiftPaid(
     return { ok: true as const };
   });
 }
+
+// Mã Ngân hàng tự chuyển: ngân hàng chuyển khi học sinh gửi kiểm tra, không chờ kết quả kiểm, nên dòng Không đạt vẫn đánh dấu được.
+export async function markBankGiftPaid(
+  actor: SessionUser,
+  customerId: string,
+  customerBankId: string,
+  ip: string | null,
+): Promise<{ ok: true } | Fail> {
+  if (!can(actor, "vouchers")) return fail("Không có quyền đánh dấu chuyển quà.", 403);
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        status: customerBanks.status,
+        giftPaidAt: customerBanks.giftPaidAt,
+        giftPayer: referralCodes.giftPayer,
+      })
+      .from(customerBanks)
+      .innerJoin(referralCodes, eq(referralCodes.id, customerBanks.referralCodeId))
+      .where(and(eq(customerBanks.id, customerBankId), eq(customerBanks.customerId, customerId)))
+      .for("update", { of: customerBanks });
+    if (!row) return fail("Không tìm thấy ngân hàng của học sinh.", 404);
+    if (row.giftPayer !== "bank") return fail("Mã này do công ty chuyển quà.", 409);
+    if (row.status === "selected") return fail("Ngân hàng chưa gửi kiểm tra.", 409);
+    if (row.giftPaidAt) return fail("Đã đánh dấu ngân hàng chuyển.", 409);
+    await tx
+      .update(customerBanks)
+      .set({ giftPaidAt: new Date(), giftPaidBy: actor.id })
+      .where(eq(customerBanks.id, customerBankId));
+    await writeAudit(tx, {
+      userId: actor.id,
+      action: "mark_bank_gift_paid",
+      targetType: "customers",
+      targetId: customerId,
+      detail: { customerBankId },
+      ip,
+    });
+    return { ok: true as const };
+  });
+}
