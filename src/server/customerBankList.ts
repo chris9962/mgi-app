@@ -1,12 +1,26 @@
-import { and, asc, count, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "./db/client";
-import { banks, customerBanks, customers, schools, users } from "./db/schema";
+import { banks, customerBanks, customers, referralCodes, schools, users } from "./db/schema";
 import { customerSearch, latestCheck, scopedBankIds } from "./customerList";
 import { schoolLabels } from "./schools";
 import { dayRange } from "@/lib/urlParams";
 import { parseCustomerBankFilters, type CustomerBankFilters } from "@/lib/customerBankFilters";
 import type { Params } from "@/lib/urlParams";
 import type { CustomerBankStatus } from "@/lib/studentState";
+import type { GiftPayer } from "@/lib/codeForm";
 import type { SessionUser } from "@/lib/types";
 
 export const PAGE_SIZE = 15;
@@ -29,10 +43,21 @@ export type CustomerBankRow = {
   reviewer: string | null;
   reviewedAt: Date | null;
   check: BankCheck | null;
+  // null: dòng Đang tạo hoặc Không đạt. amount chỉ có ở mã Ngân hàng tự chuyển, null với ví.
+  gift: { payer: GiftPayer; amount: number | null; paidAt: Date | null } | null;
 };
 
 // Câu con ghi rõ "customer_banks"."id": Drizzle in cột trần, "id" trong câu con sẽ trỏ nhầm sang bảng con.
 const CUSTOMER_BANK_ID = sql.raw(`"customer_banks"."id"`);
+const CUSTOMER_BANK_CODE = sql.raw(`"customer_banks"."referral_code_id"`);
+const GIFT_STATUSES: CustomerBankStatus[] = ["pending", "passed"];
+
+const bankGiftWhere = (gift: "waiting" | "paid") =>
+  and(
+    inArray(customerBanks.status, GIFT_STATUSES),
+    sql`exists (select 1 from ${referralCodes} rc where rc.id = ${CUSTOMER_BANK_CODE} and rc.gift_payer = 'bank')`,
+    gift === "paid" ? isNotNull(customerBanks.giftPaidAt) : isNull(customerBanks.giftPaidAt),
+  );
 
 // Phạm vi dòng dùng cùng customerScope với reviewsBank: dòng nào người xem thấy thì người đó quản ngân hàng của dòng, nên x/y hiện ở mọi dòng.
 export function customerBankWhere(actor: SessionUser, f: CustomerBankFilters): SQL | undefined {
@@ -43,6 +68,7 @@ export function customerBankWhere(actor: SessionUser, f: CustomerBankFilters): S
     f.bank.length ? inArray(customerBanks.bankId, f.bank) : undefined,
     f.status ? eq(customerBanks.status, f.status) : undefined,
     f.school.length ? inArray(customers.schoolId, f.school) : undefined,
+    f.gift ? bankGiftWhere(f.gift) : undefined,
     start ? gte(customers.createdAt, start) : undefined,
     end ? lt(customers.createdAt, end) : undefined,
     f.check
@@ -73,6 +99,10 @@ const rowColumns = {
   reviewerId: customerBanks.reviewedBy,
   reviewer: users.fullName,
   reviewedAt: customerBanks.reviewedAt,
+  giftPayer: referralCodes.giftPayer,
+  giftAmount: referralCodes.giftAmount,
+  bankKind: banks.kind,
+  giftPaidAt: customerBanks.giftPaidAt,
   check: sql<BankCheck | null>`(select json_build_object('status', lc.status, 'passed', lc.passed, 'total', lc.total) from ${latestCheck(CUSTOMER_BANK_ID)} lc)`,
 };
 
@@ -82,8 +112,26 @@ const base = () =>
     .from(customerBanks)
     .innerJoin(customers, eq(customers.id, customerBanks.customerId))
     .innerJoin(banks, eq(banks.id, customerBanks.bankId))
+    .innerJoin(referralCodes, eq(referralCodes.id, customerBanks.referralCodeId))
     .innerJoin(schools, eq(schools.id, customers.schoolId))
     .leftJoin(users, eq(users.id, customerBanks.reviewedBy));
+
+type BaseRow = Awaited<ReturnType<ReturnType<typeof base>["execute"]>>[number];
+
+const withGift = ({
+  giftPayer,
+  giftAmount,
+  bankKind,
+  giftPaidAt,
+  ...r
+}: BaseRow): CustomerBankRow => ({
+  ...r,
+  gift: GIFT_STATUSES.includes(r.status)
+    ? giftPayer === "bank"
+      ? { payer: "bank", amount: bankKind === "wallet" ? null : giftAmount, paidAt: giftPaidAt }
+      : { payer: giftPayer, amount: null, paidAt: null }
+    : null,
+});
 
 export async function countCustomerBanks(
   actor: SessionUser,
@@ -97,13 +145,15 @@ export async function countCustomerBanks(
   return total;
 }
 
-export const allCustomerBanks = (
+export const allCustomerBanks = async (
   actor: SessionUser,
   f: CustomerBankFilters,
 ): Promise<CustomerBankRow[]> =>
-  base()
-    .where(customerBankWhere(actor, f))
-    .orderBy(...customerBankOrder(f.dir));
+  (
+    await base()
+      .where(customerBankWhere(actor, f))
+      .orderBy(...customerBankOrder(f.dir))
+  ).map(withGift);
 
 export async function listCustomerBanks(
   actor: SessionUser,
@@ -121,7 +171,7 @@ export async function listCustomerBanks(
     .orderBy(...customerBankOrder(f.dir))
     .limit(PAGE_SIZE)
     .offset((safePage - 1) * PAGE_SIZE);
-  return { total, page: safePage, rows };
+  return { total, page: safePage, rows: rows.map(withGift) };
 }
 
 // Ô lọc ngân hàng chỉ liệt kê ngân hàng người xem thấy dòng; readCustomerBankFilters bỏ id ngoài danh sách này.

@@ -19,6 +19,13 @@ export const CUSTOMER_BANK_STATUS_LABEL: Record<CustomerBankStatus, string> = {
   failed: "Không đạt",
 };
 
+// Chỉ dòng của mã Ngân hàng tự chuyển đã gửi kiểm tra, trừ Không đạt, như tab Quà tặng (plan 2026-12-09, phác thảo 5).
+export const BANK_GIFT_FILTERS = ["waiting", "paid"] as const;
+export const BANK_GIFT_LABEL: Record<(typeof BANK_GIFT_FILTERS)[number], string> = {
+  waiting: "Chờ ngân hàng chuyển",
+  paid: "Ngân hàng đã chuyển",
+};
+
 export type CustomerBankFilters = {
   q: string;
   from: string;
@@ -26,6 +33,7 @@ export type CustomerBankFilters = {
   bank: string[];
   status: CustomerBankStatus | "";
   check: keyof typeof CHECK_LABEL | "";
+  gift: (typeof BANK_GIFT_FILTERS)[number] | "";
   school: string[];
   dir: "desc" | "asc";
 };
@@ -42,6 +50,7 @@ export function parseCustomerBankFilters(sp: Params): CustomerBankFilters {
     bank: readIds(readParam(sp, "bank")),
     status: pickParam(readParam(sp, "status"), CUSTOMER_BANK_STATUSES),
     check: pickParam(readParam(sp, "check"), ["full", "missing"] as const),
+    gift: pickParam(readParam(sp, "gift"), BANK_GIFT_FILTERS),
     school: readIds(readParam(sp, "school")),
     dir: readParam(sp, "dir") === "asc" ? "asc" : "desc",
   };

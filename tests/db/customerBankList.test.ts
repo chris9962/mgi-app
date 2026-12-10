@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { cleanTestUsers, makeActor, TEST_NAME } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { customers, photoChecks } from "../../src/server/db/schema";
+import { banks, customerBanks, customers, photoChecks } from "../../src/server/db/schema";
 import { createSchool, setSchoolActive } from "../../src/server/schools";
 import { SESSION_COOKIE, createSession } from "../../src/server/auth/session";
 import { GET as schoolOptionsRoute } from "../../src/app/api/admin/customer-banks/schools/route";
@@ -247,6 +247,55 @@ describe("lọc", () => {
         "Nhds Lê Hoàng Nam C",
       ].sort(),
     );
+  });
+});
+
+describe("chuyển quà", () => {
+  const giftOf = async (q: string) =>
+    Object.fromEntries(
+      (await list(p.manager, { q })).rows.map((r) => [
+        `${r.fullName} ${r.bankName.split(" ").pop()}`,
+        r.gift,
+      ]),
+    );
+
+  test("lọc Chờ ngân hàng chuyển, Ngân hàng đã chuyển: dòng của mã Ngân hàng tự chuyển đã gửi kiểm tra, trừ Không đạt; cột ghi số tiền và giờ đánh dấu", async () => {
+    const paidAt = new Date("2026-11-05T03:00:00Z");
+    await db
+      .update(customerBanks)
+      .set({ giftPaidAt: paidAt, giftPaidBy: p.manager.id })
+      .where(eq(customerBanks.id, rowId.nganA));
+    expect(await lines(p.manager, { q: "nhds", gift: "waiting" })).toEqual([
+      "Nhds Nguyễn Gia Bảo A",
+      "Nhds Trần Minh Anh A",
+      "Nhds Trần Minh Anh B",
+      "Nhds Lê Hoàng Nam B",
+      "Nhds Lê Hoàng Nam C",
+      "Nhds Võ Thị Kim Ngân B",
+    ]);
+    expect(await lines(p.manager, { q: "nhds", gift: "paid" })).toEqual(["Nhds Võ Thị Kim Ngân A"]);
+    const gift = await giftOf("nhds");
+    expect(gift["Nhds Võ Thị Kim Ngân A"]).toEqual({ payer: "bank", amount: 30000, paidAt });
+    expect(gift["Nhds Võ Thị Kim Ngân B"]).toEqual({ payer: "bank", amount: 30000, paidAt: null });
+    expect([gift["Nhds Nguyễn Gia Bảo C"], gift["Nhds Phạm Thu Hà A"]]).toEqual([null, null]);
+  });
+
+  test("mã Công ty chuyển ghi Công ty chuyển, không số tiền, không vào bộ lọc Chuyển quà", async () => {
+    const q = await setupProgram("nhq", ["A", "W"], { giftPayer: "company" });
+    await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, q.bank.W));
+    await insertCustomer(q, {
+      fullName: "Nhqds Hai Loại",
+      status: "reviewed",
+      banks: [
+        { key: "A", status: "passed" },
+        { key: "W", status: "pending" },
+      ],
+    });
+    expect(await giftOf("nhqds")).toEqual({
+      "Nhqds Hai Loại A": { payer: "company", amount: null, paidAt: null },
+      "Nhqds Hai Loại W": { payer: "company", amount: null, paidAt: null },
+    });
+    expect((await list(p.manager, { q: "nhqds", gift: "waiting" })).total).toBe(0);
   });
 });
 

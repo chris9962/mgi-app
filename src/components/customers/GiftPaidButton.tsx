@@ -43,7 +43,7 @@ export function GiftPaidButton({
       <Button
         variant="secondary"
         onClick={() => setOpen(true)}
-        aria-label={`${label} quà ${bankName}`}
+        aria-label={`${label} quà ${bankName} của ${fullName}`}
       >
         <BadgeCheck size={16} aria-hidden />
         {label}

@@ -1,6 +1,7 @@
 import { Landmark } from "lucide-react";
 import Link from "next/link";
 import { bankTag } from "@/components/customers/customerView";
+import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
 import { TopBar } from "@/components/shell/TopBar";
 import { Card } from "@/components/ui/Card";
 import { DataTable, EmptyRow } from "@/components/ui/DataTable";
@@ -12,6 +13,8 @@ import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { UrlFilters, type FilterDef } from "@/components/ui/UrlFilters";
 import { UserLink } from "@/components/users/UserLink";
 import {
+  BANK_GIFT_FILTERS,
+  BANK_GIFT_LABEL,
   CHECK_LABEL,
   CUSTOMER_BANK_STATUSES,
   CUSTOMER_BANK_STATUS_LABEL,
@@ -26,6 +29,7 @@ import {
   PAGE_SIZE,
   readCustomerBankFilters,
   type BankCheck,
+  type CustomerBankRow,
 } from "@/server/customerBankList";
 
 export const metadata = { title: "Ngân hàng" };
@@ -49,6 +53,37 @@ function CheckCell({ check }: { check: BankCheck | null }) {
         {check.passed}/{check.total}
       </span>
     </StatusTag>
+  );
+}
+
+// Phác thảo 5 của plan 2026-12-09: nhãn và nút như tab Quà tặng; mã Công ty chuyển đánh dấu ở tab Quà tặng.
+function GiftCell({ row, canMark }: { row: CustomerBankRow; canMark: boolean }) {
+  const { gift } = row;
+  if (!gift) return null;
+  if (gift.payer === "company") return <span className="text-text-3">Công ty chuyển</span>;
+  if (gift.paidAt)
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <StatusTag tone="ok">Ngân hàng đã chuyển</StatusTag>
+        <span className="text-xs text-text-3 tabular-nums">{formatShortDateTime(gift.paidAt)}</span>
+      </div>
+    );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <StatusTag tone="progress">Chờ ngân hàng chuyển</StatusTag>
+      {canMark && (
+        <GiftPaidButton
+          customerId={row.customerId}
+          fullName={row.fullName}
+          gift={{
+            kind: "bank",
+            customerBankId: row.id,
+            bankName: row.bankName,
+            amount: gift.amount,
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -85,6 +120,9 @@ function chipsOf(
     ...(f.check
       ? [{ label: `Xác thực ảnh: ${CHECK_LABEL[f.check]}`, href: without({ check: "" }) }]
       : []),
+    ...(f.gift
+      ? [{ label: `Chuyển quà: ${BANK_GIFT_LABEL[f.gift]}`, href: without({ gift: "" }) }]
+      : []),
     ...(schools.length
       ? [
           {
@@ -106,6 +144,7 @@ export default async function CustomerBanksPage({
   const { filters: f, banks, schools } = await readCustomerBankFilters(user, sp);
   const { rows, total, page } = await listCustomerBanks(user, f, Number(sp.page) || 1);
   const linkUsers = can(user, "users");
+  const canMark = can(user, "vouchers");
   const params = Object.fromEntries(new URLSearchParams(customerBankFilterQuery({ ...f, q: "" })));
   const filtering = Boolean(f.q) || Object.keys(params).some((k) => k !== "dir");
   const defs: FilterDef[] = [
@@ -141,6 +180,16 @@ export default async function CustomerBanksPage({
       options: [
         { value: "", label: "Mọi kết quả" },
         ...Object.entries(CHECK_LABEL).map(([value, label]) => ({ value, label })),
+      ],
+    },
+    {
+      kind: "choice",
+      id: "gift",
+      label: "Chuyển quà",
+      key: "gift",
+      options: [
+        { value: "", label: "Mọi trạng thái" },
+        ...BANK_GIFT_FILTERS.map((g) => ({ value: g, label: BANK_GIFT_LABEL[g] })),
       ],
     },
     {
@@ -184,7 +233,7 @@ export default async function CustomerBanksPage({
       <main className="p-6">
         <FilterChips chips={chipsOf(f, new Map(banks.map((b) => [b.id, b.name])), schools)} />
         <Card title="Ngân hàng" icon={<Landmark size={17} aria-hidden />} meta={`${total} dòng`}>
-          <DataTable caption="Ngân hàng học sinh chọn, mã giới thiệu, trạng thái và kết quả xác thực ảnh">
+          <DataTable caption="Ngân hàng học sinh chọn, mã giới thiệu, trạng thái, kết quả xác thực ảnh và chuyển quà">
             <thead>
               <tr>
                 <th scope="col" aria-sort={f.dir === "desc" ? "descending" : "ascending"}>
@@ -206,6 +255,7 @@ export default async function CustomerBanksPage({
                   "Trạng thái",
                   "Xác thực ảnh",
                   "Người kiểm",
+                  "Chuyển quà",
                 ].map((h) => (
                   <th key={h} scope="col">
                     {h}
@@ -247,10 +297,13 @@ export default async function CustomerBanksPage({
                       <span className="text-text-3">Chưa kiểm</span>
                     )}
                   </td>
+                  <td>
+                    <GiftCell row={r} canMark={canMark} />
+                  </td>
                 </tr>
               ))}
               {!rows.length && (
-                <EmptyRow colSpan={8}>
+                <EmptyRow colSpan={9}>
                   {filtering
                     ? "Không có dòng nào khớp bộ lọc."
                     : "Chưa có học sinh chọn ngân hàng."}

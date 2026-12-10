@@ -17,6 +17,7 @@ describe("bộ lọc trang Ngân hàng trên URL", () => {
         bank: `${A},${B}`,
         status: "passed",
         check: "full",
+        gift: "waiting",
         school: A,
         dir: "asc",
       }),
@@ -27,6 +28,7 @@ describe("bộ lọc trang Ngân hàng trên URL", () => {
       bank: [A, B],
       status: "passed",
       check: "full",
+      gift: "waiting",
       school: [A],
       dir: "asc",
     });
@@ -36,6 +38,7 @@ describe("bộ lọc trang Ngân hàng trên URL", () => {
         bank: `x,${A},${A}`,
         status: "done",
         check: "x",
+        gift: "done",
         school: "1",
         dir: "up",
       }),
@@ -46,16 +49,19 @@ describe("bộ lọc trang Ngân hàng trên URL", () => {
       bank: [A],
       status: "",
       check: "",
+      gift: "",
       school: [],
       dir: "desc",
     });
   });
 
   test("chuỗi query chỉ ghi bộ lọc đang bật, mới nhất trước thì không ghi chiều sắp", () => {
-    const f = parseCustomerBankFilters({ bank: `${A},${B}`, status: "pending" });
+    const f = parseCustomerBankFilters({ bank: `${A},${B}`, status: "pending", gift: "paid" });
     expect(customerBankFilterQuery(f, { page: "2" })).toBe(
-      `bank=${A}%2C${B}&status=pending&page=2`,
+      `bank=${A}%2C${B}&status=pending&gift=paid&page=2`,
     );
-    expect(customerBankFilterQuery({ ...f, bank: [], status: "", dir: "asc" })).toBe("dir=asc");
+    expect(customerBankFilterQuery({ ...f, bank: [], status: "", gift: "", dir: "asc" })).toBe(
+      "dir=asc",
+    );
   });
 });
