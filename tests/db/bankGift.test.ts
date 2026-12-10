@@ -11,7 +11,7 @@ import {
   referralCodes,
 } from "../../src/server/db/schema";
 import { studentState } from "../../src/server/customers";
-import { markBankGiftPaid } from "../../src/server/gift";
+import { giftDetail, markBankGiftPaid } from "../../src/server/gift";
 import { PATCH as giftRoute } from "../../src/app/api/admin/customers/[id]/gift/route";
 import { SESSION_COOKIE, createSession } from "../../src/server/auth/session";
 import type { SessionUser } from "../../src/lib/types";
@@ -208,6 +208,58 @@ describe("dòng tiền trên web học sinh", () => {
         .update(referralCodes)
         .set({ giftAmount: 30_000 })
         .where(eq(referralCodes.id, p.code.A));
+      await db.update(banks).set({ kind: "bank" }).where(eq(banks.id, p.bank.C));
+    }
+  });
+});
+
+describe("tab Quà tặng ở trang quản lý", () => {
+  test("liệt kê ngân hàng Chờ kiểm tra, Đạt của mã Ngân hàng tự chuyển theo thứ tự chọn; bỏ Chưa gửi, Không đạt, mã Công ty chuyển", async () => {
+    await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, p.bank.C));
+    try {
+      const c = await insertCustomer(p, {
+        fullName: "Bankgift Tab Quà",
+        status: "reviewed",
+        submittedAt: new Date(),
+        banks: [
+          { key: "C", status: "passed" },
+          { key: "A", status: "pending" },
+          { key: "B", status: "failed" },
+          { key: "D", status: "selected" },
+        ],
+      });
+      expect(await markBankGiftPaid(holder, c.id, c.rows.A, null)).toEqual({ ok: true });
+      const detail = await giftDetail(c.id);
+      expect(detail.banks).toEqual([
+        {
+          customerBankId: c.rows.C,
+          bankId: p.bank.C,
+          bankName: expect.any(String),
+          amount: null,
+          paidAt: null,
+          paidById: null,
+          paidBy: null,
+        },
+        {
+          customerBankId: c.rows.A,
+          bankId: p.bank.A,
+          bankName: expect.any(String),
+          amount: 30_000,
+          paidAt: expect.any(Date),
+          paidById: holder.id,
+          paidBy: expect.stringContaining("bankgift_holder"),
+        },
+      ]);
+      expect(detail.slots).toEqual([]);
+
+      const co = await insertCustomer(company, {
+        fullName: "Bankgift Tab Công Ty",
+        status: "reviewed",
+        submittedAt: new Date(),
+        banks: [{ key: "E", status: "passed" }],
+      });
+      expect((await giftDetail(co.id)).banks).toEqual([]);
+    } finally {
       await db.update(banks).set({ kind: "bank" }).where(eq(banks.id, p.bank.C));
     }
   });

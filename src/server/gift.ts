@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "./db/client";
 import { banks, customerBanks, customers, giftClaims, referralCodes, users } from "./db/schema";
@@ -99,14 +99,46 @@ export async function giftState(customerId: string): Promise<StudentGift[]> {
   });
 }
 
+const giftPaidUsers = alias(users, "gift_paid_users");
+
+// Plan 2026-12-09: tab Quà tặng bỏ dòng Không đạt; amount null là ví.
+const bankGiftsOf = (customerId: string) =>
+  db
+    .select({
+      customerBankId: customerBanks.id,
+      bankId: customerBanks.bankId,
+      bankName: banks.name,
+      amount: sql<
+        number | null
+      >`case when ${banks.kind} = 'wallet' then null else ${referralCodes.giftAmount} end`,
+      paidAt: customerBanks.giftPaidAt,
+      paidById: customerBanks.giftPaidBy,
+      paidBy: giftPaidUsers.fullName,
+    })
+    .from(customerBanks)
+    .innerJoin(banks, eq(banks.id, customerBanks.bankId))
+    .innerJoin(referralCodes, eq(referralCodes.id, customerBanks.referralCodeId))
+    .leftJoin(giftPaidUsers, eq(giftPaidUsers.id, customerBanks.giftPaidBy))
+    .where(
+      and(
+        eq(customerBanks.customerId, customerId),
+        inArray(customerBanks.status, ["pending", "passed"]),
+        eq(referralCodes.giftPayer, "bank"),
+      ),
+    )
+    .orderBy(asc(customerBanks.slot));
+
+// banks: quà của mã Ngân hàng tự chuyển. slots, waiting: quà khai tài khoản của mã Công ty chuyển.
 // waiting: dòng đã khai mà chưa thành quà, như dòng khai trước 2026-12-04 của ngân hàng chưa Đạt; chưa đánh dấu chuyển được.
 export type GiftDetail = {
+  banks: Awaited<ReturnType<typeof bankGiftsOf>>;
   slots: GiftSlot<Claim>[];
   waiting: (Claim & { bankPassed: boolean })[];
 };
 
 export async function giftDetail(customerId: string): Promise<GiftDetail> {
-  const [passed, claims] = await Promise.all([
+  const [bankGifts, passed, claims] = await Promise.all([
+    bankGiftsOf(customerId),
     passedBanks(db, customerId),
     claimsOf(db, customerId),
   ]);
@@ -114,7 +146,7 @@ export async function giftDetail(customerId: string): Promise<GiftDetail> {
   const waiting = claims
     .filter((c) => !slots.some((s) => s.claim === c))
     .map((c) => ({ ...c, bankPassed: passed.some((b) => b.id === c.bankId) }));
-  return { slots, waiting };
+  return { banks: bankGifts, slots, waiting };
 }
 
 export async function claimGift(

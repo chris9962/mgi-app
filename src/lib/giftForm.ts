@@ -7,6 +7,10 @@ export const GIFT_AMOUNT = 20_000;
 export const giftAmountLabel = (count = 1) =>
   `${(GIFT_AMOUNT * count).toLocaleString("vi-VN")} đồng`;
 
+// Mã Ngân hàng tự chuyển: số tiền của mã; ví không có số tiền, quà cố định 80 xu và voucher (chốt 2026-12-10).
+export const bankGiftLabel = (amount: number | null) =>
+  amount === null ? "80 xu và voucher" : `${amount.toLocaleString("vi-VN")} đồng`;
+
 const BAD = "Dữ liệu không hợp lệ.";
 
 export const GiftForm = z.object(

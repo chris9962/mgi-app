@@ -6,40 +6,56 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { apiSend } from "@/lib/api";
+import { bankGiftLabel, giftAmountLabel } from "@/lib/giftForm";
+
+// bank: quà của mã Ngân hàng tự chuyển. company: quà khai tài khoản của mã Công ty chuyển, giữ câu hỏi cũ.
+export type PaidGift =
+  | { kind: "bank"; customerBankId: string; bankName: string; amount: number | null }
+  | { kind: "company"; claimId: string; receiveBankName: string };
 
 export function GiftPaidButton({
   customerId,
-  claimId,
   fullName,
-  bankName,
+  gift,
 }: {
   customerId: string;
-  claimId: string;
   fullName: string;
-  bankName: string;
+  gift: PaidGift;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [label, bankName, question, body] =
+    gift.kind === "bank"
+      ? [
+          "Ngân hàng đã chuyển",
+          gift.bankName,
+          `${gift.bankName} đã chuyển ${bankGiftLabel(gift.amount)} cho ${fullName}?`,
+          { customerBankId: gift.customerBankId },
+        ]
+      : [
+          "Công ty đã chuyển",
+          gift.receiveBankName,
+          `Đã chuyển ${giftAmountLabel()} vào ${gift.receiveBankName} cho ${fullName}?`,
+          { claimId: gift.claimId },
+        ];
   return (
     <>
       <Button
         variant="secondary"
         onClick={() => setOpen(true)}
-        aria-label={`Đã chuyển quà vào ${bankName}`}
+        aria-label={`${label} quà ${bankName}`}
       >
         <BadgeCheck size={16} aria-hidden />
-        Đã chuyển quà
+        {label}
       </Button>
       {open && (
         <ConfirmDialog
           open
           title="Chuyển quà"
-          text={`Đã chuyển 20.000 đồng vào ${bankName} cho ${fullName}?`}
+          text={question}
           confirmLabel="Đã chuyển"
           onConfirm={async () => {
-            const r = await apiSend("PATCH", `/api/admin/customers/${customerId}/gift`, {
-              claimId,
-            });
+            const r = await apiSend("PATCH", `/api/admin/customers/${customerId}/gift`, body);
             if (!r.ok) return r.message;
             setOpen(false);
             router.refresh();

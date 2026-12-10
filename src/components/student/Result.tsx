@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
+import { bankGiftLabel } from "@/lib/giftForm";
 import { formatPhone } from "@/lib/text";
 import { markThanksSeen, thanksSeen } from "@/lib/studentDevice";
 import type {
@@ -182,10 +183,10 @@ function BankGiftLine({ name, gift }: { name: string; gift: NonNullable<StudentB
   const { amount, paid } = gift;
   const [Icon, title, line] =
     amount === null
-      ? [Gift, `${name} tặng 80 xu và voucher`, "Xem trong app Shopee"]
+      ? [Gift, `${name} tặng ${bankGiftLabel(amount)}`, "Xem trong app Shopee"]
       : [
           Landmark,
-          `${name} tặng ${amount.toLocaleString("vi-VN")} đồng`,
+          `${name} tặng ${bankGiftLabel(amount)}`,
           paid
             ? `Đã chuyển vào tài khoản ${name}`
             : `Chuyển vào tài khoản ${name} trong 2-5 ngày làm việc`,

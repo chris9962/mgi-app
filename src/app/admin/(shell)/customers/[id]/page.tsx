@@ -31,7 +31,7 @@ import { StatusTag } from "@/components/ui/StatusTag";
 import { UserLink, UserLinks } from "@/components/users/UserLink";
 import { SendVoucherButton } from "@/components/zalo/SendVoucherButton";
 import { formatDateTime, formatDay } from "@/lib/dates";
-import { giftAmountLabel } from "@/lib/giftForm";
+import { bankGiftLabel, giftAmountLabel } from "@/lib/giftForm";
 import { ORDER_STATUS_LABEL, PRODUCT_LABEL } from "@/lib/insurance";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/text";
@@ -201,6 +201,15 @@ function BankCard({
         </div>
       )}
     </Card>
+  );
+}
+
+function GiftName({ name, amount }: { name: string; amount: string }) {
+  return (
+    <strong className="min-w-0 wrap-anywhere">
+      {name}
+      <span className="ml-2 text-[13px] font-normal text-text-2">{amount}</span>
+    </strong>
   );
 }
 
@@ -487,22 +496,56 @@ export default async function CustomerPage({
           ))}
         {tab === "gifts" && <InsuranceCard c={c} user={user} />}
         {tab === "gifts" && (
-          <Card
-            title={`Quà ${giftAmountLabel(Math.max(1, c.gifts.slots.length))}`}
-            icon={<Gift size={17} aria-hidden />}
-            meta="Từ ngân hàng Đạt thứ hai"
-            action={
-              c.gifts.slots.length ? undefined : (
-                <StatusTag tone="neutral">Chưa đủ 2 ngân hàng Đạt</StatusTag>
-              )
-            }
-          >
-            {c.gifts.slots.length + c.gifts.waiting.length > 0 && (
+          <Card title="Quà" icon={<Gift size={17} aria-hidden />}>
+            {c.gifts.banks.length + c.gifts.slots.length + c.gifts.waiting.length > 0 && (
               <ul className="flex flex-col divide-y divide-line">
+                {c.gifts.banks.map((g) => (
+                  <li
+                    key={g.customerBankId}
+                    className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <GiftName name={g.bankName} amount={bankGiftLabel(g.amount)} />
+                      {g.paidAt ? (
+                        <StatusTag tone="ok">Ngân hàng đã chuyển</StatusTag>
+                      ) : (
+                        <StatusTag tone="progress">Chờ ngân hàng chuyển</StatusTag>
+                      )}
+                    </div>
+                    {g.paidAt && (
+                      <p className="text-[13px] text-text-2">
+                        {formatDateTime(g.paidAt)}
+                        {g.paidById && g.paidBy && (
+                          <>
+                            {" - "}
+                            <UserLink
+                              user={{ id: g.paidById, fullName: g.paidBy }}
+                              linked={linkUsers}
+                            />
+                          </>
+                        )}
+                      </p>
+                    )}
+                    {!g.paidAt && can(user, "vouchers") && (
+                      <div className="flex justify-end">
+                        <GiftPaidButton
+                          customerId={c.id}
+                          fullName={c.fullName}
+                          gift={{
+                            kind: "bank",
+                            customerBankId: g.customerBankId,
+                            bankName: g.bankName,
+                            amount: g.amount,
+                          }}
+                        />
+                      </div>
+                    )}
+                  </li>
+                ))}
                 {c.gifts.slots.map((g) => (
                   <li key={g.bankId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
-                      <strong>{g.bankName}</strong>
+                      <GiftName name={g.bankName} amount={giftAmountLabel()} />
                       {g.claim?.paidAt ? (
                         <StatusTag tone="ok">Đã chuyển</StatusTag>
                       ) : g.claim ? (
@@ -516,9 +559,12 @@ export default async function CustomerPage({
                       <div className="flex justify-end">
                         <GiftPaidButton
                           customerId={c.id}
-                          claimId={g.claim.id}
                           fullName={c.fullName}
-                          bankName={g.claim.receiveBankName}
+                          gift={{
+                            kind: "company",
+                            claimId: g.claim.id,
+                            receiveBankName: g.claim.receiveBankName,
+                          }}
                         />
                       </div>
                     )}
