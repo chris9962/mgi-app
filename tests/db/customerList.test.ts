@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
+import { db } from "../../src/server/db/client";
+import { customers } from "../../src/server/db/schema";
 import { listCustomers, PAGE_SIZE } from "../../src/server/customerList";
 import { parseCustomerFilters, type CustomerFilters } from "../../src/lib/customerFilters";
 import type { SessionUser } from "../../src/lib/types";
@@ -194,6 +197,11 @@ describe("tìm", () => {
 
   test("theo SĐT, có dấu cách hoặc dấu chấm", async () => {
     expect(await names(p.manager, { q: "0909 888.777" })).toEqual(["Locds Nguyễn Gia Bảo"]);
+  });
+
+  test("theo SĐT phụ huynh", async () => {
+    await db.update(customers).set({ parentPhone: "0933111201" }).where(eq(customers.id, id.bao));
+    expect(await names(p.manager, { q: "0933 111.201" })).toEqual(["Locds Nguyễn Gia Bảo"]);
   });
 
   test("ký tự % và _ không thành ký tự đại diện", async () => {

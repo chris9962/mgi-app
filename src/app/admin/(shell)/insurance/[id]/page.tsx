@@ -168,7 +168,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
               ),
               copyable("Lớp", o.className),
               copyable("Trường", o.schoolName),
-              copyable("SĐT phụ huynh", o.phone, formatPhone(o.phone)),
+              copyable("SĐT", o.phone, formatPhone(o.phone)),
               ...productItems(o),
               copyable(
                 "Mã voucher",

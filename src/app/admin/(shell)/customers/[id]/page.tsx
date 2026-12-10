@@ -340,21 +340,22 @@ export default async function CustomerPage({
   const canDelete = can(user, "delete_customers");
   const linkUsers = can(user, "users");
 
+  const tel = (phone: string) => (
+    <a
+      key={phone}
+      href={`tel:${phone}`}
+      className="text-link tabular-nums hover:underline"
+      aria-label={`Gọi ${formatPhone(phone)}`}
+    >
+      {formatPhone(phone)}
+    </a>
+  );
   const info: InfoItem[] = [
     ["Họ tên", c.fullName],
     ["Lớp", c.className],
     ["Trường", c.schoolName],
-    [
-      "SĐT phụ huynh",
-      <a
-        key="pp"
-        href={`tel:${c.phone}`}
-        className="text-link tabular-nums hover:underline"
-        aria-label={`Gọi ${formatPhone(c.phone)}`}
-      >
-        {formatPhone(c.phone)}
-      </a>,
-    ],
+    ["SĐT", tel(c.phone)],
+    ...(c.parentPhone ? ([["SĐT phụ huynh", tel(c.parentPhone)]] as InfoItem[]) : []),
     ...(c.address ? ([["Địa chỉ", c.address]] as InfoItem[]) : []),
     ...(c.dob ? ([["Ngày sinh", formatDay(c.dob)]] as InfoItem[]) : []),
     [
@@ -368,7 +369,7 @@ export default async function CustomerPage({
           ))}
         </span>
       ) : (
-        muted("Không có hồ sơ cùng tên và SĐT phụ huynh")
+        muted("Không có hồ sơ cùng tên và SĐT")
       ),
     ],
     [

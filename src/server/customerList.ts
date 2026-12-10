@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, like, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, like, lt, or, sql, type SQL } from "drizzle-orm";
 import { db } from "./db/client";
 import { banks, customerBanks, customers, referralCodes, schools, users } from "./db/schema";
 import { containsPattern, likeEachTerm, phoneDigits } from "./search";
@@ -59,7 +59,10 @@ export function customerSearch(q: string): SQL | undefined {
   if (!q) return undefined;
   const digits = phoneDigits(q);
   return digits
-    ? like(customers.phone, containsPattern(digits))
+    ? or(
+        like(customers.phone, containsPattern(digits)),
+        like(customers.parentPhone, containsPattern(digits)),
+      )
     : likeEachTerm(customers.nameSearch, q);
 }
 

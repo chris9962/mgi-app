@@ -49,15 +49,15 @@ test("Nhân viên tạo link đăng nhập, đăng xuất học sinh", async ({ 
       page,
       [
         "Tin nhắn tới Zalo hỗ trợ:",
-        `${INFO.fullName} - ${INFO.className} - ${VIDEO_SCHOOL.name} - SĐT phụ huynh 0938 765 432`,
+        `${INFO.fullName} - ${INFO.className} - ${VIDEO_SCHOOL.name} - SĐT 0938 765 432`,
       ],
       4000,
     );
-    await note(page, ["Nhân viên xác thực phụ huynh qua Zalo cá nhân theo 4 bước."], 3000);
+    await note(page, ["Nhân viên xác thực người nhắn qua Zalo cá nhân theo 4 bước."], 3000);
   });
 
-  await test.step("Tìm hồ sơ theo SĐT phụ huynh", async () => {
-    const box = page.getByRole("search").getByPlaceholder("Họ tên, SĐT phụ huynh…");
+  await test.step("Tìm hồ sơ theo SĐT", async () => {
+    const box = page.getByRole("search").getByPlaceholder("Họ tên, SĐT…");
     await box.pressSequentially(INFO.phone, { delay: 40 });
     await box.press("Enter");
     await page.waitForURL(/[?&]q=/);

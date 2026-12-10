@@ -163,7 +163,7 @@ export default async function CustomerBanksPage({
           <>
             <SearchBox
               action={PATH}
-              placeholder="Họ tên, SĐT phụ huynh…"
+              placeholder="Họ tên, SĐT…"
               defaultValue={f.q}
               hidden={params}
             />

@@ -51,7 +51,7 @@ test("Flow 7: ảnh lưu WebP, worker kiểm ảnh một vòng, Trang 4 hiện k
 
   await test.step("Ảnh học sinh nộp lưu ở dạng WebP, chưa kiểm", async () => {
     await openMenu(page, "Hồ sơ học sinh");
-    await search(page, "Họ tên, SĐT phụ huynh…", "ly thi kiem anh");
+    await search(page, "Họ tên, SĐT…", "ly thi kiem anh");
     await page.getByRole("link", { name: WRONG }).click();
     await expect(page.getByRole("heading", { level: 1, name: WRONG })).toBeVisible();
     await expect(vpb.getByRole("region", { name: "Xác thực ảnh" })).toContainText("Đang kiểm");
@@ -100,7 +100,7 @@ test("Flow 7: ảnh lưu WebP, worker kiểm ảnh một vòng, Trang 4 hiện k
 
   await test.step("Trang 3 hiện x/y từng ngân hàng", async () => {
     await openMenu(page, "Hồ sơ học sinh");
-    await search(page, "Họ tên, SĐT phụ huynh…", "kiem anh");
+    await search(page, "Họ tên, SĐT…", "kiem anh");
     const wrong = page.getByRole("row", { name: new RegExp(WRONG) });
     await expect(wrong).toContainText("Xác thực ảnh 1/1");
     await expect(wrong).toContainText("Xác thực ảnh 0/1");

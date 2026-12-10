@@ -116,6 +116,8 @@ export async function insertCustomer(
     fullName: string;
     className?: string;
     phone?: string;
+    dob?: string;
+    parentPhone?: string;
     status: (typeof customers.$inferSelect)["status"];
     submittedAt?: Date | null;
     createdAt?: Date;
@@ -130,6 +132,8 @@ export async function insertCustomer(
       nameSearch: plain(values.fullName),
       className: values.className ?? "11A3",
       phone: values.phone ?? nextPhone("098"),
+      dob: values.dob ?? null,
+      parentPhone: values.parentPhone ?? null,
       status: values.status,
       tokenHash: hashToken(randomUUID()),
       submittedAt: values.submittedAt ?? null,

@@ -122,7 +122,7 @@ function LinkDialog({ link, onClose }: { link: LoginLink; onClose: () => void })
       </span>
       <InfoList
         items={[
-          ["SĐT phụ huynh", formatPhone(link.phone)],
+          ["SĐT", formatPhone(link.phone)],
           [
             "Hết hạn lúc",
             <span key="e" className="tabular-nums">

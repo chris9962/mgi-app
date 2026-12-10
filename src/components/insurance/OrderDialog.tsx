@@ -199,7 +199,7 @@ export function OrderDialog({
           <>
             <div className={pair}>
               {text("fullName", "Họ tên học sinh")}
-              {text("phone", "SĐT phụ huynh", { inputMode: "numeric" })}
+              {text("phone", "SĐT", { inputMode: "numeric" })}
             </div>
             <AddressField
               label="Địa chỉ"

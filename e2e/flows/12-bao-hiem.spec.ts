@@ -44,7 +44,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
   });
 
   await test.step("Mã mới cấp có nút Tặng bảo hiểm, không có nút Xác nhận mua", async () => {
-    await search(page, "Mã voucher, họ tên, SĐT phụ huynh…", "ly thi bao hiem");
+    await search(page, "Mã voucher, họ tên, SĐT…", "ly thi bao hiem");
     await expect(row.getByRole("button", { name: /^Xác nhận mua/ })).toHaveCount(0);
     await expect(row.getByRole("button", { name: `Tặng bảo hiểm cho ${NAME}` })).toBeVisible();
   });
@@ -53,7 +53,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
     await page.getByRole("button", { name: `Tặng bảo hiểm cho ${NAME}` }).click();
     await dialog.getByLabel("Loại bảo hiểm").selectOption({ label: "Bảo hiểm xe máy 1 năm" });
     await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(NAME);
-    await expect(dialog.getByLabel("SĐT phụ huynh")).toHaveValue("0977500600");
+    await expect(dialog.getByLabel("SĐT", { exact: true })).toHaveValue("0977500600");
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog.getByLabel("Địa chỉ")).toHaveAccessibleDescription("Nhập địa chỉ");
     await expect(dialog.getByLabel("Biển số xe")).toHaveAccessibleDescription("Nhập biển số xe");

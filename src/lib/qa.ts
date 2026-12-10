@@ -46,7 +46,7 @@ export const QA: QaItem[] = [
     id: "gift-insurance",
     question: "Làm sao tặng bảo hiểm cho học sinh?",
     steps: [
-      "Mở Mã voucher, tìm học sinh theo mã voucher, họ tên hoặc SĐT phụ huynh.",
+      "Mở Mã voucher, tìm học sinh theo mã voucher, họ tên hoặc SĐT.",
       "Bấm Tặng bảo hiểm.",
       "Chọn loại bảo hiểm, nhập các ô còn trống.",
       "Bấm Tạo đơn.",
@@ -59,7 +59,7 @@ export const QA: QaItem[] = [
     id: "student-login-link",
     question: "Học sinh nhắn Zalo OA xin vào lại hồ sơ thì làm sao?",
     steps: [
-      "Mở hồ sơ, lấy SĐT phụ huynh ghi trong hồ sơ.",
+      "Mở hồ sơ, lấy SĐT ghi trong hồ sơ.",
       "Tra SĐT đó bằng Zalo cá nhân.",
       "So tên và ảnh đại diện Zalo với người đang nhắn. Không khớp thì không gửi link.",
       "Khớp: ở thẻ Phiên đăng nhập, bấm Tạo link đăng nhập, bấm Sao chép link, gửi link cho người đang nhắn.",

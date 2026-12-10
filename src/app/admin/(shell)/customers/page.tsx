@@ -129,7 +129,7 @@ export default async function CustomersPage({
           <>
             <SearchBox
               action="/customers"
-              placeholder="Họ tên, SĐT phụ huynh…"
+              placeholder="Họ tên, SĐT…"
               defaultValue={q}
               hidden={params}
             />
@@ -148,15 +148,7 @@ export default async function CustomersPage({
         <Card title="Hồ sơ học sinh" icon={<Users size={17} aria-hidden />} meta={`${total} hồ sơ`}>
           <DataTable caption="Hồ sơ học sinh, trường, ngân hàng đã chọn và người kiểm">
             <TableHead
-              columns={[
-                "Ngày",
-                "Họ tên",
-                "Lớp",
-                "Trường",
-                "SĐT phụ huynh",
-                "Ngân hàng",
-                "Người kiểm",
-              ]}
+              columns={["Ngày", "Họ tên", "Lớp", "Trường", "SĐT", "Ngân hàng", "Người kiểm"]}
             />
             <tbody>
               {rows.map((c) => (

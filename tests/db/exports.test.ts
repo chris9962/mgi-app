@@ -55,6 +55,8 @@ beforeAll(async () => {
   const anh = await insertCustomer(p, {
     fullName: "Xuatds Trần Minh Anh",
     phone: "0987654321",
+    dob: "2009-03-04",
+    parentPhone: "0912345678",
     status: "reviewed",
     submittedAt: new Date("2026-11-03T02:48:00Z"),
     banks: [
@@ -90,7 +92,9 @@ describe("xuất Excel hồ sơ", () => {
     expect(r.fileName).toMatch(/^ho-so-hoc-sinh-\d{4}-\d{2}-\d{2}\.xlsx$/);
     const ws = await sheet(r.bytes);
     expect(column(ws, "HỌ TÊN")).toEqual(["XUATDS PHAM THU HA", "XUATDS TRAN MINH ANH"]);
-    expect(column(ws, "SĐT PHỤ HUYNH")[1]).toBe("0987654321");
+    expect(column(ws, "NGÀY SINH")).toEqual(["", "04/03/2009"]);
+    expect(column(ws, "SĐT")[1]).toBe("0987654321");
+    expect(column(ws, "SĐT PHỤ HUYNH")).toEqual(["", "0912345678"]);
     expect([...new Set((ws.getRow(1).values as unknown[]).filter(Boolean))]).toEqual([
       "HỌC SINH",
       CODE_A,
@@ -180,7 +184,7 @@ describe("xuất Excel trang Ngân hàng", () => {
     expect(column(ws, "MÃ GIỚI THIỆU")).toEqual(["CODE-A", "CODE-A"]);
     expect(column(ws, "TRẠNG THÁI")).toEqual(["Chờ kiểm tra", "Đạt"]);
     expect(column(ws, "XÁC THỰC ẢNH")).toEqual(["", "1/2"]);
-    expect(column(ws, "SĐT PHỤ HUYNH")[1]).toBe("0987654321");
+    expect(column(ws, "SĐT")[1]).toBe("0987654321");
     const a = (await audits(exporterA.id)).find((x) => x.targetType === "customer_banks");
     expect((a?.detail as { rows: number }).rows).toBe(2);
 

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { insuranceOrders, vouchers, zaloMessages } from "../../src/server/db/schema";
+import { customers, insuranceOrders, vouchers, zaloMessages } from "../../src/server/db/schema";
 import { cancelOrder, createOrder } from "../../src/server/insuranceOrders";
 import { listVouchers, PAGE_SIZE } from "../../src/server/vouchers";
 import { InsuranceOrderForm } from "../../src/lib/insuranceForm";
@@ -70,6 +70,15 @@ describe("Trang Mã voucher", () => {
     expect(await codes(holder, { q: "zzvch-ngb" })).toEqual(["ZZVCH-NGB-11A1-M4XT"]);
     expect(await codes(holder, { q: "vchds ly thanh" })).toEqual(["ZZVCH-LTT-12A1-B9NC"]);
     expect(await codes(holder, { q: "zzvch_" })).toEqual([]);
+  });
+
+  test("tìm theo SĐT hoặc SĐT phụ huynh", async () => {
+    await db
+      .update(customers)
+      .set({ phone: "0933111203", parentPhone: "0933111204" })
+      .where(eq(customers.fullName, "Vchds Lý Thanh Tâm"));
+    expect(await codes(holder, { q: "0933111203" })).toEqual(["ZZVCH-LTT-12A1-B9NC"]);
+    expect(await codes(holder, { q: "0933111204" })).toEqual(["ZZVCH-LTT-12A1-B9NC"]);
   });
 
   test("lọc ngày cấp theo giờ Việt Nam", async () => {

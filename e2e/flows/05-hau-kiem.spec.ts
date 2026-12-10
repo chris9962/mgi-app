@@ -32,7 +32,7 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
     await chapter(page, "Nhân viên hậu kiểm", "E2E Kiểm hai ngân hàng quản VPBank và TPBank");
     await loginAs(page, "zz_e2e_kiem");
     await openMenu(page, "Hồ sơ học sinh");
-    await search(page, "Họ tên, SĐT phụ huynh…", "ngo thi hau kiem");
+    await search(page, "Họ tên, SĐT…", "ngo thi hau kiem");
     await expect(page.getByRole("row", { name: new RegExp(NAME) })).toContainText("Chờ");
     await page.getByRole("link", { name: NAME }).click();
     await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();

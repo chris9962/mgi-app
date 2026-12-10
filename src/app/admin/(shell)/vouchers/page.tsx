@@ -122,7 +122,7 @@ export default async function VouchersPage({
           <>
             <SearchBox
               action="/vouchers"
-              placeholder="Mã voucher, họ tên, SĐT phụ huynh…"
+              placeholder="Mã voucher, họ tên, SĐT…"
               defaultValue={f.q}
               hidden={params}
             />

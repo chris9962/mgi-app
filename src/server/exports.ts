@@ -89,7 +89,9 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
       fullName: customers.fullName,
       className: customers.className,
       schoolName: schools.name,
+      dob: customers.dob,
       phone: customers.phone,
+      parentPhone: customers.parentPhone,
       status: customers.status,
       submittedAt: customers.submittedAt,
     })
@@ -206,7 +208,9 @@ const CUSTOMER_COLUMNS: Column<CustomerExportRow>[] = [
   { ...customer("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
   { ...customer("className"), width: 8, value: (r) => r.className },
   { ...customer("schoolName"), width: 26, value: (r) => r.schoolName },
+  { ...customer("dob"), width: 12, value: (r) => (r.dob ? formatDay(r.dob) : "") },
   { ...customer("phone"), width: 14, type: "text", value: (r) => r.phone },
+  { ...customer("parentPhone"), width: 14, type: "text", value: (r) => r.parentPhone ?? "" },
   { ...customer("status"), width: 16, value: (r) => CUSTOMER_STATUS_LABEL[r.status] },
   {
     ...customer("submittedAt"),

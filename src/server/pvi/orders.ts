@@ -38,7 +38,7 @@ export const startDateFor = (order: Pick<PviOrder, "startDate" | "endDate">, now
 export function motorbikePayload(config: PviConfig, o: PviOrder, now: Date) {
   const period = pviPeriod({ ...o, minutesAhead: MOTORBIKE_MINUTES_AHEAD, now });
   const plate = required(o.licensePlate, "biển số xe");
-  const phone = required(o.phone, "SĐT phụ huynh");
+  const phone = required(o.phone, "SĐT");
   const email = config.certificateEmail;
   if (!VEHICLE_TYPES.some((v) => v.code === o.vehicleType))
     throw new Error("loại xe không có trong danh mục PVI");
@@ -73,7 +73,7 @@ export function electricPayload(config: PviConfig, o: PviOrder, now: Date) {
   const email = config.certificateEmail;
   const fullName = required(o.fullName, "họ tên");
   const address = required(o.address, "địa chỉ");
-  const phone = required(o.phone, "SĐT phụ huynh");
+  const phone = required(o.phone, "SĐT");
   const sumInsured = whole(o.sumInsured, "số tiền bảo hiểm");
   const fee = String(whole(o.fee, "phí"));
   return {

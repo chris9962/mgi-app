@@ -21,12 +21,12 @@ test("Làm sao tặng bảo hiểm cho học sinh?", async ({ page }) => {
     await loginAs(page, VIDEO_USERS.thao.username, VIDEO_PASSWORD);
     await openMenu(page, "Mã voucher");
     await look(page);
-    const box = page.getByRole("search").getByPlaceholder("Mã voucher, họ tên, SĐT phụ huynh…");
+    const box = page.getByRole("search").getByPlaceholder("Mã voucher, họ tên, SĐT…");
     await box.pressSequentially(INFO.phone, { delay: 40 });
     await box.press("Enter");
     await page.waitForURL(/[?&]q=/);
     await expect(page.getByRole("row")).toHaveCount(2);
-    await note(page, ["Tìm theo mã voucher, họ tên hoặc SĐT phụ huynh."], 2500);
+    await note(page, ["Tìm theo mã voucher, họ tên hoặc SĐT."], 2500);
   });
 
   await test.step("Bấm Tặng bảo hiểm, chọn loại bảo hiểm", async () => {

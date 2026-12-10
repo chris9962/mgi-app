@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { cleanTestUsers, makeActor, TEST_NAME } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { photoChecks } from "../../src/server/db/schema";
+import { customers, photoChecks } from "../../src/server/db/schema";
 import { createSchool, setSchoolActive } from "../../src/server/schools";
 import { SESSION_COOKIE, createSession } from "../../src/server/auth/session";
 import { GET as schoolOptionsRoute } from "../../src/app/api/admin/customer-banks/schools/route";
@@ -250,7 +251,7 @@ describe("lọc", () => {
 });
 
 describe("tìm", () => {
-  test("họ tên không phân biệt dấu, hoặc SĐT phụ huynh có dấu cách", async () => {
+  test("họ tên không phân biệt dấu, hoặc SĐT có dấu cách", async () => {
     expect(await lines(p.manager, { q: "nhds nguyen gia bao" })).toEqual([
       "Nhds Nguyễn Gia Bảo A",
       "Nhds Nguyễn Gia Bảo C",
@@ -260,6 +261,17 @@ describe("tìm", () => {
       "Nhds Nguyễn Gia Bảo C",
     ]);
     expect((await list(p.manager, { q: "%" })).total).toBe(0);
+  });
+
+  test("theo SĐT phụ huynh", async () => {
+    await db
+      .update(customers)
+      .set({ parentPhone: "0933111202" })
+      .where(eq(customers.fullName, "Nhds Nguyễn Gia Bảo"));
+    expect(await lines(p.manager, { q: "0933 111 202" })).toEqual([
+      "Nhds Nguyễn Gia Bảo A",
+      "Nhds Nguyễn Gia Bảo C",
+    ]);
   });
 });
 

@@ -49,7 +49,7 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
   const row = (name: string) => page.getByRole("row", { name: new RegExp(name) });
 
   async function findCode(name: string) {
-    const box = page.getByRole("search").getByPlaceholder("Mã voucher, họ tên, SĐT phụ huynh…");
+    const box = page.getByRole("search").getByPlaceholder("Mã voucher, họ tên, SĐT…");
     await box.pressSequentially(codes[name], { delay: 40 });
     await look(page, 800);
     await box.press("Enter");
@@ -106,7 +106,7 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
 
   await test.step("Thông tin hồ sơ đã có thì điền sẵn, thiếu thì phải nhập", async () => {
     await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(BIKE.fullName);
-    await expect(dialog.getByLabel("SĐT phụ huynh")).toHaveValue(BIKE.phone);
+    await expect(dialog.getByLabel("SĐT", { exact: true })).toHaveValue(BIKE.phone);
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog.getByLabel("Địa chỉ")).toHaveAccessibleDescription("Nhập địa chỉ");
     await expect(dialog.getByLabel("Biển số xe")).toHaveAccessibleDescription("Nhập biển số xe");

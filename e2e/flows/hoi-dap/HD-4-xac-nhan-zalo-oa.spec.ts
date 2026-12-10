@@ -25,20 +25,20 @@ test("Học sinh nhắn Zalo OA xin vào lại hồ sơ thì làm sao?", async (
       page,
       [
         "Tin nhắn tới Zalo OA:",
-        `${INFO.fullName} - ${INFO.className} - ${VIDEO_SCHOOL.name} - SĐT phụ huynh ${INFO.phone}`,
+        `${INFO.fullName} - ${INFO.className} - ${VIDEO_SCHOOL.name} - SĐT ${INFO.phone}`,
       ],
       4000,
     );
   });
 
-  await test.step("Bước 1: tìm hồ sơ, lấy SĐT phụ huynh trong hồ sơ", async () => {
+  await test.step("Bước 1: tìm hồ sơ, lấy SĐT trong hồ sơ", async () => {
     await openCustomer(page, INFO.phone, INFO.fullName);
     await show(info);
-    await note(page, ["Bước 1: lấy SĐT phụ huynh ghi trong hồ sơ."], 3000);
+    await note(page, ["Bước 1: lấy SĐT ghi trong hồ sơ."], 3000);
   });
 
   await test.step("Bước 2 và 3: xác nhận người nhắn bằng Zalo cá nhân", async () => {
-    await note(page, ["Bước 2: tra SĐT phụ huynh đó bằng Zalo cá nhân."], 3000);
+    await note(page, ["Bước 2: tra SĐT đó bằng Zalo cá nhân."], 3000);
     await note(
       page,
       [

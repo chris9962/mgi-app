@@ -29,7 +29,7 @@ export async function adminRequest(playwright: {
 }
 
 export async function openCustomer(page: Page, phone: string, fullName: string) {
-  const box = page.getByRole("search").getByPlaceholder("Họ tên, SĐT phụ huynh…");
+  const box = page.getByRole("search").getByPlaceholder("Họ tên, SĐT…");
   await box.pressSequentially(phone, { delay: 40 });
   await box.press("Enter");
   await page.waitForURL(/[?&]q=/);

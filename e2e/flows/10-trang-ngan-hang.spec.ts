@@ -39,7 +39,7 @@ test("Flow 10: trang Ngân hàng nhóm Nghiệp vụ: 2 ngân hàng ra 2 dòng, 
   });
 
   await test.step("Tìm theo tên: học sinh chọn 2 ngân hàng ra 2 dòng", async () => {
-    await search(page, "Họ tên, SĐT phụ huynh…", "luong thi hai dong");
+    await search(page, "Họ tên, SĐT…", "luong thi hai dong");
     await expect(rowsOf(page)).toHaveCount(2);
     await expect(rowsOf(page).nth(0)).toContainText(VPB);
     await expect(rowsOf(page).nth(0)).toContainText("HS-VPBANK-01");
@@ -69,7 +69,7 @@ test("Flow 10: trang Ngân hàng nhóm Nghiệp vụ: 2 ngân hàng ra 2 dòng, 
     await chapter(page, "Nhân viên quản một ngân hàng");
     await loginAs(page, "zz_e2e_reviewer");
     await openMenu(page, "Ngân hàng", "Nghiệp vụ");
-    await search(page, "Họ tên, SĐT phụ huynh…", "luong thi hai dong");
+    await search(page, "Họ tên, SĐT…", "luong thi hai dong");
     await expect(rowsOf(page)).toHaveCount(1);
     await expect(rowsOf(page)).toContainText(VPB);
     await page.getByRole("button", { name: "Bộ lọc" }).click();

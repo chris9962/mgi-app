@@ -81,6 +81,7 @@ export function voucherWhere(f: VoucherFilters): SQL | undefined {
           like(vouchers.code, containsPattern(t.toUpperCase())),
           like(customers.nameSearch, containsPattern(t)),
           /^\d+$/.test(t) ? like(customers.phone, containsPattern(t)) : undefined,
+          /^\d+$/.test(t) ? like(customers.parentPhone, containsPattern(t)) : undefined,
         ),
       ),
     ),
