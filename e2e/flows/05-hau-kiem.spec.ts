@@ -55,16 +55,16 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
     await expect(tpb.getByRole("img", { name: `Ảnh màn hình chính của ${NAME}` })).toBeVisible();
   });
 
-  await test.step("Đánh dấu Đạt ngân hàng 1, voucher hiện ở khối Tin Zalo", async () => {
+  await test.step("Đánh dấu Đạt ngân hàng 1: ngân hàng Đạt đầu chưa cấp voucher", async () => {
     await vpb.getByRole("button", { name: "Đạt", exact: true }).click();
     await page
       .getByRole("dialog", { name: "Đánh dấu Đạt" })
       .getByRole("button", { name: "Đạt" })
       .click();
     await expect(vpb.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
-    const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
-    await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/);
-    voucher = (await zalo.locator("dd").first().textContent())!.trim();
+    const zalo = page.getByRole("region", { name: "Tin Zalo mã voucher" });
+    await expect(zalo).toContainText("Chưa gửi");
+    await expect(zalo.locator("dd")).toHaveCount(0);
   });
 
   await test.step("Đánh dấu Không đạt ngân hàng 2", async () => {
@@ -84,16 +84,17 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
     );
   });
 
-  await test.step("Đổi Không đạt sang Đạt, không cấp thêm voucher", async () => {
+  await test.step("Đổi Không đạt sang Đạt: ngân hàng Đạt thứ 2 cấp voucher", async () => {
     await tpb.getByRole("button", { name: "Đạt", exact: true }).click();
     await page
       .getByRole("dialog", { name: "Đánh dấu Đạt" })
       .getByRole("button", { name: "Đạt" })
       .click();
     await expect(tpb.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
-    await expect(
-      page.getByRole("region", { name: "Tin Zalo cho phụ huynh" }).locator("dd").first(),
-    ).toHaveText(voucher);
+    const zalo = page.getByRole("region", { name: "Tin Zalo mã voucher" });
+    await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/);
+    await expect(zalo.getByText(TPB, { exact: true })).toBeVisible();
+    voucher = (await zalo.locator("dd").first().textContent())!.trim();
   });
 
   await test.step("Voucher hiện ở Trang 12 Mã voucher", async () => {
@@ -114,7 +115,7 @@ test("Flow 5: hậu kiểm Đạt ngân hàng 1, Không đạt ngân hàng 2 r�
         .getByRole("listitem")
         .filter({ hasText: /Đạt$/ }),
     ).toHaveCount(2);
-    const card = page.getByRole("region", { name: "Bảo hiểm PVI" });
+    const card = page.getByRole("region", { name: `Bảo hiểm PVI 1 năm - ${TPB}` });
     await expect(card.getByText(/^Mã voucher sẽ gửi qua Zalo số /)).toBeVisible();
     await expect(card.getByText(voucher)).toHaveCount(0);
   });

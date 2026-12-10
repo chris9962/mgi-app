@@ -390,6 +390,7 @@ const voucher = (key: string) => named("vouchers", key);
 const VOUCHER_COLUMNS: Column<VoucherRow>[] = [
   { ...voucher("issuedAt"), width: 17, value: (r) => formatDateTime(r.issuedAt) },
   { ...voucher("code"), width: 24, type: "text", value: (r) => r.code },
+  { ...voucher("bank"), width: 16, value: (r) => r.bankName ?? "" },
   {
     ...voucher("zalo"),
     width: 12,

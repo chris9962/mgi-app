@@ -32,7 +32,7 @@ import { parseVoucherFilters, type VoucherFilters } from "@/lib/voucherFilters";
 import { certificateNo, type InsuranceProduct, type OrderStatus } from "@/lib/insurance";
 import { voucherState, type VoucherState } from "@/lib/voucherState";
 import type { SessionUser } from "@/lib/types";
-import { ZALO_KIND_VOUCHER, type ZaloStatus } from "@/lib/zaloFilters";
+import type { ZaloStatus } from "@/lib/zaloFilters";
 
 export const PAGE_SIZE = 15;
 
@@ -44,6 +44,7 @@ export type VoucherRow = {
   className: string;
   schoolName: string;
   issuedAt: Date;
+  bankName: string | null;
   zaloStatus: ZaloStatus | null;
   state: VoucherState;
   order: VoucherOrder | null;
@@ -96,7 +97,7 @@ export function voucherWhere(f: VoucherFilters): SQL | undefined {
       : undefined,
     f.state ? stateWhere[f.state] : undefined,
     f.zalo
-      ? sql`exists (select 1 from ${zaloMessages} m where m.customer_id = ${VOUCHER_CUSTOMER} and m.kind = ${ZALO_KIND_VOUCHER} and m.status = ${f.zalo})`
+      ? sql`exists (select 1 from ${zaloMessages} m where m.voucher_id = ${VOUCHER_ID} and m.status = ${f.zalo})`
       : undefined,
   );
 }
@@ -109,6 +110,7 @@ const voucherColumns = {
   className: customers.className,
   schoolName: schools.name,
   issuedAt: vouchers.issuedAt,
+  bankName: banks.name,
   zaloStatus: zaloMessages.status,
   phone: customers.phone,
   address: customers.address,
@@ -123,7 +125,7 @@ const voucherColumns = {
   },
 };
 
-// Một mã tối đa một đơn chưa huỷ (insurance_orders_one_per_voucher) nên join không nhân dòng.
+// Một mã tối đa một đơn chưa huỷ (insurance_orders_one_per_voucher) và một tin Zalo (zalo_messages_voucher) nên join không nhân dòng.
 export const voucherRows = async (
   where: SQL | undefined,
   page: { limit: number; offset: number },
@@ -133,13 +135,9 @@ export const voucherRows = async (
     .from(vouchers)
     .innerJoin(customers, eq(customers.id, vouchers.customerId))
     .innerJoin(schools, eq(schools.id, customers.schoolId))
-    .leftJoin(
-      zaloMessages,
-      and(
-        eq(zaloMessages.customerId, vouchers.customerId),
-        eq(zaloMessages.kind, ZALO_KIND_VOUCHER),
-      ),
-    )
+    .leftJoin(customerBanks, eq(customerBanks.id, vouchers.customerBankId))
+    .leftJoin(banks, eq(banks.id, customerBanks.bankId))
+    .leftJoin(zaloMessages, eq(zaloMessages.voucherId, vouchers.id))
     .leftJoin(
       insuranceOrders,
       and(eq(insuranceOrders.voucherId, vouchers.id), ne(insuranceOrders.status, "cancelled")),

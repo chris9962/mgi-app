@@ -30,6 +30,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
   );
   await useStudentDevice(page, student);
   await apiReview(page, bankOf(student, VPB).id, "passed");
+  await apiReview(page, bankOf(student, TPB).id, "passed");
   const row = page.getByRole("row", { name: new RegExp(NAME) });
   const dialog = page.getByRole("dialog");
 

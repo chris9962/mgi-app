@@ -3,7 +3,13 @@ import { eq } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { customers, insuranceOrders, vouchers, zaloMessages } from "../../src/server/db/schema";
+import {
+  banks,
+  customers,
+  insuranceOrders,
+  vouchers,
+  zaloMessages,
+} from "../../src/server/db/schema";
 import { cancelOrder, createOrder } from "../../src/server/insuranceOrders";
 import { listVouchers, PAGE_SIZE } from "../../src/server/vouchers";
 import { InsuranceOrderForm } from "../../src/lib/insuranceForm";
@@ -31,7 +37,7 @@ async function issue(fullName: string, code: string, issuedAt: Date) {
 
 beforeAll(async () => {
   await cleanTestUsers();
-  p = await setupProgram("voucher", ["A"]);
+  p = await setupProgram("voucher", ["A", "B"]);
   holder = await makeActor("voucher_holder", "staff", ["vouchers"]);
   other = await makeActor("voucher_other", "staff", ["schools"]);
   await issue("Vchds Trần Minh Anh", "ZZVCH-TMA-11A3-K7Q2", new Date("2026-11-04T07:05:00Z"));
@@ -136,6 +142,7 @@ describe("trạng thái mã", () => {
     await cancelOrder(p.manager, await order(cancelled.id, "Vchstate Đã Huỷ"), "Nhầm", null);
     await db.insert(zaloMessages).values({
       customerId: issued.customerId,
+      voucherId: issued.id,
       kind: "voucher",
       toPhone: "0987654321",
       status: "failed",
@@ -156,5 +163,38 @@ describe("trạng thái mã", () => {
       [cancelled.code]: "issued",
     });
     expect((await list(holder, { q: "vchstate" })).rows.every((r) => r.info !== null)).toBe(true);
+  });
+});
+
+describe("mỗi mã một dòng", () => {
+  test("học sinh có 2 mã: 2 dòng, cột Ngân hàng ghi ngân hàng cấp mã, tin Zalo là tin của chính mã", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Vchbank Hai Mã",
+      status: "reviewed",
+      banks: [
+        { key: "A", status: "passed" },
+        { key: "B", status: "passed" },
+      ],
+    });
+    const fromA = await insertVoucher(c.id, c.rows.A);
+    const [fromB] = await db
+      .insert(vouchers)
+      .values({ customerId: c.id, customerBankId: c.rows.B, code: "ZZVCB-HM-11A1-BBBB" })
+      .returning();
+    await db.insert(zaloMessages).values({
+      customerId: c.id,
+      voucherId: fromB.id,
+      kind: "voucher",
+      toPhone: "0987654321",
+      status: "sent",
+    });
+    const name = async (key: "A" | "B") =>
+      (await db.select({ name: banks.name }).from(banks).where(eq(banks.id, p.bank[key])))[0].name;
+    const rows = (await list(holder, { q: "vchbank" })).rows;
+    expect(Object.fromEntries(rows.map((r) => [r.code, [r.bankName, r.zaloStatus]]))).toEqual({
+      [fromA.code]: [await name("A"), null],
+      [fromB.code]: [await name("B"), "sent"],
+    });
+    expect(await codes(holder, { q: "vchbank", zalo: "sent" })).toEqual([fromB.code]);
   });
 });

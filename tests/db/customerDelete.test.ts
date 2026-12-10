@@ -47,15 +47,23 @@ async function full() {
   await db
     .insert(reviewEvents)
     .values({ customerBankId: c.rows.A, userId: p.manager.id, result: "passed" });
-  await db
+  const codes = [`ZZTEST-${randomUUID().slice(0, 8)}`, `ZZTEST-${randomUUID().slice(0, 8)}`];
+  const issued = await db
     .insert(vouchers)
-    .values({ customerId: c.id, code: `ZZTEST-${randomUUID().slice(0, 8)}` });
-  await db.insert(zaloMessages).values({
-    customerId: c.id,
-    kind: "voucher",
-    toPhone: "0987654321",
-    status: "sent",
-  });
+    .values([
+      { customerId: c.id, customerBankId: c.rows.A, code: codes[0] },
+      { customerId: c.id, customerBankId: c.rows.B, code: codes[1] },
+    ])
+    .returning();
+  await db.insert(zaloMessages).values(
+    issued.map((v) => ({
+      customerId: c.id,
+      voucherId: v.id,
+      kind: "voucher",
+      toPhone: "0987654321",
+      status: "sent" as const,
+    })),
+  );
   await db.insert(giftClaims).values({
     customerId: c.id,
     bankId: p.bank.A,
@@ -64,7 +72,7 @@ async function full() {
     paidAt: new Date(),
     paidBy: p.manager.id,
   });
-  return { ...c, keys };
+  return { ...c, keys, codes };
 }
 
 beforeAll(async () => {
@@ -105,6 +113,7 @@ describe("xoá hồ sơ", () => {
       .where(and(eq(auditLog.action, "delete_customer"), eq(auditLog.targetId, c.id)));
     expect(a.userId).toBe(p.manager.id);
     expect(a.detail).toMatchObject({ fullName: "Xoá Trần Minh Anh", schoolName: p.schoolName });
+    expect((a.detail as { vouchers: string[] }).vouchers.sort()).toEqual([...c.codes].sort());
   });
 
   test("hồ sơ còn tin SMS cũ vẫn xoá được, tin xoá theo", async () => {
@@ -161,7 +170,14 @@ describe("xoá ngân hàng trong hồ sơ", () => {
       await db.select().from(reviewEvents).where(eq(reviewEvents.customerBankId, c.rows.A)),
     ).toEqual([]);
     expect(s.removed.sort()).toEqual([c.keys[0], c.keys[1]].sort());
-    expect((await db.select().from(vouchers).where(eq(vouchers.customerId, c.id))).length).toBe(1);
+    const kept = await db
+      .select({ code: vouchers.code, customerBankId: vouchers.customerBankId })
+      .from(vouchers)
+      .where(eq(vouchers.customerId, c.id));
+    expect(Object.fromEntries(kept.map((v) => [v.code, v.customerBankId]))).toEqual({
+      [c.codes[0]]: null,
+      [c.codes[1]]: c.rows.B,
+    });
     const [a] = await db
       .select()
       .from(auditLog)

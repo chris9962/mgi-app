@@ -27,10 +27,11 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo, 
   const sent = await apiStudent(page, SENT, [VPB, TPB]);
   const refused = await apiStudent(page, REFUSED, [VPB, TPB]);
 
-  await test.step("Ngân hàng đầu Đạt: tin Zalo cho phụ huynh đang chờ gửi", async () => {
+  await test.step("Ngân hàng thứ 2 Đạt: tin Zalo mã voucher đang chờ gửi", async () => {
     await apiReview(page, bankOf(sent, VPB).id, "passed");
+    await apiReview(page, bankOf(sent, TPB).id, "passed");
     await page.goto(`/customers/${sent.id}`);
-    const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
+    const zalo = page.getByRole("region", { name: "Tin Zalo mã voucher" });
     await expect(zalo).toContainText("Đang gửi");
     await expect(zalo).toContainText("Lần gửi 0/3");
   });
@@ -42,13 +43,14 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo, 
     expect(lines.some((l) => l.includes(`tới ${SENT.phone}`))).toBe(true);
     await note(page, ["Log của worker Zalo:", ...lines.map((l) => l.slice(0, 160))], 4000);
     await page.reload();
-    const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
+    const zalo = page.getByRole("region", { name: "Tin Zalo mã voucher" });
     await expect(zalo).toContainText("Đã gửi");
     await expect(zalo).toContainText("0977 100 200");
   });
 
-  await test.step("Học sinh thứ hai Đạt; Zalo từ chối số phụ huynh 3 lần", async () => {
+  await test.step("Học sinh thứ hai Đạt 2 ngân hàng; Zalo từ chối số nhận tin 3 lần", async () => {
     await apiReview(page, bankOf(refused, VPB).id, "passed");
+    await apiReview(page, bankOf(refused, TPB).id, "passed");
     const out = zaloRefused(REFUSED.phone, 3);
     expect(out).toContain("vòng 3: gửi 0, chờ thử lại 0, lỗi 1");
     await note(page, ["Gửi tin cho Đặng Văn Lỗi Số:", ...logLines(out, "[zalo-e2e]")], 4000);

@@ -6,13 +6,21 @@ export type TabBadge = { count: number; waiting: string | null };
 
 type Source = {
   banks: { status: CustomerBankStatus }[];
-  gifts: { slots: { claim: { paidAt: Date | null } | null }[] };
-  insurance: object | null;
-  zalo: { status: keyof typeof ZALO_STATUS_LABEL } | null;
+  gifts: {
+    slots: { claim: { paidAt: Date | null } | null }[];
+    banks: { paidAt: Date | null }[];
+  };
+  vouchers: {
+    insurance: object | null;
+    zalo: { status: keyof typeof ZALO_STATUS_LABEL } | null;
+  }[];
 };
 
 // Chấm vàng: tab còn mục đang chờ nhân viên hoặc hệ thống xử lý.
 export function customerTabBadges(c: Source): Record<"banks" | "gifts" | "zalo", TabBadge> {
+  const messages = c.vouchers.flatMap((v) => (v.zalo ? [v.zalo] : []));
+  const stuck =
+    messages.find((m) => m.status === "failed") ?? messages.find((m) => m.status === "queued");
   return {
     banks: {
       count: c.banks.length,
@@ -21,13 +29,17 @@ export function customerTabBadges(c: Source): Record<"banks" | "gifts" | "zalo",
         : null,
     },
     gifts: {
-      count: c.gifts.slots.length + (c.insurance ? 1 : 0),
-      waiting: c.gifts.slots.some((g) => g.claim && !g.claim.paidAt) ? "Có quà Chờ chuyển" : null,
+      count:
+        c.gifts.slots.length + c.gifts.banks.length + c.vouchers.filter((v) => v.insurance).length,
+      waiting:
+        c.gifts.slots.some((g) => g.claim && !g.claim.paidAt) ||
+        c.gifts.banks.some((g) => !g.paidAt)
+          ? "Có quà Chờ chuyển"
+          : null,
     },
     zalo: {
-      count: c.zalo ? 1 : 0,
-      waiting:
-        c.zalo && c.zalo.status !== "sent" ? `Tin ${ZALO_STATUS_LABEL[c.zalo.status]}` : null,
+      count: messages.length,
+      waiting: stuck ? `Tin ${ZALO_STATUS_LABEL[stuck.status]}` : null,
     },
   };
 }

@@ -143,11 +143,12 @@ export default async function VouchersPage({
       <main className="p-6">
         <FilterChips chips={chips} />
         <Card title="Mã voucher" icon={<TicketCheck size={17} aria-hidden />} meta={`${total} mã`}>
-          <DataTable caption="Ngày cấp, mã voucher, học sinh, tin Zalo và trạng thái đơn bảo hiểm">
+          <DataTable caption="Ngày cấp, mã voucher, ngân hàng cấp mã, học sinh, tin Zalo và trạng thái đơn bảo hiểm">
             <TableHead
               columns={[
                 "Ngày cấp",
                 "Mã voucher",
+                "Ngân hàng",
                 "Họ tên",
                 "Lớp",
                 "Trường",
@@ -160,6 +161,7 @@ export default async function VouchersPage({
                 <tr key={v.id}>
                   <td className="tabular-nums">{formatDateTime(v.issuedAt)}</td>
                   <td className="font-mono">{v.code}</td>
+                  <td>{v.bankName}</td>
                   <td>
                     {linkNames ? (
                       <Link
@@ -209,7 +211,7 @@ export default async function VouchersPage({
                 </tr>
               ))}
               {!rows.length && (
-                <EmptyRow colSpan={7}>
+                <EmptyRow colSpan={8}>
                   {f.q || chips.length ? "Không có mã khớp bộ lọc." : "Chưa cấp mã voucher nào."}
                 </EmptyRow>
               )}

@@ -56,7 +56,7 @@ async function submittedStudent(browser: Browser): Promise<Page> {
   return page;
 }
 
-test("Người quản ngân hàng đánh dấu Đạt, voucher hiện ở Trang 4, Trang 12 và màn kết quả của học sinh; ảnh ngân hàng khác không hiện", async ({
+test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 2 cấp voucher, voucher hiện ở Trang 4, Trang 12 và thẻ bảo hiểm của học sinh ghi ngân hàng cấp mã; ảnh ngân hàng khác không hiện", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -89,14 +89,30 @@ test("Người quản ngân hàng đánh dấu Đạt, voucher hiện ở Trang 
   ).toHaveCount(0);
   expect((await reviewer.request.get(otherPhoto, { maxRedirects: 0 })).status()).toBe(404);
 
-  await vpbank.getByRole("button", { name: "Đạt", exact: true }).click();
-  await reviewer
-    .getByRole("dialog", { name: "Đánh dấu Đạt" })
-    .getByRole("button", { name: "Đạt" })
-    .click();
-  const zalo = reviewer.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
+  const markPassed = async (page: typeof reviewer, bank: string) => {
+    await page
+      .getByRole("region", { name: bank })
+      .getByRole("button", { name: "Đạt", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Đánh dấu Đạt" })
+      .getByRole("button", { name: "Đạt" })
+      .click();
+    await expect(
+      page.getByRole("region", { name: bank }).getByRole("button", { name: "Đạt", exact: true }),
+    ).toHaveCount(0);
+  };
+  // Ngân hàng Đạt đầu không cấp mã voucher; ngân hàng Đạt thứ 2 cấp mã ghi tên ngân hàng đó.
+  await markPassed(reviewer, "ZZE2E HS VPBank");
+  const zalo = reviewer.getByRole("region", { name: "Tin Zalo mã voucher" });
+  await expect(zalo).toContainText("Chưa gửi");
+  await expect(zalo.locator("dd")).toHaveCount(0);
+
+  await admin.reload();
+  await markPassed(admin, "ZZE2E HS TPBank");
+  await reviewer.reload();
   await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/);
-  await expect(vpbank.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
+  await expect(zalo.getByText("ZZE2E HS TPBank", { exact: true })).toBeVisible();
   const code = (await zalo.locator("dd").first().textContent())!.trim();
   await expect(reviewer.getByRole("button", { name: "Sửa thông tin" })).toHaveCount(0);
 
@@ -104,9 +120,9 @@ test("Người quản ngân hàng đánh dấu Đạt, voucher hiện ở Trang 
   await expect(reviewer.getByRole("row", { name: new RegExp(code) })).toContainText(STUDENT);
 
   await student.reload();
-  await expect(
-    student.getByRole("region", { name: "Bảo hiểm PVI" }).getByText(code, { exact: true }),
-  ).toBeVisible();
+  const insurance = student.getByRole("region", { name: "Bảo hiểm PVI 1 năm - ZZE2E HS TPBank" });
+  await expect(insurance).toBeVisible();
+  await expect(insurance.getByText(code)).toHaveCount(0);
 
   await student.getByRole("button", { name: "Sửa thông tin" }).click();
   const details = student.getByRole("dialog", { name: "Sửa thông tin" });

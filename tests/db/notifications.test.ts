@@ -314,7 +314,7 @@ describe("thông báo của worker", () => {
         .map((r) => [r.title, r.body, r.url]);
     expect(await got(staffA)).toEqual([
       [
-        "Tin Zalo cho phụ huynh lỗi",
+        "Tin Zalo mã voucher lỗi",
         "Ntf Lê Thu Hà - Tin Zalo lỗi: SĐT không có tài khoản Zalo",
         "/zalo?status=failed",
       ],

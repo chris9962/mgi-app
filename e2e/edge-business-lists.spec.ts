@@ -400,7 +400,7 @@ test.describe("Tin Zalo", () => {
         0,
       ]);
       await open(page, `/customers/${B.B_IDS.longError}`);
-      await expect(card(page, "Tin Zalo cho phụ huynh")).toContainText(B.B_LONG_ZALO_ERROR);
+      await expect(card(page, "Tin Zalo mã voucher")).toContainText(B.B_LONG_ZALO_ERROR);
       expect([device.viewport.width, "chi tiết", await pageOverflow(page)]).toEqual([
         device.viewport.width,
         "chi tiết",

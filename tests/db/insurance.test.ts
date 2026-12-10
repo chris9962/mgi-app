@@ -9,6 +9,7 @@ import {
   customers,
   insuranceOrderEvents,
   insuranceOrders,
+  banks,
   photoChecks,
   vouchers,
   zaloMessages,
@@ -518,13 +519,59 @@ describe("tab Quà tặng của hồ sơ", () => {
   test("có mã voucher thì có bảo hiểm: chưa tặng, đơn đang có, huỷ đơn thì tặng lại được", async () => {
     const c = await issued();
     const before = (await getCustomerDetail(p.manager, c.customerId))!;
-    expect([before.voucher?.id, before.insurance]).toEqual([c.voucherId, null]);
+    expect(before.vouchers.map((v) => [v.id, v.insurance])).toEqual([[c.voucherId, null]]);
     const r = await createOrder(seller, c.voucherId, form("motorbike"), null, now);
     if (!r.ok) throw new Error(r.message);
-    const ordered = (await getCustomerDetail(p.manager, c.customerId))!.insurance;
-    expect([ordered?.id, ordered?.status, ordered?.product]).toEqual([r.id, "queued", "motorbike"]);
+    const [ordered] = (await getCustomerDetail(p.manager, c.customerId))!.vouchers;
+    expect([ordered.insurance?.id, ordered.insurance?.status, ordered.insurance?.product]).toEqual([
+      r.id,
+      "queued",
+      "motorbike",
+    ]);
     await set(r.id, { status: "cancelled" });
-    expect((await getCustomerDetail(p.manager, c.customerId))!.insurance).toBeNull();
+    expect((await getCustomerDetail(p.manager, c.customerId))!.vouchers[0].insurance).toBeNull();
+  });
+
+  test("2 mã: mỗi mã một thẻ theo giờ cấp, ghi ngân hàng cấp mã, đơn và tin Zalo của chính mã đó", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Bhds Tab Hai Mã",
+      status: "reviewed",
+      banks: [
+        { key: "A", status: "passed" },
+        { key: "B", status: "passed" },
+      ],
+    });
+    const first = await insertVoucher(c.id, c.rows.B);
+    const [second] = await db
+      .insert(vouchers)
+      .values({
+        customerId: c.id,
+        customerBankId: c.rows.A,
+        code: `ZZTEST-${c.id.slice(0, 8)}-2`,
+        issuedAt: new Date("2026-11-21T03:00:00Z"),
+      })
+      .returning();
+    await db.insert(zaloMessages).values({
+      customerId: c.id,
+      voucherId: second.id,
+      kind: "voucher",
+      toPhone: "0912000111",
+      status: "failed",
+      attempts: 3,
+      error: "SĐT không có tài khoản Zalo",
+    });
+    const r = await createOrder(seller, first.id, form("student"), null, now);
+    if (!r.ok) throw new Error(r.message);
+    const d = (await getCustomerDetail(p.manager, c.id))!;
+    const [bankA] = await db.select({ name: banks.name }).from(banks).where(eq(banks.id, p.bank.A));
+    const [bankB] = await db.select({ name: banks.name }).from(banks).where(eq(banks.id, p.bank.B));
+    expect(
+      d.vouchers.map((v) => [v.code, v.bankName, v.insurance?.id ?? null, v.zalo?.status ?? null]),
+    ).toEqual([
+      [first.code, bankB.name, r.id, null],
+      [second.code, bankA.name, null, "failed"],
+    ]);
+    expect(d.canEdit).toBe(false);
   });
 });
 

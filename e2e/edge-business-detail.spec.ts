@@ -661,7 +661,7 @@ test("Trang 4 hai tab: tab A đánh dấu Đạt, tab B bấm Đạt hay Không 
   await open(b, detail(B.B_IDS.twoTabs));
   await markPassed(a);
   await expect(
-    a.getByRole("region", { name: "Tin Zalo cho phụ huynh" }).locator("dd").first(),
+    a.getByRole("region", { name: "Tin Zalo mã voucher" }).locator("dd").first(),
   ).toHaveText(/^ZZE2E/);
 
   for (const [button, title] of [
@@ -1101,7 +1101,7 @@ test("Trang 4 rỗng và giờ: hồ sơ chưa chọn ngân hàng chỉ có th�
     await expect(
       page.getByRole("region", { name: "Quà", exact: true }).getByRole("listitem"),
     ).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Tin Zalo cho phụ huynh" })).toContainText(
+    await expect(page.getByRole("region", { name: "Tin Zalo mã voucher" })).toContainText(
       "Chưa gửi",
     );
 
@@ -1110,7 +1110,7 @@ test("Trang 4 rỗng và giờ: hồ sơ chưa chọn ngân hàng chỉ có th�
     await expect(bank1(page).getByText("Chưa có ghi chú")).toBeVisible();
 
     await open(page, detail(B.B_IDS.late));
-    const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
+    const zalo = page.getByRole("region", { name: "Tin Zalo mã voucher" });
     await expect(zalo).toContainText(B.B_LATE_VOUCHER);
     await expect(zalo).toContainText("31/10/2026 23:45");
     await expect(zalo).toContainText("31/10/2026 23:50");

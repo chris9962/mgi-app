@@ -72,6 +72,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
     ...group("Voucher", [
       ["issuedAt", "Ngày cấp"],
       ["code", "Mã voucher"],
+      ["bank", "Ngân hàng"],
       ["zalo", "Tin Zalo"],
       ["state", "Trạng thái"],
       ["certificate", "Giấy chứng nhận"],

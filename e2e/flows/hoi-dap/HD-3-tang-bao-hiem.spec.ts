@@ -1,14 +1,14 @@
 import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/video-data";
 import { apiReview, apiStudent, expect, loginAs, note, openMenu, test } from "../support";
-import { MB, adminRequest, look } from "./support";
+import { MB, TPB, adminRequest, look } from "./support";
 
 const INFO = { fullName: "Võ Quốc Huy", className: "12A1", phone: "0987345678" };
 
-// Mã voucher cấp khi học sinh có ngân hàng Đạt đầu tiên.
+// Mã voucher cấp khi học sinh có ngân hàng Đạt thứ 2.
 test.beforeAll(async ({ playwright }) => {
   const request = await adminRequest(playwright);
-  const s = await apiStudent({ request }, INFO, [MB], { schoolId: VIDEO_SCHOOL.id });
-  await apiReview({ request }, s.banks[0].id, "passed");
+  const s = await apiStudent({ request }, INFO, [MB, TPB], { schoolId: VIDEO_SCHOOL.id });
+  for (const b of s.banks) await apiReview({ request }, b.id, "passed");
   await request.dispose();
 });
 

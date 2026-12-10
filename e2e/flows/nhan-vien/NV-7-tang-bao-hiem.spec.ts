@@ -14,7 +14,7 @@ import {
 } from "../support";
 
 const { admin, thao } = VIDEO_USERS;
-const BANK = "Ngân hàng TMCP Quân đội (MB Bank)";
+const BANKS = ["Ngân hàng TMCP Quân đội (MB Bank)", "Ngân hàng TMCP Tiên Phong (TPBank)"];
 const BIKE = { fullName: "Lê Gia Bảo", className: "10A1", phone: "0912345678" };
 const ACCIDENT = { fullName: "Phạm Thảo Vy", className: "12A2", phone: "0934567890" };
 const POLICY = "26/11/HS/000124";
@@ -33,8 +33,9 @@ test.beforeAll(async ({ playwright }) => {
   });
   expect(login.ok(), await login.text()).toBe(true);
   for (const info of [BIKE, ACCIDENT]) {
-    const s = await apiStudent({ request }, info, [BANK], { schoolId: VIDEO_SCHOOL.id });
-    await apiReview({ request }, s.banks[0].id, "passed");
+    // Mã voucher cấp khi ngân hàng thứ 2 Đạt.
+    const s = await apiStudent({ request }, info, BANKS, { schoolId: VIDEO_SCHOOL.id });
+    for (const b of s.banks) await apiReview({ request }, b.id, "passed");
     const list = await request.get(
       `${ADMIN}/api/admin/vouchers?q=${encodeURIComponent(info.fullName)}`,
     );

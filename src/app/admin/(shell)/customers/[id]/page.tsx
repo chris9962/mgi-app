@@ -38,7 +38,12 @@ import { formatPhone } from "@/lib/text";
 import type { SessionUser } from "@/lib/types";
 import { pickParam, readParam, type Params } from "@/lib/urlParams";
 import { requirePage } from "@/server/auth/current";
-import { getCustomerDetail, type CustomerDetail, type DetailBank } from "@/server/customerDetail";
+import {
+  getCustomerDetail,
+  type CustomerDetail,
+  type DetailBank,
+  type DetailVoucher,
+} from "@/server/customerDetail";
 import type { GiftDetail } from "@/server/gift";
 import { isUuid } from "@/server/http/responses";
 
@@ -262,10 +267,9 @@ const ZALO_TAG = {
   failed: <StatusTag tone="danger">Lỗi</StatusTag>,
 };
 
-// Mã voucher cấp khi học sinh có ngân hàng đầu tiên, trước quà tiền từ ngân hàng thứ hai, nên khối này đứng đầu tab Quà tặng.
-function InsuranceCard({ c, user }: { c: CustomerDetail; user: SessionUser }) {
-  if (!c.voucher) return null;
-  const order = c.insurance;
+// Mỗi mã voucher một thẻ, tiêu đề ghi ngân hàng cấp mã (phác thảo 3, 2026-12-10).
+function InsuranceCard({ c, v, user }: { c: CustomerDetail; v: DetailVoucher; user: SessionUser }) {
+  const order = v.insurance;
   // Như createOrder: người trực Zalo OA chỉ có quyền Quản lý voucher vẫn tặng được.
   const canGive = can(user, "insurance") || can(user, "vouchers");
   const canOpen = can(user, "insurance");
@@ -283,7 +287,7 @@ function InsuranceCard({ c, user }: { c: CustomerDetail; user: SessionUser }) {
     )
   ) : canGive ? (
     <GiftInsuranceButton
-      voucherId={c.voucher.id}
+      voucherId={v.id}
       student={{
         fullName: c.fullName,
         className: c.className,
@@ -297,13 +301,17 @@ function InsuranceCard({ c, user }: { c: CustomerDetail; user: SessionUser }) {
     <StatusTag tone="neutral">Chưa tặng</StatusTag>
   );
   return (
-    <Card title="Bảo hiểm" icon={<ShieldCheck size={17} aria-hidden />} action={action}>
+    <Card
+      title={v.bankName ? `Bảo hiểm - ${v.bankName}` : "Bảo hiểm"}
+      icon={<ShieldCheck size={17} aria-hidden />}
+      action={action}
+    >
       <InfoList
         items={[
           [
             "Mã voucher",
             <span key="v" className="font-mono">
-              {c.voucher.code}
+              {v.code}
             </span>,
           ],
           ...(order
@@ -494,7 +502,8 @@ export default async function CustomerPage({
               action={<StatusTag tone="neutral">Chưa chọn ngân hàng</StatusTag>}
             />
           ))}
-        {tab === "gifts" && <InsuranceCard c={c} user={user} />}
+        {tab === "gifts" &&
+          c.vouchers.map((v) => <InsuranceCard key={v.id} c={c} v={v} user={user} />)}
         {tab === "gifts" && (
           <Card title="Quà" icon={<Gift size={17} aria-hidden />}>
             {c.gifts.banks.length + c.gifts.slots.length + c.gifts.waiting.length > 0 && (
@@ -587,54 +596,62 @@ export default async function CustomerPage({
         )}
         {tab === "zalo" && (
           <Card
-            title="Tin Zalo cho phụ huynh"
+            title="Tin Zalo mã voucher"
             icon={<MessageSquareText size={17} aria-hidden />}
-            action={
-              c.zalo ? ZALO_TAG[c.zalo.status] : <StatusTag tone="neutral">Chưa gửi</StatusTag>
-            }
+            action={c.vouchers.length ? undefined : <StatusTag tone="neutral">Chưa gửi</StatusTag>}
           >
-            {(c.voucher || c.zalo) && (
-              <InfoList
-                items={[
-                  ...(c.voucher
-                    ? ([
+            {c.vouchers.length > 0 && (
+              <ul className="flex flex-col divide-y divide-line">
+                {c.vouchers.map((v) => (
+                  <li key={v.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="min-w-0 wrap-anywhere">{v.bankName ?? v.code}</strong>
+                      {v.zalo ? (
+                        ZALO_TAG[v.zalo.status]
+                      ) : (
+                        <StatusTag tone="neutral">Chưa gửi</StatusTag>
+                      )}
+                    </div>
+                    <InfoList
+                      items={[
                         [
                           "Mã voucher",
                           <b key="v" className="font-mono font-semibold">
-                            {c.voucher.code}
+                            {v.code}
                           </b>,
                         ],
-                        ["Ngày cấp", formatDateTime(c.voucher.issuedAt)],
-                      ] as [string, React.ReactNode][])
-                    : []),
-                  ...(c.zalo
-                    ? ([
-                        [
-                          "Gửi tới",
-                          <span key="t" className="tabular-nums">
-                            {formatPhone(c.zalo.toPhone)}
-                          </span>,
-                        ],
-                        [
-                          "Gửi lúc",
-                          c.zalo.sentAt
-                            ? formatDateTime(c.zalo.sentAt)
-                            : muted(`Lần gửi ${c.zalo.attempts}/3`),
-                        ],
-                        ...(c.zalo.error ? [["Lỗi", c.zalo.error]] : []),
-                      ] as [string, React.ReactNode][])
-                    : []),
-                ]}
-              />
-            )}
-            {c.voucher && !c.zalo && (
-              <div className="flex justify-end">
-                <SendVoucherButton
-                  customerId={c.id}
-                  voucherId={c.voucher.id}
-                  phone={c.parentPhone ?? c.phone}
-                />
-              </div>
+                        ["Ngày cấp", formatDateTime(v.issuedAt)],
+                        ...(v.zalo
+                          ? ([
+                              [
+                                "Gửi tới",
+                                <span key="t" className="tabular-nums">
+                                  {formatPhone(v.zalo.toPhone)}
+                                </span>,
+                              ],
+                              [
+                                "Gửi lúc",
+                                v.zalo.sentAt
+                                  ? formatDateTime(v.zalo.sentAt)
+                                  : muted(`Lần gửi ${v.zalo.attempts}/3`),
+                              ],
+                              ...(v.zalo.error ? [["Lỗi", v.zalo.error]] : []),
+                            ] as [string, React.ReactNode][])
+                          : []),
+                      ]}
+                    />
+                    {!v.zalo && (
+                      <div className="flex justify-end">
+                        <SendVoucherButton
+                          customerId={c.id}
+                          voucherId={v.id}
+                          phone={c.parentPhone ?? c.phone}
+                        />
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
           </Card>
         )}

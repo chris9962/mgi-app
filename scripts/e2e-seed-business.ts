@@ -253,13 +253,20 @@ export async function seedBusiness(adminId: string) {
       id: B.B_IDS.twoTabs,
       fullName: B.B_NAMES.twoTabs,
       n: 213,
-      banks: [{ bank: 1, status: "pending" }],
+      // Các hồ sơ đã có ngân hàng Đạt khác: Đạt trong test là lượt Đạt thứ 2 nên cấp mã voucher.
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.editTabs,
       fullName: B.B_NAMES.editTabs,
       n: 214,
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.replace,
@@ -291,28 +298,40 @@ export async function seedBusiness(adminId: string) {
       fullName: B.B_NAMES.oldPhoto,
       n: 222,
       createdAt: new Date("2026-10-22T03:00:00Z"),
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.sameTime,
       fullName: B.B_NAMES.sameTime,
       n: 223,
       createdAt: new Date("2026-10-22T03:01:00Z"),
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.failFirst,
       fullName: B.B_NAMES.failFirst,
       n: 224,
       createdAt: new Date("2026-10-22T03:02:00Z"),
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.doubleClick,
       fullName: B.B_NAMES.doubleClick,
       n: 225,
       createdAt: new Date("2026-10-22T03:03:00Z"),
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.longError,
@@ -337,28 +356,40 @@ export async function seedBusiness(adminId: string) {
       fullName: B.B_NAMES.selfReplace,
       n: 250,
       createdAt: new Date("2026-10-22T03:06:00Z"),
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.slotGone,
       fullName: B.B_NAMES.slotGone,
       n: 251,
       createdAt: new Date("2026-10-22T03:07:00Z"),
-      banks: [{ bank: 2, status: "pending" }],
+      banks: [
+        { bank: 2, status: "pending" },
+        { bank: 1, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.replaceTabs,
       fullName: B.B_NAMES.replaceTabs,
       n: 252,
       createdAt: new Date("2026-10-22T03:08:00Z"),
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
     {
       id: B.B_IDS.failThenPass,
       fullName: B.B_NAMES.failThenPass,
       n: 253,
       createdAt: new Date("2026-10-22T03:09:00Z"),
-      banks: [{ bank: 1, status: "pending" }],
+      banks: [
+        { bank: 1, status: "pending" },
+        { bank: 2, status: "passed" },
+      ],
     },
   ];
 
@@ -379,7 +410,8 @@ export async function seedBusiness(adminId: string) {
       status: customerStatus(rows),
       tokenHash: newCustomerToken().tokenHash,
       submittedAt: rows.some((r) => r.status !== "selected") ? (s.createdAt ?? new Date()) : null,
-      firstPassedAt: passedAt,
+      firstPassedAt:
+        passedAt ?? (rows.some((r) => r.status === "passed") ? (s.createdAt ?? new Date()) : null),
       ...(s.createdAt ? { createdAt: s.createdAt } : {}),
     });
     let passedRowId: string | null = null;

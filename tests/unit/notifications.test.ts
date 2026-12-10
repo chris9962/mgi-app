@@ -85,7 +85,7 @@ describe("nội dung thông báo", () => {
 
   test("tin Zalo: một tin ghi tên và lỗi, nhiều tin ghi số tin và tên", () => {
     expect(zaloMessage([{ fullName: "NGUYEN VAN AN", error: "SĐT không có Zalo" }])).toEqual({
-      title: "Tin Zalo cho phụ huynh lỗi",
+      title: "Tin Zalo mã voucher lỗi",
       body: "NGUYEN VAN AN - Tin Zalo lỗi: SĐT không có Zalo",
       url: "/zalo?status=failed",
     });

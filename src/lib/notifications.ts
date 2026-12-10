@@ -50,8 +50,8 @@ export const NOTIFICATION_KIND: Record<
   },
   // Cùng quyền trang Tin Zalo; nơi gửi còn lọc theo phạm vi hồ sơ của từng người.
   zalo_failed: {
-    label: "Tin Zalo cho phụ huynh lỗi",
-    title: "Tin Zalo cho phụ huynh lỗi",
+    label: "Tin Zalo mã voucher lỗi",
+    title: "Tin Zalo mã voucher lỗi",
     group: "system",
     allow: (u) => can(u, "customers"),
   },

@@ -74,6 +74,7 @@ beforeAll(async () => {
   await addPhotoCheck(anh.rows.A, 1, 2);
   await db.insert(vouchers).values({
     customerId: anh.id,
+    customerBankId: anh.rows.A,
     code: "ZZXUAT-TMA-11A3-K7Q2",
     issuedAt: new Date("2026-11-04T07:05:00Z"),
   });
@@ -161,12 +162,14 @@ describe("xuất Excel trường và voucher", () => {
     if (!r.ok) throw new Error(r.message);
     const ws = await sheet(r.bytes);
     expect(column(ws, "MÃ VOUCHER")).toEqual(["ZZXUAT-TMA-11A3-K7Q2"]);
-    // Cột ngày đứng đầu, ngay sau STT, như mọi bảng.
-    expect((ws.getRow(3).values as unknown[]).slice(1, 4)).toEqual([
+    // Cột ngày đứng đầu, ngay sau STT, như mọi bảng. Mỗi mã một dòng nên ngân hàng cấp mã đứng ngay sau mã.
+    expect((ws.getRow(3).values as unknown[]).slice(1, 5)).toEqual([
       "STT",
       "NGÀY CẤP",
       "MÃ VOUCHER",
+      "NGÂN HÀNG",
     ]);
+    expect(column(ws, "NGÂN HÀNG")).toEqual(["ZZTEST export A"]);
     expect(await exportVouchers(exporterA, parseVoucherFilters({}), null)).toMatchObject({
       ok: false,
       status: 403,

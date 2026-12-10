@@ -4,9 +4,8 @@ import { customerTabBadges } from "../../src/components/customers/customerTabBad
 const claim = (paidAt: Date | null) => ({ paidAt });
 const detail = (patch: Partial<Parameters<typeof customerTabBadges>[0]> = {}) => ({
   banks: [],
-  gifts: { slots: [] },
-  insurance: null,
-  zalo: null,
+  gifts: { slots: [], banks: [] },
+  vouchers: [],
   ...patch,
 });
 
@@ -30,23 +29,33 @@ test("Ngân hàng: đếm mọi ngân hàng, chấm khi còn ngân hàng Chờ k
   });
 });
 
-test("Quà tặng: đếm quà tiền đủ điều kiện cộng đơn bảo hiểm, chấm khi còn quà Chờ chuyển", () => {
+test("Quà tặng: đếm quà của mã Công ty chuyển, quà của mã Ngân hàng tự chuyển và đơn bảo hiểm của mọi mã; chấm khi còn quà chưa chuyển", () => {
   const slots = [{ claim: claim(new Date()) }, { claim: null }];
-  expect(customerTabBadges(detail({ gifts: { slots } })).gifts).toEqual({
-    count: 2,
+  const paid = [{ paidAt: new Date() }];
+  const vouchers = [
+    { insurance: { id: "o1" }, zalo: null },
+    { insurance: null, zalo: null },
+    { insurance: { id: "o2" }, zalo: null },
+  ];
+  expect(customerTabBadges(detail({ gifts: { slots, banks: paid }, vouchers })).gifts).toEqual({
+    count: 5,
     waiting: null,
   });
   expect(
-    customerTabBadges(
-      detail({ gifts: { slots: [...slots, { claim: claim(null) }] }, insurance: { id: "o" } }),
-    ).gifts,
-  ).toEqual({ count: 4, waiting: "Có quà Chờ chuyển" });
+    customerTabBadges(detail({ gifts: { slots: [...slots, { claim: claim(null) }], banks: [] } }))
+      .gifts,
+  ).toEqual({ count: 3, waiting: "Có quà Chờ chuyển" });
+  expect(
+    customerTabBadges(detail({ gifts: { slots: [], banks: [...paid, { paidAt: null }] } })).gifts,
+  ).toEqual({ count: 2, waiting: "Có quà Chờ chuyển" });
 });
 
-test("Tin nhắn Zalo: chấm khi tin Đang gửi hoặc Lỗi, tin Đã gửi thì không", () => {
-  const zalo = (status: "queued" | "sent" | "failed") =>
-    customerTabBadges(detail({ zalo: { status } })).zalo;
-  expect(zalo("sent")).toEqual({ count: 1, waiting: null });
-  expect(zalo("queued")).toEqual({ count: 1, waiting: "Tin Đang gửi" });
-  expect(zalo("failed")).toEqual({ count: 1, waiting: "Tin Lỗi" });
+test("Tin nhắn Zalo: đếm tin của mọi mã; chấm khi có tin Lỗi hoặc Đang gửi, Lỗi báo trước", () => {
+  const zalo = (...s: ("queued" | "sent" | "failed" | null)[]) =>
+    customerTabBadges(
+      detail({ vouchers: s.map((status) => ({ insurance: null, zalo: status && { status } })) }),
+    ).zalo;
+  expect(zalo("sent", null)).toEqual({ count: 1, waiting: null });
+  expect(zalo("sent", "queued")).toEqual({ count: 2, waiting: "Tin Đang gửi" });
+  expect(zalo("queued", "failed")).toEqual({ count: 2, waiting: "Tin Lỗi" });
 });

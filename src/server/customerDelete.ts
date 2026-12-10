@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "./db/client";
 import {
   banks,
@@ -76,10 +76,11 @@ export async function deleteCustomer(
       return fail("Hồ sơ có đơn bảo hiểm, huỷ đơn trước khi xoá.", 409);
     const ids = rows.map((row) => row.id);
     const keys = [...(await photoKeys(tx, ids)), ...orders.flatMap((o) => (o.key ? [o.key] : []))];
-    const [voucher] = await tx
+    const codes = await tx
       .select({ code: vouchers.code })
       .from(vouchers)
-      .where(eq(vouchers.customerId, id));
+      .where(eq(vouchers.customerId, id))
+      .orderBy(asc(vouchers.issuedAt));
     if (ids.length) await tx.delete(reviewEvents).where(inArray(reviewEvents.customerBankId, ids));
     await tx.delete(customerBanks).where(eq(customerBanks.customerId, id));
     await tx.delete(zaloMessages).where(eq(zaloMessages.customerId, id));
@@ -89,7 +90,7 @@ export async function deleteCustomer(
     const detail = {
       ...c,
       banks: rows.map(({ bank, status }) => ({ bank, status })),
-      voucher: voucher?.code ?? null,
+      vouchers: codes.map((v) => v.code),
       orders: orders.map(({ code, status, policyNumber, pviSentAt }) => ({
         code,
         status,

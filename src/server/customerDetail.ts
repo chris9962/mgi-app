@@ -28,7 +28,7 @@ import { plain } from "@/lib/text";
 import type { CustomerEditValues } from "@/lib/customerForm";
 import type { CustomerBankStatus, CustomerStatus } from "@/lib/studentState";
 import type { SessionUser } from "@/lib/types";
-import { ZALO_KIND_VOUCHER, type ZaloStatus } from "@/lib/zaloFilters";
+import type { ZaloStatus } from "@/lib/zaloFilters";
 
 type Fail = { ok: false; message: string; status: 400 | 404 | 409 | 500; field?: string };
 const fail = (message: string, status: Fail["status"], field?: string): Fail => ({
@@ -66,6 +66,21 @@ export type DetailBank = {
   photos: DetailPhoto[];
   check: PhotoCheckView | null;
 };
+export type DetailVoucher = {
+  id: string;
+  code: string;
+  issuedAt: Date;
+  bankName: string | null;
+  insurance: { id: string; code: string; status: OrderStatus; product: InsuranceProduct } | null;
+  zalo: {
+    status: ZaloStatus;
+    toPhone: string;
+    sentAt: Date | null;
+    attempts: number;
+    error: string;
+  } | null;
+};
+
 export type CustomerDetail = {
   id: string;
   fullName: string;
@@ -79,15 +94,8 @@ export type CustomerDetail = {
   submittedAt: Date | null;
   lastSeenAt: Date | null;
   duplicates: { id: string; fullName: string; schoolName: string }[];
-  voucher: { id: string; code: string; issuedAt: Date } | null;
-  insurance: { id: string; code: string; status: OrderStatus; product: InsuranceProduct } | null;
-  zalo: {
-    status: ZaloStatus;
-    toPhone: string;
-    sentAt: Date | null;
-    attempts: number;
-    error: string;
-  } | null;
+  // Mỗi mã một thẻ Bảo hiểm và một dòng tin Zalo (chốt 2026-12-10), theo giờ cấp. bankName null: mã không còn gắn dòng ngân hàng.
+  vouchers: DetailVoucher[];
   gifts: GiftDetail;
   session: { createdAt: Date; lastSeenAt: Date | null } | null;
   canEdit: boolean;
@@ -95,6 +103,7 @@ export type CustomerDetail = {
 };
 
 const uploader = alias(users, "uploader");
+const voucherBanks = alias(banks, "voucher_banks");
 
 export async function getCustomerDetail(
   actor: SessionUser,
@@ -145,7 +154,7 @@ export async function getCustomerDetail(
   const mine = rows.filter((r) => reviewsBank(actor, r.bankId));
   const mineIds = mine.map((r) => r.id);
   const bankIds = rows.map((r) => r.bankId);
-  const [managers, slots, photos, checks, duplicates, [voucher], [insurance], [zalo], [session]] =
+  const [managers, slots, photos, checks, duplicates, voucherRows, orders, messages, [session]] =
     await Promise.all([
       bankIds.length
         ? db
@@ -205,12 +214,21 @@ export async function getCustomerDetail(
         .orderBy(asc(customers.createdAt))
         .limit(10),
       db
-        .select({ id: vouchers.id, code: vouchers.code, issuedAt: vouchers.issuedAt })
+        .select({
+          id: vouchers.id,
+          code: vouchers.code,
+          issuedAt: vouchers.issuedAt,
+          bankName: voucherBanks.name,
+        })
         .from(vouchers)
-        .where(eq(vouchers.customerId, id)),
+        .leftJoin(customerBanks, eq(customerBanks.id, vouchers.customerBankId))
+        .leftJoin(voucherBanks, eq(voucherBanks.id, customerBanks.bankId))
+        .where(eq(vouchers.customerId, id))
+        .orderBy(asc(vouchers.issuedAt), asc(vouchers.id)),
       // Mã chỉ có một đơn chưa huỷ (insurance_orders_one_per_voucher); đơn huỷ hết thì tặng lại được.
       db
         .select({
+          voucherId: insuranceOrders.voucherId,
           id: insuranceOrders.id,
           code: insuranceOrders.code,
           status: insuranceOrders.status,
@@ -220,6 +238,7 @@ export async function getCustomerDetail(
         .where(and(eq(insuranceOrders.customerId, id), ne(insuranceOrders.status, "cancelled"))),
       db
         .select({
+          voucherId: zaloMessages.voucherId,
           status: zaloMessages.status,
           toPhone: zaloMessages.toPhone,
           sentAt: zaloMessages.sentAt,
@@ -227,7 +246,7 @@ export async function getCustomerDetail(
           error: zaloMessages.error,
         })
         .from(zaloMessages)
-        .where(and(eq(zaloMessages.customerId, id), eq(zaloMessages.kind, ZALO_KIND_VOUCHER))),
+        .where(eq(zaloMessages.customerId, id)),
       db
         .select({ createdAt: customerSessions.createdAt, lastSeenAt: customerSessions.lastSeenAt })
         .from(customerSessions)
@@ -247,12 +266,28 @@ export async function getCustomerDetail(
     submittedAt: c.submittedAt,
     lastSeenAt: c.lastSeenAt,
     duplicates,
-    voucher: voucher ?? null,
-    insurance: voucher ? (insurance ?? null) : null,
-    zalo: zalo ?? null,
+    vouchers: voucherRows.map((v) => {
+      const order = orders.find((o) => o.voucherId === v.id);
+      const message = messages.find((m) => m.voucherId === v.id);
+      return {
+        ...v,
+        insurance: order
+          ? { id: order.id, code: order.code, status: order.status, product: order.product }
+          : null,
+        zalo: message
+          ? {
+              status: message.status,
+              toPhone: message.toPhone,
+              sentAt: message.sentAt,
+              attempts: message.attempts,
+              error: message.error,
+            }
+          : null,
+      };
+    }),
     gifts: await giftDetail(id),
     session: session ?? null,
-    canEdit: !voucher,
+    canEdit: !voucherRows.length,
     banks: rows.map((r) => {
       const managed = mineIds.includes(r.id);
       const current = photos

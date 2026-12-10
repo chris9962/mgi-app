@@ -1,16 +1,6 @@
 import ExcelJS from "exceljs";
 import type { Page, TestInfo } from "@playwright/test";
-import {
-  apiReview,
-  apiStudent,
-  bankOf,
-  expect,
-  loginAs,
-  note,
-  openMenu,
-  search,
-  test,
-} from "./support";
+import { apiReview, apiStudent, expect, loginAs, note, openMenu, search, test } from "./support";
 
 const VPB = "ZZE2E HS VPBank";
 const TPB = "ZZE2E HS TPBank";
@@ -78,8 +68,8 @@ test("Flow 9: Xuất Excel ở Trang 3, Trang 5, Trang 12, trang Ngân hàng và
     { fullName: "Xuất Văn Hai", className: "11b1", phone: "0977500002" },
     [VPB, MB],
   );
-  await apiReview(page, bankOf(one, VPB).id, "passed");
-  await apiReview(page, bankOf(two, MB).id, "passed");
+  // Mã voucher cấp ở ngân hàng Đạt thứ 2: mỗi học sinh 2 ngân hàng Đạt, 1 mã.
+  for (const row of [...one.banks, ...two.banks]) await apiReview(page, row.id, "passed");
 
   await test.step("Trang 3 Hồ sơ học sinh: 2 hồ sơ", async () => {
     await openMenu(page, "Hồ sơ học sinh");
