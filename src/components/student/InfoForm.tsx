@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
-import { CONSENT_SECTIONS, CONSENT_TITLE } from "@/lib/consent";
+import { CONSENT_TITLE } from "@/lib/consent";
 import { CustomerForm, needsParentPhone, type CustomerSelfEditInput } from "@/lib/customerForm";
 import { vietnamDay } from "@/lib/dates";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import { upsertProfile, writeTab } from "@/lib/studentDevice";
 import type { StudentSchool } from "@/lib/studentState";
+import { ConsentSections } from "./Consent";
 import type { InfoDraft } from "./DuplicateProfile";
 import { Bottom } from "./parts";
 
@@ -171,16 +172,7 @@ export function InfoForm({
           </Button>
         }
       >
-        {CONSENT_SECTIONS.map((section) => (
-          <section key={section.title}>
-            <h3 className="text-[15px] font-semibold">{section.title}</h3>
-            <ul className="list-disc pl-5 text-text-2">
-              {section.lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <ConsentSections />
       </Dialog>
       {formError && (
         <p role="alert" className="text-sm text-danger">

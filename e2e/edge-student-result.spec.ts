@@ -251,3 +251,25 @@ test("F11 ngân hàng 1 đã gửi bị Không đạt, ngân hàng 2 chưa gửi
   await expect(panel.getByText("Đã kiểm tra xong.")).toHaveCount(0);
   await expectNoSideScroll(page);
 });
+
+test("F9 điều khoản đổi sau khi học sinh đã đồng ý: hộp Điều khoản hiện lại, không đóng được, Đồng ý thì tắt và không hỏi lại", async ({
+  page,
+  request,
+}) => {
+  const s = await apiCreate(request, SCHOOL.photo, info("Đồng Ý Lại"));
+  dbOp("consentOld", s.id);
+  await onDevice(page, device(SCHOOL.photo, s));
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Điều khoản xử lý dữ liệu cá nhân" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("SĐT của phụ huynh khi học sinh dưới 18 tuổi.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Đóng" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Đồng ý" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});

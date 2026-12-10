@@ -58,6 +58,7 @@ export type StudentState = {
   dob: string | null;
   phone: string;
   parentPhone: string | null;
+  needsConsent: boolean;
   voucher: StudentVoucher | null;
   eligibleBanks: StudentBankInfo[];
   banks: StudentBank[];

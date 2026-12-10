@@ -395,6 +395,23 @@ export async function updateOwnDetails(
   });
 }
 
+export async function acceptConsent(customer: Customer, ip: string | null): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(customers)
+      .set({ consentAt: new Date(), consentVersion: CONSENT_VERSION })
+      .where(eq(customers.id, customer.id));
+    await writeAudit(tx, {
+      userId: null,
+      action: "accept_consent",
+      targetType: "customers",
+      targetId: customer.id,
+      detail: { before: customer.consentVersion, after: CONSENT_VERSION },
+      ip,
+    });
+  });
+}
+
 // Mã có priority cao nhất còn lượt; cùng priority thì mã tạo trước.
 const pickCode = (candidates: Candidate[], bankId: string) =>
   candidates
@@ -730,6 +747,7 @@ export async function studentState(
     dob: customer.dob,
     phone: customer.phone,
     parentPhone: customer.parentPhone,
+    needsConsent: customer.consentVersion !== CONSENT_VERSION,
     voucher,
     eligibleBanks,
     banks: chosen,

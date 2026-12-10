@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { TEST_NAME, cleanTestUsers, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { customers } from "../../src/server/db/schema";
+import { auditLog, customers } from "../../src/server/db/schema";
 import { createSchool } from "../../src/server/schools";
 import { createCustomer } from "../../src/server/customers";
+import { CONSENT_VERSION } from "../../src/lib/consent";
 import { CustomerForm } from "../../src/lib/customerForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { POST as createRoute } from "../../src/app/api/customers/route";
@@ -12,10 +13,12 @@ import { POST as reserveRoute } from "../../src/app/api/customers/me/banks/route
 import { POST as photosRoute } from "../../src/app/api/customers/me/photos/route";
 import { GET as meRoute, PATCH as editRoute } from "../../src/app/api/customers/me/route";
 import { POST as insuranceRoute } from "../../src/app/api/customers/me/insurance/route";
+import { POST as consentRoute } from "../../src/app/api/customers/me/consent/route";
 import { GET as addressesRoute } from "../../src/app/api/addresses/route";
 
 const SITE = `http://${process.env.STUDENT_HOST ?? "bank.localhost"}:3100`;
 let token: string;
+let customerId: string;
 let schoolId: string;
 
 const req = (
@@ -67,6 +70,7 @@ beforeAll(async () => {
   );
   if (!c.ok) throw new Error(c.message);
   token = c.token;
+  customerId = c.id;
 });
 afterAll(cleanTestUsers);
 
@@ -153,6 +157,63 @@ describe("route ghi của học sinh", () => {
       .from(customers)
       .where(eq(customers.phone, "0910000603"));
     expect(row.ip).toBe("203.0.113.9");
+  });
+});
+
+describe("route đồng ý lại điều khoản", () => {
+  const me = async () =>
+    (await (
+      await meRoute(
+        new Request(`${SITE}/api/customers/me`, { headers: { Authorization: `Bearer ${token}` } }),
+      )
+    ).json()) as { needsConsent: boolean };
+
+  test("hồ sơ mới đã đồng ý bản điều khoản hiện tại thì không hỏi lại", async () => {
+    expect((await me()).needsConsent).toBe(false);
+  });
+
+  test("điều khoản đổi: hỏi lại; đồng ý thì lưu bản mới, giờ đồng ý mới, ghi audit", async () => {
+    const old = new Date("2026-12-06T03:00:00Z");
+    await db
+      .update(customers)
+      .set({ consentVersion: "2026-12-06", consentAt: old })
+      .where(eq(customers.id, customerId));
+    expect((await me()).needsConsent).toBe(true);
+
+    expect((await consentRoute(req("/api/customers/me/consent"))).status).toBe(401);
+    expect(
+      (
+        await consentRoute(
+          req("/api/customers/me/consent", {
+            origin: "http://evil.example",
+            auth: `Bearer ${token}`,
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect((await me()).needsConsent).toBe(true);
+
+    const request = req("/api/customers/me/consent", { auth: `Bearer ${token}` });
+    request.headers.set("X-Forwarded-For", "203.0.113.20");
+    expect((await consentRoute(request)).status).toBe(204);
+    const [row] = await db
+      .select({ version: customers.consentVersion, at: customers.consentAt })
+      .from(customers)
+      .where(eq(customers.id, customerId));
+    expect(row.version).toBe(CONSENT_VERSION);
+    expect(row.at!.getTime()).toBeGreaterThan(old.getTime());
+    expect((await me()).needsConsent).toBe(false);
+    const audits = await db
+      .select({ userId: auditLog.userId, detail: auditLog.detail, ip: auditLog.ip })
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "accept_consent"), eq(auditLog.targetId, customerId)));
+    expect(audits).toEqual([
+      {
+        userId: null,
+        detail: { before: "2026-12-06", after: CONSENT_VERSION },
+        ip: "203.0.113.20",
+      },
+    ]);
   });
 });
 

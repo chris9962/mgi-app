@@ -36,6 +36,7 @@ import {
   UploadContext,
 } from "./parts";
 import { BanksFull, ChooseBanks } from "./ChooseBanks";
+import { ConsentAgainDialog } from "./Consent";
 import { DuplicateProfile, type InfoDraft } from "./DuplicateProfile";
 import { GiftDialog } from "./GiftDialog";
 import { InfoForm } from "./InfoForm";
@@ -656,16 +657,25 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
         // Kết quả về sau khi tab đã đổi hồ sơ thì bỏ: không mở màn Thông tin hay tải lại thay hồ sơ mới.
         const { id } = screen.state.customer;
         return (
-          <Profile
-            state={screen.state}
-            notice={screen.notice}
-            giftFor={giftFor}
-            onGift={setGiftFor}
-            onChange={async (notice) => {
-              if (ownTab(id)) await go({ notice });
-            }}
-            onEdit={async () => (ownTab(id) ? editInfo(screen.state.school.id) : null)}
-          />
+          <>
+            <Profile
+              state={screen.state}
+              notice={screen.notice}
+              giftFor={giftFor}
+              onGift={setGiftFor}
+              onChange={async (notice) => {
+                if (ownTab(id)) await go({ notice });
+              }}
+              onEdit={async () => (ownTab(id) ? editInfo(screen.state.school.id) : null)}
+            />
+            {screen.state.needsConsent && (
+              <ConsentAgainDialog
+                onAccepted={async () => {
+                  if (ownTab(id)) await go();
+                }}
+              />
+            )}
+          </>
         );
       }
     }

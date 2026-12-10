@@ -21,6 +21,7 @@ import {
 import { hashPassword } from "../src/server/auth/password";
 import { newCustomerToken } from "../src/server/customers";
 import { putImage } from "../src/server/storage";
+import { CONSENT_VERSION } from "../src/lib/consent";
 import { plain } from "../src/lib/text";
 import { E2E_PASSWORD } from "./e2e-clean";
 import * as B from "./e2e-data-business";
@@ -373,6 +374,8 @@ export async function seedBusiness(adminId: string) {
       className: s.className ?? "10A1",
       phone: s.phone ?? B.bParentPhone(s.n),
       dob: "2000-01-01",
+      consentAt: new Date(),
+      consentVersion: CONSENT_VERSION,
       status: customerStatus(rows),
       tokenHash: newCustomerToken().tokenHash,
       submittedAt: rows.some((r) => r.status !== "selected") ? (s.createdAt ?? new Date()) : null,

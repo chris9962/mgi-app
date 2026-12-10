@@ -388,6 +388,12 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
       .values({ customerId: id, kind: "voucher", toPhone: c.phone, attempts: 1, ...set })
       .onConflictDoUpdate({ target: [s.zaloMessages.customerId, s.zaloMessages.kind], set });
   },
+  // Hồ sơ đã đồng ý bản điều khoản cũ: web phải hỏi lại.
+  consentOld: async (customerId) =>
+    db
+      .update(s.customers)
+      .set({ consentVersion: "2026-12-06" })
+      .where(eq(s.customers.id, await hsbCustomer(customerId))),
   // Kết quả hậu kiểm theo thứ tự vị trí ngân hàng, ví dụ "passed,failed".
   review: async (customerId, results) => {
     const id = await hsbCustomer(customerId);
