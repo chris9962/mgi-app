@@ -103,6 +103,8 @@ export const LoginLinkForm = z.object(
   { error: BAD },
 );
 
-// Luật 11 của plan 2026-12-09: tin mã voucher tới SĐT phụ huynh; máy chủ chỉ lưu số này khi học sinh dưới 18 tuổi lúc khai.
-export const voucherPhone = (c: { phone: string; parentPhone: string | null }): string =>
-  c.parentPhone ?? c.phone;
+// Chủ dự án chốt 2026-12-11: tuổi tính lúc gửi mã, vì hồ sơ giữ SĐT phụ huynh cả sau sinh nhật 18. Dưới 18 tuổi gửi SĐT phụ huynh, đủ 18 tuổi gửi SĐT của học sinh.
+export const voucherPhone = (
+  c: { phone: string; parentPhone: string | null; dob: string | null },
+  today = vietnamDay(),
+): string => (c.parentPhone && c.dob && isUnder18(c.dob, today) ? c.parentPhone : c.phone);

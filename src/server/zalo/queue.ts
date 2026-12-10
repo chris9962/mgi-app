@@ -369,7 +369,7 @@ export async function queueVoucherZalo(
 ): Promise<{ ok: true } | Fail> {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ phone: customers.phone, parentPhone: customers.parentPhone })
+      .select({ phone: customers.phone, parentPhone: customers.parentPhone, dob: customers.dob })
       .from(customers)
       .innerJoin(vouchers, eq(vouchers.customerId, customers.id))
       .where(and(eq(customers.id, customerId), eq(vouchers.id, voucherId), scopeOf(actor)))

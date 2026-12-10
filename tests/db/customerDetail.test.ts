@@ -199,6 +199,21 @@ describe("sửa thông tin", () => {
     });
   });
 
+  test("học sinh đã đủ 18 tuổi: hộp sửa không gửi SĐT phụ huynh, máy chủ giữ số đã khai", async () => {
+    const c = await submitted("Detail Đủ Tuổi", "0987000222");
+    await db.update(customers).set({ parentPhone: "0912345678" }).where(eq(customers.id, c.id));
+    expect(
+      await updateCustomerInfo(
+        staffA,
+        c.id,
+        edit({ className: "12a2", phone: "0987000222" }),
+        null,
+      ),
+    ).toEqual({ ok: true });
+    const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
+    expect([row.className, row.parentPhone]).toEqual(["12A2", "0912345678"]);
+  });
+
   test("sửa họ tên thì xếp lại lượt kiểm ảnh cho ngân hàng có khung kiểm họ tên", async () => {
     const c = await submitted();
     await db.insert(photoChecks).values({ customerBankId: c.rows.A, status: "pending" });

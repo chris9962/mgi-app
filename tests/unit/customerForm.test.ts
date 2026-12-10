@@ -143,8 +143,10 @@ describe("ngày sinh và SĐT phụ huynh theo tuổi", () => {
 });
 
 describe("SĐT nhận tin mã voucher", () => {
-  test("có SĐT phụ huynh (dưới 18 tuổi) thì gửi số đó, không có thì gửi SĐT của học sinh", () => {
-    expect(voucherPhone({ phone: "0987654321", parentPhone: "0912345678" })).toBe("0912345678");
-    expect(voucherPhone({ phone: "0987654321", parentPhone: null })).toBe("0987654321");
+  test("tuổi tính lúc gửi: dưới 18 tuổi gửi SĐT phụ huynh, đủ 18 tuổi gửi SĐT của học sinh", () => {
+    const c = { phone: "0987654321", parentPhone: "0912345678", dob: "2008-12-11" };
+    expect(voucherPhone(c, "2026-12-10")).toBe("0912345678");
+    expect(voucherPhone(c, "2026-12-11")).toBe("0987654321");
+    expect(voucherPhone({ ...c, parentPhone: null }, "2026-12-10")).toBe("0987654321");
   });
 });

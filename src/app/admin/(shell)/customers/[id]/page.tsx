@@ -30,6 +30,7 @@ import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { UserLink, UserLinks } from "@/components/users/UserLink";
 import { SendVoucherButton } from "@/components/zalo/SendVoucherButton";
+import { voucherPhone } from "@/lib/customerForm";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { bankGiftLabel, giftAmountLabel } from "@/lib/giftForm";
 import { ORDER_STATUS_LABEL, PRODUCT_LABEL } from "@/lib/insurance";
@@ -645,7 +646,7 @@ export default async function CustomerPage({
                         <SendVoucherButton
                           customerId={c.id}
                           voucherId={v.id}
-                          phone={c.parentPhone ?? c.phone}
+                          phone={voucherPhone(c)}
                         />
                       </div>
                     )}

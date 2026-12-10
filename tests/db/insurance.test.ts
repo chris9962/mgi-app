@@ -878,6 +878,7 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     const c = await insertCustomer(p, {
       fullName: "Bhds Hai Thẻ",
       phone: "0987654321",
+      dob: "2015-03-04",
       parentPhone: "0912000111",
       status: "reviewed",
       banks: [

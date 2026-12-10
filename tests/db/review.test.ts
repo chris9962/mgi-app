@@ -34,12 +34,13 @@ type Status = "selected" | "pending" | "passed" | "failed";
 async function student(
   a: Status = "pending",
   b: Status | null = "pending",
-  more: { c?: Status; parentPhone?: string } = {},
+  more: { c?: Status; parentPhone?: string; dob?: string } = {},
 ) {
   return insertCustomer(p, {
     fullName: "Review Trần Minh Anh",
     className: "11A3",
     phone: "0987654321",
+    dob: more.dob ?? "2015-03-04",
     parentPhone: more.parentPhone,
     status: a === "selected" ? "banks_selected" : "pending_review",
     submittedAt: a === "selected" ? null : new Date(),
@@ -145,6 +146,14 @@ describe("đánh dấu", () => {
     const messages = await zaloOf(c.id);
     expect(messages.map((m) => m.toPhone)).toEqual(["0987654321", "0987654321"]);
     expect(messages.map((m) => m.voucherId).sort()).toEqual(issued.map((v) => v.id).sort());
+  });
+
+  test("khai lúc dưới 18 tuổi, lúc gửi mã đã đủ 18 tuổi: tin tới SĐT của học sinh, hồ sơ vẫn giữ SĐT phụ huynh", async () => {
+    const c = await student("pending", "pending", { parentPhone: "0912345678", dob: "2000-01-01" });
+    expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
+    expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
+    expect((await zaloOf(c.id)).map((m) => m.toPhone)).toEqual(["0987654321"]);
+    expect((await customerOf(c.id)).parentPhone).toBe("0912345678");
   });
 
   test("Không đạt không cấp voucher; đổi sang Đạt khi đã có ngân hàng Đạt khác thì cấp như lượt Đạt thứ 2", async () => {

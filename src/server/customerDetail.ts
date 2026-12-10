@@ -424,7 +424,9 @@ export async function updateCustomerInfo(
       .from(vouchers)
       .where(eq(vouchers.customerId, id));
     if (voucher) return fail("Hồ sơ đã có voucher, không sửa được thông tin.", 409);
-    await writeCustomerInfo(tx, before, rows, values);
+    // Chủ dự án chốt 2026-12-11: học sinh đã đủ 18 tuổi thì hộp sửa ẩn ô SĐT phụ huynh, máy chủ giữ số đã khai.
+    const saved = { ...values, parentPhone: values.parentPhone ?? before.parentPhone };
+    await writeCustomerInfo(tx, before, rows, saved);
     const pick = ({ fullName, className, dob, phone, parentPhone }: AuditedInfo) => ({
       fullName,
       className,
@@ -437,7 +439,7 @@ export async function updateCustomerInfo(
       action: "update_customer",
       targetType: "customers",
       targetId: id,
-      detail: { before: pick(before), after: pick(values) },
+      detail: { before: pick(before), after: pick(saved) },
       ip,
     });
     return { ok: true as const };

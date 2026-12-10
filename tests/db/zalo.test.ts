@@ -421,6 +421,7 @@ describe("Gửi lại và gửi mã cấp trước khi có kênh Zalo", () => {
     const c = await insertCustomer(p, {
       fullName: "Zaloold Phạm Thu Hà",
       phone: "0987111222",
+      dob: "2015-03-04",
       parentPhone: "0912111222",
       status: "reviewed",
       banks: [{ key: "A", status: "passed" }],

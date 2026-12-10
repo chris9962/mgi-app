@@ -84,6 +84,7 @@ export async function reviewCustomerBank(
         className: customers.className,
         phone: customers.phone,
         parentPhone: customers.parentPhone,
+        dob: customers.dob,
         status: customers.status,
         firstPassedAt: customers.firstPassedAt,
         schoolName: schools.name,
