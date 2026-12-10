@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { TEST_NAME, firstGuideId, makeActor } from "./helpers";
+import { eq } from "drizzle-orm";
+import { TEST_NAME, firstGuideId, makeActor, TEST_QR_KEY } from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
   bankPhotoSlots,
   customerBanks,
   customers,
   photoChecks,
+  referralCodes,
   vouchers,
 } from "../../src/server/db/schema";
 import { hashToken } from "../../src/server/auth/session";
@@ -13,7 +15,7 @@ import { createBank } from "../../src/server/banks";
 import { createCode } from "../../src/server/referralCodes";
 import { createSchool } from "../../src/server/schools";
 import { BankForm } from "../../src/lib/bankForm";
-import { CodeForm } from "../../src/lib/codeForm";
+import { CodeForm, type GiftPayer } from "../../src/lib/codeForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 
 import { plain } from "../../src/lib/text";
@@ -30,7 +32,11 @@ export type Program = {
 };
 
 // Trường có các ngân hàng mở, mỗi ngân hàng một mã và một khung ảnh bật kiểm họ tên.
-export async function setupProgram(tag: string, keys: string[]): Promise<Program> {
+export async function setupProgram(
+  tag: string,
+  keys: string[],
+  { giftPayer = "bank" }: { giftPayer?: GiftPayer } = {},
+): Promise<Program> {
   const manager = await makeActor(`${tag}_manager`, "manager");
   const schoolName = `${TEST_NAME}THPT ${tag}`;
   const s = await createSchool(
@@ -68,7 +74,8 @@ export async function setupProgram(tag: string, keys: string[]): Promise<Program
         guideId: guide[k],
         displayName: `${TEST_NAME}${tag} ${k}`,
         code: `${tag.toUpperCase()}-${k}`,
-        qrKey: null,
+        qrKey: TEST_QR_KEY,
+        giftAmount: "30000",
         openUrl: "",
         monthlyQuota: "1000",
         priority: "0",
@@ -77,6 +84,9 @@ export async function setupProgram(tag: string, keys: string[]): Promise<Program
     );
     if (!c.ok) throw new Error(c.message);
     code[k] = c.id;
+    // Form chỉ cho chọn Ngân hàng tự chuyển từ 2026-12-10; test luồng Công ty chuyển đặt thẳng vào DB.
+    if (giftPayer === "company")
+      await db.update(referralCodes).set({ giftPayer }).where(eq(referralCodes.id, c.id));
     const [row] = await db
       .insert(bankPhotoSlots)
       .values({ bankId: b.id, guideId: guide[k], name: `Ảnh ${k}`, checkName: true })

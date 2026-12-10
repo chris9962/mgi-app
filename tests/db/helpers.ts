@@ -8,6 +8,8 @@ if (!process.env.DATABASE_URL)
 export const TEST_PREFIX = "zz_test_";
 // Dữ liệu danh mục do test tạo mang tiền tố này để dọn được kể cả khi test hỏng giữa chừng.
 export const TEST_NAME = "ZZTEST ";
+// Mã giới thiệu bắt buộc ảnh QR từ 2026-12-10; test không đọc ảnh nên khoá này không cần có trên S3.
+export const TEST_QR_KEY = "qr/2026-12-10/00000000-0000-4000-8000-000000000001.png";
 // LIKE coi _ là ký tự đại diện: không thoát thì zz_test_% chọn cả zzxtestx... không phải dữ liệu test.
 const startsWith = (prefix: string) => `${escapeLike(prefix)}%`;
 

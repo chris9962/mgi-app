@@ -268,6 +268,8 @@ export const referralCodes = pgTable(
     priority: smallint("priority").notNull().default(0),
     // bank: ngân hàng tự chuyển quà vào tài khoản vừa mở, học sinh không khai số tài khoản (chốt 2026-12-08).
     giftPayer: giftPayer("gift_payer").notNull().default("company"),
+    // Mã của ví không dùng cột này: quà của ví là xu và voucher trong app của ví (chốt 2026-12-10).
+    giftAmount: integer("gift_amount").notNull().default(30000),
     active: boolean("active").notNull().default(true),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: createdAt(),
@@ -276,6 +278,7 @@ export const referralCodes = pgTable(
     uniqueIndex("referral_codes_bank_display_name").on(t.bankId, t.displayName),
     check("referral_codes_monthly_quota_positive", sql`${t.monthlyQuota} > 0`),
     check("referral_codes_code_or_qr", sql`${t.code} is not null or ${t.qrKey} is not null`),
+    check("referral_codes_gift_amount_range", sql`${t.giftAmount} between 10000 and 50000`),
   ],
 );
 

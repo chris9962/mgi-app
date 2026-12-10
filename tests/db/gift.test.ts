@@ -26,8 +26,8 @@ const form = (bankId: string, extra: Record<string, unknown> = {}) =>
 
 beforeAll(async () => {
   await cleanTestUsers();
-  p = await setupProgram("gift", ["A", "B", "C"]);
-  w = await setupProgram("giftw", ["A", "B", "W"]);
+  p = await setupProgram("gift", ["A", "B", "C"], { giftPayer: "company" });
+  w = await setupProgram("giftw", ["A", "B", "W"], { giftPayer: "company" });
   await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, w.bank.W));
   voucherStaff = await makeActor("gift_voucher", "staff", ["vouchers"]);
   plainStaff = await makeActor("gift_plain", "staff");
@@ -87,7 +87,7 @@ describe("quà 20.000 đồng mỗi ngân hàng từ ngân hàng Đạt thứ ha
         claim: null,
       },
     ]);
-    const outsider = (await setupProgram("gift2", ["C"])).bank.C;
+    const outsider = (await setupProgram("gift2", ["C"], { giftPayer: "company" })).bank.C;
     for (const bankId of [outsider, p.bank.A])
       expect(await claimGift(c, form(bankId))).toMatchObject({
         ok: false,
@@ -107,7 +107,7 @@ describe("quà 20.000 đồng mỗi ngân hàng từ ngân hàng Đạt thứ ha
   });
 
   test("mã Ngân hàng tự chuyển: quà không khai tài khoản, tab Quà không có tài khoản; dòng đã khai trước khi đổi vẫn giữ", async () => {
-    const b = await setupProgram("giftbank", ["A", "B"]);
+    const b = await setupProgram("giftbank", ["A", "B"], { giftPayer: "company" });
     const both = [
       { key: "A", status: "passed" as const, reviewedAt: new Date(Date.now() - 1000) },
       { key: "B", status: "passed" as const, reviewedAt: new Date() },

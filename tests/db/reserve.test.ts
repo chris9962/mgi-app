@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { TEST_NAME, cleanTestUsers, firstGuideId, fakeStore, makeActor } from "./helpers";
+import {
+  TEST_NAME,
+  cleanTestUsers,
+  firstGuideId,
+  fakeStore,
+  makeActor,
+  TEST_QR_KEY,
+} from "./helpers";
 import { db } from "../../src/server/db/client";
 import { banks, customerBanks, customers, referralCodeMonths } from "../../src/server/db/schema";
 import { createBank, setBankActive } from "../../src/server/banks";
@@ -66,7 +73,8 @@ const addCode = async (
       guideId: await firstGuideId(bank[bankKey]),
       displayName: TEST_NAME + "B2 " + key,
       code: key,
-      qrKey: null,
+      qrKey: TEST_QR_KEY,
+      giftAmount: "30000",
       openUrl: "",
       monthlyQuota: String(quota),
       priority: String(priority),
@@ -140,7 +148,8 @@ beforeAll(async () => {
         guideId: await firstGuideId(bank[k]),
         displayName: TEST_NAME + "B2 " + k + "-SHARED",
         code: k + "-SHARED",
-        qrKey: null,
+        qrKey: TEST_QR_KEY,
+        giftAmount: "30000",
         openUrl: "",
         monthlyQuota: "3",
         priority: "0",

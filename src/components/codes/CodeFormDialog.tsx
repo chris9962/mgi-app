@@ -10,19 +10,31 @@ import { MultiSelect, type Option } from "@/components/ui/MultiSelect";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
-import { CodeForm, GIFT_PAYERS, GIFT_PAYER_LABEL, type GiftPayer } from "@/lib/codeForm";
+import {
+  CodeForm,
+  GIFT_AMOUNT_DEFAULT,
+  GIFT_PAYER_CHOICES,
+  GIFT_PAYER_LABEL,
+  type GiftPayer,
+} from "@/lib/codeForm";
 import { httpLinkIn, readQrImage } from "@/lib/readQrImage";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
 
 const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
 
-export type CodeBank = { id: string; name: string; guides: { id: string; name: string }[] };
+export type CodeBank = {
+  id: string;
+  name: string;
+  kind: "bank" | "wallet";
+  guides: { id: string; name: string }[];
+};
 
 export type CodeDefaults = {
   id?: string;
   bankId: string;
   guideId: string;
   giftPayer: GiftPayer;
+  giftAmount: number;
   displayName: string;
   code: string;
   qrKey: string | null;
@@ -54,7 +66,8 @@ export function CodeFormDialog({
   const start: CodeDefaults = initial ?? {
     bankId: banks[0]?.id ?? "",
     guideId: onlyGuideOf(banks[0]),
-    giftPayer: "company",
+    giftPayer: "bank",
+    giftAmount: GIFT_AMOUNT_DEFAULT,
     displayName: "",
     code: "",
     qrKey: null,
@@ -65,7 +78,10 @@ export function CodeFormDialog({
   };
   const [bankId, setBankId] = useState(start.bankId);
   const [guideId, setGuideId] = useState(start.guideId);
-  const guides = banks.find((b) => b.id === bankId)?.guides ?? [];
+  const bank = banks.find((b) => b.id === bankId);
+  const guides = bank?.guides ?? [];
+  // Quà của ví là xu và voucher của ví, không có số tiền: ô ẩn và gửi lại số đang lưu cho qua kiểm tra.
+  const isWallet = bank?.kind === "wallet";
   const [schools, setSchools] = useState<Option[]>(start.schools);
   const [qrKey, setQrKey] = useState(start.qrKey);
   const [openUrl, setOpenUrl] = useState(start.openUrl);
@@ -114,6 +130,7 @@ export function CodeFormDialog({
       bankId: start.id ? start.bankId : bankId,
       guideId,
       giftPayer: f.get("giftPayer"),
+      giftAmount: isWallet ? start.giftAmount : f.get("giftAmount"),
       displayName: f.get("displayName"),
       code: f.get("code"),
       qrKey,
@@ -140,6 +157,7 @@ export function CodeFormDialog({
   }
 
   const qrSrc = qrKey && `/api/admin/images?key=${encodeURIComponent(qrKey)}`;
+  const qrMessage = qrError || (qrKey ? undefined : errors.qrKey);
 
   return (
     <>
@@ -189,9 +207,18 @@ export function CodeFormDialog({
             name="giftPayer"
             label="Người chuyển quà"
             defaultValue={start.giftPayer}
-            options={GIFT_PAYERS.map((p) => ({ value: p, label: GIFT_PAYER_LABEL[p] }))}
+            options={GIFT_PAYER_CHOICES.map((p) => ({ value: p, label: GIFT_PAYER_LABEL[p] }))}
             error={errors.giftPayer}
           />
+          {!isWallet && (
+            <TextField
+              name="giftAmount"
+              label="Số tiền quà"
+              inputMode="numeric"
+              defaultValue={start.giftAmount.toLocaleString("vi-VN")}
+              error={errors.giftAmount}
+            />
+          )}
           <TextField
             name="displayName"
             label="Tên hiển thị"
@@ -231,7 +258,7 @@ export function CodeFormDialog({
                     type="button"
                     aria-label="Đổi ảnh QR"
                     title="Đổi ảnh QR"
-                    aria-describedby={qrError ? qrErrorId : undefined}
+                    aria-describedby={qrMessage ? qrErrorId : undefined}
                     onClick={() => fileInput.current?.click()}
                     className="grid size-9 flex-none place-items-center rounded-lg border border-line text-text-2 hover:bg-surface"
                   >
@@ -244,7 +271,7 @@ export function CodeFormDialog({
                   type="button"
                   onClick={() => fileInput.current?.click()}
                   disabled={uploading}
-                  aria-describedby={qrError ? qrErrorId : undefined}
+                  aria-describedby={qrMessage ? qrErrorId : undefined}
                   className="flex min-h-[72px] items-center justify-center gap-2 overflow-hidden rounded-[10px] border border-dashed border-field-border bg-surface text-sm text-text-2 hover:border-accent disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {uploading ? (
@@ -257,9 +284,9 @@ export function CodeFormDialog({
                   )}
                 </button>
               )}
-              {qrError && (
+              {qrMessage && (
                 <span id={qrErrorId} role="alert" className="text-[12.5px] text-danger">
-                  {qrError}
+                  {qrMessage}
                 </span>
               )}
             </div>

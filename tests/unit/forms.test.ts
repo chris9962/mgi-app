@@ -11,38 +11,74 @@ import {
 
 const UUID = "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
 const BANK = "6c7d8e9f-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
+const QR = `qr/2026-12-10/${UUID}.png`;
+const codeInput = (extra: Record<string, unknown> = {}) => ({
+  bankId: BANK,
+  guideId: UUID,
+  displayName: "x",
+  code: "",
+  qrKey: QR,
+  openUrl: "",
+  monthlyQuota: "1",
+  priority: "0",
+  schoolIds: [],
+  giftAmount: "30.000",
+  ...extra,
+});
 const code = (qrKey: unknown, codeText = "") =>
-  CodeForm.safeParse({
-    bankId: BANK,
-    guideId: UUID,
-    displayName: "x",
-    code: codeText,
-    qrKey,
-    openUrl: "",
-    monthlyQuota: "1",
-    priority: "0",
-    schoolIds: [],
-  });
+  CodeForm.safeParse(codeInput({ qrKey, code: codeText }));
 
 describe("người chuyển quà của mã", () => {
   const payer = (giftPayer?: unknown) =>
-    CodeForm.safeParse({
-      bankId: BANK,
-      guideId: UUID,
-      displayName: "x",
-      code: "ND",
-      qrKey: null,
-      openUrl: "",
-      monthlyQuota: "1",
-      priority: "0",
-      schoolIds: [],
-      ...(giftPayer === undefined ? {} : { giftPayer }),
-    });
-  test("không gửi thì Công ty chuyển; nhận company, bank; giá trị khác bị từ chối", () => {
-    expect(payer().data?.giftPayer).toBe("company");
+    CodeForm.safeParse(codeInput(giftPayer === undefined ? {} : { giftPayer }));
+  test("không gửi thì Ngân hàng tự chuyển; Công ty chuyển đang ẩn nên bị từ chối", () => {
+    expect(payer().data?.giftPayer).toBe("bank");
     expect(payer("bank").data?.giftPayer).toBe("bank");
-    expect(payer("company").data?.giftPayer).toBe("company");
+    expect(payer("company").success).toBe(false);
     expect(payer("school").success).toBe(false);
+  });
+});
+
+describe("ảnh QR của mã bắt buộc", () => {
+  test("thiếu ảnh QR thì ô Ảnh QR báo Chưa chọn ảnh QR, kể cả khi có mã text", () => {
+    const r = CodeForm.safeParse(codeInput({ qrKey: null, code: "ND" }));
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ["qrKey", "Chưa chọn ảnh QR"],
+    ]);
+  });
+  test("có ảnh QR thì mã text để trống được", () => {
+    const r = code(QR);
+    expect(r.success).toBe(true);
+    expect(r.data?.code).toBeNull();
+  });
+});
+
+describe("số tiền quà của mã", () => {
+  const amount = (giftAmount: unknown) => CodeForm.safeParse(codeInput({ giftAmount }));
+  const messageOf = (giftAmount: unknown) =>
+    amount(giftAmount).error?.issues.find((i) => i.path[0] === "giftAmount")?.message;
+  test("nhận số có dấu chấm ngăn hàng nghìn, dấu cách, hoặc số thường", () => {
+    expect(amount("30.000").data?.giftAmount).toBe(30_000);
+    expect(amount("30000").data?.giftAmount).toBe(30_000);
+    expect(amount(" 45 000 ").data?.giftAmount).toBe(45_000);
+    expect(amount(25_000).data?.giftAmount).toBe(25_000);
+  });
+  test("10.000 và 50.000 nằm trong khoảng cho phép", () => {
+    expect(amount("10.000").data?.giftAmount).toBe(10_000);
+    expect(amount("50.000").data?.giftAmount).toBe(50_000);
+  });
+  test("ngoài khoảng 10.000 tới 50.000 thì báo lỗi ở ô Số tiền quà", () => {
+    expect(messageOf("9.999")).toBe("Số tiền quà từ 10.000 tới 50.000 đồng");
+    expect(messageOf("50.001")).toBe("Số tiền quà từ 10.000 tới 50.000 đồng");
+    expect(messageOf("0")).toBe("Số tiền quà từ 10.000 tới 50.000 đồng");
+  });
+  test("bỏ trống, thiếu ô hoặc gõ chữ thì báo Số tiền quà là số", () => {
+    expect(messageOf("")).toBe("Số tiền quà là số");
+    expect(messageOf(" . ")).toBe("Số tiền quà là số");
+    expect(messageOf(undefined)).toBe("Số tiền quà là số");
+    expect(messageOf("ba mươi")).toBe("Số tiền quà là số");
+    expect(messageOf("30,5")).toBe("Số tiền quà là số");
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
+import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor, TEST_QR_KEY } from "./helpers";
 import { db } from "../../src/server/db/client";
 import { customerBanks, customerExistingBanks, customers } from "../../src/server/db/schema";
 import { createBank, setBankActive } from "../../src/server/banks";
@@ -61,7 +61,8 @@ const addCode = async (bankKey: string, name: string, schoolIds: string[], quota
       guideId: await firstGuideId(bank[bankKey]),
       displayName: TEST_NAME + name,
       code: name,
-      qrKey: null,
+      qrKey: TEST_QR_KEY,
+      giftAmount: "30000",
       openUrl: "",
       monthlyQuota: String(quota),
       priority: "0",

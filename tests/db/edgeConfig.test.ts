@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { TEST_NAME, TEST_PREFIX, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
+import {
+  TEST_NAME,
+  TEST_PREFIX,
+  cleanTestUsers,
+  firstGuideId,
+  makeActor,
+  TEST_QR_KEY,
+} from "./helpers";
 import { db } from "../../src/server/db/client";
 import { auditLog, settings, users } from "../../src/server/db/schema";
 import { writeAudit } from "../../src/server/audit";
@@ -47,7 +54,8 @@ const codeForm = async (bankId: string, name: string, schoolIds: string[] = []) 
     guideId: bankId === MISSING ? MISSING : await firstGuideId(bankId),
     displayName: TEST_NAME + name,
     code: "EDGE",
-    qrKey: null,
+    qrKey: TEST_QR_KEY,
+    giftAmount: "30000",
     openUrl: "",
     monthlyQuota: "10",
     priority: "0",
@@ -389,7 +397,8 @@ describe("ca biên cấu hình: tìm nhiều từ như mgst-app, mỗi từ mộ
         guideId: await firstGuideId(bank.id),
         displayName: TEST_NAME + "Mã Nguyễn Thị Anh Táchds",
         code: "TACHCODE",
-        qrKey: null,
+        qrKey: TEST_QR_KEY,
+        giftAmount: "30000",
         openUrl: "",
         monthlyQuota: "10",
         priority: "0",

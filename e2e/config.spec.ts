@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import QRCode from "qrcode";
 import { typeSteps } from "./guide-support";
 import { openSidebarGroups } from "./sidebar-groups";
 
@@ -63,9 +64,26 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
   const code = page.getByRole("dialog", { name: "Thêm mã giới thiệu" });
   await code.getByLabel("Ngân hàng").selectOption({ label: "ZZE2E VPBank" });
   await code.getByLabel("Tên hiển thị").fill("ZZE2E VPB Nguyễn Du");
+  await expect(code.getByLabel("Người chuyển quà").locator("option")).toHaveText([
+    "Ngân hàng tự chuyển",
+  ]);
+  await expect(code.getByLabel("Số tiền quà")).toHaveValue("30.000");
   await code.getByLabel("Mã text (Mã giới thiệu)").fill("ND-E2E-01");
   await code.getByRole("combobox", { name: "Trường dùng mã này" }).fill("ZZE2E THPT Nguyễn");
   await page.getByRole("option", { name: /ZZE2E THPT Nguyễn Du - Châu Thành/ }).click();
+  await code.getByRole("button", { name: "Tạo mã" }).click();
+  await expect(code.getByRole("alert").filter({ hasText: "Chưa chọn ảnh QR" })).toBeVisible();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    code.getByRole("button", { name: "Chọn ảnh QR" }).click(),
+  ]);
+  await chooser.setFiles({
+    name: "qr-ma-gioi-thieu.png",
+    mimeType: "image/png",
+    buffer: await QRCode.toBuffer("https://vpbank.example/zze2e", { width: 400, margin: 2 }),
+  });
+  await expect(code.getByRole("img", { name: "Ảnh QR đã chọn" })).toBeVisible({ timeout: 30_000 });
+  await expect(code.getByText("Chưa chọn ảnh QR")).toHaveCount(0);
   await code.getByRole("button", { name: "Tạo mã" }).click();
   const row = page.getByRole("row", { name: /ZZE2E VPB Nguyễn Du/ });
   await expect(row.getByText("Còn chỗ")).toBeVisible();
@@ -133,6 +151,7 @@ test("bấm Enter trong ô tìm trường lúc chưa có kết quả thì không
   // Form gửi đi thì hộp thoại đóng sau một lượt gọi API, nên đợi rồi mới kiểm.
   await page.waitForTimeout(1000);
   await expect(code).toBeVisible();
+  await expect(code.getByText("Chưa chọn ảnh QR")).toHaveCount(0);
   await page.getByLabel("Tên hiển thị").focus();
   await page.waitForTimeout(600);
   await expect(page.getByRole("listbox")).toHaveCount(0);

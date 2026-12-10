@@ -7,6 +7,7 @@ import {
   firstGuideId,
   fakeStore,
   makeActor,
+  TEST_QR_KEY,
 } from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
@@ -139,7 +140,8 @@ beforeAll(async () => {
         guideId: (guide[k] = await firstGuideId(b.id)),
         displayName: TEST_NAME + "Ảnh " + k,
         code: "PH-" + k,
-        qrKey: null,
+        qrKey: TEST_QR_KEY,
+        giftAmount: "30000",
         openUrl: "",
         monthlyQuota: "100",
         priority: "0",
@@ -459,7 +461,8 @@ describe("các bước hướng dẫn trên web học sinh", () => {
           guideId,
           displayName: TEST_NAME + "Ảnh A",
           code: "PH-A",
-          qrKey: null,
+          qrKey: TEST_QR_KEY,
+          giftAmount: "30000",
           openUrl: "",
           monthlyQuota: "100",
           priority: "0",

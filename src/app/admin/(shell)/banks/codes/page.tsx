@@ -62,9 +62,10 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
     return `/banks/codes?${p}`;
   };
   const guides = await guideOptions(banks.map((b) => b.id));
-  const withGuides = (b: { id: string; name: string }) => ({
+  const withGuides = (b: { id: string; name: string; kind: "bank" | "wallet" }) => ({
     id: b.id,
     name: b.name,
+    kind: b.kind,
     guides: guides.filter((g) => g.bankId === b.id).map((g) => ({ id: g.id, name: g.name })),
   });
   const activeBanks = banks.filter((b) => b.active).map(withGuides);
@@ -153,6 +154,7 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
                         bankId: c.bankId,
                         guideId: c.guideId,
                         giftPayer: c.giftPayer,
+                        giftAmount: c.giftAmount,
                         displayName: c.displayName,
                         code: c.code ?? "",
                         qrKey: c.qrKey,

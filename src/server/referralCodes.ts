@@ -30,6 +30,7 @@ export type CodeRow = {
   bankId: string;
   guideId: string;
   giftPayer: GiftPayer;
+  giftAmount: number;
   bankName: string;
   displayName: string;
   code: string | null;
@@ -119,6 +120,7 @@ export async function listCodes(
       bankId: referralCodes.bankId,
       guideId: referralCodes.guideId,
       giftPayer: referralCodes.giftPayer,
+      giftAmount: referralCodes.giftAmount,
       bankName: banks.name,
       displayName: referralCodes.displayName,
       code: referralCodes.code,
@@ -198,6 +200,7 @@ async function nameTaken(bankId: string, displayName: string, exceptId?: string)
 const record = (v: CodeFormValues) => ({
   guideId: v.guideId,
   giftPayer: v.giftPayer,
+  giftAmount: v.giftAmount,
   displayName: v.displayName,
   code: v.code,
   qrKey: v.qrKey,

@@ -48,7 +48,7 @@ const audits = (userId: string) =>
 
 beforeAll(async () => {
   await cleanTestUsers();
-  p = await setupProgram("export", ["A", "B"]);
+  p = await setupProgram("export", ["A", "B"], { giftPayer: "company" });
   exporterA = await makeActor("export_staff_a", "staff", ["export_excel"], [p.bank.A]);
   viewerA = await makeActor("export_viewer_a", "staff", [], [p.bank.A]);
   voucherExporter = await makeActor("export_voucher", "staff", ["export_excel", "vouchers"]);
@@ -308,7 +308,7 @@ describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng",
   });
 
   test("quà của mã Ngân hàng tự chuyển: không tính tiền cần chuyển, cột Chuyển quà ghi Ngân hàng tự chuyển", async () => {
-    const q = await setupProgram("xbank", ["A", "B"]);
+    const q = await setupProgram("xbank", ["A", "B"], { giftPayer: "company" });
     await db.update(referralCodes).set({ giftPayer: "bank" }).where(eq(referralCodes.id, q.code.B));
     await insertCustomer(q, {
       fullName: "Xuatnh Một",
@@ -330,7 +330,7 @@ describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng",
   });
 
   test("chỉ ngân hàng có hồ sơ trong file mới có nhóm, xếp như Cấu hình ngân hàng: đang dùng trước, rồi thứ tự, rồi tên", async () => {
-    const q = await setupProgram("xorder", ["A", "B", "C", "D"]);
+    const q = await setupProgram("xorder", ["A", "B", "C", "D"], { giftPayer: "company" });
     await insertCustomer(q, {
       fullName: "Xuatthutu Một",
       status: "pending_review",

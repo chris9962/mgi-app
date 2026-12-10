@@ -7,6 +7,7 @@ import {
   firstGuideId,
   fakeStore,
   makeActor,
+  TEST_QR_KEY,
 } from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
@@ -116,7 +117,8 @@ beforeAll(async () => {
         guideId: (guide[k] = await firstGuideId(b.id)),
         displayName: TEST_NAME + "Gửi " + k,
         code: "SU-" + k,
-        qrKey: null,
+        qrKey: TEST_QR_KEY,
+        giftAmount: "30000",
         openUrl: "",
         monthlyQuota: "100",
         priority: "0",

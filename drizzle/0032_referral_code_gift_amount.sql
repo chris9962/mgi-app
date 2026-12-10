@@ -1,0 +1,2 @@
+ALTER TABLE "referral_codes" ADD COLUMN "gift_amount" integer DEFAULT 30000 NOT NULL;--> statement-breakpoint
+ALTER TABLE "referral_codes" ADD CONSTRAINT "referral_codes_gift_amount_range" CHECK ("referral_codes"."gift_amount" between 10000 and 50000);

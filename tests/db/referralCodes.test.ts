@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
+import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor, TEST_QR_KEY } from "./helpers";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/server/db/client";
 import {
@@ -8,6 +8,7 @@ import {
   customers,
   proofPhotos,
   referralCodeMonths,
+  referralCodes,
 } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
 import { createBank, getGuides, saveGuides } from "../../src/server/banks";
@@ -27,19 +28,21 @@ let bankB: string;
 let schoolId: string;
 const guideOf: Record<string, string> = {};
 
+const codeInput = (bankId: string, name: string, extra: Record<string, unknown> = {}) => ({
+  bankId,
+  guideId: guideOf[bankId],
+  displayName: TEST_NAME + name,
+  code: "ND-" + name,
+  qrKey: TEST_QR_KEY,
+  giftAmount: "30000",
+  openUrl: "",
+  monthlyQuota: "200",
+  priority: "1",
+  schoolIds: [schoolId],
+  ...extra,
+});
 const codeForm = (bankId: string, name: string, extra: Record<string, unknown> = {}) =>
-  CodeForm.parse({
-    bankId,
-    guideId: guideOf[bankId],
-    displayName: TEST_NAME + name,
-    code: "ND-" + name,
-    qrKey: null,
-    openUrl: "",
-    monthlyQuota: "200",
-    priority: "1",
-    schoolIds: [schoolId],
-    ...extra,
-  });
+  CodeForm.parse(codeInput(bankId, name, extra));
 
 beforeAll(async () => {
   await cleanTestUsers();
@@ -103,13 +106,14 @@ describe("kho mã giới thiệu", () => {
     });
   });
 
-  test("thiếu cả mã text và ảnh QR thì form báo lỗi", () => {
+  test("thiếu ảnh QR thì form báo lỗi dù có mã text", () => {
     expect(
       CodeForm.safeParse({
         bankId: bankA,
         guideId: guideOf[bankA],
         displayName: "x",
-        code: "",
+        code: "ND",
+        giftAmount: "30000",
         qrKey: null,
         openUrl: "",
         monthlyQuota: "1",
@@ -119,14 +123,29 @@ describe("kho mã giới thiệu", () => {
     ).toBe(false);
   });
 
-  test("người chuyển quà: mã mới mặc định Công ty chuyển, sửa sang Ngân hàng tự chuyển thì lưu", async () => {
+  test("người chuyển quà: mã mới là Ngân hàng tự chuyển, form từ chối Công ty chuyển", async () => {
     const r = await createCode(manager, codeForm(bankA, "Payer"));
     if (!r.ok) throw new Error(r.message);
-    expect((await find(manager, "Payer")).giftPayer).toBe("company");
-    expect(
-      (await updateCode(manager, r.id, codeForm(bankA, "Payer", { giftPayer: "bank" }))).ok,
-    ).toBe(true);
     expect((await find(manager, "Payer")).giftPayer).toBe("bank");
+    const company = CodeForm.safeParse(codeInput(bankA, "Payer", { giftPayer: "company" }));
+    expect(company.error?.issues.map((i) => i.path[0])).toEqual(["giftPayer"]);
+  });
+
+  test("số tiền quà: lưu theo form, sửa thì đổi, cột ngoài 10.000 tới 50.000 bị DB chặn", async () => {
+    const r = await createCode(manager, codeForm(bankA, "Gift", { giftAmount: "45.000" }));
+    if (!r.ok) throw new Error(r.message);
+    expect((await find(manager, "Gift")).giftAmount).toBe(45_000);
+    expect(
+      (await updateCode(manager, r.id, codeForm(bankA, "Gift", { giftAmount: "10.000" }))).ok,
+    ).toBe(true);
+    expect((await find(manager, "Gift")).giftAmount).toBe(10_000);
+    await expect(
+      db
+        .update(referralCodes)
+        .set({ giftAmount: 9_000 })
+        .where(eq(referralCodes.id, r.id))
+        .execute(),
+    ).rejects.toThrow();
   });
 
   test("sửa số lượt đổi tháng đang chạy, tháng đã qua giữ nguyên", async () => {
