@@ -17,10 +17,13 @@ export function GiftPaidButton({
   customerId,
   fullName,
   gift,
+  compact,
 }: {
   customerId: string;
   fullName: string;
   gift: PaidGift;
+  // Nút trong ô bảng theo phác thảo 5: đệm 6 px 10 px, chữ 13 px, để bảng 9 cột vừa khung.
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -44,6 +47,7 @@ export function GiftPaidButton({
         variant="secondary"
         onClick={() => setOpen(true)}
         aria-label={`${label} quà ${bankName} của ${fullName}`}
+        className={compact ? "min-h-[30px] px-2.5! py-1.5! text-[13px]!" : undefined}
       >
         <BadgeCheck size={16} aria-hidden />
         {label}

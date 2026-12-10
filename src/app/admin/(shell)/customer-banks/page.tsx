@@ -73,6 +73,7 @@ function GiftCell({ row, canMark }: { row: CustomerBankRow; canMark: boolean }) 
       <StatusTag tone="progress">Chờ ngân hàng chuyển</StatusTag>
       {canMark && (
         <GiftPaidButton
+          compact
           customerId={row.customerId}
           fullName={row.fullName}
           gift={{
