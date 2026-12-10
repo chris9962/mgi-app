@@ -18,6 +18,8 @@ import { KEY } from "../src/server/settings";
 import { putImage } from "../src/server/storage";
 import { bankScreen } from "../tests/support/bankScreen";
 import guides from "./data/bank-guides.json";
+import { guideSeeds, seedGuideSteps } from "./lib/bankGuideSteps";
+import { DEFAULT_GUIDE_NAME } from "../src/lib/guideSteps";
 import {
   VIDEO_CODES,
   VIDEO_DB,
@@ -26,6 +28,7 @@ import {
   VIDEO_PERMISSIONS,
   VIDEO_SCHOOL,
   VIDEO_USERS,
+  VIDEO_WALLET,
   VIDEO_ZALO_URL,
   type VideoUserKey,
 } from "./video-data";
@@ -43,15 +46,21 @@ async function main() {
   const userId = (key: VideoUserKey) =>
     userRows.find((u) => u.username === VIDEO_USERS[key].username)!.id;
 
+  const [wallet] = await db
+    .insert(banks)
+    .values({ code: VIDEO_WALLET.code, name: VIDEO_WALLET.name, kind: "wallet", sortOrder: 13 })
+    .returning({ id: banks.id });
+  const walletSeed = guideSeeds.find((g) => g.code === VIDEO_WALLET.code)!;
+  await db.insert(bankGuides).values({
+    bankId: wallet.id,
+    name: DEFAULT_GUIDE_NAME,
+    steps: seedGuideSteps(walletSeed, null),
+  });
+
   const bankRows = await db
     .select({ id: banks.id, code: banks.code })
     .from(banks)
-    .where(
-      inArray(
-        banks.code,
-        guides.map((g) => g.code),
-      ),
-    );
+    .where(inArray(banks.code, [...guides.map((g) => g.code), VIDEO_WALLET.code]));
   const bankId = (code: string) => bankRows.find((b) => b.code === code)!.id;
   // db-seed tạo sẵn một hướng dẫn cho mỗi ngân hàng; mã và khung ảnh của video gắn vào hướng dẫn đó.
   const guideRows = await db
@@ -66,7 +75,7 @@ async function main() {
   const guideId = (code: string) => guideRows.find((g) => g.bankId === bankId(code))!.id;
 
   // Hướng dẫn nguyên bản của mgst-app (chủ dự án chốt 2026-11-10). Ảnh mẫu thật có dữ liệu khách nên ảnh mẫu do code vẽ.
-  for (const g of guides) {
+  for (const g of [...guides, { ...VIDEO_WALLET, guide: [] }]) {
     const sample = VIDEO_CODES.find((c) => c.bank === g.code);
     let sampleKey: string | null = null;
     if (sample) {

@@ -88,7 +88,14 @@ export const VIDEO_SCHOOL = {
 // Link giả (chủ dự án chốt 2026-11-10): số 0000000000 không phải số điện thoại của ai.
 export const VIDEO_ZALO_URL = "https://zalo.me/0000000000";
 
-// Ba ngân hàng của video học sinh: mã giới thiệu gắn trường, ảnh QR vẽ từ link mở tài khoản.
+// banks.json không có ví: seed video tạo ShopeePay với link tải app của scripts/data/bank-guide-steps.json.
+export const VIDEO_WALLET = {
+  code: "SHOPEEPAY",
+  name: "ShopeePay",
+  slots: [{ name: "Ảnh thông tin tài khoản", checkName: false, checkCode: false }],
+};
+
+// Ba ngân hàng và ví ShopeePay của video học sinh: mã giới thiệu gắn trường, ảnh QR vẽ từ link mở tài khoản.
 export const VIDEO_CODES = [
   {
     bank: "MB",
@@ -102,5 +109,11 @@ export const VIDEO_CODES = [
     displayName: "VPBank NEO Lê Quý Đôn",
     code: "LQD-VPB-01",
     openUrl: "https://www.vpbank.com.vn",
+  },
+  {
+    bank: VIDEO_WALLET.code,
+    displayName: "ShopeePay Lê Quý Đôn",
+    code: "LQD-SPP-01",
+    openUrl: "https://shopeepayvn.onelink.me/Wnz3/3a9jlgz3",
   },
 ];

@@ -10,9 +10,17 @@ import {
   VIDEO_PASSWORD,
   VIDEO_SCHOOL,
   VIDEO_USERS,
+  VIDEO_WALLET,
 } from "../../../scripts/video-data";
-import { cameraOptions, confirmSend, qrCamera, thanksDialog } from "../../edge-student-support";
-import { ADMIN, PHONE, STUDENT, expect, test, videoWorkers } from "../support";
+import {
+  cameraOptions,
+  confirmSend,
+  guideStep,
+  qrCamera,
+  tabPanel,
+  thanksDialog,
+} from "../../edge-student-support";
+import { ADMIN, PHONE, STUDENT, expect, note, test, videoWorkers } from "../support";
 import { flowVideo } from "../video";
 
 const NAME = "Trần Minh Anh";
@@ -22,7 +30,7 @@ const PARENT_PHONE = "0912345678";
 const DOB = `${new Date().getFullYear() - 16}-05-20`;
 const POLICY = "26/11/HS/000123";
 const MB = "MB Bank";
-const TPB = "TPBank";
+const SPP = "ShopeePay";
 
 // Camera nhìn nền tối trước rồi mới thấy mã: mã có ngay từ khung đầu thì hộp quét đóng trước khi người xem kịp nhìn.
 function delayedCamera(): string {
@@ -66,7 +74,7 @@ async function ok(res: Awaited<ReturnType<APIRequestContext["post"]>>) {
 }
 
 test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
-  const panel = page.getByRole("tabpanel");
+  const panel = tabPanel(page);
   const tab = (name: string) => page.getByRole("tab", { name: new RegExp(name) });
   const staff = await playwright.request.newContext({
     baseURL: ADMIN,
@@ -85,7 +93,9 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
       mimeType: "image/png",
       buffer: Buffer.from(await bankScreen({ name: "TRAN MINH ANH", code: bank.code }, "png")),
     };
-    for (const slot of guides.find((g) => g.code === code)!.slots!) {
+    const slots =
+      code === VIDEO_WALLET.code ? VIDEO_WALLET.slots : guides.find((g) => g.code === code)!.slots!;
+    for (const slot of slots) {
       const input = panel.getByLabel(`${slot.name}: chọn ảnh`, { exact: true });
       await input.evaluate((el) =>
         el.closest("li")!.scrollIntoView({ behavior: "smooth", block: "center" }),
@@ -128,32 +138,26 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     // Nút bước 1 ở đầu trang cũng tên Thông tin, nút của ngân hàng có aria-describedby.
     await page.locator('button[aria-label="Thông tin"][aria-describedby]').first().click();
     const info = page.getByRole("dialog", { name: MB });
-    await look(page);
-    await info.getByRole("tab", { name: "Hướng dẫn" }).click();
-    await look(page);
+    await expect(info.getByText("Tổng đài")).toBeVisible();
+    await look(page, 2500);
     await info.getByRole("button", { name: "Đóng" }).first().click();
     await expect(info).toHaveCount(0);
   });
 
-  await test.step("Chọn hai ngân hàng muốn mở", async () => {
-    for (const name of [MB, TPB])
-      await page
-        .getByRole("button", { name: new RegExp(name) })
-        .filter({ has: page.locator("img") })
-        .click();
+  await test.step("Chọn MB Bank và ví ShopeePay", async () => {
+    // Nút Thông tin không có aria-pressed nên không lẫn với nút chọn ngân hàng.
+    for (const name of [MB, SPP])
+      await page.getByRole("button", { name: new RegExp(name), pressed: false }).click();
     await expect(page.getByText("Đã chọn 2.")).toBeVisible();
     await look(page);
     await page.getByRole("button", { name: "Tiếp tục" }).click();
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
   });
 
-  await test.step("MB Bank: đọc hướng dẫn, sao chép mã giới thiệu", async () => {
+  await test.step("MB Bank: bước 1 tải ứng dụng, bước 2 mở app bằng nút Mở link QR", async () => {
     await expect(tab(MB)).toHaveAttribute("aria-selected", "true");
     await look(page, 2000);
-    const copy = panel.getByRole("button", { name: "Sao chép" });
-    await show(copy);
-    await copy.click();
-    await expect(panel.getByText("Đã sao chép")).toBeVisible();
+    await guideStep(panel, "Mở app bằng nút Mở link QR");
     await look(page);
   });
 
@@ -170,6 +174,13 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     ]);
     await popup.close();
     await card(page, "Mở tài khoản trong app ngân hàng", "Chụp màn hình từng bước để nộp ảnh.");
+  });
+
+  await test.step("Bước 3 đăng ký trong app, bước 4 gửi ảnh chụp màn hình", async () => {
+    await guideStep(panel, "Đăng ký tài khoản trong app");
+    await look(page);
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
+    await look(page);
   });
 
   await test.step("Xem ảnh mẫu", async () => {
@@ -192,9 +203,11 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await expect(tab(MB)).toContainText("đã gửi");
   });
 
-  await test.step("TPBank: chọn ảnh cho từng khung, bấm Gửi kiểm tra", async () => {
-    await expect(tab(TPB)).toHaveAttribute("aria-selected", "true");
-    await submitPhotos("TPB");
+  await test.step("ShopeePay: chọn ảnh, bấm Gửi kiểm tra", async () => {
+    await expect(tab(SPP)).toHaveAttribute("aria-selected", "true");
+    await look(page);
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
+    await submitPhotos(VIDEO_WALLET.code);
     await look(page);
     await confirmSend(page);
   });
@@ -232,12 +245,12 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await card(
       page,
       "Nhân viên kiểm tra ảnh",
-      "Hai ngân hàng Đạt. Mã voucher gửi tới Zalo phụ huynh.",
+      "MB Bank Đạt trước, ShopeePay Đạt sau. Mã voucher gửi tới Zalo phụ huynh.",
     );
   });
 
   const region = page.getByRole("region", { name: "Bảo hiểm PVI" });
-  await test.step("Mở lại web: hai ngân hàng Đạt, mã voucher đã gửi qua Zalo", async () => {
+  await test.step("Mở lại web: MB Bank và ShopeePay Đạt, mã voucher đã gửi qua Zalo", async () => {
     await page.reload();
     await expect(page.getByText("Đạt", { exact: true })).toHaveCount(2);
     await expect(region.getByText(/^Đã gửi mã voucher qua Zalo số /)).toBeVisible();
@@ -247,9 +260,58 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   });
 
   await test.step("Xem quà của từng ngân hàng", async () => {
-    const gifts = page.getByText(/ tặng 30\.000 đồng$/);
-    await expect(gifts).toHaveCount(2);
-    await show(gifts.first());
+    const bankGift = page.getByText(/MB Bank\) tặng 30\.000 đồng$/);
+    await expect(bankGift).toBeVisible();
+    await show(bankGift);
+    await look(page, 1500);
+    const walletGift = page.getByText(`${SPP} tặng 80 xu và voucher`);
+    await expect(walletGift).toBeVisible();
+    await expect(page.getByText("Xem trong app Shopee")).toBeVisible();
+    await show(walletGift);
+    await note(
+      page,
+      ["MB Bank tặng tiền theo mã giới thiệu.", "ShopeePay tặng xu và voucher trong app Shopee."],
+      3500,
+    );
+  });
+
+  await test.step("Ngân hàng Đạt đầu không có bảo hiểm, ngân hàng Đạt thứ 2 có 1 năm", async () => {
+    const insured = page
+      .getByRole("list", { name: "Ngân hàng đã gửi" })
+      .getByRole("listitem")
+      .filter({ has: page.getByText("Bảo hiểm PVI 1 năm", { exact: true }) });
+    await expect(insured).toHaveCount(1);
+    await expect(insured).toContainText(SPP);
+    await show(insured);
+    await note(
+      page,
+      ["MB Bank Đạt đầu: không có bảo hiểm.", "ShopeePay Đạt thứ 2: thêm 1 năm bảo hiểm PVI."],
+      3500,
+    );
+  });
+
+  await test.step("Nhân viên đánh dấu MB Bank đã chuyển quà", async () => {
+    const { id, token } = await page.evaluate(
+      () => JSON.parse(localStorage.getItem("mgi.profiles") ?? "[]")[0],
+    );
+    const me = await page.request.get(`${STUDENT}/api/customers/me`, {
+      headers: { Origin: STUDENT, Authorization: `Bearer ${token}` },
+    });
+    const mb = ((await me.json()).banks as { id: string; name: string }[]).find((b) =>
+      b.name.includes(MB),
+    )!;
+    await ok(
+      await staff.patch(`/api/admin/customers/${id}/gift`, { data: { customerBankId: mb.id } }),
+    );
+    await card(
+      page,
+      "Ngân hàng chuyển quà",
+      "Nhân viên tra trang của đối tác rồi đánh dấu MB Bank.",
+    );
+    await page.reload();
+    const paid = page.getByText(/^Đã chuyển vào tài khoản .*MB Bank/);
+    await expect(paid).toBeVisible();
+    await show(paid);
     await look(page, 2500);
   });
 
