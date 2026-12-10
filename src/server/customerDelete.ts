@@ -22,6 +22,7 @@ type Fail = { ok: false; message: string; status: 403 | 404 | 409 };
 const fail = (message: string, status: Fail["status"]): Fail => ({ ok: false, message, status });
 const FORBIDDEN = fail("Không có quyền xoá.", 403);
 const BANK_NOT_FOUND = fail("Không tìm thấy ngân hàng của hồ sơ.", 404);
+const PASSED_WITH_VOUCHER = fail("Hồ sơ đã cấp mã voucher, không xoá được ngân hàng Đạt.", 409);
 
 type Store = Pick<PhotoStore, "remove">;
 
@@ -145,6 +146,15 @@ export async function deleteCustomerBank(
         and(eq(customerBanks.id, customerBankId), eq(customerBanks.customerId, target.customerId)),
       );
     if (!row) return BANK_NOT_FOUND;
+    // Chủ dự án chốt 2026-12-10: mã đã gửi tới học sinh; xoá ngân hàng Đạt thì lượt Đạt sau sẽ cấp thừa mã.
+    if (row.status === "passed") {
+      const [issued] = await tx
+        .select({ id: vouchers.id })
+        .from(vouchers)
+        .where(eq(vouchers.customerId, target.customerId))
+        .limit(1);
+      if (issued) return PASSED_WITH_VOUCHER;
+    }
     const keys = await photoKeys(tx, [customerBankId]);
     await tx.delete(reviewEvents).where(eq(reviewEvents.customerBankId, customerBankId));
     await tx.delete(customerBanks).where(eq(customerBanks.id, customerBankId));

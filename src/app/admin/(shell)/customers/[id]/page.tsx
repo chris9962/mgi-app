@@ -491,7 +491,7 @@ export default async function CustomerPage({
                 key={b.id}
                 bank={b}
                 customer={c}
-                canDelete={canDelete}
+                canDelete={canDelete && !(b.status === "passed" && c.vouchers.length > 0)}
                 linkUsers={linkUsers}
               />
             ))

@@ -25,7 +25,7 @@ let staffA: SessionUser;
 
 const key = () => `proofs/2026-11-05/${randomUUID()}.webp`;
 
-async function full() {
+async function full({ withVouchers = true } = {}) {
   const c = await insertCustomer(p, {
     fullName: "Xoá Trần Minh Anh",
     status: "pending_review",
@@ -48,6 +48,7 @@ async function full() {
     .insert(reviewEvents)
     .values({ customerBankId: c.rows.A, userId: p.manager.id, result: "passed" });
   const codes = [`ZZTEST-${randomUUID().slice(0, 8)}`, `ZZTEST-${randomUUID().slice(0, 8)}`];
+  if (!withVouchers) return { ...c, keys, codes };
   const issued = await db
     .insert(vouchers)
     .values([
@@ -151,8 +152,8 @@ describe("xoá hồ sơ", () => {
 });
 
 describe("xoá ngân hàng trong hồ sơ", () => {
-  test("Quản lý xoá ngân hàng đã Đạt: xoá ảnh, lượt kiểm ảnh, lịch sử hậu kiểm; ngân hàng khác và voucher giữ nguyên", async () => {
-    const c = await full();
+  test("Quản lý xoá ngân hàng đã Đạt khi hồ sơ chưa có mã: xoá ảnh, lượt kiểm ảnh, lịch sử hậu kiểm; ngân hàng khác giữ nguyên", async () => {
+    const c = await full({ withVouchers: false });
     const s = fakeStore();
     expect(await deleteCustomerBank(p.manager, c.rows.A, null, s.store)).toEqual({
       ok: true,
@@ -170,14 +171,6 @@ describe("xoá ngân hàng trong hồ sơ", () => {
       await db.select().from(reviewEvents).where(eq(reviewEvents.customerBankId, c.rows.A)),
     ).toEqual([]);
     expect(s.removed.sort()).toEqual([c.keys[0], c.keys[1]].sort());
-    const kept = await db
-      .select({ code: vouchers.code, customerBankId: vouchers.customerBankId })
-      .from(vouchers)
-      .where(eq(vouchers.customerId, c.id));
-    expect(Object.fromEntries(kept.map((v) => [v.code, v.customerBankId]))).toEqual({
-      [c.codes[0]]: null,
-      [c.codes[1]]: c.rows.B,
-    });
     const [a] = await db
       .select()
       .from(auditLog)
@@ -185,8 +178,25 @@ describe("xoá ngân hàng trong hồ sơ", () => {
     expect(a.detail).toMatchObject({ customerId: c.id, status: "passed" });
   });
 
-  test("trạng thái hồ sơ tính lại theo các ngân hàng còn lại", async () => {
+  test("hồ sơ đã có mã: không xoá được ngân hàng Đạt, vẫn xoá được ngân hàng chưa Đạt", async () => {
     const c = await full();
+    const s = fakeStore();
+    expect(await deleteCustomerBank(p.manager, c.rows.A, null, s.store)).toMatchObject({
+      ok: false,
+      status: 409,
+      message: "Hồ sơ đã cấp mã voucher, không xoá được ngân hàng Đạt.",
+    });
+    expect(s.removed).toEqual([]);
+    expect(
+      (await db.select().from(customerBanks).where(eq(customerBanks.id, c.rows.A))).length,
+    ).toBe(1);
+    expect(await deleteCustomerBank(p.manager, c.rows.B, null, s.store)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  test("trạng thái hồ sơ tính lại theo các ngân hàng còn lại", async () => {
+    const c = await full({ withVouchers: false });
     await deleteCustomerBank(p.manager, c.rows.B, null, fakeStore().store);
     const [after] = await db
       .select({ status: customers.status })

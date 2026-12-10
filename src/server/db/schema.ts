@@ -580,7 +580,7 @@ export const zaloTokens = pgTable(
   (t) => [check("zalo_tokens_single_row", sql`${t.id} = 1`)],
 );
 
-// Từ 2026-12-10 mỗi ngân hàng Đạt từ thứ 2 một mã. customer_bank_id null: mã cấp trước đó, hoặc nhân viên đã xoá dòng ngân hàng (mã vẫn giữ như cũ).
+// Từ 2026-12-10 mỗi ngân hàng Đạt từ thứ 2 một mã. customer_bank_id null: mã cấp trước đó; hồ sơ đã có mã thì không xoá được ngân hàng Đạt.
 export const vouchers = pgTable(
   "vouchers",
   {
