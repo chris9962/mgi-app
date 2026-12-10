@@ -79,13 +79,14 @@ export async function giftState(customerId: string): Promise<StudentGift[]> {
     passedBanks(db, customerId),
     claimsOf(db, customerId),
   ]);
-  return giftSlots(passed, claims).map(({ bankId, bankName, claim }) => {
+  // Thứ tự Đạt tính trên mọi ngân hàng; quà khai tài khoản chỉ còn ở mã Công ty chuyển.
+  const slots = giftSlots(passed, claims).filter((s) => !bankPaysOf(passed, s.bankId));
+  return slots.map(({ bankId, bankName, claim }) => {
     const wallet = passed.some((b) => b.id === bankId && b.kind === "wallet");
     return {
       bankId,
       bankName,
       wallet,
-      bankPays: bankPaysOf(passed, bankId),
       receivers: wallet ? receiversOf(passed) : [],
       claim: claim && {
         bankId: claim.receiveBankId,
@@ -100,7 +101,7 @@ export async function giftState(customerId: string): Promise<StudentGift[]> {
 
 // waiting: dòng đã khai mà chưa thành quà, như dòng khai trước 2026-12-04 của ngân hàng chưa Đạt; chưa đánh dấu chuyển được.
 export type GiftDetail = {
-  slots: (GiftSlot<Claim> & { bankPays: boolean })[];
+  slots: GiftSlot<Claim>[];
   waiting: (Claim & { bankPassed: boolean })[];
 };
 
@@ -109,11 +110,11 @@ export async function giftDetail(customerId: string): Promise<GiftDetail> {
     passedBanks(db, customerId),
     claimsOf(db, customerId),
   ]);
-  const slots = giftSlots(passed, claims);
+  const slots = giftSlots(passed, claims).filter((s) => !bankPaysOf(passed, s.bankId));
   const waiting = claims
     .filter((c) => !slots.some((s) => s.claim === c))
     .map((c) => ({ ...c, bankPassed: passed.some((b) => b.id === c.bankId) }));
-  return { slots: slots.map((s) => ({ ...s, bankPays: bankPaysOf(passed, s.bankId) })), waiting };
+  return { slots, waiting };
 }
 
 export async function claimGift(
@@ -189,7 +190,7 @@ export async function markGiftPaid(
   });
 }
 
-// Mã Ngân hàng tự chuyển: ngân hàng chuyển khi học sinh gửi kiểm tra, không chờ kết quả kiểm, nên dòng Không đạt vẫn đánh dấu được.
+// Mã Ngân hàng tự chuyển: ngân hàng chuyển khi học sinh gửi kiểm tra, không chờ nhân viên chấm Đạt (plan 2026-12-09 luật 17).
 export async function markBankGiftPaid(
   actor: SessionUser,
   customerId: string,
@@ -211,6 +212,7 @@ export async function markBankGiftPaid(
     if (!row) return fail("Không tìm thấy ngân hàng của học sinh.", 404);
     if (row.giftPayer !== "bank") return fail("Mã này do công ty chuyển quà.", 409);
     if (row.status === "selected") return fail("Ngân hàng chưa gửi kiểm tra.", 409);
+    if (row.status === "failed") return fail("Ngân hàng Không đạt.", 409);
     if (row.giftPaidAt) return fail("Đã đánh dấu ngân hàng chuyển.", 409);
     await tx
       .update(customerBanks)

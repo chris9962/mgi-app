@@ -8,6 +8,7 @@ import {
   Clock,
   Download,
   Gift,
+  Landmark,
   LoaderCircle,
   Pencil,
   Plus,
@@ -18,11 +19,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
-import { giftAmountLabel } from "@/lib/giftForm";
 import { formatPhone } from "@/lib/text";
 import { markThanksSeen, thanksSeen } from "@/lib/studentDevice";
 import type {
   CustomerBankStatus,
+  StudentBank,
   StudentGift,
   StudentState,
   StudentVoucher,
@@ -148,13 +149,6 @@ function GiftBox({ gift, onGift }: { gift: StudentGift; onGift: (bankId: string)
     </strong>
   );
   const box = "ml-[84px] rounded-[10px] bg-surface px-2.5 py-2";
-  if (!gift.claim && gift.bankPays)
-    return (
-      <div className={`${box} flex flex-col gap-0.5 text-[13px] text-text-2`}>
-        {amount}
-        <span>Ngân hàng chuyển trong 2-5 ngày làm việc</span>
-      </div>
-    );
   if (!gift.claim)
     return (
       <div className={`${box} flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5`}>
@@ -183,6 +177,32 @@ function GiftBox({ gift, onGift }: { gift: StudentGift; onGift: (bankId: string)
   );
 }
 
+// Mã Ngân hàng tự chuyển: ngân hàng chuyển sau khi học sinh gửi kiểm tra, nên dòng hiện cả lúc Chờ kiểm tra và Không đạt (chốt 2026-12-10).
+function BankGiftLine({ name, gift }: { name: string; gift: NonNullable<StudentBank["gift"]> }) {
+  const { amount, paid } = gift;
+  const [Icon, title, line] =
+    amount === null
+      ? [Gift, `${name} tặng 80 xu và voucher`, "Xem trong app Shopee"]
+      : [
+          Landmark,
+          `${name} tặng ${amount.toLocaleString("vi-VN")} đồng`,
+          paid
+            ? `Đã chuyển vào tài khoản ${name}`
+            : `Chuyển vào tài khoản ${name} trong 2-5 ngày làm việc`,
+        ];
+  return (
+    <div className="ml-[84px] flex flex-col gap-0.5 rounded-[10px] bg-surface px-2.5 py-2 text-[13px] text-text-2">
+      <strong className="flex items-center gap-1.5 text-sm text-text">
+        <Icon size={16} aria-hidden className="flex-none text-accent-ink" />
+        <span className="wrap-anywhere">{title}</span>
+      </strong>
+      <span className={amount !== null && paid ? "font-semibold text-ok-ink" : undefined}>
+        {line}
+      </span>
+    </div>
+  );
+}
+
 export const logoOf = (state: StudentState) => (bankId: string) =>
   state.banks.find((b) => b.bankId === bankId)?.logoUrl ?? null;
 
@@ -203,8 +223,6 @@ export function Result({
   const [editing, setEditing] = useState(false);
   const canAdd = state.school.active && state.eligibleBanks.length > 0;
   const giftOf = new Map(state.gifts.map((g) => [g.bankId, g]));
-  // Quà là các ngân hàng Đạt từ thứ 2: ngân hàng Đạt không có quà là ngân hàng Đạt thứ 1, nhận voucher bảo hiểm.
-  const firstPassed = state.banks.find((b) => b.status === "passed" && !giftOf.has(b.bankId));
   // Đạt cấp voucher theo họ tên, lớp và gửi tin Zalo tới SĐT phụ huynh: từ lúc đó không sửa thông tin.
   const canEdit = !state.banks.some((b) => b.status === "passed");
   const [thanksOpen, setThanksOpen] = useState(() => !thanksSeen(localStorage, customerId));
@@ -282,30 +300,14 @@ export function Result({
                         </span>
                       </p>
                     )}
+                    {b.gift && <BankGiftLine name={b.name} gift={b.gift} />}
                     {gift && <GiftBox gift={gift} onGift={onGift} />}
-                    {b.id === firstPassed?.id && (
-                      <p className="ml-[84px] flex items-center gap-1.5 text-[13px] text-text-2">
-                        <ShieldCheck size={15} aria-hidden className="flex-none text-accent-ink" />
-                        Bảo hiểm PVI
-                      </p>
-                    )}
                   </div>
                 )}
               </li>
             );
           })}
         </ul>
-        {state.gifts.length > 0 && (
-          <p className="flex items-center gap-3 border-t border-line bg-accent-soft/40 px-4 py-3 text-[15px] font-bold">
-            <span
-              aria-hidden
-              className="grid size-8 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink"
-            >
-              <Gift size={17} />
-            </span>
-            {`Quà ${giftAmountLabel(state.gifts.length)}`}
-          </p>
-        )}
       </div>
       {/* Màn Kết quả dài vì ảnh giấy chứng nhận: nút nằm ngay dưới danh sách ngân hàng để thấy được khi chưa cuộn. */}
       {canAdd && (

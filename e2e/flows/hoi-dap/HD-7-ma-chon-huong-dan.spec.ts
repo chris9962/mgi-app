@@ -194,7 +194,7 @@ test("Làm sao chọn hướng dẫn và người chuyển quà cho mã giới t
     }, deviceOf(passed));
     await phone.reload();
     await phone.waitForLoadState("networkidle");
-    const bankPays = phone.getByText("Ngân hàng chuyển trong 2-5 ngày làm việc");
+    const bankPays = phone.getByText(`Chuyển vào tài khoản ${MB} trong 2-5 ngày làm việc`);
     await expect(bankPays).toBeVisible();
     await expect(phone.getByRole("button", { name: `Nhận quà ${MB}` })).toHaveCount(0);
     await show(bankPays);

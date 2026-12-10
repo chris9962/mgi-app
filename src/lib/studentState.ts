@@ -48,6 +48,8 @@ export type StudentBank = {
   openUrl: string | null;
   steps: StudentGuideSteps | null;
   slots: StudentPhotoSlot[];
+  // Quà của mã Ngân hàng tự chuyển, có từ lúc gửi kiểm tra. amount null là ví: quà cố định 80 xu và voucher.
+  gift: { amount: number | null; paid: boolean } | null;
 };
 
 export type StudentState = {
@@ -68,15 +70,13 @@ export type StudentState = {
   gifts: StudentGift[];
 };
 
-// Quà 20.000 đồng của một ngân hàng từ ngân hàng thứ 2; claim là tài khoản học sinh đã khai.
+// Quà 20.000 đồng của mã Công ty chuyển, từ ngân hàng Đạt thứ 2; claim là tài khoản học sinh đã khai.
 export type StudentGift = {
   bankId: string;
   bankName: string;
   // Quà của ví: học sinh chọn một trong receivers (ngân hàng loại Ngân hàng đã Đạt) để nhận.
   wallet: boolean;
   receivers: { bankId: string; bankName: string }[];
-  // Mã của ngân hàng này ghi Ngân hàng tự chuyển: không khai tài khoản; claim chỉ còn ở dòng khai trước khi mã đổi.
-  bankPays: boolean;
   // bankId, bankName của claim là ngân hàng nhận.
   claim: {
     bankId: string;

@@ -3,7 +3,14 @@ import { and, eq } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { auditLog, customerBanks } from "../../src/server/db/schema";
+import {
+  auditLog,
+  banks,
+  customerBanks,
+  customers,
+  referralCodes,
+} from "../../src/server/db/schema";
+import { studentState } from "../../src/server/customers";
 import { markBankGiftPaid } from "../../src/server/gift";
 import { PATCH as giftRoute } from "../../src/app/api/admin/customers/[id]/gift/route";
 import { SESSION_COOKIE, createSession } from "../../src/server/auth/session";
@@ -32,7 +39,7 @@ beforeAll(async () => {
 afterAll(cleanTestUsers);
 
 describe("đánh dấu Ngân hàng đã chuyển", () => {
-  test("dòng Chờ kiểm tra, Đạt, Không đạt của mã Ngân hàng tự chuyển: lưu giờ, người bấm và audit", async () => {
+  test("dòng Chờ kiểm tra, Đạt của mã Ngân hàng tự chuyển: lưu giờ, người bấm và audit", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bankgift Trần Minh Anh",
       status: "reviewed",
@@ -40,10 +47,9 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
       banks: [
         { key: "A", status: "pending" },
         { key: "B", status: "passed" },
-        { key: "C", status: "failed" },
       ],
     });
-    for (const key of ["A", "B", "C"]) {
+    for (const key of ["A", "B"]) {
       expect(await markBankGiftPaid(holder, c.id, c.rows[key], "203.0.113.30")).toEqual({
         ok: true,
       });
@@ -55,7 +61,7 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
       .select({ detail: auditLog.detail, ip: auditLog.ip })
       .from(auditLog)
       .where(and(eq(auditLog.action, "mark_bank_gift_paid"), eq(auditLog.targetId, c.id)));
-    expect(audits).toHaveLength(3);
+    expect(audits).toHaveLength(2);
     expect(audits[0]).toEqual({
       detail: { customerBankId: c.rows.A },
       ip: "203.0.113.30",
@@ -79,16 +85,25 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
     expect((await paidOf(c.rows.A)).at).toEqual(first.at);
   });
 
-  test("dòng chưa gửi, dòng của mã Công ty chuyển, dòng của hồ sơ khác: từ chối, không ghi gì", async () => {
+  test("dòng chưa gửi, dòng Không đạt, dòng của mã Công ty chuyển, dòng của hồ sơ khác: từ chối, không ghi gì", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bankgift Từ Chối",
-      status: "banks_selected",
-      banks: [{ key: "D", status: "selected" }],
+      status: "reviewed",
+      submittedAt: new Date(),
+      banks: [
+        { key: "D", status: "selected" },
+        { key: "C", status: "failed" },
+      ],
     });
     expect(await markBankGiftPaid(holder, c.id, c.rows.D, null)).toEqual({
       ok: false,
       status: 409,
       message: "Ngân hàng chưa gửi kiểm tra.",
+    });
+    expect(await markBankGiftPaid(holder, c.id, c.rows.C, null)).toEqual({
+      ok: false,
+      status: 409,
+      message: "Ngân hàng Không đạt.",
     });
     const co = await insertCustomer(company, {
       fullName: "Bankgift Công Ty",
@@ -106,7 +121,7 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
       status: 404,
       message: "Không tìm thấy ngân hàng của học sinh.",
     });
-    for (const row of [c.rows.D, co.rows.E]) expect((await paidOf(row)).at).toBeNull();
+    for (const row of [c.rows.D, c.rows.C, co.rows.E]) expect((await paidOf(row)).at).toBeNull();
   });
 
   test("người không có quyền Quản lý voucher: 403", async () => {
@@ -146,5 +161,54 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
     );
     expect(res.status).toBe(204);
     expect((await paidOf(c.rows.B)).by).toBe(holder.id);
+  });
+});
+
+describe("dòng tiền trên web học sinh", () => {
+  test("mỗi ngân hàng đã gửi, kể cả Không đạt, có số tiền của mã; ví không có số tiền; dòng chưa gửi và mã Công ty chuyển không có; đánh dấu thì paid", async () => {
+    await db
+      .update(referralCodes)
+      .set({ giftAmount: 50_000 })
+      .where(eq(referralCodes.id, p.code.A));
+    await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, p.bank.C));
+    try {
+      const c = await insertCustomer(p, {
+        fullName: "Bankgift Dòng Tiền",
+        status: "reviewed",
+        submittedAt: new Date(),
+        banks: [
+          { key: "A", status: "pending" },
+          { key: "B", status: "failed" },
+          { key: "C", status: "passed" },
+          { key: "D", status: "selected" },
+        ],
+      });
+      const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
+      const state = await studentState(row);
+      expect(state.banks.map((b) => [b.bankId, b.gift])).toEqual([
+        [p.bank.A, { amount: 50_000, paid: false }],
+        [p.bank.B, { amount: 30_000, paid: false }],
+        [p.bank.C, { amount: null, paid: false }],
+        [p.bank.D, null],
+      ]);
+      expect(state.gifts).toEqual([]);
+      expect(await markBankGiftPaid(holder, c.id, c.rows.A, null)).toEqual({ ok: true });
+      expect((await studentState(row)).banks[0].gift).toEqual({ amount: 50_000, paid: true });
+
+      const co = await insertCustomer(company, {
+        fullName: "Bankgift Dòng Công Ty",
+        status: "reviewed",
+        submittedAt: new Date(),
+        banks: [{ key: "E", status: "passed" }],
+      });
+      const [coRow] = await db.select().from(customers).where(eq(customers.id, co.id));
+      expect((await studentState(coRow)).banks.map((b) => b.gift)).toEqual([null]);
+    } finally {
+      await db
+        .update(referralCodes)
+        .set({ giftAmount: 30_000 })
+        .where(eq(referralCodes.id, p.code.A));
+      await db.update(banks).set({ kind: "bank" }).where(eq(banks.id, p.bank.C));
+    }
   });
 });

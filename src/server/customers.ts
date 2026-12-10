@@ -626,6 +626,10 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       guideSteps: bankGuides.steps,
       qrKey: referralCodes.qrKey,
       openUrl: referralCodes.openUrl,
+      kind: banks.kind,
+      giftPayer: referralCodes.giftPayer,
+      giftAmount: referralCodes.giftAmount,
+      giftPaidAt: customerBanks.giftPaidAt,
     })
     .from(customerBanks)
     .innerJoin(banks, eq(banks.id, customerBanks.bankId))
@@ -697,6 +701,10 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
             };
           }),
       ),
+      gift:
+        r.status !== "selected" && r.giftPayer === "bank"
+          ? { amount: r.kind === "wallet" ? null : r.giftAmount, paid: r.giftPaidAt !== null }
+          : null,
     })),
   );
 }

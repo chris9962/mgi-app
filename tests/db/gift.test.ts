@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { insertCustomer, setupProgram, type Program } from "./fixtures";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { auditLog, banks, customers, giftClaims, referralCodes } from "../../src/server/db/schema";
+import { auditLog, banks, customers, giftClaims } from "../../src/server/db/schema";
 import { claimGift, giftDetail, giftState, markGiftPaid } from "../../src/server/gift";
 import { GiftForm } from "../../src/lib/giftForm";
 import type { SessionUser } from "../../src/lib/types";
@@ -82,7 +82,6 @@ describe("quà 20.000 đồng mỗi ngân hàng từ ngân hàng Đạt thứ ha
         bankId: p.bank.B,
         bankName: expect.any(String),
         wallet: false,
-        bankPays: false,
         receivers: [],
         claim: null,
       },
@@ -106,40 +105,23 @@ describe("quà 20.000 đồng mỗi ngân hàng từ ngân hàng Đạt thứ ha
     });
   });
 
-  test("mã Ngân hàng tự chuyển: quà không khai tài khoản, tab Quà không có tài khoản; dòng đã khai trước khi đổi vẫn giữ", async () => {
-    const b = await setupProgram("giftbank", ["A", "B"], { giftPayer: "company" });
-    const both = [
-      { key: "A", status: "passed" as const, reviewedAt: new Date(Date.now() - 1000) },
-      { key: "B", status: "passed" as const, reviewedAt: new Date() },
-    ];
-    const before = await insertCustomer(b, {
-      fullName: "Gift Đã Khai",
-      status: "reviewed",
-      submittedAt: new Date(),
-      banks: both,
-    });
-    expect(await claimGift(await customerOf(before.id), form(b.bank.B))).toEqual({ ok: true });
-    await db.update(referralCodes).set({ giftPayer: "bank" }).where(eq(referralCodes.id, b.code.B));
-
-    const after = await insertCustomer(b, {
+  test("mã Ngân hàng tự chuyển: không có quà khai tài khoản ở web và tab Quà cũ, không khai được", async () => {
+    const b = await setupProgram("giftbank", ["A", "B"]);
+    const c = await insertCustomer(b, {
       fullName: "Gift Ngân Hàng",
       status: "reviewed",
       submittedAt: new Date(),
-      banks: both,
+      banks: [
+        { key: "A", status: "passed" as const, reviewedAt: new Date(Date.now() - 1000) },
+        { key: "B", status: "passed" as const, reviewedAt: new Date() },
+      ],
     });
-    expect(await giftState(after.id)).toEqual([
-      expect.objectContaining({ bankId: b.bank.B, bankPays: true, claim: null }),
-    ]);
-    expect(await claimGift(await customerOf(after.id), form(b.bank.B))).toMatchObject({
+    expect(await giftState(c.id)).toEqual([]);
+    expect((await giftDetail(c.id)).slots).toEqual([]);
+    expect(await claimGift(await customerOf(c.id), form(b.bank.B))).toMatchObject({
       ok: false,
       status: 409,
     });
-    expect((await giftDetail(after.id)).slots).toEqual([
-      expect.objectContaining({ bankId: b.bank.B, bankPays: true, claim: null }),
-    ]);
-
-    const [kept] = await giftState(before.id);
-    expect(kept).toMatchObject({ bankPays: true, claim: { accountNumber: "0123456789" } });
   });
 
   test("quà tính theo thứ tự Đạt, không theo thứ tự chọn; ngân hàng Không đạt không có quà", async () => {
