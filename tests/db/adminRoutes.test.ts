@@ -193,6 +193,7 @@ describe("route quản lý theo quyền", () => {
     const body = await res.json();
     expect(body.rows.length).toBe(1);
     expect(Object.keys(body.rows[0]).sort()).toEqual([
+      "bankName",
       "className",
       "code",
       "customerId",
