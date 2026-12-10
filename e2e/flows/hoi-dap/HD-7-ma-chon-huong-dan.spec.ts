@@ -79,7 +79,7 @@ async function ensureGuideWithCode(request: APIRequestContext, bankId: string) {
   expect(res.status(), await res.text()).toBe(204);
 }
 
-// Hồ sơ dựng trước khi quay: một học sinh đang mở tài khoản MB, một học sinh có MB là ngân hàng Đạt thứ 2 nên MB có quà.
+// Hồ sơ dựng trước khi quay: một học sinh đang mở tài khoản MB, một học sinh đã gửi MB nên MB có quà.
 test.beforeAll(async ({ playwright }) => {
   const request = await adminRequest(playwright);
   adminCookies = (await request.storageState()).cookies;
@@ -102,7 +102,7 @@ const deviceOf = (s: Student) => ({
 });
 
 // Trang quản lý quay khổ máy tính, web học sinh quay khổ điện thoại: hai video ghép thành một clip.
-test("Làm sao chọn hướng dẫn và người chuyển quà cho mã giới thiệu?", async ({ browser }, info) => {
+test("Làm sao chọn hướng dẫn và số tiền quà cho mã giới thiệu?", async ({ browser }, info) => {
   const adminContext = await browser.newContext({
     viewport: DESKTOP,
     recordVideo: { dir: info.outputPath("admin"), size: DESKTOP, showActions: ACTIONS },
@@ -134,17 +134,12 @@ test("Làm sao chọn hướng dẫn và người chuyển quà cho mã giới t
     );
   });
 
-  await test.step("Chọn Người chuyển quà", async () => {
-    await dialog.getByLabel("Người chuyển quà").selectOption({ label: "Ngân hàng tự chuyển" });
+  await test.step("Nhập Số tiền quà", async () => {
+    const amount = dialog.getByLabel("Số tiền quà");
+    await amount.fill("");
+    await amount.pressSequentially("50000", { delay: 60 });
     await look(page);
-    await note(
-      page,
-      [
-        "Công ty chuyển: học sinh nhập tài khoản nhận quà như cũ.",
-        "Ngân hàng tự chuyển: học sinh không nhập tài khoản, tab Quà tặng của hồ sơ ghi Ngân hàng tự chuyển.",
-      ],
-      5500,
-    );
+    await note(page, ["Ngân hàng tự chuyển số tiền này cho học sinh gửi kiểm tra."], 3500);
   });
 
   await test.step("Bấm Lưu", async () => {
@@ -194,11 +189,11 @@ test("Làm sao chọn hướng dẫn và người chuyển quà cho mã giới t
     }, deviceOf(passed));
     await phone.reload();
     await phone.waitForLoadState("networkidle");
-    const bankPays = phone.getByText(`Chuyển vào tài khoản ${MB} trong 2-5 ngày làm việc`);
+    const bankPays = phone.getByText(`${MB} tặng 50.000 đồng`);
     await expect(bankPays).toBeVisible();
     await expect(phone.getByRole("button", { name: `Nhận quà ${MB}` })).toHaveCount(0);
     await show(bankPays);
-    await note(phone, ["Học sinh có MB Đạt: quà MB do ngân hàng chuyển."], 3500);
+    await note(phone, ["Học sinh thấy số tiền quà ở dòng MB."], 3500);
     await look(phone, 3500);
   });
 

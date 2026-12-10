@@ -127,6 +127,8 @@ async function main() {
         qrKey: qr.key,
         openUrl: c.openUrl,
         monthlyQuota: 200,
+        // Như mã tạo từ hộp Thêm mã từ 2026-12-10: video quay đúng luồng nhân viên đang dùng.
+        giftPayer: "bank",
         createdBy: userId("admin"),
       })
       .returning({ id: referralCodes.id });

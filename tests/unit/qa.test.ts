@@ -23,12 +23,12 @@ describe("trang Hỏi đáp", () => {
   test("7 câu theo thứ tự của phác thảo, mỗi câu có bước và clip riêng", () => {
     expect(QA.map((q) => q.question)).toEqual([
       "Làm sao duyệt hồ sơ học sinh?",
-      "Làm sao đánh dấu đã chuyển khoản quà?",
+      "Làm sao đánh dấu ngân hàng đã chuyển quà?",
       "Làm sao tặng bảo hiểm cho học sinh?",
       "Học sinh nhắn Zalo OA xin vào lại hồ sơ thì làm sao?",
       "Làm sao xuất Excel chỉ một số cột?",
       "Làm sao thêm hướng dẫn mở tài khoản cho ngân hàng?",
-      "Làm sao chọn hướng dẫn và người chuyển quà cho mã giới thiệu?",
+      "Làm sao chọn hướng dẫn và số tiền quà cho mã giới thiệu?",
     ]);
     expect(new Set(QA.map((q) => q.id)).size).toBe(QA.length);
     for (const q of QA) {

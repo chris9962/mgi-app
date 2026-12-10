@@ -246,14 +246,11 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await look(page);
   });
 
-  await test.step("Bấm Nhận quà, nhập tài khoản nhận 20.000 đồng", async () => {
-    await page.getByRole("button", { name: /^Nhận quà / }).click();
-    const gift = page.getByRole("dialog", { name: /Nhận 20\.000/ });
-    await expect(gift).toBeVisible();
-    await gift.getByLabel("Số tài khoản").pressSequentially("1000547611", { delay: 40 });
-    await look(page);
-    await gift.getByRole("button", { name: "Nhận quà" }).click();
-    await expect(gift).toHaveCount(0);
+  await test.step("Xem quà của từng ngân hàng", async () => {
+    const gifts = page.getByText(/ tặng 30\.000 đồng$/);
+    await expect(gifts).toHaveCount(2);
+    await show(gifts.first());
+    await look(page, 2500);
   });
 
   await test.step("Bấm icon sách: cách lấy mã voucher trong Zalo", async () => {

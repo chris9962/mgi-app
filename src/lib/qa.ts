@@ -31,11 +31,11 @@ export const QA: QaItem[] = [
   },
   {
     id: "gift-paid",
-    question: "Làm sao đánh dấu đã chuyển khoản quà?",
+    question: "Làm sao đánh dấu ngân hàng đã chuyển quà?",
     steps: [
       "Mở Hồ sơ học sinh, mở hồ sơ.",
-      "Mở tab Quà tặng, chuyển khoản vào tài khoản học sinh đã nhập.",
-      "Bấm Đã chuyển quà.",
+      "Mở tab Quà tặng.",
+      "Bấm Ngân hàng đã chuyển ở dòng của ngân hàng đó.",
       "Bấm Đã chuyển.",
     ],
     clip: "HD-2-da-chuyen-qua",
@@ -91,11 +91,11 @@ export const QA: QaItem[] = [
   },
   {
     id: "code-guide",
-    question: "Làm sao chọn hướng dẫn và người chuyển quà cho mã giới thiệu?",
+    question: "Làm sao chọn hướng dẫn và số tiền quà cho mã giới thiệu?",
     steps: [
       "Mở Mã giới thiệu, bấm icon bút của mã. Mã mới thì bấm Thêm mã.",
       "Chọn Hướng dẫn.",
-      "Chọn Người chuyển quà: Công ty chuyển hoặc Ngân hàng tự chuyển.",
+      "Nhập Số tiền quà, từ 10.000 tới 50.000 đồng.",
       "Bấm Lưu.",
     ],
     clip: "HD-7-ma-chon-huong-dan",
