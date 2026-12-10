@@ -28,16 +28,21 @@ export const ZALO_CHANNEL = "zalo_messages";
 const notifyZalo = (tx: Tx, id: string) =>
   tx.execute(sql`select pg_notify(${ZALO_CHANNEL}, ${id})`);
 
-// Trả null khi hồ sơ đã có tin của mã.
+// Luật 11 của plan 2026-12-09: máy chủ chỉ lưu SĐT phụ huynh khi học sinh dưới 18 tuổi lúc khai.
+export const voucherPhone = (c: { phone: string; parentPhone: string | null }): string =>
+  c.parentPhone ?? c.phone;
+
+// Trả null khi mã đã có tin.
 export async function queueVoucherMessage(
   tx: Tx,
   customerId: string,
+  voucherId: string,
   toPhone: string,
 ): Promise<string | null> {
   const [message] = await tx
     .insert(zaloMessages)
-    .values({ customerId, kind: ZALO_KIND_VOUCHER, toPhone })
-    .onConflictDoNothing({ target: [zaloMessages.customerId, zaloMessages.kind] })
+    .values({ customerId, voucherId, kind: ZALO_KIND_VOUCHER, toPhone })
+    .onConflictDoNothing({ target: zaloMessages.voucherId })
     .returning({ id: zaloMessages.id });
   if (!message) return null;
   await notifyZalo(tx, message.id);
@@ -94,7 +99,7 @@ export async function sendOneZalo(id: string, send: ZaloSender): Promise<SendOut
       })
       .from(zaloMessages)
       .innerJoin(customers, eq(customers.id, zaloMessages.customerId))
-      .innerJoin(vouchers, eq(vouchers.customerId, customers.id))
+      .innerJoin(vouchers, eq(vouchers.id, zaloMessages.voucherId))
       .where(
         and(
           eq(zaloMessages.id, id),
@@ -362,25 +367,26 @@ export async function resendZalo(
 export async function queueVoucherZalo(
   actor: SessionUser,
   customerId: string,
+  voucherId: string,
   ip: string | null,
 ): Promise<{ ok: true } | Fail> {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ phone: customers.phone, voucherId: vouchers.id })
+      .select({ phone: customers.phone, parentPhone: customers.parentPhone })
       .from(customers)
-      .leftJoin(vouchers, eq(vouchers.customerId, customers.id))
-      .where(and(eq(customers.id, customerId), scopeOf(actor)))
+      .innerJoin(vouchers, eq(vouchers.customerId, customers.id))
+      .where(and(eq(customers.id, customerId), eq(vouchers.id, voucherId), scopeOf(actor)))
       .for("update", { of: customers });
-    if (!row) return fail("Không tìm thấy hồ sơ.", 404);
-    if (!row.voucherId) return fail("Hồ sơ chưa có mã voucher.", 409);
-    const messageId = await queueVoucherMessage(tx, customerId, row.phone);
+    if (!row) return fail("Không tìm thấy mã voucher.", 404);
+    const toPhone = voucherPhone(row);
+    const messageId = await queueVoucherMessage(tx, customerId, voucherId, toPhone);
     if (!messageId) return fail("Mã này đã có tin Zalo.", 409);
     await writeAudit(tx, {
       userId: actor.id,
       action: "send_zalo",
       targetType: "zalo_messages",
       targetId: messageId,
-      detail: { customerId, toPhone: row.phone },
+      detail: { customerId, voucherId, toPhone },
       ip,
     });
     return { ok: true as const };

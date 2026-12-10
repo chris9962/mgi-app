@@ -44,11 +44,12 @@ async function queued(
     submittedAt,
     banks: [{ key: bank, status: "passed" }],
   });
-  const voucher = await insertVoucher(c.id);
+  const voucher = await insertVoucher(c.id, c.rows[bank]);
   const [row] = await db
     .insert(zaloMessages)
     .values({
       customerId: c.id,
+      voucherId: voucher.id,
       kind: "voucher",
       toPhone: "0987654321",
       status,
@@ -416,22 +417,36 @@ describe("Gửi lại và gửi mã cấp trước khi có kênh Zalo", () => {
     expect(await resendZalo(staffA, sent.id, "0987654321", null)).toMatchObject({ status: 409 });
   });
 
-  test("Gửi mã qua Zalo: xếp một tin cho mã chưa có tin; bấm lần hai, chưa có mã, ngoài phạm vi đều bị từ chối", async () => {
+  test("Gửi mã qua Zalo: xếp một tin cho mã chưa có tin, tới SĐT nhận theo luật 11; bấm lần hai, mã của hồ sơ khác, ngoài phạm vi đều bị từ chối", async () => {
     const c = await insertCustomer(p, {
       fullName: "Zaloold Phạm Thu Hà",
       phone: "0987111222",
+      parentPhone: "0912111222",
       status: "reviewed",
       banks: [{ key: "A", status: "passed" }],
     });
-    expect(await queueVoucherZalo(staffA, c.id, null)).toMatchObject({ status: 409 });
-    await insertVoucher(c.id);
-    expect(await queueVoucherZalo(staffB, c.id, null)).toMatchObject({ status: 404 });
-    expect(await queueVoucherZalo(staffA, c.id, null)).toEqual({ ok: true });
-    expect(await queueVoucherZalo(staffA, c.id, null)).toMatchObject({ status: 409 });
+    const other = await insertCustomer(p, {
+      fullName: "Zaloold Khác",
+      status: "reviewed",
+      banks: [{ key: "A", status: "passed" }],
+    });
+    const otherVoucher = await insertVoucher(other.id);
+    expect(await queueVoucherZalo(staffA, c.id, otherVoucher.id, null)).toMatchObject({
+      status: 404,
+    });
+    const first = await insertVoucher(c.id, c.rows.A);
+    const second = await insertVoucher(c.id);
+    expect(await queueVoucherZalo(staffB, c.id, first.id, null)).toMatchObject({ status: 404 });
+    expect(await queueVoucherZalo(staffA, c.id, first.id, null)).toEqual({ ok: true });
+    expect(await queueVoucherZalo(staffA, c.id, first.id, null)).toMatchObject({ status: 409 });
+    expect(await queueVoucherZalo(staffA, c.id, second.id, null)).toEqual({ ok: true });
     const rows = await db.select().from(zaloMessages).where(eq(zaloMessages.customerId, c.id));
-    expect(rows.map((r) => [r.kind, r.status, r.toPhone])).toEqual([
-      ["voucher", "queued", "0987111222"],
-    ]);
+    expect(rows.map((r) => [r.voucherId, r.status, r.toPhone]).sort()).toEqual(
+      [
+        [first.id, "queued", "0912111222"],
+        [second.id, "queued", "0912111222"],
+      ].sort(),
+    );
   });
 });
 

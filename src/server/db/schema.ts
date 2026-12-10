@@ -555,12 +555,14 @@ export const zaloMessages = pgTable(
     triedAt: at("tried_at"),
     sentAt: at("sent_at"),
     createdAt: createdAt(),
+    // Một mã voucher một tin (chốt 2026-12-10). Null: tin xếp trước đó, khi mỗi học sinh chỉ có một mã.
+    voucherId: uuid("voucher_id").references(() => vouchers.id),
   },
   (t) => [
-    uniqueIndex("zalo_messages_customer_kind").on(t.customerId, t.kind),
+    uniqueIndex("zalo_messages_voucher").on(t.voucherId),
+    index("zalo_messages_customer").on(t.customerId),
     index("zalo_messages_queue").on(t.status, t.createdAt),
     check("zalo_messages_attempts_range", sql`${t.attempts} between 0 and 3`),
-    // Một học sinh một tin theo unique (customer_id, kind): kind lạ sẽ lọt qua unique đó.
     check("zalo_messages_kind", sql`${t.kind} in ('voucher')`),
   ],
 );
@@ -578,15 +580,25 @@ export const zaloTokens = pgTable(
   (t) => [check("zalo_tokens_single_row", sql`${t.id} = 1`)],
 );
 
-export const vouchers = pgTable("vouchers", {
-  id: id(),
-  code: text("code").notNull().unique(),
-  customerId: uuid("customer_id")
-    .notNull()
-    .unique()
-    .references(() => customers.id),
-  issuedAt: at("issued_at").notNull().defaultNow(),
-});
+// Từ 2026-12-10 mỗi ngân hàng Đạt từ thứ 2 một mã. customer_bank_id null: mã cấp trước đó, hoặc nhân viên đã xoá dòng ngân hàng (mã vẫn giữ như cũ).
+export const vouchers = pgTable(
+  "vouchers",
+  {
+    id: id(),
+    code: text("code").notNull().unique(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    customerBankId: uuid("customer_bank_id").references(() => customerBanks.id, {
+      onDelete: "set null",
+    }),
+    issuedAt: at("issued_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("vouchers_customer").on(t.customerId),
+    uniqueIndex("vouchers_customer_bank").on(t.customerBankId),
+  ],
+);
 
 /* Bảo hiểm PVI tặng học sinh */
 

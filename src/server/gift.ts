@@ -21,7 +21,7 @@ const fail = (message: string, status: Fail["status"], field?: string): Fail => 
 
 type Executor = Pick<typeof db, "select">;
 
-// Ngân hàng Đạt theo thứ tự Đạt (chốt 2026-12-04): ngân hàng Đạt đầu nhận voucher bảo hiểm, từ ngân hàng thứ 2 mỗi ngân hàng một quà.
+// Ngân hàng Đạt theo thứ tự Đạt (chốt 2026-12-04): quà khai tài khoản của mã Công ty chuyển có từ ngân hàng thứ 2.
 async function passedBanks(
   ex: Executor,
   customerId: string,

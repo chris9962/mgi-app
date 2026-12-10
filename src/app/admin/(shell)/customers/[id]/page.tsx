@@ -629,7 +629,11 @@ export default async function CustomerPage({
             )}
             {c.voucher && !c.zalo && (
               <div className="flex justify-end">
-                <SendVoucherButton customerId={c.id} phone={c.phone} />
+                <SendVoucherButton
+                  customerId={c.id}
+                  voucherId={c.voucher.id}
+                  phone={c.parentPhone ?? c.phone}
+                />
               </div>
             )}
           </Card>

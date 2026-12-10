@@ -365,18 +365,30 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
       .set({ submittedAt: new Date(at) })
       .where(and(eq(s.customerBanks.customerId, id), eq(s.customerBanks.status, "pending")));
   },
-  voucher: async (customerId) =>
-    db.insert(s.vouchers).values({
+  // Mã gắn với ngân hàng ở vị trí 1: e2e chấm vị trí này Đạt bằng lệnh review.
+  voucher: async (customerId) => {
+    const id = await hsbCustomer(customerId);
+    const [bank] = await db
+      .select({ id: s.customerBanks.id })
+      .from(s.customerBanks)
+      .where(and(eq(s.customerBanks.customerId, id), eq(s.customerBanks.slot, 1)));
+    await db.insert(s.vouchers).values({
       code: `ZZE2E-HSB-${customerId.slice(0, 8)}`,
-      customerId: await hsbCustomer(customerId),
-    }),
+      customerId: id,
+      customerBankId: bank?.id ?? null,
+    });
+  },
   // Trạng thái tin Zalo có mã voucher (queued, sent, failed): e2e không chạy worker Zalo, không gửi tin thật.
   zalo: async (customerId, status) => {
     const id = await hsbCustomer(customerId);
     const [c] = await db
-      .select({ phone: s.customers.phone })
+      .select({ phone: s.customers.phone, parentPhone: s.customers.parentPhone })
       .from(s.customers)
       .where(eq(s.customers.id, id));
+    const [voucher] = await db
+      .select({ id: s.vouchers.id })
+      .from(s.vouchers)
+      .where(eq(s.vouchers.customerId, id));
     const now = new Date();
     const set = {
       status: status as "queued" | "sent" | "failed",
@@ -385,8 +397,15 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
     };
     await db
       .insert(s.zaloMessages)
-      .values({ customerId: id, kind: "voucher", toPhone: c.phone, attempts: 1, ...set })
-      .onConflictDoUpdate({ target: [s.zaloMessages.customerId, s.zaloMessages.kind], set });
+      .values({
+        customerId: id,
+        voucherId: voucher.id,
+        kind: "voucher",
+        toPhone: c.parentPhone ?? c.phone,
+        attempts: 1,
+        ...set,
+      })
+      .onConflictDoUpdate({ target: s.zaloMessages.voucherId, set });
   },
   // Hồ sơ đã đồng ý bản điều khoản cũ: web phải hỏi lại.
   consentOld: async (customerId) =>

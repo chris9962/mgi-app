@@ -382,31 +382,45 @@ export async function seedBusiness(adminId: string) {
       firstPassedAt: passedAt,
       ...(s.createdAt ? { createdAt: s.createdAt } : {}),
     });
+    let passedRowId: string | null = null;
     for (const [i, r] of rows.entries()) {
       const code = codes.find((c) => c.bankId === bankId[r.bank])!;
       const reviewed = r.status === "passed" || r.status === "failed";
-      await db.insert(customerBanks).values({
-        customerId: s.id,
-        bankId: bankId[r.bank],
-        slot: i + 1,
-        referralCodeId: code.id,
-        referralCode: code.code!,
-        guideId: bankId[r.bank],
-        yearMonth: "2026-10",
-        status: r.status,
-        submittedAt: r.status === "selected" ? null : (s.createdAt ?? new Date()),
-        reviewedAt: reviewed ? (passedAt ?? new Date()) : null,
-        reviewedBy: reviewed ? (r.bank === 1 ? reviewer1.id : reviewer2.id) : null,
-        note: r.note ?? "",
-      });
+      const [inserted] = await db
+        .insert(customerBanks)
+        .values({
+          customerId: s.id,
+          bankId: bankId[r.bank],
+          slot: i + 1,
+          referralCodeId: code.id,
+          referralCode: code.code!,
+          guideId: bankId[r.bank],
+          yearMonth: "2026-10",
+          status: r.status,
+          submittedAt: r.status === "selected" ? null : (s.createdAt ?? new Date()),
+          reviewedAt: reviewed ? (passedAt ?? new Date()) : null,
+          reviewedBy: reviewed ? (r.bank === 1 ? reviewer1.id : reviewer2.id) : null,
+          note: r.note ?? "",
+        })
+        .returning({ id: customerBanks.id });
+      if (r.status === "passed") passedRowId = inserted.id;
     }
-    if (s.voucher)
-      await db
-        .insert(vouchers)
-        .values({ customerId: s.id, code: s.voucher.code, issuedAt: s.voucher.issuedAt });
+    // Mã gắn với ngân hàng Đạt sau cùng của hồ sơ, như mã cấp lúc chấm Đạt ngân hàng thứ 2.
+    const [voucher] = s.voucher
+      ? await db
+          .insert(vouchers)
+          .values({
+            customerId: s.id,
+            customerBankId: passedRowId,
+            code: s.voucher.code,
+            issuedAt: s.voucher.issuedAt,
+          })
+          .returning({ id: vouchers.id })
+      : [];
     if (s.zalo)
       await db.insert(zaloMessages).values({
         customerId: s.id,
+        voucherId: voucher?.id ?? null,
         kind: "voucher",
         toPhone: B.bParentPhone(s.n),
         status: s.zalo.status,

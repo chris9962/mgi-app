@@ -26,10 +26,16 @@ async function message(status: "queued" | "sent" | "failed" = "queued") {
     status: "reviewed",
     banks: [{ key: "A", status: "passed" }],
   });
-  await insertVoucher(c.id);
+  const voucher = await insertVoucher(c.id, c.rows.A);
   const [row] = await db
     .insert(zaloMessages)
-    .values({ customerId: c.id, kind: "voucher", toPhone: "0987654321", status })
+    .values({
+      customerId: c.id,
+      voucherId: voucher.id,
+      kind: "voucher",
+      toPhone: "0987654321",
+      status,
+    })
     .returning();
   return row;
 }
@@ -47,7 +53,7 @@ describe("Xoá tin Zalo Đang gửi", () => {
       .from(auditLog)
       .where(and(eq(auditLog.action, "delete_zalo"), eq(auditLog.targetId, m.id)));
     expect(a.detail).toEqual({ customerId: m.customerId, toPhone: "0987654321" });
-    expect(await queueVoucherZalo(staffA, m.customerId, null)).toEqual({ ok: true });
+    expect(await queueVoucherZalo(staffA, m.customerId, m.voucherId!, null)).toEqual({ ok: true });
   });
 
   test("ngoài phạm vi trả 404; tin Lỗi và tin Đã gửi trả 409, tin còn nguyên", async () => {

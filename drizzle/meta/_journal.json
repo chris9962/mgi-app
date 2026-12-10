@@ -253,6 +253,13 @@
       "when": 1796893957884,
       "tag": "0035_customer_bank_gift_paid",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796894868667,
+      "tag": "0036_voucher_per_bank",
+      "breakpoints": true
     }
   ]
 }

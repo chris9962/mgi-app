@@ -214,7 +214,11 @@ describe("bấm Đạt trên ảnh cũ", () => {
       fullName: "Edgeb Ảnh Cũ",
       status: "pending_review",
       submittedAt: new Date(),
-      banks: [{ key: "A", status: "pending" }],
+      // B Đạt trước nên A là ngân hàng Đạt thứ 2, Đạt thì cấp voucher.
+      banks: [
+        { key: "A", status: "pending" },
+        { key: "B", status: "passed" },
+      ],
     });
     const seen = await photosOf(c.rows.A);
     expect(

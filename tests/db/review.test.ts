@@ -28,16 +28,26 @@ let p: Program;
 let staffA: SessionUser;
 let staffA2: SessionUser;
 let staffB: SessionUser;
+let staffC: SessionUser;
 
 type Status = "selected" | "pending" | "passed" | "failed";
-async function student(a: Status = "pending", b: Status | null = "pending") {
+async function student(
+  a: Status = "pending",
+  b: Status | null = "pending",
+  more: { c?: Status; parentPhone?: string } = {},
+) {
   return insertCustomer(p, {
     fullName: "Review Trần Minh Anh",
     className: "11A3",
     phone: "0987654321",
+    parentPhone: more.parentPhone,
     status: a === "selected" ? "banks_selected" : "pending_review",
     submittedAt: a === "selected" ? null : new Date(),
-    banks: [{ key: "A", status: a }, ...(b ? [{ key: "B", status: b }] : [])],
+    banks: [
+      { key: "A", status: a },
+      ...(b ? [{ key: "B", status: b }] : []),
+      ...(more.c ? [{ key: "C", status: more.c }] : []),
+    ],
   });
 }
 
@@ -77,15 +87,16 @@ function memoryStore() {
 beforeAll(async () => {
   await cleanTestUsers();
   process.env.VOUCHER_SECRET ||= "khoa-test";
-  p = await setupProgram("review", ["A", "B"]);
+  p = await setupProgram("review", ["A", "B", "C"]);
   staffA = await makeActor("review_staff_a", "staff", [], [p.bank.A]);
   staffA2 = await makeActor("review_staff_a2", "staff", [], [p.bank.A]);
   staffB = await makeActor("review_staff_b", "staff", [], [p.bank.B]);
+  staffC = await makeActor("review_staff_c", "staff", [], [p.bank.C]);
 });
 afterAll(cleanTestUsers);
 
 describe("đánh dấu", () => {
-  test("Đạt đầu tiên: khoá kết quả, ghi lịch sử, cấp voucher, xếp một tin Zalo cho phụ huynh", async () => {
+  test("Đạt đầu tiên: khoá kết quả, ghi lịch sử; chưa cấp voucher, chưa xếp tin Zalo", async () => {
     const c = await student();
     expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
     const row = await rowOf(c.rows.A);
@@ -95,11 +106,8 @@ describe("đánh dấu", () => {
     );
     const cust = await customerOf(c.id);
     expect([cust.status, cust.firstPassedAt !== null]).toEqual(["pending_review", true]);
-    const [v] = await vouchersOf(c.id);
-    expect(v.code).toMatch(/^R-RTMA-11A3-[23456789A-HJKMNP-Z]{4}$/);
-    expect((await zaloOf(c.id)).map((m) => [m.kind, m.status, m.toPhone, m.attempts])).toEqual([
-      ["voucher", "queued", "0987654321", 0],
-    ]);
+    expect(await vouchersOf(c.id)).toEqual([]);
+    expect(await zaloOf(c.id)).toEqual([]);
     const [a] = await db
       .select()
       .from(auditLog)
@@ -107,26 +115,50 @@ describe("đánh dấu", () => {
     expect(a.userId).toBe(staffA.id);
   });
 
-  test("hết ngân hàng chờ thì hồ sơ sang Đã kiểm tra; ngân hàng đạt sau không cấp thêm voucher, tin Zalo", async () => {
-    const c = await student();
+  test("Đạt thứ 2: cấp 1 mã cho chính ngân hàng đó, xếp 1 tin Zalo của mã tới SĐT phụ huynh; hết ngân hàng chờ thì Đã kiểm tra", async () => {
+    const c = await student("pending", "pending", { parentPhone: "0912345678" });
     expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
     expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
     expect((await customerOf(c.id)).status).toBe("reviewed");
-    expect((await vouchersOf(c.id)).length).toBe(1);
-    expect((await zaloOf(c.id)).length).toBe(1);
+    const [v, ...rest] = await vouchersOf(c.id);
+    expect(rest).toEqual([]);
+    expect(v.customerBankId).toBe(c.rows.B);
+    expect(v.code).toMatch(/^R-RTMA-11A3-[23456789A-HJKMNP-Z]{4}$/);
+    expect(
+      (await zaloOf(c.id)).map((m) => [m.kind, m.status, m.toPhone, m.attempts, m.voucherId]),
+    ).toEqual([["voucher", "queued", "0912345678", 0, v.id]]);
+    const [audit] = await db
+      .select({ detail: auditLog.detail })
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "review_customer_bank"), eq(auditLog.targetId, c.rows.B)));
+    expect(audit.detail).toMatchObject({ voucher: v.code });
   });
 
-  test("Không đạt không cấp voucher; đổi sang Đạt khi chưa có voucher thì cấp như lượt đầu", async () => {
-    const c = await student("pending", null);
-    expect(await mark(staffA, c.rows.A, "failed")).toEqual({ ok: true });
+  test("3 ngân hàng Đạt: 2 mã khác nhau, mỗi mã 1 tin; không có SĐT phụ huynh (đủ 18 tuổi) thì gửi SĐT của học sinh", async () => {
+    const c = await student("pending", "pending", { c: "pending" });
+    expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
+    expect(await mark(staffC, c.rows.C, "passed")).toEqual({ ok: true });
+    expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
+    const issued = await vouchersOf(c.id);
+    expect(issued.map((v) => v.customerBankId).sort()).toEqual([c.rows.B, c.rows.C].sort());
+    expect(new Set(issued.map((v) => v.code)).size).toBe(2);
+    const messages = await zaloOf(c.id);
+    expect(messages.map((m) => m.toPhone)).toEqual(["0987654321", "0987654321"]);
+    expect(messages.map((m) => m.voucherId).sort()).toEqual(issued.map((v) => v.id).sort());
+  });
+
+  test("Không đạt không cấp voucher; đổi sang Đạt khi đã có ngân hàng Đạt khác thì cấp như lượt Đạt thứ 2", async () => {
+    const c = await student();
+    expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
+    expect(await mark(staffB, c.rows.B, "failed")).toEqual({ ok: true });
     expect((await customerOf(c.id)).status).toBe("reviewed");
-    expect((await vouchersOf(c.id)).length).toBe(0);
-    expect(await mark(staffA2, c.rows.A, "passed", "failed")).toEqual({ ok: true });
-    expect((await eventsOf([c.rows.A])).map((e) => [e.result, e.previousResult])).toEqual([
+    expect(await vouchersOf(c.id)).toEqual([]);
+    expect(await mark(staffB, c.rows.B, "passed", "failed")).toEqual({ ok: true });
+    expect((await eventsOf([c.rows.B])).map((e) => [e.result, e.previousResult])).toEqual([
       ["failed", null],
       ["passed", "failed"],
     ]);
-    expect((await vouchersOf(c.id)).length).toBe(1);
+    expect((await vouchersOf(c.id)).map((v) => v.customerBankId)).toEqual([c.rows.B]);
     expect((await zaloOf(c.id)).length).toBe(1);
     expect((await customerOf(c.id)).status).toBe("reviewed");
   });
@@ -164,16 +196,17 @@ describe("đánh dấu", () => {
     });
   });
 
-  test("thiếu VOUCHER_SECRET thì từ chối Đạt cấp voucher, không ghi gì; Không đạt vẫn ghi được", async () => {
-    const c = await student();
+  test("thiếu VOUCHER_SECRET thì từ chối Đạt thứ 2, không ghi gì; Đạt đầu và Không đạt vẫn ghi được", async () => {
+    const c = await student("pending", "pending", { c: "pending" });
     const secret = process.env.VOUCHER_SECRET;
     delete process.env.VOUCHER_SECRET;
     try {
-      expect(await mark(staffA, c.rows.A, "passed")).toMatchObject({ ok: false, status: 500 });
-      expect((await rowOf(c.rows.A)).status).toBe("pending");
-      expect((await eventsOf([c.rows.A])).length).toBe(0);
-      expect((await customerOf(c.id)).firstPassedAt).toBeNull();
-      expect(await mark(staffB, c.rows.B, "failed")).toEqual({ ok: true });
+      expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
+      expect(await mark(staffB, c.rows.B, "passed")).toMatchObject({ ok: false, status: 500 });
+      expect((await rowOf(c.rows.B)).status).toBe("pending");
+      expect((await eventsOf([c.rows.B])).length).toBe(0);
+      expect(await vouchersOf(c.id)).toEqual([]);
+      expect(await mark(staffC, c.rows.C, "failed")).toEqual({ ok: true });
     } finally {
       process.env.VOUCHER_SECRET = secret;
     }
@@ -268,16 +301,18 @@ describe("trùng mã voucher", () => {
     const other = await student();
     await db.insert(vouchers).values({ customerId: other.id, code: taken });
     expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
+    expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
     const [v] = await vouchersOf(c.id);
     expect(v.code).toBe(voucherCode(input, process.env.VOUCHER_SECRET!, 1));
     expect((await zaloOf(c.id)).length).toBe(1);
-    expect((await rowOf(c.rows.A)).status).toBe("passed");
+    expect((await rowOf(c.rows.B)).status).toBe("passed");
   });
 });
 
 describe("đánh dấu cùng lúc", () => {
   test("hai người cùng đánh dấu một dòng: người sau nhận lỗi, chỉ một lịch sử, một voucher, một tin Zalo", async () => {
     const c = await student();
+    expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
     const results = await Promise.all([
       mark(staffA, c.rows.A, "passed"),
       mark(staffA2, c.rows.A, "passed"),
@@ -289,7 +324,7 @@ describe("đánh dấu cùng lúc", () => {
     expect((await zaloOf(c.id)).length).toBe(1);
   });
 
-  test("hai người cùng bấm Đạt hai ngân hàng của một học sinh: cả hai ghi được, chỉ một voucher, một tin Zalo", async () => {
+  test("hai người cùng bấm Đạt hai ngân hàng của một học sinh: cả hai ghi được, chỉ ngân hàng Đạt sau có voucher và tin Zalo", async () => {
     for (let i = 0; i < 5; i++) {
       const c = await student();
       const results = await Promise.all([

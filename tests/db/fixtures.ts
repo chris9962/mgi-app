@@ -175,11 +175,12 @@ export async function addPhotoCheck(
     .values({ customerBankId, status: "done", passed, total, createdAt, checkedAt: createdAt });
 }
 
-export async function insertVoucher(customerId: string) {
+export async function insertVoucher(customerId: string, customerBankId: string | null = null) {
   const [row] = await db
     .insert(vouchers)
     .values({
       customerId,
+      customerBankId,
       code: `ZZTEST-${randomUUID().slice(0, 12).toUpperCase()}`,
       issuedAt: new Date("2026-11-20T03:00:00Z"),
     })

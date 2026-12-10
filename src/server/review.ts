@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, or } from "drizzle-orm";
+import { and, count, eq, isNull, ne, or } from "drizzle-orm";
 import { db } from "./db/client";
 import {
   bankPhotoSlots,
@@ -15,7 +15,7 @@ import { queuePhotoChecks } from "./photoChecks";
 import { deleteImage, putImage, type PutResult } from "./storage";
 import { syncCustomerStatus } from "./customerStatus";
 import { voucherCode, voucherSecret } from "./voucher";
-import { queueVoucherMessage } from "./zalo/queue";
+import { queueVoucherMessage, voucherPhone } from "./zalo/queue";
 import { reviewsBank } from "@/lib/permissions";
 import type { CustomerBankStatus } from "@/lib/studentState";
 import type { SessionUser } from "@/lib/types";
@@ -82,6 +82,7 @@ export async function reviewCustomerBank(
         fullName: customers.fullName,
         className: customers.className,
         phone: customers.phone,
+        parentPhone: customers.parentPhone,
         status: customers.status,
         firstPassedAt: customers.firstPassedAt,
         schoolName: schools.name,
@@ -113,7 +114,21 @@ export async function reviewCustomerBank(
       if (current.length !== seen.size || current.some((ph) => !seen.has(ph.id)))
         return STALE_PHOTOS;
     }
-    const issue = input.result === "passed" && !c.firstPassedAt;
+    // Từ 2026-12-10: ngân hàng Đạt đầu không cấp mã; mỗi ngân hàng Đạt sau đó một mã, kể cả ví.
+    const otherPassed =
+      input.result === "passed"
+        ? await tx
+            .select({ id: customerBanks.id })
+            .from(customerBanks)
+            .where(
+              and(
+                eq(customerBanks.customerId, c.id),
+                eq(customerBanks.status, "passed"),
+                ne(customerBanks.id, input.customerBankId),
+              ),
+            )
+        : [];
+    const issue = otherPassed.length > 0;
     const secret = voucherSecret();
     if (issue && !secret)
       return fail("Máy chủ chưa cài khoá voucher (VOUCHER_SECRET), chưa đánh dấu Đạt được.", 500);
@@ -133,6 +148,8 @@ export async function reviewCustomerBank(
       previousResult: from === "pending" ? null : from,
     });
 
+    if (input.result === "passed" && !c.firstPassedAt)
+      await tx.update(customers).set({ firstPassedAt: now }).where(eq(customers.id, c.id));
     let code: string | undefined;
     if (issue) {
       const voucherInput = {
@@ -143,13 +160,27 @@ export async function reviewCustomerBank(
         fullName: c.fullName,
         className: c.className,
       };
-      await tx.update(customers).set({ firstPassedAt: now }).where(eq(customers.id, c.id));
+      // Mã thứ n của học sinh bắt đầu từ lượt n: mã trước của chính học sinh đã dùng các lượt nhỏ hơn.
+      const [{ issued }] = await tx
+        .select({ issued: count() })
+        .from(vouchers)
+        .where(eq(vouchers.customerId, c.id));
+      let voucherId = "";
       for (let attempt = 0; ; attempt++) {
-        const candidate = voucherCode(voucherInput, secret!, attempt);
+        const candidate = voucherCode(voucherInput, secret!, issued + attempt);
         // Savepoint: mã trùng thì chỉ lượt ghi voucher bị huỷ, transaction đánh dấu chạy tiếp với lượt sinh kế tiếp.
         const inserted = await tx
           .transaction(async (sp) => {
-            await sp.insert(vouchers).values({ code: candidate, customerId: c.id, issuedAt: now });
+            const [v] = await sp
+              .insert(vouchers)
+              .values({
+                code: candidate,
+                customerId: c.id,
+                customerBankId: input.customerBankId,
+                issuedAt: now,
+              })
+              .returning({ id: vouchers.id });
+            voucherId = v.id;
             return true;
           })
           .catch((e: unknown) => {
@@ -161,7 +192,7 @@ export async function reviewCustomerBank(
           break;
         }
       }
-      await queueVoucherMessage(tx, c.id, c.phone);
+      await queueVoucherMessage(tx, c.id, voucherId, voucherPhone(c));
     }
 
     await syncCustomerStatus(tx, c.id);
