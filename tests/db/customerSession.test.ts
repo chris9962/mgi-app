@@ -55,7 +55,6 @@ const form = (schoolId: string, fullName: string, phone: string) =>
     phone,
     dob: "2000-01-01",
     consent: true,
-    existingBankIds: [],
   });
 
 const withBank = (fullName: string, phone: string) =>

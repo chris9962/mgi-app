@@ -21,7 +21,6 @@ const CUSTOMER_TONE: Record<CustomerStatus, Tone> = {
   banks_selected: "neutral",
   pending_review: "progress",
   reviewed: "neutral",
-  no_bank: "neutral",
 };
 
 const BANK_MARK: Partial<Record<CustomerBankStatus, React.ReactNode>> = {

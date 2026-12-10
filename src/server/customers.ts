@@ -7,7 +7,6 @@ import {
   bankPhotoSlots,
   banks,
   customerBanks,
-  customerExistingBanks,
   customerSessions,
   customers,
   insuranceOrders,
@@ -206,21 +205,14 @@ const withLogoUrls = (list: ProgramBank[], store: PhotoStore) =>
     })),
   );
 
-// no_bank là điểm dừng: chỉ khi ngân hàng đã có phủ hết ngân hàng của chương trình ở trường (bỏ qua lượt). Hết lượt chỉ là tạm.
-function hasAllBanks(candidates: Candidate[], existing: Set<string>): boolean {
+// Hết lượt chỉ là tạm; mọi ngân hàng của chương trình ở trường đã có dòng thì không còn gì để mở thêm.
+function hasAllBanks(candidates: Candidate[], taken: Set<string>): boolean {
   const program = new Set(candidates.map((c) => c.bankId));
-  return program.size > 0 && [...program].every((id) => existing.has(id));
+  return program.size > 0 && [...program].every((id) => taken.has(id));
 }
 
 export const openBanksAtSchool = async (schoolId: string, month = currentYearMonth()) =>
   openBanksOf(await loadCandidates(db, schoolId, month), new Set());
-
-// Ô tick ngân hàng đã có ở B1 dùng cùng tập với hasAllBanks: ngân hàng đang hết lượt vẫn phải tick được, không thì học sinh đủ ngân hàng kẹt ở màn hết lượt.
-export const programBanksAtSchool = async (
-  schoolId: string,
-  month = currentYearMonth(),
-  store: PhotoStore = s3PhotoStore,
-) => withLogoUrls(banksOf(await loadCandidates(db, schoolId, month)), store);
 
 export { newCustomerToken } from "./customerSessions";
 
@@ -252,19 +244,10 @@ export async function touchCustomer(id: string, sessionId: string): Promise<void
 export async function createCustomer(
   values: CustomerFormValues,
   ip: string | null,
-  month = currentYearMonth(),
 ): Promise<{ ok: true; id: string; token: string } | Fail> {
   const school = await publicSchool(values.schoolId);
   if (!school) return fail("Không tìm thấy trường.", 404, "schoolId");
   if (!school.active) return fail("Trường đã đóng.", 409, "schoolId");
-  const existing = [...new Set(values.existingBankIds)];
-  if (
-    existing.length &&
-    (await db.select({ id: banks.id }).from(banks).where(inArray(banks.id, existing))).length !==
-      existing.length
-  ) {
-    return fail("Ngân hàng không có trong danh sách.", 400, "existingBankIds");
-  }
   const nameSearch = plain(values.fullName);
   const [duplicate] = await db
     .select({ id: customers.id })
@@ -272,8 +255,6 @@ export async function createCustomer(
     .where(and(eq(customers.nameSearch, nameSearch), eq(customers.phone, values.phone)))
     .limit(1);
   if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true };
-  const candidates = await loadCandidates(db, school.id, month);
-  const noBank = hasAllBanks(candidates, new Set(existing));
   const created = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(customers)
@@ -288,25 +269,12 @@ export async function createCustomer(
         createdIp: ip && isIP(ip) ? ip : null,
         consentAt: new Date(),
         consentVersion: CONSENT_VERSION,
-        status: noBank ? "no_bank" : "new",
       })
       .returning({ id: customers.id });
-    if (existing.length)
-      await tx
-        .insert(customerExistingBanks)
-        .values(existing.map((bankId) => ({ customerId: row.id, bankId })));
     const { token } = await startCustomerSession(tx, row.id, null);
     return { id: row.id, token };
   });
   return { ok: true, ...created };
-}
-
-async function existingBankIds(ex: Executor, customerId: string): Promise<Set<string>> {
-  const rows = await ex
-    .select({ id: customerExistingBanks.bankId })
-    .from(customerExistingBanks)
-    .where(eq(customerExistingBanks.customerId, customerId));
-  return new Set(rows.map((r) => r.id));
 }
 
 export async function ownCustomerInfo(
@@ -314,7 +282,6 @@ export async function ownCustomerInfo(
 ): Promise<{ ok: true; info: CustomerSelfEditInput } | Fail> {
   if (customer.status === "pending_review" || customer.status === "reviewed")
     return fail("Hồ sơ đã gửi kiểm tra.", 409);
-  const existing = await existingBankIds(db, customer.id);
   return {
     ok: true,
     info: {
@@ -323,7 +290,6 @@ export async function ownCustomerInfo(
       dob: customer.dob ?? "",
       phone: customer.phone,
       parentPhone: customer.parentPhone ?? "",
-      existingBankIds: [...existing],
     },
   };
 }
@@ -332,16 +298,7 @@ export async function ownCustomerInfo(
 export async function updateOwnCustomer(
   customer: Customer,
   values: CustomerSelfEditValues,
-  month = currentYearMonth(),
 ): Promise<{ ok: true } | Fail> {
-  const existing = [...new Set(values.existingBankIds)];
-  if (
-    existing.length &&
-    (await db.select({ id: banks.id }).from(banks).where(inArray(banks.id, existing))).length !==
-      existing.length
-  ) {
-    return fail("Ngân hàng không có trong danh sách.", 400, "existingBankIds");
-  }
   return db.transaction(async (tx) => {
     const [current] = await tx
       .select({
@@ -354,8 +311,7 @@ export async function updateOwnCustomer(
       .where(eq(customers.id, customer.id))
       .for("update", { of: customers });
     if (current?.status === "banks_selected") return fail("Hồ sơ đã chọn ngân hàng.", 409);
-    if (current?.status !== "new" && current?.status !== "no_bank")
-      return fail("Hồ sơ đã gửi kiểm tra.", 409);
+    if (current?.status !== "new") return fail("Hồ sơ đã gửi kiểm tra.", 409);
     if (!current.schoolActive) return fail("Trường đã đóng.", 409);
     const [duplicate] = await tx
       .select({ id: customers.id })
@@ -369,10 +325,6 @@ export async function updateOwnCustomer(
       )
       .limit(1);
     if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true as const };
-    const noBank = hasAllBanks(
-      await loadCandidates(tx, current.schoolId, month),
-      new Set(existing),
-    );
     await tx
       .update(customers)
       .set({
@@ -382,14 +334,8 @@ export async function updateOwnCustomer(
         dob: values.dob,
         phone: values.phone,
         parentPhone: values.parentPhone,
-        status: noBank ? "no_bank" : "new",
       })
       .where(eq(customers.id, customer.id));
-    await tx.delete(customerExistingBanks).where(eq(customerExistingBanks.customerId, customer.id));
-    if (existing.length)
-      await tx
-        .insert(customerExistingBanks)
-        .values(existing.map((bankId) => ({ customerId: customer.id, bankId })));
     return { ok: true as const };
   });
 }
@@ -477,7 +423,7 @@ export async function reserveBanks(
       .innerJoin(schools, eq(schools.id, customers.schoolId))
       .where(eq(customers.id, customer.id))
       .for("update", { of: customers });
-    if (!current || current.status === "no_bank") return fail("Hồ sơ đã chọn ngân hàng.", 409);
+    if (!current) return fail("Hồ sơ đã chọn ngân hàng.", 409);
     const taken = await tx
       .select({
         bankId: customerBanks.bankId,
@@ -493,18 +439,12 @@ export async function reserveBanks(
     // Trường đóng thì không giữ chỗ mới; học sinh đã giữ chỗ vẫn nộp ảnh và gửi kiểm tra.
     if (!current.schoolActive) return fail("Trường đã đóng.", 409);
     const candidates = await loadCandidates(tx, current.schoolId, month, true);
-    const existing = new Set([
-      ...(await existingBankIds(tx, customer.id)),
-      ...taken.map((r) => r.bankId),
-    ]);
-    const open = openBanksOf(candidates, existing);
-    if (!open.length) {
-      if (!hasAllBanks(candidates, existing))
-        return fail("Ngân hàng đã hết lượt trong tháng này.", 409);
-      if (taken.length) return fail("Không còn ngân hàng nào để mở thêm.", 409);
-      await tx.update(customers).set({ status: "no_bank" }).where(eq(customers.id, customer.id));
-      return fail("Không còn ngân hàng nào phù hợp.", 409);
-    }
+    const takenIds = new Set(taken.map((r) => r.bankId));
+    const open = openBanksOf(candidates, takenIds);
+    if (!open.length)
+      return hasAllBanks(candidates, takenIds)
+        ? fail("Không còn ngân hàng nào để mở thêm.", 409)
+        : fail("Ngân hàng đã hết lượt trong tháng này.", 409);
     const chosen = [...new Set(bankIds)];
     if (chosen.some((id) => !open.some((b) => b.id === id)))
       return fail("Ngân hàng vừa hết lượt. Chọn lại.", 409, "bankIds");
@@ -753,17 +693,8 @@ export async function studentState(
     .select({ id: schools.id, name: schools.name, active: schools.active })
     .from(schools)
     .where(eq(schools.id, customer.schoolId));
-  const [existing, settings] = await Promise.all([existingBankIds(db, customer.id), getSettings()]);
-  const existingBanks = existing.size
-    ? (
-        await db
-          .select({ name: banks.name })
-          .from(banks)
-          .where(inArray(banks.id, [...existing]))
-          .orderBy(asc(banks.sortOrder), asc(banks.name))
-      ).map((b) => b.name)
-    : [];
-  let status = customer.status;
+  const settings = await getSettings();
+  const status = customer.status;
   const chosen = await chosenBanks(customer, store);
   const firstRoundOpen = chosen.some((b) => b.status === "selected" && !b.added);
   let eligibleBanks: StudentState["eligibleBanks"] = [];
@@ -774,16 +705,9 @@ export async function studentState(
   ) {
     const candidates = await loadCandidates(db, customer.schoolId, month);
     eligibleBanks = await withLogoUrls(
-      openBanksOf(candidates, new Set([...existing, ...chosen.map((b) => b.bankId)])),
+      openBanksOf(candidates, new Set(chosen.map((b) => b.bankId))),
       store,
     );
-    if (status === "new" && !eligibleBanks.length && hasAllBanks(candidates, existing)) {
-      await db
-        .update(customers)
-        .set({ status: "no_bank" })
-        .where(and(eq(customers.id, customer.id), eq(customers.status, "new")));
-      status = "no_bank";
-    }
   }
   const done = status === "pending_review" || status === "reviewed";
   const voucher = done ? await studentVoucher(customer, store) : null;
@@ -808,7 +732,6 @@ export async function studentState(
     parentPhone: customer.parentPhone,
     voucher,
     eligibleBanks,
-    existingBanks,
     banks: chosen,
     zaloUrl: settings.zaloUrl,
     zaloOaUrl: settings.zaloOaUrl,

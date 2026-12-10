@@ -26,10 +26,8 @@ async function student(): Promise<Customer> {
       phone: `0920000${phoneSeq}`,
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: [],
     }),
     null,
-    MONTH,
   );
   if (!r.ok) throw new Error(r.message);
   return fresh(r.id);

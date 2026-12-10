@@ -115,10 +115,6 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT_PHONE, { delay: 40 });
   });
 
-  await test.step("Chọn ngân hàng đã có tài khoản", async () => {
-    await page.getByRole("checkbox", { name: /VPBank/ }).check();
-  });
-
   await test.step("Đọc điều khoản, bấm Đồng ý", async () => {
     await page.getByRole("button", { name: "điều khoản xử lý dữ liệu cá nhân" }).click();
     await look(page, 2000);

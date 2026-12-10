@@ -8,7 +8,6 @@ export const CUSTOMER_STATUSES = [
   "banks_selected",
   "pending_review",
   "reviewed",
-  "no_bank",
 ] as const satisfies readonly CustomerStatus[];
 
 export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = {
@@ -16,7 +15,6 @@ export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = {
   banks_selected: "Đã chọn ngân hàng",
   pending_review: "Chờ kiểm tra",
   reviewed: "Đã kiểm tra",
-  no_bank: "Không có ngân hàng",
 };
 
 export const PASSED_LABEL = {

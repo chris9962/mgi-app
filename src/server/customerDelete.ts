@@ -3,7 +3,6 @@ import { db } from "./db/client";
 import {
   banks,
   customerBanks,
-  customerExistingBanks,
   customers,
   insuranceOrders,
   proofPhotos,
@@ -83,7 +82,6 @@ export async function deleteCustomer(
       .where(eq(vouchers.customerId, id));
     if (ids.length) await tx.delete(reviewEvents).where(inArray(reviewEvents.customerBankId, ids));
     await tx.delete(customerBanks).where(eq(customerBanks.customerId, id));
-    await tx.delete(customerExistingBanks).where(eq(customerExistingBanks.customerId, id));
     await tx.delete(zaloMessages).where(eq(zaloMessages.customerId, id));
     await tx.delete(insuranceOrders).where(eq(insuranceOrders.customerId, id));
     await tx.delete(vouchers).where(eq(vouchers.customerId, id));

@@ -60,9 +60,6 @@ async function removeCustomers(customers: string[], codes: string[] = []): Promi
       ).map((r) => r.key)
     : [];
   if (customers.length) {
-    await db
-      .delete(s.customerExistingBanks)
-      .where(inArray(s.customerExistingBanks.customerId, customers));
     await db.delete(s.insuranceOrders).where(inArray(s.insuranceOrders.customerId, customers));
     await db.delete(s.zaloMessages).where(inArray(s.zaloMessages.customerId, customers));
     await db.delete(s.vouchers).where(inArray(s.vouchers.customerId, customers));
@@ -102,8 +99,6 @@ export async function cleanStudentEdge() {
       ).flatMap((r) => (r.key ? [r.key] : []))
     : [];
   const keys = await removeCustomers(await customersOf(schools), codes);
-  if (banks.length)
-    await db.delete(s.customerExistingBanks).where(inArray(s.customerExistingBanks.bankId, banks));
   if (codes.length) {
     await db
       .delete(s.referralCodeSchools)

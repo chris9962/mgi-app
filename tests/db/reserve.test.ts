@@ -85,7 +85,7 @@ const addCode = async (
   code[key] = r.id;
 };
 
-async function student(schoolKey: string, existing: string[] = []): Promise<Customer> {
+async function student(schoolKey: string): Promise<Customer> {
   phoneSeq += 1;
   const r = await createCustomer(
     CustomerForm.parse({
@@ -95,10 +95,8 @@ async function student(schoolKey: string, existing: string[] = []): Promise<Cust
       phone: `0910000${phoneSeq}`,
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: existing.map((k) => bank[k]),
     }),
     null,
-    MONTH,
   );
   if (!r.ok) throw new Error(r.message);
   const [row] = await db.select().from(customers).where(eq(customers.id, r.id));
@@ -126,7 +124,7 @@ beforeAll(async () => {
   await addCode("B-1", "B", "S", 10);
   await addCode("C-1", "C", "S", 10);
   await addCode("D-FULL", "D", "S", 1);
-  const holder = await student("S", ["A", "B", "C"]);
+  const holder = await student("S");
   await db.insert(customerBanks).values({
     customerId: holder.id,
     bankId: bank.D,
@@ -164,34 +162,32 @@ beforeAll(async () => {
 afterAll(cleanTestUsers);
 
 describe("B2 danh sách đủ điều kiện", () => {
-  test("loại ngân hàng đã có và ngân hàng mã hết lượt", async () => {
-    const c = await student("S", ["A"]);
-    expect((await studentState(c, MONTH)).eligibleBanks.map((b) => b.id)).toEqual([bank.B, bank.C]);
+  test("loại ngân hàng mã hết lượt", async () => {
+    const c = await student("S");
+    expect((await studentState(c, MONTH)).eligibleBanks.map((b) => b.id)).toEqual([
+      bank.A,
+      bank.B,
+      bank.C,
+    ]);
   });
 
   test("mỗi ngân hàng kèm link logo ký từ khoá logo ở bảng banks, chưa có logo thì null", async () => {
     const key = "logos/2026-11-09/3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f.webp";
     await db.update(banks).set({ logoKey: key }).where(eq(banks.id, bank.B));
-    const c = await student("S", ["A"]);
+    const c = await student("S");
     expect(
       (await studentState(c, MONTH, fakeStore().store)).eligibleBanks.map((b) => b.logoUrl),
-    ).toEqual([`https://s3.test/${key}?get`, null]);
+    ).toEqual([null, `https://s3.test/${key}?get`, null]);
   });
 
-  test("đã có mọi ngân hàng của chương trình ở trường thì hồ sơ là no_bank ngay từ B1; còn ngân hàng chỉ hết lượt thì vẫn là new", async () => {
-    expect((await student("S", ["A", "B", "C", "D"])).status).toBe("no_bank");
-    const c = await student("S", ["A", "B", "C"]);
-    expect(c.status).toBe("new");
-    expect((await studentState(c, MONTH)).eligibleBanks).toEqual([]);
-  });
-
-  test("ngân hàng chưa có bị tắt sau khi khai, các ngân hàng đã có phủ hết chương trình thì hồ sơ sang no_bank", async () => {
-    const c = await student("COVER", ["P"]);
-    expect(c.status).toBe("new");
+  test("mọi ngân hàng của trường bị tắt sau khi khai thì hồ sơ vẫn là new, danh sách rỗng", async () => {
+    const c = await student("COVER");
+    await setBankActive(manager, bank.P, false);
     await setBankActive(manager, bank.Q, false);
     const state = await studentState(c, MONTH);
-    expect([state.customer.status, state.eligibleBanks]).toEqual(["no_bank", []]);
-    expect(await statusOf(c.id)).toBe("no_bank");
+    expect([state.customer.status, state.eligibleBanks]).toEqual(["new", []]);
+    expect(await statusOf(c.id)).toBe("new");
+    await setBankActive(manager, bank.P, true);
     await setBankActive(manager, bank.Q, true);
   });
 });
@@ -244,12 +240,22 @@ describe("B2 giữ chỗ", () => {
     });
   });
 
-  test("ngân hàng đã có hoặc mã hết lượt thì không giữ được", async () => {
-    const c = await student("S", ["B"]);
-    expect(await reserveBanks(c, [bank.A, bank.B], MONTH)).toMatchObject({
+  test("mọi ngân hàng của trường đã có dòng trong hồ sơ thì không còn ngân hàng để mở thêm", async () => {
+    const c = await student("COVER");
+    expect(await reserveBanks(c, [bank.P, bank.Q], MONTH)).toEqual({ ok: true });
+    await db
+      .update(customerBanks)
+      .set({ status: "pending" })
+      .where(eq(customerBanks.customerId, c.id));
+    expect(await reserveBanks(c, [bank.P], MONTH)).toEqual({
       ok: false,
       status: 409,
+      message: "Không còn ngân hàng nào để mở thêm.",
     });
+  });
+
+  test("mã hết lượt thì không giữ được", async () => {
+    const c = await student("S");
     expect(await reserveBanks(c, [bank.A, bank.D], MONTH)).toMatchObject({
       ok: false,
       status: 409,
@@ -258,10 +264,12 @@ describe("B2 giữ chỗ", () => {
   });
 
   test("còn 1 thì chọn đúng 1, vị trí 1", async () => {
-    const c = await student("S", ["A", "B"]);
-    expect(await reserveBanks(c, [bank.C, bank.A], MONTH)).toMatchObject({ ok: false });
-    expect(await reserveBanks(c, [bank.C], MONTH)).toEqual({ ok: true });
-    expect((await rowsOf(c.id)).map((r) => [r.slot, r.bankId])).toEqual([[1, bank.C]]);
+    const c = await student("COVER");
+    await setBankActive(manager, bank.Q, false);
+    expect(await reserveBanks(c, [bank.P, bank.Q], MONTH)).toMatchObject({ ok: false });
+    expect(await reserveBanks(c, [bank.P], MONTH)).toEqual({ ok: true });
+    await setBankActive(manager, bank.Q, true);
+    expect((await rowsOf(c.id)).map((r) => [r.slot, r.bankId])).toEqual([[1, bank.P]]);
   });
 
   test("mã hết lượt sau khi khai thì hồ sơ vẫn là new, lúc mở web hoặc lúc bấm Tiếp tục", async () => {

@@ -75,19 +75,15 @@ const withParentPhoneByAge = <S extends typeof contact>(shape: S) =>
 export const CustomerForm = withParentPhoneByAge({
   schoolId: uuid(),
   ...contact,
-  existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD),
   consent: z.literal(true, { error: "Chưa đồng ý điều khoản xử lý dữ liệu cá nhân." }),
 });
 
-// Người quản ngân hàng sửa thông tin khai ở B1; trường và ngân hàng đã có không đổi được.
+// Người quản ngân hàng sửa thông tin khai ở B1; trường không đổi được.
 export const CustomerEditForm = withParentPhoneByAge(contact);
 export type CustomerEditValues = z.output<typeof CustomerEditForm>;
 
-// Học sinh tự sửa B1 trước khi gửi kiểm tra: đổi được cả ngân hàng đã có, trường thì không.
-export const CustomerSelfEditForm = withParentPhoneByAge({
-  ...contact,
-  existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD),
-});
+// Học sinh tự sửa B1 trước khi gửi kiểm tra: trường không đổi được.
+export const CustomerSelfEditForm = withParentPhoneByAge(contact);
 export type CustomerSelfEditValues = z.output<typeof CustomerSelfEditForm>;
 export type CustomerSelfEditInput = z.input<typeof CustomerSelfEditForm>;
 

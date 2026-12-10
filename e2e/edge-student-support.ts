@@ -66,11 +66,10 @@ export async function apiCreate(
   request: APIRequestContext,
   schoolId: string,
   who: Info,
-  existingBankIds: string[] = [],
 ): Promise<ApiStudent> {
   const res = await request.post(`${STUDENT}/api/customers`, {
     headers: ORIGIN,
-    data: { schoolId, dob: "2000-01-01", ...who, consent: true, existingBankIds },
+    data: { schoolId, dob: "2000-01-01", ...who, consent: true },
   });
   expect(res.status(), await res.text()).toBe(201);
   const { id, token } = await res.json();

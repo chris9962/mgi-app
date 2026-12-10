@@ -49,7 +49,7 @@ export function profileStage(
   status: CustomerStatus,
   banks: { status: CustomerBankStatus; added: boolean }[],
 ): ProfileStage {
-  if (status === "new" || status === "no_bank") return "choose";
+  if (status === "new") return "choose";
   if (status === "banks_selected" || banks.some((b) => b.status === "selected" && !b.added))
     return "open";
   if (status === "pending_review") return "pending";

@@ -123,9 +123,6 @@ export async function cleanE2e() {
       : []),
   ].map((r) => r.key!);
   if (customers.length) {
-    await db
-      .delete(s.customerExistingBanks)
-      .where(inArray(s.customerExistingBanks.customerId, customers));
     await db.delete(s.insuranceOrders).where(inArray(s.insuranceOrders.customerId, customers));
     await db.delete(s.zaloMessages).where(inArray(s.zaloMessages.customerId, customers));
     await db.delete(s.vouchers).where(inArray(s.vouchers.customerId, customers));

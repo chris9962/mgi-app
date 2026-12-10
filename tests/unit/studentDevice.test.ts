@@ -203,9 +203,8 @@ describe("bước của hồ sơ ở hộp Hồ sơ trên máy này", () => {
     added,
   });
 
-  test("chưa chọn ngân hàng, hay đã có đủ ngân hàng", () => {
+  test("chưa chọn ngân hàng", () => {
     expect(profileStage("new", [])).toBe("choose");
-    expect(profileStage("no_bank", [])).toBe("choose");
   });
 
   test("đã chọn ngân hàng, hay còn ngân hàng chọn ở bước 2 ban đầu chưa gửi", () => {

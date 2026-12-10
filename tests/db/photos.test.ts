@@ -54,10 +54,8 @@ async function student(): Promise<Customer> {
       phone: `0910000${phoneSeq}`,
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: [],
     }),
     null,
-    MONTH,
   );
   if (!r.ok) throw new Error(r.message);
   const [row] = await db.select().from(customers).where(eq(customers.id, r.id));
@@ -408,10 +406,8 @@ describe("các bước hướng dẫn trên web học sinh", () => {
           phone: `0910000${phoneSeq}`,
           dob: "2000-01-01",
           consent: true,
-          existingBankIds: [],
         }),
         null,
-        MONTH,
       );
       if (!fresh.ok) throw new Error(fresh.message);
       const [freshRow] = await db.select().from(customers).where(eq(customers.id, fresh.id));

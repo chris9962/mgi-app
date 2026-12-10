@@ -396,7 +396,7 @@ test("điện thoại thấp 375x548 và nằm ngang 844x390: hàng nút của b
         true,
       ]);
     }
-    const last = page.getByRole("radio", { name: "Không có ngân hàng" });
+    const last = page.getByRole("radio", { name: "Đã kiểm tra" });
     await last.scrollIntoViewIfNeeded();
     expect((await box(last)).bottom).toBeLessThanOrEqual(navTop);
   }

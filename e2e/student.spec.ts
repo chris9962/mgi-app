@@ -167,7 +167,6 @@ test("ảnh 15 MB gửi qua API tới đủ route: proxy không cắt body ở 1
       phone: "0987000222",
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: [],
     },
   });
   expect(created.status()).toBe(201);

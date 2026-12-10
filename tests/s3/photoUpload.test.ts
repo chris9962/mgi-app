@@ -36,10 +36,8 @@ async function student(): Promise<{ customer: Customer; token: string; customerB
       phone: `0910000${phoneSeq}`,
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: [],
     }),
     null,
-    "2026-11",
   );
   if (!r.ok) throw new Error(r.message);
   const fresh = async () => (await db.select().from(customers).where(eq(customers.id, r.id)))[0];

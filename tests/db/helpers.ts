@@ -70,9 +70,6 @@ export async function cleanTestUsers() {
     ).map((r) => r.id);
     if (rows.length)
       await db.delete(s.reviewEvents).where(inArray(s.reviewEvents.customerBankId, rows));
-    await db
-      .delete(s.customerExistingBanks)
-      .where(inArray(s.customerExistingBanks.customerId, testCustomers));
     const orderUrls = (
       await db
         .select({ id: s.insuranceOrders.id })

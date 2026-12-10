@@ -16,7 +16,6 @@ export type InfoDraft = {
   dob: string;
   phone: string;
   parentPhone: string;
-  existingBankIds: string[];
 };
 
 const STEPS = ["Dán và gửi", "Mở link nhân viên gửi lại"];

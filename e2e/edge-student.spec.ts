@@ -1,6 +1,6 @@
 import { confirmSend, sendDialog } from "./edge-student-support";
 import { expect, test } from "@playwright/test";
-import { BANK, CODE, NAME, SCHOOL } from "../scripts/e2e-data-student";
+import { BANK, NAME, SCHOOL } from "../scripts/e2e-data-student";
 import { MULTI_PROFILE } from "../src/lib/studentDevice";
 import {
   LATER,
@@ -14,7 +14,6 @@ import {
   apiSubmit,
   dbOp,
   device,
-  expectInsideBox,
   expectInsideScreen,
   expectNoSideScroll,
   fillInfo,
@@ -58,11 +57,7 @@ test.describe("A. Mở link và chọn trường", () => {
     await page.goto(`/t/${SCHOOL.long}`);
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
     await expect(page.getByText(NAME.schoolLong, { exact: true })).toBeVisible();
-    const banks = page.getByRole("group", { name: "Ngân hàng đã có tài khoản" });
-    await expect(banks.getByRole("checkbox", { name: NAME.bankLongSpace })).toBeVisible();
-    await expect(banks.getByRole("checkbox", { name: NAME.bankLongWord })).toBeVisible();
     await expectNoSideScroll(page);
-    await expectInsideScreen(page, banks.locator("label"));
     await expectInsideScreen(page, page.getByRole("button", { name: "Tiếp tục" }));
 
     await dbOp("school", SCHOOL.long, "closed");
@@ -533,76 +528,14 @@ test.describe("B. B1 khai thông tin", () => {
     expect(await page.locator("img[src='x']").count()).toBe(0);
   });
 
-  test("B14 trường chưa có ngân hàng: không có khối ngân hàng đã có, gửi xong thấy hết lượt", async ({
-    page,
-  }) => {
+  test("B14 trường chưa có ngân hàng: gửi xong thấy hết lượt", async ({ page }) => {
     await onDevice(page, device(SCHOOL.empty));
     await page.goto("/");
     await expect(page.getByText(NAME.schoolEmpty)).toBeVisible();
-    await expect(page.getByRole("group", { name: "Ngân hàng đã có tài khoản" })).toHaveCount(0);
     await fillInfo(page, info("Không Ngân Hàng"));
     await next(page).click();
     await expect(
       page.getByRole("heading", { name: "Ngân hàng đã hết lượt trong tháng này" }),
-    ).toBeVisible();
-  });
-
-  test("B16 mọi ngân hàng của trường hết lượt: vẫn có ô tick đủ ngân hàng, tick đủ thì thấy Không có ngân hàng nào phù hợp", async ({
-    page,
-    request,
-  }) => {
-    dbOp("reset", SCHOOL.quota);
-    dbOp("quota", CODE.q2, "1");
-    try {
-      await apiPick(request, await apiCreate(request, SCHOOL.quota, info("Lấy Hết Lượt B1")), [
-        BANK.q1,
-        BANK.q2,
-      ]);
-      await onDevice(page, device(SCHOOL.quota));
-      await page.goto("/");
-      await expect(page.getByText(NAME.schoolQuota)).toBeVisible();
-      const banks = page.getByRole("group", { name: "Ngân hàng đã có tài khoản" });
-      await expect(banks.getByRole("checkbox")).toHaveCount(2);
-      await fillInfo(page, info("Có Đủ Ngân Hàng Hết Lượt"));
-      for (const name of [NAME.q1, NAME.q2])
-        await banks.getByRole("checkbox", { name, exact: true }).check();
-      await next(page).click();
-      await expect(
-        page.getByRole("heading", { name: "Không có ngân hàng nào phù hợp" }),
-      ).toBeVisible();
-    } finally {
-      dbOp("reset", SCHOOL.quota);
-    }
-  });
-
-  test("B17 ô tick cạnh tên ngân hàng rất dài, có và không có dấu cách, cạnh tên ngắn: ô tick giữ 18 px", async ({
-    page,
-  }) => {
-    for (const school of [SCHOOL.long, SCHOOL.mixed]) {
-      await onDevice(page, device(school));
-      await page.goto("/");
-      // Mỗi ngân hàng một hàng, ô tick trong suốt phủ cả hàng: hàng nằm gọn trong màn hình, logo giữ 72 px.
-      const group = page.getByRole("group", { name: "Ngân hàng đã có tài khoản" });
-      await expect(group.getByRole("checkbox")).toHaveCount(2);
-      await expectInsideScreen(page, group.locator("label"));
-      await expectInsideBox(group.locator("label"), ":scope > span");
-      for (const w of await group
-        .locator("label > span:first-of-type")
-        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width)))
-        expect(w, "bề ngang logo").toBeCloseTo(72, 0);
-      await expectNoSideScroll(page);
-    }
-  });
-
-  test("B15 tick đủ mọi ngân hàng của trường thì thấy Không có ngân hàng nào phù hợp", async ({
-    page,
-  }) => {
-    await fillInfo(page, info("Có Đủ Ngân Hàng"));
-    for (const name of [NAME.p1, NAME.p3, NAME.p4])
-      await page.getByRole("checkbox", { name }).check();
-    await next(page).click();
-    await expect(
-      page.getByRole("heading", { name: "Không có ngân hàng nào phù hợp" }),
     ).toBeVisible();
   });
 });

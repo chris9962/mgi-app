@@ -1,13 +1,12 @@
 import type { StudentGuideSteps } from "./guideSteps";
 import type { VoucherState } from "./voucherState";
 
-export type CustomerStatus = "new" | "banks_selected" | "pending_review" | "reviewed" | "no_bank";
+export type CustomerStatus = "new" | "banks_selected" | "pending_review" | "reviewed";
 
 export type StudentSchool = {
   id: string;
   name: string;
   active: boolean;
-  banks: { id: string; name: string; logoUrl: string | null }[];
 };
 
 // Ngân hàng ở bước 2: thông tin hiện trong hộp xem trước khi chọn.
@@ -61,7 +60,6 @@ export type StudentState = {
   parentPhone: string | null;
   voucher: StudentVoucher | null;
   eligibleBanks: StudentBankInfo[];
-  existingBanks: string[];
   banks: StudentBank[];
   zaloUrl: string;
   zaloOaUrl: string;

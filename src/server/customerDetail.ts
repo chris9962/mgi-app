@@ -5,7 +5,6 @@ import {
   bankPhotoSlots,
   banks,
   customerBanks,
-  customerExistingBanks,
   customerSessions,
   customers,
   insuranceOrders,
@@ -79,7 +78,6 @@ export type CustomerDetail = {
   schoolName: string;
   submittedAt: Date | null;
   lastSeenAt: Date | null;
-  existingBanks: string[];
   duplicates: { id: string; fullName: string; schoolName: string }[];
   voucher: { id: string; code: string; issuedAt: Date } | null;
   insurance: { id: string; code: string; status: OrderStatus; product: InsuranceProduct } | null;
@@ -147,108 +145,94 @@ export async function getCustomerDetail(
   const mine = rows.filter((r) => reviewsBank(actor, r.bankId));
   const mineIds = mine.map((r) => r.id);
   const bankIds = rows.map((r) => r.bankId);
-  const [
-    managers,
-    slots,
-    photos,
-    checks,
-    existing,
-    duplicates,
-    [voucher],
-    [insurance],
-    [zalo],
-    [session],
-  ] = await Promise.all([
-    bankIds.length
-      ? db
-          .select({ bankId: userManagedBanks.bankId, id: users.id, fullName: users.fullName })
-          .from(userManagedBanks)
-          .innerJoin(users, and(eq(users.id, userManagedBanks.userId), eq(users.active, true)))
-          .where(inArray(userManagedBanks.bankId, bankIds))
-          .orderBy(asc(users.fullName))
-      : [],
-    mine.length
-      ? db
-          .select()
-          .from(bankPhotoSlots)
-          .where(
-            inArray(
-              bankPhotoSlots.guideId,
-              mine.map((r) => r.guideId),
-            ),
-          )
-          .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name))
-      : [],
-    mineIds.length
-      ? db
-          .select({
-            id: proofPhotos.id,
-            customerBankId: proofPhotos.customerBankId,
-            slotId: proofPhotos.slotId,
-            uploaderId: proofPhotos.uploadedBy,
-            uploadedBy: uploader.fullName,
-            createdAt: proofPhotos.createdAt,
-          })
-          .from(proofPhotos)
-          .leftJoin(uploader, eq(uploader.id, proofPhotos.uploadedBy))
-          .where(and(inArray(proofPhotos.customerBankId, mineIds), isNull(proofPhotos.replacedAt)))
-      : [],
-    mineIds.length
-      ? db
-          .selectDistinctOn([photoChecks.customerBankId])
-          .from(photoChecks)
-          .where(inArray(photoChecks.customerBankId, mineIds))
-          .orderBy(photoChecks.customerBankId, desc(photoChecks.createdAt))
-      : [],
-    db
-      .select({ name: banks.name })
-      .from(customerExistingBanks)
-      .innerJoin(banks, eq(banks.id, customerExistingBanks.bankId))
-      .where(eq(customerExistingBanks.customerId, id))
-      .orderBy(asc(banks.sortOrder)),
-    db
-      .select({ id: customers.id, fullName: customers.fullName, schoolName: schools.name })
-      .from(customers)
-      .innerJoin(schools, eq(schools.id, customers.schoolId))
-      .where(
-        and(
-          eq(customers.nameSearch, c.nameSearch),
-          eq(customers.phone, c.phone),
-          ne(customers.id, id),
-          customerWhere(actor, parseCustomerFilters({})),
-        ),
-      )
-      .orderBy(asc(customers.createdAt))
-      .limit(10),
-    db
-      .select({ id: vouchers.id, code: vouchers.code, issuedAt: vouchers.issuedAt })
-      .from(vouchers)
-      .where(eq(vouchers.customerId, id)),
-    // Mã chỉ có một đơn chưa huỷ (insurance_orders_one_per_voucher); đơn huỷ hết thì tặng lại được.
-    db
-      .select({
-        id: insuranceOrders.id,
-        code: insuranceOrders.code,
-        status: insuranceOrders.status,
-        product: insuranceOrders.product,
-      })
-      .from(insuranceOrders)
-      .where(and(eq(insuranceOrders.customerId, id), ne(insuranceOrders.status, "cancelled"))),
-    db
-      .select({
-        status: zaloMessages.status,
-        toPhone: zaloMessages.toPhone,
-        sentAt: zaloMessages.sentAt,
-        attempts: zaloMessages.attempts,
-        error: zaloMessages.error,
-      })
-      .from(zaloMessages)
-      .where(and(eq(zaloMessages.customerId, id), eq(zaloMessages.kind, ZALO_KIND_VOUCHER))),
-    db
-      .select({ createdAt: customerSessions.createdAt, lastSeenAt: customerSessions.lastSeenAt })
-      .from(customerSessions)
-      .where(and(eq(customerSessions.customerId, id), isNull(customerSessions.revokedAt))),
-  ]);
+  const [managers, slots, photos, checks, duplicates, [voucher], [insurance], [zalo], [session]] =
+    await Promise.all([
+      bankIds.length
+        ? db
+            .select({ bankId: userManagedBanks.bankId, id: users.id, fullName: users.fullName })
+            .from(userManagedBanks)
+            .innerJoin(users, and(eq(users.id, userManagedBanks.userId), eq(users.active, true)))
+            .where(inArray(userManagedBanks.bankId, bankIds))
+            .orderBy(asc(users.fullName))
+        : [],
+      mine.length
+        ? db
+            .select()
+            .from(bankPhotoSlots)
+            .where(
+              inArray(
+                bankPhotoSlots.guideId,
+                mine.map((r) => r.guideId),
+              ),
+            )
+            .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name))
+        : [],
+      mineIds.length
+        ? db
+            .select({
+              id: proofPhotos.id,
+              customerBankId: proofPhotos.customerBankId,
+              slotId: proofPhotos.slotId,
+              uploaderId: proofPhotos.uploadedBy,
+              uploadedBy: uploader.fullName,
+              createdAt: proofPhotos.createdAt,
+            })
+            .from(proofPhotos)
+            .leftJoin(uploader, eq(uploader.id, proofPhotos.uploadedBy))
+            .where(
+              and(inArray(proofPhotos.customerBankId, mineIds), isNull(proofPhotos.replacedAt)),
+            )
+        : [],
+      mineIds.length
+        ? db
+            .selectDistinctOn([photoChecks.customerBankId])
+            .from(photoChecks)
+            .where(inArray(photoChecks.customerBankId, mineIds))
+            .orderBy(photoChecks.customerBankId, desc(photoChecks.createdAt))
+        : [],
+      db
+        .select({ id: customers.id, fullName: customers.fullName, schoolName: schools.name })
+        .from(customers)
+        .innerJoin(schools, eq(schools.id, customers.schoolId))
+        .where(
+          and(
+            eq(customers.nameSearch, c.nameSearch),
+            eq(customers.phone, c.phone),
+            ne(customers.id, id),
+            customerWhere(actor, parseCustomerFilters({})),
+          ),
+        )
+        .orderBy(asc(customers.createdAt))
+        .limit(10),
+      db
+        .select({ id: vouchers.id, code: vouchers.code, issuedAt: vouchers.issuedAt })
+        .from(vouchers)
+        .where(eq(vouchers.customerId, id)),
+      // Mã chỉ có một đơn chưa huỷ (insurance_orders_one_per_voucher); đơn huỷ hết thì tặng lại được.
+      db
+        .select({
+          id: insuranceOrders.id,
+          code: insuranceOrders.code,
+          status: insuranceOrders.status,
+          product: insuranceOrders.product,
+        })
+        .from(insuranceOrders)
+        .where(and(eq(insuranceOrders.customerId, id), ne(insuranceOrders.status, "cancelled"))),
+      db
+        .select({
+          status: zaloMessages.status,
+          toPhone: zaloMessages.toPhone,
+          sentAt: zaloMessages.sentAt,
+          attempts: zaloMessages.attempts,
+          error: zaloMessages.error,
+        })
+        .from(zaloMessages)
+        .where(and(eq(zaloMessages.customerId, id), eq(zaloMessages.kind, ZALO_KIND_VOUCHER))),
+      db
+        .select({ createdAt: customerSessions.createdAt, lastSeenAt: customerSessions.lastSeenAt })
+        .from(customerSessions)
+        .where(and(eq(customerSessions.customerId, id), isNull(customerSessions.revokedAt))),
+    ]);
 
   return {
     id: c.id,
@@ -262,7 +246,6 @@ export async function getCustomerDetail(
     schoolName: c.schoolName,
     submittedAt: c.submittedAt,
     lastSeenAt: c.lastSeenAt,
-    existingBanks: existing.map((e) => e.name),
     duplicates,
     voucher: voucher ?? null,
     insurance: voucher ? (insurance ?? null) : null,

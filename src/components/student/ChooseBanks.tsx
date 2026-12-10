@@ -133,9 +133,6 @@ export function ChooseBanks({
           );
         })}
       </ul>
-      {single && state.existingBanks.length > 0 && (
-        <p className="mt-3 text-sm text-text-2">Đã có: {state.existingBanks.join(", ")}.</p>
-      )}
       {message && (
         <p role="alert" className="mt-3 text-sm text-danger">
           {message}
@@ -157,20 +154,6 @@ export function ChooseBanks({
           Tiếp tục
         </Button>
       </Bottom>
-    </>
-  );
-}
-
-export function NoBank({ state, onEdit }: { state: StudentState; onEdit: Edit }) {
-  return (
-    <>
-      <EditHead onEdit={onEdit} />
-      <EndBlock
-        mark
-        title="Không có ngân hàng nào phù hợp"
-        hint="Đã có tài khoản ở tất cả ngân hàng trong chương trình."
-      />
-      <SupportButton state={state} />
     </>
   );
 }

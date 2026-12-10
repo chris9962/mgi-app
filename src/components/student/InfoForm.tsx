@@ -1,6 +1,5 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -13,7 +12,7 @@ import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import { upsertProfile, writeTab } from "@/lib/studentDevice";
 import type { StudentSchool } from "@/lib/studentState";
 import type { InfoDraft } from "./DuplicateProfile";
-import { BankLogo, Bottom } from "./parts";
+import { Bottom } from "./parts";
 
 const EMPTY = { fullName: "", className: "", dob: "", phone: "", parentPhone: "" };
 type Key = keyof typeof EMPTY;
@@ -49,7 +48,6 @@ export function InfoForm({
         }
       : EMPTY,
   );
-  const [existing, setExisting] = useState<string[]>(start?.existingBankIds ?? []);
   const [touched, setTouched] = useState<Set<Key>>(new Set());
   const [serverError, setServerError] = useState<{ field?: string; message: string } | null>(null);
   const [pending, setPending] = useState(false);
@@ -58,7 +56,7 @@ export function InfoForm({
   const [termsOpen, setTermsOpen] = useState(false);
   const termsLinkId = useId();
 
-  const raw = { ...values, schoolId: school.id, existingBankIds: existing, consent };
+  const raw = { ...values, schoolId: school.id, consent };
   const parsed = CustomerForm.safeParse(raw);
   const errors = new Map<string, string>();
   if (!parsed.success)
@@ -83,20 +81,10 @@ export function InfoForm({
     event.preventDefault();
     if (!parsed.success || pending) return;
     setPending(true);
-    const { fullName, className, dob, phone, parentPhone, existingBankIds } = parsed.data;
-    const draft = {
-      fullName,
-      className,
-      dob,
-      phone,
-      parentPhone: parentPhone ?? "",
-      existingBankIds,
-    };
+    const { fullName, className, dob, phone, parentPhone } = parsed.data;
+    const draft = { fullName, className, dob, phone, parentPhone: parentPhone ?? "" };
     if (initial) {
-      const saved = await studentApi("PATCH", "/api/customers/me", {
-        ...values,
-        existingBankIds: existing,
-      });
+      const saved = await studentApi("PATCH", "/api/customers/me", values);
       if (!saved.ok && saved.status === 409 && isDuplicate(saved.data) && onDuplicate)
         return onDuplicate(draft, zaloUrlOf(saved.data));
       // 409: hồ sơ đã đổi ở máy chủ (tab khác đã chọn ngân hàng, trường vừa đóng): tải lại để màn khớp máy chủ.
@@ -147,45 +135,6 @@ export function InfoForm({
           autoComplete="off"
           {...field("parentPhone")}
         />
-      )}
-      {school.banks.length > 0 && (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-[13px] text-text-2">Ngân hàng đã có tài khoản</legend>
-          {/* Mỗi ngân hàng một hàng: tên đầy đủ dài, xếp ba cột thì gãy bốn dòng. */}
-          <div className="flex flex-col gap-2">
-            {school.banks.map((b) => (
-              <label
-                key={b.id}
-                className="group relative flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-field-border bg-card px-3 py-2 transition-colors duration-200 has-checked:border-accent has-checked:bg-accent-soft/40 has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-accent"
-              >
-                {/* Ô tick trong suốt phủ cả hàng: viền nổi và dấu tick bên phải báo đã chọn; bàn phím, trợ năng và test vẫn thấy ô tick. */}
-                <input
-                  type="checkbox"
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                  checked={existing.includes(b.id)}
-                  onChange={(e) =>
-                    setExisting((list) =>
-                      e.target.checked ? [...list, b.id] : list.filter((id) => id !== b.id),
-                    )
-                  }
-                />
-                <span className="w-[72px] flex-none">
-                  <BankLogo src={b.logoUrl} />
-                </span>
-                <span className="min-w-0 flex-1 text-[14px] leading-snug wrap-anywhere">
-                  {b.name}
-                </span>
-                <Check
-                  size={18}
-                  strokeWidth={3}
-                  aria-hidden
-                  className="flex-none text-accent-ink opacity-0 transition-opacity duration-200 group-has-checked:opacity-100"
-                />
-              </label>
-            ))}
-          </div>
-          <span className="text-[13px] text-text-3">Chưa có thì bỏ trống</span>
-        </fieldset>
       )}
       {!initial && (
         <div className="flex flex-wrap items-center gap-x-1.5">

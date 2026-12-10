@@ -2,16 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor, TEST_QR_KEY } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { customerBanks, customerExistingBanks, customers } from "../../src/server/db/schema";
+import { customerBanks, customers } from "../../src/server/db/schema";
 import { createBank, setBankActive } from "../../src/server/banks";
 import { createSchool, setSchoolActive } from "../../src/server/schools";
 import { createCode, setCodeActive } from "../../src/server/referralCodes";
-import {
-  createCustomer,
-  customerFromRequest,
-  openBanksAtSchool,
-  programBanksAtSchool,
-} from "../../src/server/customers";
+import { createCustomer, customerFromRequest, openBanksAtSchool } from "../../src/server/customers";
 import { BankForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { CONSENT_VERSION } from "../../src/lib/consent";
@@ -80,7 +75,6 @@ const form = (extra: Record<string, unknown> = {}) => ({
   phone: "0987654321",
   dob: "2000-01-01",
   consent: true,
-  existingBankIds: [],
   ...extra,
 });
 
@@ -133,18 +127,6 @@ describe("ngân hàng mở ở trường", () => {
     ]);
     expect(await openBanksAtSchool(emptySchoolId, MONTH)).toEqual([]);
   });
-
-  test("B1 hỏi ngân hàng đã có trên mọi ngân hàng của chương trình ở trường, kể cả ngân hàng hết lượt", async () => {
-    expect((await programBanksAtSchool(schoolId, MONTH)).map((b) => b.id)).toEqual([
-      bank.MB,
-      bank.VPB,
-      bank.FULL,
-    ]);
-    const first = (await programBanksAtSchool(schoolId, MONTH))[0];
-    expect(first).toMatchObject({ hotline: null, overview: null });
-    expect(first).not.toHaveProperty("steps");
-    expect(await programBanksAtSchool(emptySchoolId, MONTH)).toEqual([]);
-  });
 });
 
 describe("B1 khai thông tin", () => {
@@ -154,7 +136,6 @@ describe("B1 khai thông tin", () => {
     expect(fails({ fullName: " " })).toBe(true);
     expect(fails({ className: "  " })).toBe(true);
     expect(fails({ phone: "09876543210" })).toBe(true);
-    expect(fails({ existingBankIds: ["x"] })).toBe(true);
     expect(fails({ schoolId: "abc" })).toBe(true);
   });
 
@@ -195,11 +176,8 @@ describe("B1 khai thông tin", () => {
     });
   });
 
-  test("lưu hồ sơ: lớp viết hoa bỏ khoảng trắng, họ tên gọn khoảng trắng, name_search bỏ dấu, ngân hàng đã có, IP", async () => {
-    const r = await createCustomer(
-      CustomerForm.parse(form({ existingBankIds: [bank.MB] })),
-      "203.0.113.7",
-    );
+  test("lưu hồ sơ: lớp viết hoa bỏ khoảng trắng, họ tên gọn khoảng trắng, name_search bỏ dấu, IP", async () => {
+    const r = await createCustomer(CustomerForm.parse(form()), "203.0.113.7");
     if (!r.ok) throw new Error(r.message);
     const [row] = await db.select().from(customers).where(eq(customers.id, r.id));
     expect(row).toMatchObject({
@@ -212,40 +190,18 @@ describe("B1 khai thông tin", () => {
     });
     expect(row.consentVersion).toBe(CONSENT_VERSION);
     expect(row.consentAt).toBeInstanceOf(Date);
-    expect(
-      (
-        await db
-          .select()
-          .from(customerExistingBanks)
-          .where(eq(customerExistingBanks.customerId, r.id))
-      ).map((x) => x.bankId),
-    ).toEqual([bank.MB]);
     const found = await customerFromRequest(
       new Request("http://bank.localhost", { headers: { Authorization: `Bearer ${r.token}` } }),
     );
     expect(found?.id).toBe(r.id);
   });
 
-  test("đã có mọi ngân hàng của chương trình ở trường, kể cả ngân hàng hết lượt, thì hồ sơ là no_bank", async () => {
-    const r = await createCustomer(
-      CustomerForm.parse(
-        form({ phone: "0987654322", existingBankIds: [bank.MB, bank.VPB, bank.FULL] }),
-      ),
-      null,
+  test("form cũ còn gửi existingBankIds: máy chủ bỏ qua, hồ sơ vẫn là new", async () => {
+    const parsed = CustomerForm.parse(
+      form({ phone: "0987654322", existingBankIds: [bank.MB, bank.VPB, bank.FULL] }),
     );
-    if (!r.ok) throw new Error(r.message);
-    const [row] = await db
-      .select({ status: customers.status })
-      .from(customers)
-      .where(eq(customers.id, r.id));
-    expect(row.status).toBe("no_bank");
-  });
-
-  test("ngân hàng chưa có chỉ đang hết lượt thì hồ sơ vẫn là new", async () => {
-    const r = await createCustomer(
-      CustomerForm.parse(form({ phone: "0987654323", existingBankIds: [bank.MB, bank.VPB] })),
-      null,
-    );
+    expect(parsed).not.toHaveProperty("existingBankIds");
+    const r = await createCustomer(parsed, null);
     if (!r.ok) throw new Error(r.message);
     const [row] = await db
       .select({ status: customers.status })
@@ -266,14 +222,5 @@ describe("B1 khai thông tin", () => {
     expect(
       await createCustomer(CustomerForm.parse(form({ schoolId: closed })), null),
     ).toMatchObject({ ok: false, status: 409 });
-  });
-
-  test("ngân hàng đã có không tồn tại thì từ chối", async () => {
-    expect(
-      await createCustomer(
-        CustomerForm.parse(form({ existingBankIds: ["00000000-0000-4000-8000-000000000000"] })),
-        null,
-      ),
-    ).toMatchObject({ ok: false, field: "existingBankIds" });
   });
 });

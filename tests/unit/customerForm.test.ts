@@ -18,7 +18,6 @@ const VALID = {
   phone: "0987654321",
   dob: "2000-01-01",
   consent: true,
-  existingBankIds: [],
 };
 // Câu báo lỗi tiếng Việt luôn có ít nhất một chữ có dấu; câu mặc định của zod ("Invalid input...") thì không.
 const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
@@ -33,8 +32,6 @@ describe("câu báo lỗi của form học sinh", () => {
     ["id trường sai", CustomerForm, { ...VALID, schoolId: "abc" }],
     ["họ tên là số", CustomerForm, { ...VALID, fullName: 123 }],
     ["SĐT phụ huynh là số", CustomerForm, { ...VALID, phone: 987654321 }],
-    ["ngân hàng đã có sai id", CustomerForm, { ...VALID, existingBankIds: ["x"] }],
-    ["ngân hàng đã có không phải mảng", CustomerForm, { ...VALID, existingBankIds: "x" }],
     ["lớp quá dài", CustomerForm, { ...VALID, className: "A".repeat(30) }],
     ["thiếu đồng ý", CustomerForm, { ...VALID, consent: undefined }],
     ["đồng ý là false", CustomerForm, { ...VALID, consent: false }],

@@ -29,7 +29,6 @@ export const customerStatus = pgEnum("customer_status", [
   "banks_selected",
   "pending_review",
   "reviewed",
-  "no_bank",
 ]);
 export const customerBankStatus = pgEnum("customer_bank_status", [
   "selected",
@@ -394,19 +393,6 @@ export const customerLoginLinks = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("customer_login_links_customer").on(t.customerId)],
-);
-
-export const customerExistingBanks = pgTable(
-  "customer_existing_banks",
-  {
-    customerId: uuid("customer_id")
-      .notNull()
-      .references(() => customers.id),
-    bankId: uuid("bank_id")
-      .notNull()
-      .references(() => banks.id),
-  },
-  (t) => [primaryKey({ columns: [t.customerId, t.bankId] })],
 );
 
 export const customerBanks = pgTable(

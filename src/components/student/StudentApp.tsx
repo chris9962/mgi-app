@@ -35,7 +35,7 @@ import {
   Steps,
   UploadContext,
 } from "./parts";
-import { BanksFull, ChooseBanks, NoBank } from "./ChooseBanks";
+import { BanksFull, ChooseBanks } from "./ChooseBanks";
 import { DuplicateProfile, type InfoDraft } from "./DuplicateProfile";
 import { GiftDialog } from "./GiftDialog";
 import { InfoForm } from "./InfoForm";
@@ -76,7 +76,7 @@ const loadFailed = (status: number, link?: string, login?: string): Screen => ({
   login,
 });
 
-const PROFILE_STEP = { new: 2, no_bank: 2, banks_selected: 3, pending_review: 4, reviewed: 4 };
+const PROFILE_STEP = { new: 2, banks_selected: 3, pending_review: 4, reviewed: 4 };
 // Ngân hàng chọn ở bước 2 ban đầu mà chưa gửi thì vẫn ở bước 3 dù đã gửi ngân hàng khác.
 // Tới màn Kết quả rồi thì không còn thanh 3 bước: ngân hàng mở thêm làm trong hộp (chốt 2026-12-04).
 const inFirstRound = (state: StudentState) =>
@@ -685,8 +685,7 @@ type ProfileProps = {
 
 function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfileProps) {
   const { status } = state.customer;
-  if (!state.school.active && (status === "new" || status === "no_bank"))
-    return <AppHead shown title="Trường đã đóng" />;
+  if (!state.school.active && status === "new") return <AppHead shown title="Trường đã đóng" />;
   const giftTarget = giftFor && state.gifts.find((g) => !g.claim && g.bankId === giftFor.bankId);
   const gift = giftTarget && (
     <GiftDialog
@@ -710,8 +709,6 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
           onEdit={onEdit}
         />
       );
-    case "no_bank":
-      return <NoBank state={state} onEdit={onEdit} />;
     case "banks_selected":
       return <OpenAccount state={state} onChange={() => onChange()} onEdit={onEdit} />;
     case "pending_review":

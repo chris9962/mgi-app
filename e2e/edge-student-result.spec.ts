@@ -142,7 +142,7 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await expect(page.getByRole("button", { name: "Gửi kiểm tra" })).toHaveCount(0);
 });
 
-test("F8 nút Zalo nổi ở màn hết lượt, màn không có ngân hàng phù hợp và màn kết quả: hộp Hỗ trợ qua Zalo nằm gọn trong khổ 390 px", async ({
+test("F8 nút Zalo nổi ở màn hết lượt và màn kết quả: hộp Hỗ trợ qua Zalo nằm gọn trong khổ 390 px", async ({
   page,
   request,
 }) => {
@@ -153,15 +153,6 @@ test("F8 nút Zalo nổi ở màn hết lượt, màn không có ngân hàng ph�
       SCHOOL.empty,
       await apiCreate(request, SCHOOL.empty, info("Zalo Hết Lượt")),
       "Ngân hàng đã hết lượt trong tháng này",
-    ],
-    [
-      SCHOOL.photo,
-      await apiCreate(request, SCHOOL.photo, info("Zalo Đủ Ngân Hàng"), [
-        BANK.p1,
-        BANK.p3,
-        BANK.p4,
-      ]),
-      "Không có ngân hàng nào phù hợp",
     ],
     [
       SCHOOL.long,

@@ -105,7 +105,6 @@ export async function apiStudent(
       dob: "2000-01-01",
       ...info,
       consent: true,
-      existingBankIds: [],
     },
   });
   expect(created.status()).toBe(201);

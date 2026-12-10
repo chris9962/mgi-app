@@ -62,7 +62,6 @@ beforeAll(async () => {
       phone: "0910000601",
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: [],
     }),
     null,
   );
@@ -124,7 +123,6 @@ describe("route ghi của học sinh", () => {
       phone: "0910000602",
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: [],
     };
     expect(
       (await createRoute(req("/api/customers", { origin: "http://evil.example", body }))).status,
@@ -146,7 +144,6 @@ describe("route ghi của học sinh", () => {
       phone: "0910000603",
       dob: "2000-01-01",
       consent: true,
-      existingBankIds: [],
     };
     const request = req("/api/customers", { body });
     request.headers.set("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
@@ -161,7 +158,7 @@ describe("route ghi của học sinh", () => {
 
 describe("route sửa thông tin ở bước 1", () => {
   test("trùng họ tên và SĐT phụ huynh của hồ sơ khác thì 409 kèm duplicate và link Zalo, như lúc tạo hồ sơ", async () => {
-    const values = { className: "10A1", dob: "2000-01-01", existingBankIds: [] };
+    const values = { className: "10A1", dob: "2000-01-01" };
     const c = await createCustomer(
       CustomerForm.parse({
         ...values,

@@ -71,7 +71,6 @@ beforeAll(async () => {
         phone: `091000081${i}`,
         dob: "2000-01-01",
         consent: true,
-        existingBankIds: [],
       }),
       null,
     );
@@ -250,7 +249,6 @@ describe("tạo hồ sơ trên máy đã có hồ sơ", () => {
           phone: "0910000815",
           dob: "2000-01-01",
           consent: true,
-          existingBankIds: [],
         }),
       }),
     );

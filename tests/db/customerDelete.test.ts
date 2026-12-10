@@ -7,7 +7,6 @@ import { db } from "../../src/server/db/client";
 import {
   auditLog,
   customerBanks,
-  customerExistingBanks,
   customers,
   giftClaims,
   photoChecks,
@@ -48,7 +47,6 @@ async function full() {
   await db
     .insert(reviewEvents)
     .values({ customerBankId: c.rows.A, userId: p.manager.id, result: "passed" });
-  await db.insert(customerExistingBanks).values({ customerId: c.id, bankId: p.bank.C });
   await db
     .insert(vouchers)
     .values({ customerId: c.id, code: `ZZTEST-${randomUUID().slice(0, 8)}` });
@@ -100,12 +98,6 @@ describe("xoá hồ sơ", () => {
       [],
     );
     expect(await db.select().from(giftClaims).where(eq(giftClaims.customerId, c.id))).toEqual([]);
-    expect(
-      await db
-        .select()
-        .from(customerExistingBanks)
-        .where(eq(customerExistingBanks.customerId, c.id)),
-    ).toEqual([]);
     expect(s.removed.sort()).toEqual([...c.keys].sort());
     const [a] = await db
       .select()

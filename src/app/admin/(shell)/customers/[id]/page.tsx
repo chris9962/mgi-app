@@ -357,7 +357,6 @@ export default async function CustomerPage({
     ],
     ...(c.address ? ([["Địa chỉ", c.address]] as InfoItem[]) : []),
     ...(c.dob ? ([["Ngày sinh", formatDay(c.dob)]] as InfoItem[]) : []),
-    ["Đã có TK", c.existingBanks.length ? c.existingBanks.join(", ") : muted("Không có")],
     [
       "Hồ sơ trùng",
       c.duplicates.length ? (

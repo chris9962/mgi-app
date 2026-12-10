@@ -88,12 +88,7 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
     { zaloOaUrl: "https://zalo.me/oa", zaloUrl: "https://zalo.me/a", thanksText: "Cảm ơn" },
     ["zaloOaUrl", "zaloUrl", "thanksText"],
   ],
-  [
-    "Học sinh",
-    CustomerForm,
-    { schoolId: UUID, ...INFO, consent: true, existingBankIds: [] },
-    ["fullName", "className"],
-  ],
+  ["Học sinh", CustomerForm, { schoolId: UUID, ...INFO, consent: true }, ["fullName", "className"]],
   ["Sửa thông tin", CustomerEditForm, INFO, ["fullName", "className"]],
   ["Ghi chú", NoteForm, { note: "Ghi chú" }, ["note"]],
   [
