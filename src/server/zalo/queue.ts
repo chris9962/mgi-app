@@ -8,6 +8,7 @@ import { containsPattern, likeEachTerm, phoneDigits } from "../search";
 import { customersOfSchools } from "../workerScope";
 import type { ZaloResult, ZaloSender } from "./send";
 import { parseCustomerFilters } from "@/lib/customerFilters";
+import { voucherPhone } from "@/lib/customerForm";
 import { ZALO_KIND_VOUCHER, type ZaloFilters, type ZaloStatus } from "@/lib/zaloFilters";
 import type { SessionUser } from "@/lib/types";
 
@@ -27,10 +28,6 @@ export const ZALO_CHANNEL = "zalo_messages";
 // Worker Zalo nghe kênh này; Postgres chỉ phát sau commit.
 const notifyZalo = (tx: Tx, id: string) =>
   tx.execute(sql`select pg_notify(${ZALO_CHANNEL}, ${id})`);
-
-// Luật 11 của plan 2026-12-09: máy chủ chỉ lưu SĐT phụ huynh khi học sinh dưới 18 tuổi lúc khai.
-export const voucherPhone = (c: { phone: string; parentPhone: string | null }): string =>
-  c.parentPhone ?? c.phone;
 
 // Trả null khi mã đã có tin.
 export async function queueVoucherMessage(

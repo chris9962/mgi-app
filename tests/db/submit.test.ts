@@ -294,7 +294,7 @@ describe("Màn kết quả", () => {
     ]);
     expect(state.pendingSince).toBe(row.submittedAt!.toISOString());
     expect(state.phone).toBe(row.phone);
-    expect(state.voucher).toBeNull();
+    expect(state.vouchers).toEqual([]);
   });
 
   test("có voucher: trả mã, câu nhắn tới Zalo OA; kiểm xong hết thì không còn giờ gửi đang chờ", async () => {
@@ -316,17 +316,23 @@ describe("Màn kết quả", () => {
       .update(customers)
       .set({ status: "reviewed", firstPassedAt: reviewedAt })
       .where(eq(customers.id, c.id));
-    await db
-      .insert(vouchers)
-      .values({ code: `ZZTEST-${c.id.slice(0, 8)}`, customerId: c.id, issuedAt: reviewedAt });
+    await db.insert(vouchers).values({
+      code: `ZZTEST-${c.id.slice(0, 8)}`,
+      customerId: c.id,
+      customerBankId: (await rowOf(c, "A")).id,
+      issuedAt: reviewedAt,
+    });
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     const state = await studentState(row, MONTH, fakeStore().store);
     expect(state.banks.map((b) => b.status)).toEqual(["passed", "failed"]);
-    expect(state.voucher).toMatchObject({
-      state: "issued",
-      zalo: { status: "waiting" },
-      certificate: null,
-    });
+    expect(state.vouchers).toEqual([
+      expect.objectContaining({
+        bankId: (await rowOf(c, "A")).bankId,
+        state: "issued",
+        zalo: expect.objectContaining({ status: "waiting" }),
+        certificate: null,
+      }),
+    ]);
     expect(JSON.stringify(state)).not.toContain(`ZZTEST-${c.id.slice(0, 8)}`);
     expect(state.pendingSince).toBeNull();
   });

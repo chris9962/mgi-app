@@ -4,15 +4,14 @@ import type { StudentState } from "./studentState";
 export function supportLines({
   customer,
   school,
-  voucher,
-}: Pick<StudentState, "customer" | "school" | "voucher">): string[] {
-  const certificate = voucher?.certificate
-    ? `Số giấy chứng nhận ${voucher.certificate.number}`
-    : null;
+  vouchers,
+}: Pick<StudentState, "customer" | "school" | "vouchers">): string[] {
   return [
     `${customer.fullName} - ${customer.className}`,
     school.name,
-    ...(certificate ? [certificate] : []),
+    ...vouchers.flatMap((v) =>
+      v.certificate ? [`Số giấy chứng nhận ${v.certificate.number}`] : [],
+    ),
   ];
 }
 

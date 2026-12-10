@@ -8,6 +8,7 @@ import {
   PhotoTargetForm,
   isUnder18,
   needsParentPhone,
+  voucherPhone,
 } from "../../src/lib/customerForm";
 
 const UUID = "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
@@ -138,5 +139,12 @@ describe("ngày sinh và SĐT phụ huynh theo tuổi", () => {
       ["fullName", "Nhập họ và tên"],
       ["parentPhone", "SĐT phải có 10 số, bắt đầu bằng 0."],
     ]);
+  });
+});
+
+describe("SĐT nhận tin mã voucher", () => {
+  test("có SĐT phụ huynh (dưới 18 tuổi) thì gửi số đó, không có thì gửi SĐT của học sinh", () => {
+    expect(voucherPhone({ phone: "0987654321", parentPhone: "0912345678" })).toBe("0912345678");
+    expect(voucherPhone({ phone: "0987654321", parentPhone: null })).toBe("0987654321");
   });
 });

@@ -44,9 +44,14 @@ import type {
   CustomerSelfEditInput,
   CustomerSelfEditValues,
 } from "@/lib/customerForm";
-import type { StudentBank, StudentBankInfo, StudentState } from "@/lib/studentState";
+import { voucherPhone } from "@/lib/customerForm";
+import type {
+  StudentBank,
+  StudentBankInfo,
+  StudentState,
+  StudentVoucher,
+} from "@/lib/studentState";
 import { voucherState } from "@/lib/voucherState";
-import { ZALO_KIND_VOUCHER } from "@/lib/zaloFilters";
 
 export type Customer = typeof customers.$inferSelect;
 
@@ -735,7 +740,7 @@ export async function studentState(
     );
   }
   const done = status === "pending_review" || status === "reviewed";
-  const voucher = done ? await studentVoucher(customer, store) : null;
+  const vouchers = done ? await studentVouchers(customer, store) : [];
   // Hồ sơ lưu giờ gửi lần đầu; ngân hàng mở thêm gửi sau có giờ gửi riêng.
   const [pending] = chosen.some((b) => b.status === "pending")
     ? await db
@@ -756,7 +761,7 @@ export async function studentState(
     phone: customer.phone,
     parentPhone: customer.parentPhone,
     needsConsent: customer.consentVersion !== CONSENT_VERSION,
-    voucher,
+    vouchers,
     eligibleBanks,
     banks: chosen,
     zaloUrl: settings.zaloUrl,
@@ -768,13 +773,12 @@ export async function studentState(
 
 const ZALO_STATUS = { queued: "waiting", sent: "sent", failed: "failed" } as const;
 
-// Mã voucher chỉ đi qua tin Zalo của phụ huynh nên không có trong dữ liệu trả về web. Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành.
-async function studentVoucher(
-  customer: Customer,
-  store: PhotoStore,
-): Promise<StudentState["voucher"]> {
-  const [row] = await db
+// Mã voucher chỉ đi qua tin Zalo nên không có trong dữ liệu trả về web. Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành.
+async function studentVouchers(customer: Customer, store: PhotoStore): Promise<StudentVoucher[]> {
+  const rows = await db
     .select({
+      bankId: customerBanks.bankId,
+      bankName: banks.name,
       zalo: {
         status: zaloMessages.status,
         toPhone: zaloMessages.toPhone,
@@ -791,41 +795,42 @@ async function studentVoucher(
       },
     })
     .from(vouchers)
+    .leftJoin(customerBanks, eq(customerBanks.id, vouchers.customerBankId))
+    .leftJoin(banks, eq(banks.id, customerBanks.bankId))
     .leftJoin(
       insuranceOrders,
       and(eq(insuranceOrders.voucherId, vouchers.id), ne(insuranceOrders.status, "cancelled")),
     )
-    .leftJoin(
-      zaloMessages,
-      and(
-        eq(zaloMessages.customerId, vouchers.customerId),
-        eq(zaloMessages.kind, ZALO_KIND_VOUCHER),
-      ),
-    )
-    .where(eq(vouchers.customerId, customer.id));
-  if (!row) return null;
-  const { order, zalo } = row;
-  const state = voucherState(order?.status);
-  return {
-    state,
-    // Nhân viên xoá tin Đang gửi thì hồ sơ không còn tin: web vẫn báo mã sẽ gửi qua Zalo.
-    zalo: {
-      status: zalo ? ZALO_STATUS[zalo.status] : "waiting",
-      phone: zalo?.toPhone ?? customer.phone,
-      sentAt: zalo?.status === "sent" ? (zalo.sentAt?.toISOString() ?? null) : null,
-    },
-    issuing: order && state === "ordered" ? PRODUCT_ISSUING[order.product] : null,
-    certificate:
-      order?.status === "done" && order.certificateKey
-        ? {
-            product: PRODUCT_LABEL[order.product],
-            number: certificateNo(order),
-            url: await store.signGet(order.certificateKey),
-            downloadUrl: await store.signGet(
-              order.certificateKey,
-              `${order.code}${path.extname(order.certificateKey)}`,
-            ),
-          }
-        : null,
-  };
+    .leftJoin(zaloMessages, eq(zaloMessages.voucherId, vouchers.id))
+    .where(eq(vouchers.customerId, customer.id))
+    .orderBy(asc(vouchers.issuedAt), asc(vouchers.id));
+  return Promise.all(
+    rows.map(async ({ bankId, bankName, order, zalo }) => {
+      const state = voucherState(order?.status);
+      return {
+        bankId,
+        bankName,
+        state,
+        // Nhân viên xoá tin Đang gửi thì mã không còn tin: web vẫn báo mã sẽ gửi qua Zalo.
+        zalo: {
+          status: zalo ? ZALO_STATUS[zalo.status] : "waiting",
+          phone: zalo?.toPhone ?? voucherPhone(customer),
+          sentAt: zalo?.status === "sent" ? (zalo.sentAt?.toISOString() ?? null) : null,
+        },
+        issuing: order && state === "ordered" ? PRODUCT_ISSUING[order.product] : null,
+        certificate:
+          order?.status === "done" && order.certificateKey
+            ? {
+                product: PRODUCT_LABEL[order.product],
+                number: certificateNo(order),
+                url: await store.signGet(order.certificateKey),
+                downloadUrl: await store.signGet(
+                  order.certificateKey,
+                  `${order.code}${path.extname(order.certificateKey)}`,
+                ),
+              }
+            : null,
+      };
+    }),
+  );
 }

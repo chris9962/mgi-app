@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   ShieldPlus,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
@@ -65,7 +65,7 @@ function ZaloLine({ zalo }: { zalo: StudentVoucher["zalo"] }) {
   );
 }
 
-// Mã voucher không hiện trên web: mã chỉ đi qua tin Zalo của phụ huynh, học sinh lấy mã ở đó rồi bấm Nhận bảo hiểm.
+// Mã voucher không hiện trên web: mã chỉ đi qua tin Zalo, học sinh lấy mã ở đó rồi bấm Nhận bảo hiểm.
 function VoucherCard({
   voucher,
   onGuide,
@@ -77,15 +77,19 @@ function VoucherCard({
 }) {
   const { certificate, zalo } = voucher;
   const issued = voucher.state === "issued";
+  const titleId = useId();
+  const product = certificate ? certificate.product : "Bảo hiểm PVI 1 năm";
   return (
     <section
-      aria-labelledby="voucher-title"
+      aria-labelledby={titleId}
       className="mt-4 flex flex-col gap-4 rounded-2xl border border-line bg-card p-4 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="voucher-title" className="flex items-center gap-2 text-[15px] font-semibold">
-          <ShieldCheck size={18} aria-hidden className="text-accent-ink" />
-          {certificate ? certificate.product : "Bảo hiểm PVI"}
+        <h2 id={titleId} className="flex items-center gap-2 text-[15px] font-semibold">
+          <ShieldCheck size={18} aria-hidden className="flex-none text-accent-ink" />
+          <span className="wrap-anywhere">
+            {voucher.bankName ? `${product} - ${voucher.bankName}` : product}
+          </span>
         </h2>
         {issued && zalo.status !== "failed" && (
           <button
@@ -224,7 +228,9 @@ export function Result({
   const [editing, setEditing] = useState(false);
   const canAdd = state.school.active && state.eligibleBanks.length > 0;
   const giftOf = new Map(state.gifts.map((g) => [g.bankId, g]));
-  // Đạt cấp voucher theo họ tên, lớp và gửi tin Zalo tới SĐT phụ huynh: từ lúc đó không sửa thông tin.
+  // Từ ngân hàng Đạt thứ 2, mỗi ngân hàng một mã voucher 1 năm bảo hiểm (chốt 2026-12-10).
+  const insured = new Set(state.vouchers.map((v) => v.bankId));
+  // Luật 12 của plan 2026-12-09: khoá từ ngân hàng Đạt đầu như cũ, dù mã voucher cấp từ ngân hàng Đạt thứ 2.
   const canEdit = !state.banks.some((b) => b.status === "passed");
   const [thanksOpen, setThanksOpen] = useState(() => !thanksSeen(localStorage, customerId));
   const [insurance, setInsurance] = useState<"guide" | "claim" | null>(null);
@@ -303,6 +309,12 @@ export function Result({
                     )}
                     {b.gift && <BankGiftLine name={b.name} gift={b.gift} />}
                     {gift && <GiftBox gift={gift} onGift={onGift} />}
+                    {insured.has(b.bankId) && (
+                      <p className="ml-[84px] flex items-center gap-1.5 text-[13px] text-text-2">
+                        <ShieldCheck size={15} aria-hidden className="flex-none text-accent-ink" />
+                        Bảo hiểm PVI 1 năm
+                      </p>
+                    )}
                   </div>
                 )}
               </li>
@@ -321,13 +333,14 @@ export function Result({
           Mở thêm ngân hàng
         </button>
       )}
-      {state.voucher && (
+      {state.vouchers.map((v, i) => (
         <VoucherCard
-          voucher={state.voucher}
+          key={v.bankId ?? i}
+          voucher={v}
           onGuide={() => setInsurance("guide")}
           onClaim={() => setInsurance("claim")}
         />
-      )}
+      ))}
       {insurance === "guide" && (
         <VoucherGuideDialog zaloOaUrl={state.zaloOaUrl} onClose={() => setInsurance(null)} />
       )}

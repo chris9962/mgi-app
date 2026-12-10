@@ -148,7 +148,7 @@ export async function createOrder(
 const PLATE_TAKEN = fail("Biển số này đã có bảo hiểm còn hiệu lực.", 400, "licensePlate");
 const sameCode = (code: string) => code.replace(/\s+/g, "").toUpperCase();
 
-// Mã voucher chỉ đi qua tin Zalo của phụ huynh: học sinh nhập đúng mã của hồ sơ mới tự tạo được đơn.
+// Mã voucher chỉ đi qua tin Zalo: học sinh nhập đúng một mã của hồ sơ mới tự tạo được đơn cho mã đó.
 export async function claimInsurance(
   customer: { id: string },
   voucherCode: string,
@@ -156,13 +156,13 @@ export async function claimInsurance(
   ip: string | null,
   now = new Date(),
 ): Promise<{ ok: true; id: string } | Fail> {
-  const [voucher] = await db
+  const own = await db
     .select({ id: vouchers.id, code: vouchers.code })
     .from(vouchers)
     .where(eq(vouchers.customerId, customer.id));
-  if (!voucher) return fail("Hồ sơ chưa có mã voucher.", 409);
-  if (sameCode(voucherCode) !== sameCode(voucher.code))
-    return fail("Mã voucher không đúng.", 400, "voucherCode");
+  if (!own.length) return fail("Hồ sơ chưa có mã voucher.", 409);
+  const voucher = own.find((v) => sameCode(v.code) === sameCode(voucherCode));
+  if (!voucher) return fail("Mã voucher không đúng.", 400, "voucherCode");
   // Trùng biển số thì nhân viên xem lại trước khi tạo hợp đồng thứ hai; lỗi không nêu đơn và tên của người khác.
   const r = await insertOrder(
     null,

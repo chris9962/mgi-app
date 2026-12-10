@@ -10,6 +10,7 @@ import {
   insuranceOrderEvents,
   insuranceOrders,
   photoChecks,
+  vouchers,
   zaloMessages,
 } from "../../src/server/db/schema";
 import { deleteCustomer } from "../../src/server/customerDelete";
@@ -75,7 +76,7 @@ async function issued(fullName = "Bhds Trần Minh Anh") {
     status: "reviewed",
     banks: [{ key: "A", status: "passed" }],
   });
-  const v = await insertVoucher(c.id);
+  const v = await insertVoucher(c.id, c.rows.A);
   return { customerId: c.id, voucherId: v.id, code: v.code, rows: c.rows };
 }
 async function ordered(product: InsuranceProduct = "motorbike") {
@@ -94,7 +95,7 @@ const photo = { policyNumber: "GCN-01", photo: FAKE_WEBP };
 
 beforeAll(async () => {
   await cleanTestUsers();
-  p = await setupProgram("baohiem", ["A"]);
+  p = await setupProgram("baohiem", ["A", "B"]);
   seller = await makeActor("baohiem_seller", "staff", ["vouchers", "insurance"]);
   noRight = await makeActor("baohiem_none", "staff", ["vouchers"], [p.bank.A]);
 });
@@ -529,7 +530,7 @@ describe("tab Quà tặng của hồ sơ", () => {
 
 describe("web học sinh và xoá hồ sơ", () => {
   const voucherOf = async (customerId: string) =>
-    (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).voucher!;
+    (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).vouchers[0];
 
   test("có đơn thì chờ; Hoàn thành mới hiện ảnh và số; huỷ đơn thì mã về Chưa có bảo hiểm", async () => {
     const o = await ordered();
@@ -676,7 +677,7 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
   const claim = async (customerId: string, code: string, values = form("student")) =>
     claimInsurance(await customerRow(customerId), code, values, null, now);
   const voucherOf = async (customerId: string) =>
-    (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).voucher!;
+    (await studentState(await customerRow(customerId), "2026-11", fakeStore().store)).vouchers[0];
 
   test("mã đúng thì app tạo đơn ngay; đơn không có người tạo, dòng thời gian ghi Học sinh tạo đơn", async () => {
     const c = await issued();
@@ -746,6 +747,25 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     });
   });
 
+  test("học sinh có 2 mã: nhập mã nào thì đơn gắn với mã đó", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Bhds Hai Mã",
+      status: "reviewed",
+      banks: [
+        { key: "A", status: "passed" },
+        { key: "B", status: "passed" },
+      ],
+    });
+    const first = await insertVoucher(c.id, c.rows.A);
+    const second = await insertVoucher(c.id, c.rows.B);
+    const r = await claim(c.id, second.code, form("student"));
+    if (!r.ok) throw new Error(r.message);
+    expect((await orderRow(r.id)).voucherId).toBe(second.id);
+    const again = await claim(c.id, first.code, form("student"));
+    if (!again.ok) throw new Error(again.message);
+    expect((await orderRow(again.id)).voucherId).toBe(first.id);
+  });
+
   test("nhân viên đã tạo đơn từ tin Zalo thì học sinh nhận lỗi mã đã có đơn", async () => {
     const o = await ordered("student");
     const { code } = await orderRow(o.id);
@@ -770,17 +790,22 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     const c = await issued();
     const state = await studentState(await customerRow(c.customerId), "2026-11", fakeStore().store);
     expect(JSON.stringify(state)).not.toContain(c.code);
-    expect(state.voucher).toEqual({
-      state: "issued",
-      zalo: { status: "waiting", phone: "0987654321", sentAt: null },
-      issuing: null,
-      certificate: null,
-    });
+    expect(state.vouchers).toEqual([
+      {
+        bankId: p.bank.A,
+        bankName: expect.any(String),
+        state: "issued",
+        zalo: { status: "waiting", phone: "0987654321", sentAt: null },
+        issuing: null,
+        certificate: null,
+      },
+    ]);
     const sentAt = new Date("2026-11-25T03:30:00Z");
     const [m] = await db
       .insert(zaloMessages)
       .values({
         customerId: c.customerId,
+        voucherId: c.voucherId,
         kind: "voucher",
         toPhone: "0911222333",
         status: "sent",
@@ -800,5 +825,44 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
       state: "ordered",
       issuing: "Đang cấp bảo hiểm tai nạn hộ sử dụng điện",
     });
+  });
+
+  test("2 mã: mỗi thẻ theo giờ cấp, đọc tin Zalo và đơn của chính mã đó; chưa có tin thì báo sẽ gửi tới SĐT phụ huynh", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Bhds Hai Thẻ",
+      phone: "0987654321",
+      parentPhone: "0912000111",
+      status: "reviewed",
+      banks: [
+        { key: "A", status: "passed" },
+        { key: "B", status: "passed" },
+      ],
+    });
+    const first = await insertVoucher(c.id, c.rows.B);
+    const [second] = await db
+      .insert(vouchers)
+      .values({
+        customerId: c.id,
+        customerBankId: c.rows.A,
+        code: `ZZTEST-${c.id.slice(0, 8)}-2`,
+        issuedAt: new Date("2026-11-21T03:00:00Z"),
+      })
+      .returning();
+    const sentAt = new Date("2026-11-25T03:30:00Z");
+    await db.insert(zaloMessages).values({
+      customerId: c.id,
+      voucherId: first.id,
+      kind: "voucher",
+      toPhone: "0912000111",
+      status: "sent",
+      sentAt,
+    });
+    const order = await createOrder(seller, second.id, form("student"), null, now);
+    if (!order.ok) throw new Error(order.message);
+    const state = await studentState(await customerRow(c.id), "2026-11", fakeStore().store);
+    expect(state.vouchers.map((v) => [v.bankId, v.state, v.zalo])).toEqual([
+      [p.bank.B, "issued", { status: "sent", phone: "0912000111", sentAt: sentAt.toISOString() }],
+      [p.bank.A, "ordered", { status: "waiting", phone: "0912000111", sentAt: null }],
+    ]);
   });
 });

@@ -102,3 +102,7 @@ export const LoginLinkForm = z.object(
   { code: z.string({ error: BAD }).max(100, BAD) },
   { error: BAD },
 );
+
+// Luật 11 của plan 2026-12-09: tin mã voucher tới SĐT phụ huynh; máy chủ chỉ lưu số này khi học sinh dưới 18 tuổi lúc khai.
+export const voucherPhone = (c: { phone: string; parentPhone: string | null }): string =>
+  c.parentPhone ?? c.phone;

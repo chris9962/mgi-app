@@ -61,7 +61,7 @@ export type StudentState = {
   phone: string;
   parentPhone: string | null;
   needsConsent: boolean;
-  voucher: StudentVoucher | null;
+  vouchers: StudentVoucher[];
   eligibleBanks: StudentBankInfo[];
   banks: StudentBank[];
   zaloUrl: string;
@@ -89,8 +89,11 @@ export type StudentGift = {
 
 export type StudentZaloStatus = "waiting" | "sent" | "failed";
 
-// Không có mã voucher: mã chỉ đi qua tin Zalo của phụ huynh. issuing là dòng đang cấp của đơn chưa xong. certificate chỉ có khi PVI đã cấp giấy.
+// Không có mã voucher: mã chỉ đi qua tin Zalo. issuing là dòng đang cấp của đơn chưa xong. certificate chỉ có khi PVI đã cấp giấy.
+// Mỗi mã một thẻ, ghi ngân hàng cấp mã (chốt 2026-12-10); bankId null là mã không còn gắn dòng ngân hàng.
 export type StudentVoucher = {
+  bankId: string | null;
+  bankName: string | null;
   state: VoucherState;
   zalo: { status: StudentZaloStatus; phone: string; sentAt: string | null };
   issuing: string | null;
