@@ -13,7 +13,6 @@ import { CUSTOMER_BANK_STATUS_LABEL, type CustomerBankFilters } from "@/lib/cust
 import { CUSTOMER_STATUS_LABEL, type CustomerFilters } from "@/lib/customerFilters";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { EXPORT_COLUMNS, type ExportScreen } from "@/lib/exportColumns";
-import { GIFT_PAYER_LABEL } from "@/lib/codeForm";
 import { GIFT_AMOUNT } from "@/lib/giftForm";
 import { giftSlots } from "@/lib/giftSlots";
 import { certificateNo, ORDER_STATUS_LABEL, PRODUCT_LABEL } from "@/lib/insurance";
@@ -135,10 +134,11 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
     return {
       ...r,
       firstPassedBankId: passed[0]?.bankId ?? null,
+      // Như giftState: thứ tự Đạt tính trên mọi ngân hàng, quà khai tài khoản chỉ còn ở mã Công ty chuyển.
       gifts: giftSlots(
         passed.map((b) => ({ id: b.bankId, name: b.name })),
         giftsOf.get(r.id) ?? [],
-      ),
+      ).filter((s) => passed.find((b) => b.bankId === s.bankId)?.giftPayer !== "bank"),
     };
   });
 }
@@ -155,10 +155,19 @@ const bankColumns = (bank: ExportBank, index: number): Column<CustomerExportRow>
   const row = (r: CustomerExportRow) => r.banks.find((b) => b.bankId === bank.id);
   const gift = (r: CustomerExportRow) => r.gifts.find((s) => s.bankId === bank.id);
   const claim = (r: CustomerExportRow) => gift(r)?.claim;
-  // Ngân hàng tự chuyển thì công ty không chuyển; dòng đã khai trước khi mã đổi vẫn tính như cũ.
-  const bankPays = (r: CustomerExportRow) => row(r)?.giftPayer === "bank" && !claim(r);
-  const amount = (r: CustomerExportRow) =>
-    gift(r) && !claim(r)?.paidAt && !bankPays(r) ? GIFT_AMOUNT : 0;
+  // Như tab Quà: quà của mã Ngân hàng tự chuyển có từ lúc gửi kiểm tra, bỏ Không đạt.
+  const bankGift = (r: CustomerExportRow) => {
+    const b = row(r);
+    return b?.giftPayer === "bank" && (b.status === "pending" || b.status === "passed")
+      ? b
+      : undefined;
+  };
+  // Ví không có số tiền: quà là 80 xu và voucher.
+  const amount = (r: CustomerExportRow) => {
+    const b = bankGift(r);
+    if (b) return b.kind === "wallet" ? 0 : b.giftAmount;
+    return gift(r) ? GIFT_AMOUNT : 0;
+  };
   return [
     {
       ...g("bankStatus"),
@@ -192,13 +201,16 @@ const bankColumns = (bank: ExportBank, index: number): Column<CustomerExportRow>
       ...g("giftTransfer"),
       width: 22,
       value: (r) => {
+        const b = bankGift(r);
+        if (b) return b.giftPaidAt ? formatDateTime(b.giftPaidAt) : "Chờ ngân hàng chuyển";
+        if (row(r)?.giftPayer === "bank") return "";
         if (r.firstPassedBankId === bank.id) return "Đạt đầu, không có quà";
         const s = gift(r);
         if (!s) return "";
-        if (!s.claim) return bankPays(r) ? GIFT_PAYER_LABEL.bank : "Chưa nhập tài khoản";
+        if (!s.claim) return "Chưa nhập tài khoản";
         return s.claim.paidAt ? formatDateTime(s.claim.paidAt) : "Chờ chuyển";
       },
-      total: (rows) => rows.filter((r) => claim(r)?.paidAt).length,
+      total: (rows) => rows.filter((r) => bankGift(r)?.giftPaidAt || claim(r)?.paidAt).length,
     },
   ];
 };

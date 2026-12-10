@@ -4,7 +4,14 @@ import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { auditLog, banks, giftClaims, referralCodes, vouchers } from "../../src/server/db/schema";
+import {
+  auditLog,
+  banks,
+  customerBanks,
+  giftClaims,
+  referralCodes,
+  vouchers,
+} from "../../src/server/db/schema";
 import {
   exportCustomerBanks,
   exportCustomers,
@@ -215,7 +222,7 @@ describe("xuất Excel trang Ngân hàng", () => {
 
 // Chạy cuối file: ca này thêm hồ sơ vào trường chung, các ca đếm hồ sơ của trường ở trên không bị đổi số.
 describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng", () => {
-  test("mỗi ngân hàng ghi tài khoản nhận và số tiền cần chuyển theo thứ tự Đạt như tab Quà", async () => {
+  test("mã Công ty chuyển: mỗi ngân hàng ghi tài khoản nhận và số tiền quà theo thứ tự Đạt như tab Quà", async () => {
     const t = (h: number) => new Date(`2026-12-04T0${h}:00:00Z`);
     const passedAB = [
       { key: "A", status: "passed" as const, reviewedAt: t(1) },
@@ -273,7 +280,7 @@ describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng",
       "NGÂN HÀNG NHẬN",
       "SỐ TÀI KHOẢN",
       "TÊN CHỦ TÀI KHOẢN",
-      "SỐ TIỀN CẦN CK",
+      "SỐ TIỀN QUÀ",
       "CHUYỂN QUÀ",
     ];
     const at = (group: string, row: number) =>
@@ -297,40 +304,69 @@ describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng",
       bankB,
       "0123456789",
       "NGUYEN VAN QUA",
-      "",
+      20_000,
       "04/12/2026 15:20",
     ]);
     expect(of(CODE_A, "XUATQUA BA")).toEqual(first);
     expect(of(CODE_B, "XUATQUA BA")).toEqual(["Chờ kiểm tra", "", "", "", "", ""]);
     expect(of(CODE_B, "XUATQUA BON")).toEqual(["Đạt", "", "", "", 20_000, "Chưa nhập tài khoản"]);
-    // Dòng tổng: số hồ sơ Đạt, tổng tiền chưa chuyển, số quà đã chuyển.
-    expect(at(CODE_A, 2)).toEqual([4, "", "", "", 0, 1]);
+    // Dòng tổng: số hồ sơ Đạt, tổng tiền quà, số quà đã chuyển.
+    expect(at(CODE_A, 2)).toEqual([4, "", "", "", 20_000, 1]);
     expect(at(CODE_B, 2)).toEqual([3, "", "", "", 40_000, 0]);
-    expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TIỀN CẦN CK").idx).numFmt).toBe("#,##0");
+    expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TIỀN QUÀ").idx).numFmt).toBe("#,##0");
     // Số tài khoản là chữ: Excel không bỏ số 0 ở đầu.
     expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TÀI KHOẢN").idx).numFmt).toBe("@");
   });
 
-  test("quà của mã Ngân hàng tự chuyển: không tính tiền cần chuyển, cột Chuyển quà ghi Ngân hàng tự chuyển", async () => {
-    const q = await setupProgram("xbank", ["A", "B"], { giftPayer: "company" });
-    await db.update(referralCodes).set({ giftPayer: "bank" }).where(eq(referralCodes.id, q.code.B));
-    await insertCustomer(q, {
+  test("mã Ngân hàng tự chuyển: số tiền của mã ở ngân hàng Chờ kiểm tra, Đạt; cột Chuyển quà ghi giờ đánh dấu hoặc Chờ ngân hàng chuyển; không có tài khoản nhận", async () => {
+    const q = await setupProgram("xbank", ["A", "B", "W"]);
+    await db
+      .update(referralCodes)
+      .set({ giftAmount: 50_000 })
+      .where(eq(referralCodes.id, q.code.B));
+    await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, q.bank.W));
+    const one = await insertCustomer(q, {
       fullName: "Xuatnh Một",
+      status: "pending_review",
+      banks: [
+        { key: "A", status: "passed" },
+        { key: "B", status: "pending" },
+        { key: "W", status: "passed" },
+      ],
+    });
+    await db
+      .update(customerBanks)
+      .set({ giftPaidAt: new Date("2026-12-10T03:05:00Z"), giftPaidBy: q.manager.id })
+      .where(eq(customerBanks.id, one.rows.A));
+    await insertCustomer(q, {
+      fullName: "Xuatnh Hai",
       status: "reviewed",
       banks: [
-        { key: "A", status: "passed", reviewedAt: new Date("2026-12-04T01:00:00Z") },
-        { key: "B", status: "passed", reviewedAt: new Date("2026-12-04T02:00:00Z") },
+        { key: "A", status: "failed" },
+        { key: "B", status: "selected" },
       ],
     });
     const r = await exportCustomers(q.manager, parseCustomerFilters({ q: "xuatnh" }), null);
     if (!r.ok) throw new Error(r.message);
     const ws = await sheet(r.bytes);
-    const cells = (row: number) =>
-      ["TRẠNG THÁI", "SỐ TÀI KHOẢN", "SỐ TIỀN CẦN CK", "CHUYỂN QUÀ"].map((h) =>
-        groupColumn(ws, "ZXBANKB", h).cell(row),
-      );
-    expect(cells(4)).toEqual(["Đạt", "", "", "Ngân hàng tự chuyển"]);
-    expect(cells(2)).toEqual([1, "", 0, 0]);
+    const names = column(ws, "HỌ TÊN");
+    const HEADERS = ["TRẠNG THÁI", "NGÂN HÀNG NHẬN", "SỐ TÀI KHOẢN", "SỐ TIỀN QUÀ", "CHUYỂN QUÀ"];
+    const at = (group: string, row: number) =>
+      HEADERS.map((h) => groupColumn(ws, group, h).cell(row));
+    const of = (group: string, name: string) => at(group, names.indexOf(name) + 4);
+    expect(of("ZXBANKA", "XUATNH MOT")).toEqual(["Đạt", "", "", 30_000, "10/12/2026 10:05"]);
+    expect(of("ZXBANKB", "XUATNH MOT")).toEqual([
+      "Chờ kiểm tra",
+      "",
+      "",
+      50_000,
+      "Chờ ngân hàng chuyển",
+    ]);
+    expect(of("ZXBANKW", "XUATNH MOT")).toEqual(["Đạt", "", "", "", "Chờ ngân hàng chuyển"]);
+    expect(of("ZXBANKA", "XUATNH HAI")).toEqual(["Không đạt", "", "", "", ""]);
+    expect(of("ZXBANKB", "XUATNH HAI")[3]).toBe("");
+    expect(at("ZXBANKA", 2)).toEqual([1, "", "", 30_000, 1]);
+    expect(at("ZXBANKB", 2)).toEqual([0, "", "", 50_000, 0]);
   });
 
   test("chỉ ngân hàng có hồ sơ trong file mới có nhóm, xếp như Cấu hình ngân hàng: đang dùng trước, rồi thứ tự, rồi tên", async () => {

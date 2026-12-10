@@ -32,7 +32,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
       ["receiveBank", "Ngân hàng nhận"],
       ["accountNumber", "Số tài khoản"],
       ["accountName", "Tên chủ tài khoản"],
-      ["giftAmount", "Số tiền cần CK"],
+      ["giftAmount", "Số tiền quà"],
       ["giftTransfer", "Chuyển quà"],
     ]),
   ],
