@@ -364,7 +364,7 @@ test("Trang 3 xuất Excel: đúng bộ lọc, không có dòng nào vẫn tải
   expect(empty.rows[2][0]).toBe("STT");
 
   const sheet = await readExport(page, `/api/admin/customers/export?${q("bien")}`);
-  const [name, cls, phone] = ["HỌ TÊN", "LỚP", "SĐT PHỤ HUYNH"].map((h) => column(sheet, h));
+  const [name, cls, phone] = ["HỌ TÊN", "LỚP", "SĐT"].map((h) => column(sheet, h));
   const at = (text: string) => sheet.rows.findIndex((r) => r[name] === text);
   const cell = (row: number, col: number) => ({
     value: sheet.rows[row][col],
@@ -428,6 +428,11 @@ test("Trang 3: lọc Chờ kiểm tra còn 1 dòng ở trang 2, mở hồ sơ đ
   await expect(bodyRows(page)).toHaveCount(1);
   await table(page).getByRole("link", { name, exact: true }).click();
   await page.waitForURL(new RegExp(B.bWaitId(0)));
+  await page
+    .getByRole("navigation", { name: "Hồ sơ học sinh" })
+    .getByRole("link", { name: /^Ngân hàng/ })
+    .click();
+  await page.waitForURL(/tab=banks/);
   const bank = page.getByRole("region", { name: B.B_BANK2, exact: true });
   await bank.getByRole("button", { name: "Đạt", exact: true }).click();
   await page
@@ -437,6 +442,7 @@ test("Trang 3: lọc Chờ kiểm tra còn 1 dòng ở trang 2, mở hồ sơ đ
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(bank.getByRole("button", { name: "Đạt", exact: true })).toHaveCount(0);
 
+  await page.goBack();
   await page.goBack();
   await page.waitForURL(/page=2/);
   await page.waitForLoadState("networkidle");

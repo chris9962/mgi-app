@@ -137,6 +137,8 @@ test("phân quyền: menu theo từng vai và quyền, mở thẳng URL ngoài m
     "/zalo",
     "/settings",
     "/ops",
+    // Trang Hỏi đáp có từ 2026-12-06, chỉ hiện khi người dùng thấy ít nhất một câu hỏi.
+    "/qa",
   ];
   const cases: [string, string | undefined, string[]][] = [
     ["zz_e2e_noperm", undefined, []],
@@ -144,7 +146,7 @@ test("phân quyền: menu theo từng vai và quyền, mở thẳng URL ngoài m
     [
       "zz_e2e_c_menu_nh",
       banker.password,
-      ["/customers", "/customer-banks", "/banks", "/banks/codes", "/zalo"],
+      ["/customers", "/customer-banks", "/banks", "/banks/codes", "/zalo", "/qa"],
     ],
     [
       "zz_e2e_c_menu_ql",
@@ -159,6 +161,7 @@ test("phân quyền: menu theo từng vai và quyền, mở thẳng URL ngoài m
         "/banks/codes",
         "/users",
         "/zalo",
+        "/qa",
       ],
     ],
     ["zz_e2e_admin", undefined, all],

@@ -1,4 +1,4 @@
-import { confirmSend, dismissThanks } from "./edge-student-support";
+import { confirmSend, dismissThanks, guideStep, tabPanel } from "./edge-student-support";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_STUDENT_SCHOOL_ID } from "../scripts/e2e-data";
 
@@ -39,9 +39,10 @@ async function submittedStudent(browser: Browser): Promise<Page> {
   await page.getByRole("button", { name: /ZZE2E HS VPBank/ }).click();
   await page.getByRole("button", { name: /ZZE2E HS TPBank/ }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
-  const panel = page.getByRole("tabpanel");
+  const panel = tabPanel(page);
   for (const tab of ["ZZE2E HS VPBank", "ZZE2E HS TPBank"]) {
     await page.getByRole("tab", { name: new RegExp(tab) }).click();
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     const names = await panel
       .locator('input[type="file"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0]));
@@ -65,6 +66,10 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
   const admin = await loginAs(browser, "zz_e2e_admin");
   await admin.goto(`/customers?q=${encodeURIComponent("ngo thi hau kiem")}`);
   await admin.getByRole("link", { name: STUDENT }).click();
+  // Hồ sơ chia tab từ 2026-12-03: thẻ ngân hàng ở tab Ngân hàng, tin Zalo ở tab Tin Zalo.
+  await admin.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+  const detail = admin.url();
+  await admin.goto(`${detail}?tab=banks`);
   const tpbank = admin.getByRole("region", { name: "ZZE2E HS TPBank" });
   const otherPhoto = await tpbank
     .getByRole("img")
@@ -76,6 +81,8 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
   await reviewer.goto("/customers");
   await expect(reviewer.getByRole("row", { name: new RegExp(STUDENT) })).toContainText("Chờ");
   await reviewer.getByRole("link", { name: STUDENT }).click();
+  await reviewer.waitForURL(detail);
+  await reviewer.goto(`${detail}?tab=banks`);
   const vpbank = reviewer.getByRole("region", { name: "ZZE2E HS VPBank" });
   await expect(
     vpbank.getByRole("img", { name: `Ảnh màn hình chính của ${STUDENT}` }),
@@ -94,16 +101,17 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
       .getByRole("region", { name: bank })
       .getByRole("button", { name: "Đạt", exact: true })
       .click();
-    await page
-      .getByRole("dialog", { name: "Đánh dấu Đạt" })
-      .getByRole("button", { name: "Đạt" })
-      .click();
+    const confirm = page.getByRole("dialog", { name: "Đánh dấu Đạt" });
+    await confirm.getByRole("button", { name: "Đạt" }).click();
+    // Hộp đang lưu thì Radix ẩn vùng ngân hàng khỏi cây trợ năng: phải chờ hộp đóng, chuyển trang sớm sẽ huỷ request.
+    await expect(confirm).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: bank }).getByRole("button", { name: "Đạt", exact: true }),
     ).toHaveCount(0);
   };
   // Ngân hàng Đạt đầu không cấp mã voucher; ngân hàng Đạt thứ 2 cấp mã ghi tên ngân hàng đó.
   await markPassed(reviewer, "ZZE2E HS VPBank");
+  await reviewer.goto(`${detail}?tab=zalo`);
   const zalo = reviewer.getByRole("region", { name: "Tin Zalo mã voucher" });
   await expect(zalo).toContainText("Chưa gửi");
   await expect(zalo.locator("dd")).toHaveCount(0);
@@ -114,6 +122,8 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
   await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/);
   await expect(zalo.getByText("ZZE2E HS TPBank", { exact: true })).toBeVisible();
   const code = (await zalo.locator("dd").first().textContent())!.trim();
+  await reviewer.goto(detail);
+  await expect(reviewer.getByRole("region", { name: "Thông tin" })).toBeVisible();
   await expect(reviewer.getByRole("button", { name: "Sửa thông tin" })).toHaveCount(0);
 
   await reviewer.goto("/vouchers");

@@ -22,15 +22,17 @@ async function loginAs(browser: Browser, username: string, device: object): Prom
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Điều hướng chính" });
 const bottomNav = (page: Page) => page.getByRole("navigation", { name: "Điều hướng nhanh" });
 
-test("điện thoại: thanh đáy có 3 trang nghiệp vụ và nút Thêm, Thêm mở sidebar, chọn mục thì sidebar đóng và chuyển trang", async ({
+test("điện thoại: thanh đáy có 3 trang nghiệp vụ, Thông báo và nút Thêm, Thêm mở sidebar, chọn mục thì sidebar đóng và chuyển trang", async ({
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_admin", PHONE);
   await expect(sidebar(page)).toBeHidden();
+  // Thông báo có ở thanh đáy từ 2026-12-05; số chưa đọc đứng trước chữ nên so phần cuối.
   await expect(bottomNav(page).getByRole("link")).toHaveText([
     "Hồ sơ học sinh",
     "Ngân hàng",
     "Mã voucher",
+    /Thông báo$/,
   ]);
   const more = bottomNav(page).getByRole("button", { name: "Thêm" });
   await expect(more).toBeVisible();
@@ -73,11 +75,11 @@ test("điện thoại: Esc và bấm lớp phủ đóng sidebar, Esc trả focus
   await expect(sidebar(page)).toBeHidden();
 });
 
-test("điện thoại: Nhân viên không có quyền trang nghiệp vụ nào thì thanh đáy chỉ có nút Thêm", async ({
+test("điện thoại: Nhân viên không có quyền trang nghiệp vụ nào thì thanh đáy chỉ có Thông báo và nút Thêm", async ({
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_noperm", PHONE);
-  await expect(bottomNav(page).getByRole("link")).toHaveCount(0);
+  await expect(bottomNav(page).getByRole("link")).toHaveText([/Thông báo$/]);
   await expect(bottomNav(page).getByRole("button", { name: "Thêm" })).toBeVisible();
 });
 
@@ -456,14 +458,15 @@ test("Bộ lọc dưới 900 px: màn cao thì bảng treo ngay dưới nút, m�
     const done = await box(page.getByRole("button", { name: "Xong" }));
     const near = panel.top > button.bottom && panel.top - button.bottom <= 32;
     const inside = panel.left >= 16 && panel.right <= width - 16;
+    // Bảng ngắn đứng trên thanh đáy có thể nằm sát ngay dưới nút: màn thấp chỉ kiểm bảng đứng trên thanh đáy.
     expect({
       width,
       height,
       docked: navTop - panel.bottom === 8,
-      near,
+      near: docked || near,
       inside,
       doneAboveNav: done.bottom <= navTop,
-    }).toEqual({ width, height, docked, near: !docked, inside: true, doneAboveNav: true });
+    }).toEqual({ width, height, docked, near: true, inside: true, doneAboveNav: true });
   }
 });
 

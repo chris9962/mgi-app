@@ -1,6 +1,13 @@
-import { confirmSend, dismissThanks, dismissSend, sendDialog } from "./edge-student-support";
+import {
+  confirmSend,
+  dismissThanks,
+  dismissSend,
+  guideStep,
+  sendDialog,
+  tabPanel,
+} from "./edge-student-support";
 import { expect, test, type Page } from "@playwright/test";
-import { BANK, CODE, GUIDE_LONG, LONG_CODE, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
+import { BANK, CODE, LONG_CODE, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
 import {
   NETWORK,
   PHONE,
@@ -28,8 +35,12 @@ withEdgeData();
 
 const next = (page: Page) => page.getByRole("button", { name: "Tiếp tục" });
 const alertIn = (page: Page) => page.getByRole("main").getByRole("alert");
+// Hộp Gửi kiểm tra mở thì Radix ẩn thanh tab khỏi cây trợ năng; tab không bao giờ bị ẩn bằng thuộc tính hidden.
 const tab = (page: Page, name: string) =>
-  page.getByRole("tab", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
+  page.getByRole("tab", {
+    name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+    includeHidden: true,
+  });
 
 async function openAt(page: Page, schoolId: string, s: ApiStudent) {
   await onDevice(page, device(schoolId, s));
@@ -37,7 +48,8 @@ async function openAt(page: Page, schoolId: string, s: ApiStudent) {
 }
 
 async function uploadIn(page: Page, slot: string) {
-  const panel = page.getByRole("tabpanel");
+  const panel = tabPanel(page);
+  await guideStep(panel, "Gửi ảnh chụp màn hình");
   await panel.getByLabel(`${slot}: chọn ảnh`).setInputFiles(PHOTO);
   await expect(panel.getByLabel(`${slot}: chọn lại`)).toBeAttached({ timeout: 30_000 });
 }
@@ -228,18 +240,20 @@ test.describe("D. B3 mở tài khoản", () => {
     await expectInsideScreen(page, tabs.getByRole("tab"));
     await expectInsideBox(tabs.getByRole("tab"), ":scope > span[aria-hidden]");
 
-    const panel = page.getByRole("tabpanel");
-    await expect(
-      panel.getByRole("listitem").filter({ hasText: /^Tải app|^Mở https|^Nhập/ }),
-    ).toHaveText(GUIDE_LONG);
+    const panel = tabPanel(page);
     await expect(panel.locator('[contenteditable="true"]')).toHaveCount(0);
+    await guideStep(panel, "Sao chép mã giới thiệu");
     await expect(panel.getByText(LONG_CODE, { exact: true })).toBeVisible();
-    await expectInsideScreen(page, panel.getByRole("button", { name: "Sao chép" }));
+    await expectInsideScreen(
+      page,
+      panel.getByRole("button", { name: "Sao chép mã giới thiệu", exact: true }),
+    );
     const open = panel.getByRole("link", { name: "Mở link QR" });
     expect(await open.evaluate((a: HTMLAnchorElement) => a.href)).toBe(
       "https://example.com/mo%20tai%20khoan?ref=HSB%20LONG",
     );
     await expect(open).toHaveAttribute("target", "_blank");
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     await expect(panel.getByText(`1. ${NAME.slotLongSpace}`)).toBeVisible();
     await expect(panel.getByText(`2. ${NAME.slotLongWord}`)).toBeVisible();
     await expect(panel.getByText("Chưa có ảnh mẫu")).toHaveCount(1);
@@ -255,24 +269,27 @@ test.describe("D. B3 mở tài khoản", () => {
 
     await tab(page, NAME.bankLongWord).click();
     await expect(tab(page, NAME.bankLongWord)).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tabpanel").getByRole("link", { name: "Mở link QR" })).toHaveCount(
-      0,
-    );
-    const guide = page.getByRole("group", { name: /^Hướng dẫn/ });
-    await expect(guide.getByRole("heading", { name: "Mở tài khoản", level: 3 })).toBeVisible();
-    await expect(guide.locator("mark.marker-yellow")).toHaveText("Quét QR");
-    await expect(guide.getByRole("listitem")).toHaveText(["Tải app", "Nhập mã"]);
-    await expect(guide.locator("img, video, iframe")).toHaveCount(0);
+    await guideStep(panel, "Sao chép mã giới thiệu");
+    await expect(panel.getByRole("link", { name: "Mở link QR" })).toHaveCount(0);
     await expect(page.locator(".ck-toolbar:visible")).toHaveCount(0);
     await expectNoSideScroll(page);
 
     await tab(page, NAME.bankLongSpace).click();
+    // Từ 2026-12-08 màn chỉ hiện một bước: thu chiều cao màn để trang đủ dài mà cuộn.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 320 });
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
-    await expect.poll(async () => Math.round((await tabs.boundingBox())!.y)).toBe(0);
+    // Từ 2026-12-06 thanh tab dính ngay dưới thanh 3 bước, không dính ở mép trên màn hình.
+    await expect
+      .poll(() =>
+        tabs.evaluate((el) =>
+          Math.round(el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).top)),
+        ),
+      )
+      .toBe(0);
     expect(dialogs).toEqual([]);
   });
 
-  test("D19 tab tên dài cạnh tab tên ngắn, hai tab tên dài: tab là thẻ 104 px không bị bóp, tên đầy đủ hiện nguyên văn dưới thanh tab, không cuộn ngang", async ({
+  test("D19 tab tên dài cạnh tab tên ngắn, hai tab tên dài: tab là thẻ 104 px không bị bóp, chọn được từng tab, không cuộn ngang", async ({
     page,
     request,
   }) => {
@@ -284,10 +301,11 @@ test.describe("D. B3 mở tài khoản", () => {
       .getByRole("tab")
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width)))
       expect(box, "bề ngang tab").toBeCloseTo(104, 0);
-    await tab(page, NAME.bankLongSpace).click();
-    await expect(page.getByRole("heading", { level: 2, name: NAME.bankLongSpace })).toBeVisible();
-    await tab(page, NAME.p3).click();
-    await expect(page.getByRole("heading", { level: 2, name: NAME.p3 })).toBeVisible();
+    // Từ 2026-12-08 màn không còn dòng tên ngân hàng dưới thanh tab: tên đầy đủ nằm trong tên của tab.
+    for (const name of [NAME.bankLongSpace, NAME.p3]) {
+      await tab(page, name).click();
+      await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+    }
     await expectNoSideScroll(page);
 
     const twoLong = await apiCreate(request, SCHOOL.long, info("Hai Tab Dài"));
@@ -295,9 +313,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await openAt(page, SCHOOL.long, twoLong);
     await expect(page.getByRole("tab")).toHaveCount(2);
     await tab(page, NAME.bankLongWord).click();
-    const title = page.getByRole("heading", { level: 2, name: NAME.bankLongWord });
-    await expect(title).toBeVisible();
-    await expectInsideScreen(page, title);
+    await expect(tab(page, NAME.bankLongWord)).toHaveAttribute("aria-selected", "true");
     await expectNoSideScroll(page);
   });
 
@@ -310,14 +326,17 @@ test.describe("D. B3 mở tài khoản", () => {
     const s = await apiCreate(request, SCHOOL.long, info("Sao Chép Được"));
     await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
     await openAt(page, SCHOOL.long, s);
-    const panel = page.getByRole("tabpanel");
-    const copy = panel.getByRole("button", { name: "Sao chép" });
+    const panel = tabPanel(page);
+    await guideStep(panel, "Sao chép mã giới thiệu");
+    const copy = panel.getByRole("button", { name: "Sao chép mã giới thiệu", exact: true });
     const status = panel.locator('[aria-live="polite"]');
     await expect(status).toHaveText("");
-    // Vùng báo rỗng không được thêm một hàng trống giữa nút Sao chép và nút Mở link QR: chỉ còn khoảng cách 12 px giữa hai hàng.
+    // Vùng báo rỗng không được thêm một hàng trống giữa hàng mã và nút Mở link QR: chỉ còn khoảng cách 12 px giữa hai hàng.
+    // Từ 2026-12-07 nút Sao chép nằm cùng hàng với mã, mã dài xuống dòng nên đo từ đáy hàng mã.
+    const codeRow = copy.locator("xpath=..");
     const gap = async () =>
       (await panel.getByRole("link", { name: "Mở link QR" }).boundingBox())!.y -
-      ((await copy.boundingBox())!.y + (await copy.boundingBox())!.height);
+      ((await codeRow.boundingBox())!.y + (await codeRow.boundingBox())!.height);
     expect(await gap()).toBeLessThanOrEqual(12);
     await copy.click();
     await expect(status).toHaveText("Đã sao chép");
@@ -336,9 +355,10 @@ test.describe("D. B3 mở tài khoản", () => {
     const s = await apiCreate(request, SCHOOL.long, info("Không Sao Chép Được"));
     await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
     await openAt(page, SCHOOL.long, s);
-    const panel = page.getByRole("tabpanel");
+    const panel = tabPanel(page);
+    await guideStep(panel, "Sao chép mã giới thiệu");
     const status = panel.locator('[aria-live="polite"]');
-    await panel.getByRole("button", { name: "Sao chép" }).click();
+    await panel.getByRole("button", { name: "Sao chép mã giới thiệu", exact: true }).click();
     await expect(status).toHaveText("Không sao chép được");
     await expect(panel.getByText("Đã sao chép")).toHaveCount(0);
     await expect(status).toHaveText("", { timeout: 5_000 });
@@ -360,9 +380,14 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p2}?`);
     await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
     await tab(page, NAME.p2).click();
-    const panel = page.getByRole("tabpanel");
+    const panel = tabPanel(page);
+    await guideStep(panel, "Sao chép mã giới thiệu");
     await expect(panel.getByText("HSB-P2-01")).toBeVisible();
-    await expect(panel.getByRole("listitem")).toHaveCount(0);
+    // Không có khung ảnh nên không có bước Gửi ảnh chụp màn hình.
+    await expect(panel.locator('input[type="file"]')).toHaveCount(0);
+    await expect(
+      panel.getByRole("button", { name: /^Bước \d+: Gửi ảnh chụp màn hình/ }),
+    ).toHaveCount(0);
     await expect(tab(page, NAME.p2)).toContainText("đủ ảnh");
     await tab(page, NAME.p3).click();
     await uploadIn(page, "Ảnh màn hình chính");
@@ -392,9 +417,7 @@ test.describe("D. B3 mở tài khoản", () => {
     const confirm = page.getByRole("dialog", { name: "Quay lại chọn ngân hàng" });
     await confirm.getByRole("button", { name: "Huỷ" }).click();
     await expect(confirm).toHaveCount(0);
-    await expect(
-      page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại"),
-    ).toBeAttached();
+    await expect(tabPanel(page).getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
     expect((await s.me()).banks[0].slots[0].photo).not.toBeNull();
   });
 
@@ -412,7 +435,10 @@ test.describe("D. B3 mở tài khoản", () => {
     dbOp("school", SCHOOL.closing, "closed");
     try {
       await page.reload();
-      await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
+      // Hộp hỏi gửi p1 mở lại sau khi tải: Radix ẩn phần còn lại khỏi cây trợ năng.
+      await expect(
+        page.getByRole("heading", { name: "Mở tài khoản", includeHidden: true }),
+      ).toBeVisible();
       await confirmSend(page);
       await expect(page.getByRole("button", { name: "Quay lại chọn ngân hàng" })).toHaveCount(0);
       await tab(page, NAME.p3).click();
@@ -457,10 +483,9 @@ test.describe("D. B3 mở tài khoản", () => {
       await expect(confirm).toHaveCount(0);
       await expect(alertIn(page)).toHaveText("Trường đã đóng.");
       await expect(back).toHaveCount(0);
-      await expect(
-        page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại"),
-      ).toBeAttached();
       await expect(alertIn(page)).toBeFocused();
+      await guideStep(tabPanel(page), "Gửi ảnh chụp màn hình");
+      await expect(tabPanel(page).getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
     } finally {
       dbOp("school", SCHOOL.closing, "open");
     }
@@ -537,10 +562,8 @@ test.describe("D. B3 mở tài khoản", () => {
     expect(
       (await request.delete(`${STUDENT}/api/customers/me/banks`, { headers: s.auth })).status(),
     ).toBe(204);
-    await page
-      .getByRole("tabpanel")
-      .getByLabel("Ảnh màn hình chính: chọn ảnh")
-      .setInputFiles(PHOTO);
+    await guideStep(tabPanel(page), "Gửi ảnh chụp màn hình");
+    await tabPanel(page).getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible({
       timeout: 30_000,
     });
@@ -630,7 +653,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-    const panel = page.getByRole("tabpanel");
+    const panel = tabPanel(page);
     await expect(panel.getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
     await expect(panel.getByLabel("Ảnh màn hình chính: chọn ảnh")).toHaveCount(0);
   });
@@ -657,21 +680,29 @@ test.describe("D. B3 mở tài khoản", () => {
       },
     );
     await openAt(page, SCHOOL.photo, s);
-    const panel = page.getByRole("tabpanel");
+    // P3 đã đủ ảnh nên hộp Gửi kiểm tra tự mở khi vào màn.
+    await dismissSend(page);
+    const panel = tabPanel(page);
+    // Hướng dẫn hiện từng bước: QR ở bước Sao chép mã giới thiệu, khung ảnh ở bước Gửi ảnh chụp màn hình.
+    await guideStep(panel, "Sao chép mã giới thiệu");
     const qr = panel.getByRole("img", { name: `QR mã giới thiệu ${NAME.p1}` });
     await expect(qr).toBeAttached();
+    await expectBoxSize(qr, 160, 160);
+    await expectInsideScreen(
+      page,
+      panel.getByRole("button", { name: "Sao chép mã giới thiệu", exact: true }),
+    );
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     await expect.poll(() => denied.length).toBeGreaterThanOrEqual(3);
     const main = panel.getByRole("listitem").filter({ hasText: "Ảnh màn hình chính" });
     await expect(main.getByText("Đã gửi")).toBeVisible();
     await expect(main.getByText("Chọn lại")).toBeVisible();
     await expect(main.getByText("Ảnh mẫu", { exact: true })).toBeVisible();
-    await expectBoxSize(qr, 96, 96);
     for (const box of [
       main.locator("label"),
       main.getByRole("button", { name: "Xem ảnh mẫu Ảnh màn hình chính" }),
     ])
       expect((await box.boundingBox())!.height).toBeCloseTo(160, 0);
-    await expectInsideScreen(page, panel.getByRole("button", { name: "Sao chép" }));
     await expectNoSideScroll(page);
   });
 
@@ -720,7 +751,8 @@ test.describe("D. B3 mở tài khoản", () => {
     await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
     dbOp("slot-remove", SLOT.stale2);
     try {
-      const panel = page.getByRole("tabpanel");
+      const panel = tabPanel(page);
+      await guideStep(panel, "Gửi ảnh chụp màn hình");
       await panel.getByLabel("Ảnh 2: chọn ảnh").setInputFiles(PHOTO);
       await expect(panel.getByText("2. Ảnh 2")).toHaveCount(0, { timeout: 30_000 });
       // Khung bị bỏ làm ngân hàng đủ ảnh: hộp hỏi đã hoàn thành tự mở; gửi xong hỏi tiếp p3.
@@ -749,7 +781,8 @@ test.describe("D. B3 mở tài khoản", () => {
       await confirmSend(page);
       await expect(alertIn(page)).toHaveText("Còn khung chưa có ảnh.");
       await tab(page, NAME.stale).click();
-      await expect(page.getByRole("tabpanel").getByLabel("Ảnh mới: chọn ảnh")).toBeAttached();
+      await guideStep(tabPanel(page), "Gửi ảnh chụp màn hình");
+      await expect(tabPanel(page).getByLabel("Ảnh mới: chọn ảnh")).toBeAttached();
       await expect(sendDialog(page)).toHaveCount(0);
       await uploadIn(page, "Ảnh mới");
       await expect(alertIn(page)).toHaveCount(0);

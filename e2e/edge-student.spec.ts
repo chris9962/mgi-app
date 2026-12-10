@@ -1,4 +1,10 @@
-import { confirmSend, sendDialog } from "./edge-student-support";
+import {
+  confirmSend,
+  dismissThanks,
+  guideStep,
+  sendDialog,
+  tabPanel,
+} from "./edge-student-support";
 import { expect, test } from "@playwright/test";
 import { BANK, NAME, SCHOOL } from "../scripts/e2e-data-student";
 import { MULTI_PROFILE } from "../src/lib/studentDevice";
@@ -269,16 +275,15 @@ test.describe("A. Mở link và chọn trường", () => {
     await page.getByRole("button", { name: NAME.p1 }).click();
     await page.getByRole("button", { name: NAME.p3 }).click();
     await next(page).click();
-    const panel = page.getByRole("tabpanel");
+    const panel = tabPanel(page);
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles("public/brand/photo.jpg");
     await expect(panel.getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached({
       timeout: 30_000,
     });
     await page.reload();
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
-    await expect(
-      page.getByRole("tabpanel").getByLabel("Ảnh màn hình chính: chọn lại"),
-    ).toBeAttached();
+    await expect(tabPanel(page).getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
   });
 
   test("A13 hai tab ở B3: tab kia đã gửi kiểm tra, xác nhận Gửi kiểm tra thì sang màn kết quả", async ({
@@ -523,6 +528,8 @@ test.describe("B. B1 khai thông tin", () => {
     await apiPhotos(request, s);
     await apiSubmit(request, s);
     await page.reload();
+    // Gửi đủ mọi ngân hàng thì màn kết quả mở hộp cám ơn trước.
+    await dismissThanks(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${name} - 12A1`);
     expect(dialogs).toEqual([]);
     expect(await page.locator("img[src='x']").count()).toBe(0);

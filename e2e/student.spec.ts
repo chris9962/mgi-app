@@ -1,4 +1,10 @@
-import { confirmSend, dismissThanks, sendDialog } from "./edge-student-support";
+import {
+  confirmSend,
+  dismissThanks,
+  guideStep,
+  sendDialog,
+  tabPanel,
+} from "./edge-student-support";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
@@ -31,20 +37,10 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
   await page.getByLabel("SĐT", { exact: true }).fill("0987 654 321");
   await page.getByLabel("SĐT phụ huynh").fill("0912 345 678");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
-  // Logo đọc từ S3 qua link đã ký: ảnh tải được thì có chiều rộng thật.
-  await expect
-    .poll(() =>
-      page
-        .locator("label", { hasText: "ZZE2E HS MB" })
-        .locator("img")
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  await page.getByRole("checkbox", { name: "ZZE2E HS MB" }).check();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
 
   await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /ZZE2E HS MB/ })).toHaveCount(0);
+  // Logo đọc từ S3 qua link đã ký: ảnh tải được thì có chiều rộng thật.
   await expect
     .poll(() =>
       page
@@ -71,12 +67,14 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
   await expect(sendDialog(page)).toHaveCount(0);
 
   await page.getByRole("tab", { name: /ZZE2E HS VPBank/ }).click();
-  const panel = page.getByRole("tabpanel");
+  const panel = tabPanel(page);
+  await guideStep(panel, "Sao chép mã giới thiệu");
   await expect(panel.getByText("HS-VPBANK-01")).toBeVisible();
   await expect(panel.getByRole("link", { name: "Mở link QR" })).toHaveAttribute(
     "href",
     "https://example.com/mo-tai-khoan",
   );
+  await guideStep(panel, "Gửi ảnh chụp màn hình");
   await panel.getByRole("button", { name: "Xem ảnh mẫu Ảnh màn hình chính" }).click();
   await expect(page.getByRole("dialog", { name: /Ảnh mẫu/ }).getByRole("img")).toBeVisible();
   await page
@@ -86,6 +84,7 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
 
   for (const tab of ["ZZE2E HS VPBank", "ZZE2E HS TPBank"]) {
     await page.getByRole("tab", { name: new RegExp(tab) }).click();
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     const names = await panel
       .locator('input[type="file"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0]));
@@ -93,8 +92,10 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
       await panel.getByLabel(`${name}: chọn ảnh`).setInputFiles(PHOTO);
       await expect(panel.getByLabel(`${name}: chọn lại`)).toBeAttached({ timeout: 30_000 });
     }
-    await expect(page.getByRole("tab", { name: new RegExp(tab) })).toContainText("đủ ảnh");
-    // Nộp xong ảnh cuối thì hộp hỏi đã hoàn thành tự mở; xác nhận gửi riêng ngân hàng này.
+    // Nộp xong ảnh cuối thì hộp hỏi đã hoàn thành tự mở và Radix ẩn thanh tab khỏi cây trợ năng; xác nhận gửi riêng ngân hàng này.
+    await expect(
+      page.getByRole("tab", { name: new RegExp(tab), includeHidden: true }),
+    ).toContainText("đủ ảnh");
     await confirmSend(page);
   }
   await dismissThanks(page);
@@ -121,9 +122,10 @@ test("đang tải ảnh thì không gửi kiểm tra được; tải ảnh lỗi
   await page.getByRole("button", { name: /ZZE2E HS TPBank/ }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
 
-  const panel = page.getByRole("tabpanel");
+  const panel = tabPanel(page);
   for (const tab of ["ZZE2E HS MB", "ZZE2E HS TPBank"]) {
     await page.getByRole("tab", { name: new RegExp(tab) }).click();
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
     await expect(panel.getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached({
       timeout: 30_000,

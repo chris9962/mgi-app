@@ -15,7 +15,8 @@ import {
 } from "./edge-business-support";
 
 const PHOTO = "public/brand/photo.jpg";
-const detail = (id: string) => `/customers/${id}`;
+const detail = (id: string, tab?: "banks" | "gifts" | "zalo") =>
+  tab ? `/customers/${id}?tab=${tab}` : `/customers/${id}`;
 const bank1 = (page: Page) => page.getByRole("region", { name: B.B_BANK1, exact: true });
 const bank2 = (page: Page) => page.getByRole("region", { name: B.B_BANK2, exact: true });
 const TAKEN = "Ngân hàng này đã có người đánh dấu. Tải lại trang để xem kết quả mới.";
@@ -55,66 +56,75 @@ test("Trang 4: tên 100 ký tự, tên liền, ghi chú 1.000 ký tự liền �
   for (const device of [DESKTOP, PHONE]) {
     const page = await loginAs(browser, "zz_e2e_admin", device);
     const width = device.viewport.width;
-    for (const id of [B.B_IDS.long, B.B_IDS.unbroken]) {
-      await open(page, detail(id));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        id === B.B_IDS.long ? B.B_LONG_NAME : B.B_UNBROKEN_NAME,
-      );
-      expect([width, id, await pageOverflow(page)]).toEqual([width, id, 0]);
-      for (const card of [page.getByRole("region", { name: "Thông tin" }), bank1(page)])
+    for (const id of [B.B_IDS.long, B.B_IDS.unbroken])
+      for (const tab of [undefined, "banks"] as const) {
+        await open(page, detail(id, tab));
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          id === B.B_IDS.long ? B.B_LONG_NAME : B.B_UNBROKEN_NAME,
+        );
+        expect([width, id, await pageOverflow(page)]).toEqual([width, id, 0]);
+        const card = tab ? bank1(page) : page.getByRole("region", { name: "Thông tin" });
         expect([width, id, await overflowOf(card)]).toEqual([width, id, 0]);
-      const buttons = [
-        page.getByRole("button", { name: "Sửa thông tin" }),
-        bank1(page).getByRole("button", { name: "Đạt", exact: true }),
-        bank1(page).getByRole("button", { name: "Không đạt" }),
-        bank1(page).getByRole("button", { name: "Tải ảnh thay thế" }),
-        bank1(page).getByRole("button", { name: /^Sửa ghi chú/ }),
-      ];
-      for (const button of buttons) {
-        await button.scrollIntoViewIfNeeded();
-        expect([width, id, await button.textContent(), await insideViewport(button)]).toEqual([
-          width,
-          id,
-          await button.textContent(),
-          true,
-        ]);
-      }
-      if (id === B.B_IDS.unbroken)
-        await expect(bank1(page).getByText(B.B_UNBROKEN_NOTE)).toBeVisible();
+        const buttons = tab
+          ? [
+              bank1(page).getByRole("button", { name: "Đạt", exact: true }),
+              bank1(page).getByRole("button", { name: "Không đạt" }),
+              bank1(page).getByRole("button", { name: "Tải ảnh thay thế" }),
+              bank1(page).getByRole("button", { name: /^Sửa ghi chú/ }),
+            ]
+          : [page.getByRole("button", { name: "Sửa thông tin" })];
+        for (const button of buttons) {
+          await button.scrollIntoViewIfNeeded();
+          expect([width, id, await button.textContent(), await insideViewport(button)]).toEqual([
+            width,
+            id,
+            await button.textContent(),
+            true,
+          ]);
+        }
+        if (tab && id === B.B_IDS.unbroken)
+          await expect(bank1(page).getByText(B.B_UNBROKEN_NOTE)).toBeVisible();
 
-      const dialogs: [() => Promise<void>, string, string][] = [
-        [
-          () => bank1(page).getByRole("button", { name: "Đạt", exact: true }).click(),
-          "Đánh dấu Đạt",
-          "Đạt",
-        ],
-        [
-          () =>
-            bank1(page)
-              .getByRole("button", { name: /^Sửa ghi chú/ })
-              .click(),
-          "Ghi chú nội bộ",
-          "Lưu",
-        ],
-        [() => page.getByRole("button", { name: "Sửa thông tin" }).click(), "Sửa thông tin", "Lưu"],
-      ];
-      for (const [openDialog, title, submit] of dialogs) {
-        await openDialog();
-        const dialog = page.getByRole("dialog", { name: title });
-        await expect(dialog).toBeVisible();
-        expect([width, title, await insideViewport(dialog), await overflowOf(dialog)]).toEqual([
-          width,
-          title,
-          true,
-          0,
-        ]);
-        const button = dialog.getByRole("button", { name: submit, exact: true });
-        await button.scrollIntoViewIfNeeded();
-        expect([width, title, await insideViewport(button)]).toEqual([width, title, true]);
-        await dialog.getByRole("button", { name: "Huỷ" }).click();
-        await expect(page.getByRole("dialog")).toHaveCount(0);
+        const dialogs: [() => Promise<void>, string, string][] = tab
+          ? [
+              [
+                () => bank1(page).getByRole("button", { name: "Đạt", exact: true }).click(),
+                "Đánh dấu Đạt",
+                "Đạt",
+              ],
+              [
+                () =>
+                  bank1(page)
+                    .getByRole("button", { name: /^Sửa ghi chú/ })
+                    .click(),
+                "Ghi chú nội bộ",
+                "Lưu",
+              ],
+            ]
+          : [
+              [
+                () => page.getByRole("button", { name: "Sửa thông tin" }).click(),
+                "Sửa thông tin",
+                "Lưu",
+              ],
+            ];
+        for (const [openDialog, title, submit] of dialogs) {
+          await openDialog();
+          const dialog = page.getByRole("dialog", { name: title });
+          await expect(dialog).toBeVisible();
+          expect([width, title, await insideViewport(dialog), await overflowOf(dialog)]).toEqual([
+            width,
+            title,
+            true,
+            0,
+          ]);
+          const button = dialog.getByRole("button", { name: submit, exact: true });
+          await button.scrollIntoViewIfNeeded();
+          expect([width, title, await insideViewport(button)]).toEqual([width, title, true]);
+          await dialog.getByRole("button", { name: "Huỷ" }).click();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+        }
       }
-    }
     await page.context().close();
   }
 });
@@ -130,6 +140,8 @@ test("Trang 4: tên có <script>, phụ huynh có <img onerror>, ghi chú có th
   });
   await open(page, detail(B.B_IDS.xss));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(B.B_XSS);
+  expect(await page.locator('img[src="x"]').count()).toBe(0);
+  await open(page, detail(B.B_IDS.xss, "banks"));
   const note = bank1(page).getByRole("region", { name: "Ghi chú nội bộ" }).locator("p");
   expect(await note.evaluate((el) => (el as HTMLElement).innerText)).toBe(
     "<b>đậm</b>\nDòng hai 😀",
@@ -153,7 +165,7 @@ test("Trang 4 URL sai: id không phải uuid, uuid không có trả 404 ở tran
       (
         await page.request.patch(`/api/admin/customers/${id}`, {
           headers,
-          data: { fullName: "A", className: "1", phone: "0922222222" },
+          data: { fullName: "A", className: "1", dob: "2000-01-01", phone: "0922222222" },
         })
       ).status(),
     ).toBe(404);
@@ -250,8 +262,8 @@ test("Trang 4 ghi chú: ô nhập chặn ở 1.000 ký tự, API từ chối 1.0
 }) => {
   const a = await loginAs(browser, "zz_e2e_admin");
   const b = await loginAs(browser, "zz_e2e_admin");
-  await open(a, detail(B.B_IDS.note));
-  await open(b, detail(B.B_IDS.note));
+  await open(a, detail(B.B_IDS.note, "banks"));
+  await open(b, detail(B.B_IDS.note, "banks"));
   const rowId = await bankRowId(a, B.B_IDS.note, B.B_BANK1);
   const put = (note: string) =>
     a.request.put(`/api/admin/customer-banks/${rowId}/note`, {
@@ -266,7 +278,12 @@ test("Trang 4 ghi chú: ô nhập chặn ở 1.000 ký tự, API từ chối 1.0
   // \ud83c là nửa đầu của một emoji: JSON gửi được, cột jsonb của audit_log thì từ chối.
   res = await put("nửa emoji \ud83c");
   expect([res.status(), (await res.json()).message]).toEqual([400, "Có ký tự không hợp lệ"]);
-  const edit = { fullName: "Biên Ghi Chú", className: "10A1", phone: "0987654321" };
+  const edit = {
+    fullName: "Biên Ghi Chú",
+    className: "10A1",
+    dob: "2000-01-01",
+    phone: "0987654321",
+  };
   for (const field of ["fullName", "className"] as const) {
     const r = await a.request.patch(`/api/admin/customers/${B.B_IDS.note}`, {
       headers: { Origin: ADMIN },
@@ -372,6 +389,7 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
   await open(page, detail(B.B_IDS.note));
   const dialogs = [
     {
+      tab: "banks" as const,
       url: "**/photos",
       button: bank1(page).getByRole("button", { name: "Tải ảnh thay thế" }),
       title: "Tải ảnh thay thế",
@@ -381,6 +399,7 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       error: { status: 409, message: "Ngân hàng đã Đạt, không thay được ảnh." },
     },
     {
+      tab: "banks" as const,
       url: "**/note",
       button: bank1(page).getByRole("button", { name: /^Sửa ghi chú/ }),
       title: "Ghi chú nội bộ",
@@ -390,6 +409,7 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       error: { status: 404, message: "Không tìm thấy ngân hàng của hồ sơ." },
     },
     {
+      tab: undefined,
       url: `**/api/admin/customers/${B.B_IDS.note}`,
       button: page.getByRole("button", { name: "Sửa thông tin" }),
       title: "Sửa thông tin",
@@ -398,6 +418,7 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       error: { status: 409, message: "Hồ sơ đã có voucher, không sửa được thông tin." },
     },
     {
+      tab: "banks" as const,
       url: "**/review",
       button: bank1(page).getByRole("button", { name: "Đạt", exact: true }),
       title: "Đánh dấu Đạt",
@@ -406,6 +427,7 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       error: { status: 409, message: TAKEN },
     },
     {
+      tab: "banks" as const,
       url: "**/review",
       button: bank1(page).getByRole("button", { name: "Không đạt" }),
       title: "Đánh dấu Không đạt",
@@ -415,7 +437,8 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       error: { status: 409, message: TAKEN },
     },
   ];
-  for (const d of dialogs)
+  for (const d of dialogs) {
+    await open(page, detail(B.B_IDS.note, d.tab));
     for (const reply of [
       { status: 204 },
       { status: d.error.status, json: { message: d.error.message } },
@@ -440,22 +463,22 @@ test("Trang 4: hộp Tải ảnh thay thế, Ghi chú, Sửa thông tin, Đạt,
       }
       await page.unroute(d.url);
     }
+  }
 });
 
-test("Trang 4 hộp Đạt đang gửi: nhấn Esc 4 lần hay trình duyệt tự đóng thẻ dialog thì hộp vẫn mở, không có nút Đóng; máy chủ trả 409 thì câu báo hiện trong hộp, Huỷ rồi bấm Đạt mở lại được hộp", async ({
+test("Trang 4 hộp Đạt đang gửi: nhấn Esc 4 lần thì hộp vẫn mở, không có nút Đóng; máy chủ trả 409 thì câu báo hiện trong hộp, Huỷ rồi bấm Đạt mở lại được hộp", async ({
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_admin");
-  await open(page, detail(B.B_IDS.note));
+  await open(page, detail(B.B_IDS.note, "banks"));
   const confirm = page.getByRole("dialog", { name: "Đánh dấu Đạt" });
-  // Chrome tự đóng <dialog> ở lần Esc thứ ba liền hay khi bấm Back trên Android, không phát cancel; dialog.close() giả lần đóng đó.
-  for (const how of ["Esc 4 lần", "dialog.close()"] as const) {
+  // Hộp dùng Radix Dialog từ 2026-12-04, không còn là thẻ <dialog> nên trình duyệt không tự đóng được.
+  for (const how of ["Esc 4 lần"] as const) {
     const release = await hold(page, "**/review", { status: 409, json: { message: TAKEN } });
     await bank1(page).getByRole("button", { name: "Đạt", exact: true }).click();
     await confirm.getByRole("button", { name: "Đạt", exact: true }).click();
     await expect(confirm.getByRole("button", { name: "Huỷ" }), how).toBeDisabled();
-    if (how === "Esc 4 lần") for (let i = 0; i < 4; i++) await page.keyboard.press("Escape");
-    else await confirm.evaluate((el) => (el as HTMLDialogElement).close());
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Escape");
     await expect(confirm, how).toBeVisible();
     await expect(confirm.getByRole("button", { name: "Đóng" }), how).toHaveCount(0);
     release();
@@ -471,7 +494,7 @@ test("Trang 4 hộp Không đạt: lý do chỉ có dấu cách báo dưới ô,
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_admin");
-  await open(page, detail(B.B_IDS.note));
+  await open(page, detail(B.B_IDS.note, "banks"));
   const posts: unknown[] = [];
   await page.route("**/review", async (route) => {
     posts.push(route.request().postDataJSON());
@@ -512,7 +535,7 @@ test("Trang 4 tải ảnh thay thế: không chọn file, file 0 byte, file ch�
 }) => {
   const a = await loginAs(browser, B.B_USER1);
   const b = await loginAs(browser, B.B_USER1);
-  await open(b, detail(B.B_IDS.replace));
+  await open(b, detail(B.B_IDS.replace, "banks"));
   await b.getByRole("button", { name: "Tải ảnh thay thế" }).click();
   const dialog = b.getByRole("dialog", { name: "Tải ảnh thay thế" });
   const file = dialog.getByLabel("Ảnh", { exact: true });
@@ -611,7 +634,7 @@ test("Trang 4 tải ảnh thay thế: không chọn file, file 0 byte, file ch�
   await b.keyboard.press("Escape");
   await expect(dialog, "Esc").toHaveCount(0);
 
-  await open(a, detail(B.B_IDS.replace));
+  await open(a, detail(B.B_IDS.replace, "banks"));
   await markPassed(a);
   await b.getByRole("button", { name: "Tải ảnh thay thế" }).click();
   await file.setInputFiles(PHOTO);
@@ -625,19 +648,29 @@ test("Trang 4 tải ảnh thay thế: khung ảnh bị gỡ lúc hộp đang m�
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_admin");
-  await open(page, detail(B.B_IDS.only2));
+  await open(page, detail(B.B_IDS.only2, "banks"));
   await bank2(page).getByRole("button", { name: "Tải ảnh thay thế" }).click();
   const dialog = page.getByRole("dialog", { name: "Tải ảnh thay thế" });
   await dialog.getByLabel("Ảnh", { exact: true }).setInputFiles(PHOTO);
 
   // Người quản ngân hàng thay khung ảnh bằng khung mới: khung cũ bị gỡ, hộp đang mở vẫn giữ id khung cũ.
-  const guide = await (await page.request.get(`/api/admin/banks/${B.B_BANK2_ID}/guide`)).json();
+  const {
+    guides: [guide],
+  } = await (await page.request.get(`/api/admin/banks/${B.B_BANK2_ID}/guide`)).json();
   const saved = await page.request.put(`/api/admin/banks/${B.B_BANK2_ID}/guide`, {
     headers: { Origin: ADMIN },
     data: {
-      guide: guide.guide,
-      seenSlotIds: guide.slots.map((s: { id: string }) => s.id),
-      slots: [{ name: guide.slots[0].name, sampleKey: null, checkName: false, checkCode: false }],
+      guides: [
+        {
+          id: guide.id,
+          name: guide.name,
+          seenSlotIds: guide.slots.map((s: { id: string }) => s.id),
+          slots: [
+            { name: guide.slots[0].name, sampleKey: null, checkName: false, checkCode: false },
+          ],
+        },
+      ],
+      seenGuideIds: [guide.id],
     },
   });
   expect(saved.status()).toBe(204);
@@ -657,12 +690,13 @@ test("Trang 4 hai tab: tab A đánh dấu Đạt, tab B bấm Đạt hay Không 
 }) => {
   const a = await loginAs(browser, B.B_USER1);
   const b = await loginAs(browser, "zz_e2e_admin");
-  await open(a, detail(B.B_IDS.twoTabs));
-  await open(b, detail(B.B_IDS.twoTabs));
+  await open(a, detail(B.B_IDS.twoTabs, "banks"));
+  await open(b, detail(B.B_IDS.twoTabs, "banks"));
   await markPassed(a);
+  await open(a, detail(B.B_IDS.twoTabs, "zalo"));
   await expect(
     a.getByRole("region", { name: "Tin Zalo mã voucher" }).locator("dd").first(),
-  ).toHaveText(/^ZZE2E/);
+  ).toHaveText(/^[A-Z0-9]+(-[A-Z0-9]+)+$/);
 
   for (const [button, title] of [
     ["Đạt", "Đánh dấu Đạt"],
@@ -681,7 +715,7 @@ test("Trang 4 hai tab: tab A đánh dấu Đạt, tab B bấm Đạt hay Không 
   await expect(bank1(b).locator("header")).toContainText("Đạt");
   expect(await voucherCount(b, B.B_NAMES.twoTabs)).toBe(1);
 
-  await open(a, detail(B.B_IDS.editTabs));
+  await open(a, detail(B.B_IDS.editTabs, "banks"));
   await open(b, detail(B.B_IDS.editTabs));
   await b.getByRole("button", { name: "Sửa thông tin" }).click();
   await markPassed(a);
@@ -702,8 +736,8 @@ test("Trang 4 hai tab: tab A tải ảnh thay thế, tab B đang mở trang cũ 
 }) => {
   const a = await loginAs(browser, B.B_USER1);
   const b = await loginAs(browser, "zz_e2e_admin");
-  await open(a, detail(B.B_IDS.oldPhoto));
-  await open(b, detail(B.B_IDS.oldPhoto));
+  await open(a, detail(B.B_IDS.oldPhoto, "banks"));
+  await open(b, detail(B.B_IDS.oldPhoto, "banks"));
   await expect(bank1(b).getByRole("img")).toHaveCount(0);
 
   await bank1(a).getByRole("button", { name: "Tải ảnh thay thế" }).click();
@@ -722,7 +756,7 @@ test("Trang 4 hai tab: tab A tải ảnh thay thế, tab B đang mở trang cũ 
   await confirm.getByRole("button", { name: "Huỷ" }).click();
   expect(await voucherCount(b, B.B_NAMES.oldPhoto)).toBe(0);
 
-  await open(b, detail(B.B_IDS.oldPhoto));
+  await open(b, detail(B.B_IDS.oldPhoto, "banks"));
   await expect(bank1(b).getByRole("img")).toHaveCount(1);
   await markPassed(b);
   expect(await voucherCount(b, B.B_NAMES.oldPhoto)).toBe(1);
@@ -732,31 +766,27 @@ test("Trang 4: bấm ảnh chứng minh thì mở ảnh toàn màn hình ngay tr
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_admin");
-  await open(page, detail(B.B_IDS.both));
+  await open(page, detail(B.B_IDS.both, "banks"));
   const thumb = bank1(page).getByRole("button", { name: /^Xem .+ cỡ lớn$/ });
   await expect(thumb).toHaveCount(1);
   const src = await thumb.getByRole("img").getAttribute("src");
   const viewer = page.getByRole("dialog", { name: new RegExp(`của ${B.B_NAMES.both}$`) });
-  for (const close of [
-    () => viewer.getByRole("button", { name: "Đóng" }).click(),
-    async () => {
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("Escape");
-    },
-  ]) {
-    await thumb.click();
-    await expect(viewer.getByRole("img")).toHaveAttribute("src", src!);
-    expect(page.context().pages()).toHaveLength(1);
-    await close();
-    await expect(viewer).toHaveCount(0);
-  }
+  await thumb.click();
+  await expect(viewer.getByRole("img")).toHaveAttribute("src", src!);
+  expect(page.context().pages()).toHaveLength(1);
+  // Từ 2026-12-04 chỉ nút Đóng đóng khung xem ảnh: lỡ bấm Esc thì giữ nguyên.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole("button", { name: "Đóng" }).click();
+  await expect(viewer).toHaveCount(0);
 });
 
 test("Trang 4 mạng chậm: tự tải ảnh thay thế rồi bấm Đạt ngay thì Đạt được, không báo ảnh vừa được thay; cấp đúng 1 voucher", async ({
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_admin");
-  await open(page, detail(B.B_IDS.selfReplace));
+  await open(page, detail(B.B_IDS.selfReplace, "banks"));
   const rsc = /[?&]_rsc=/;
   // Lượt tải lại trang sau khi thay ảnh về trễ 5 giây, như điện thoại ở mạng chậm.
   await page.route(rsc, async (route) => {
@@ -783,7 +813,9 @@ test("Trang 4: quản trị gỡ khung ảnh lúc trang đang mở, ảnh của 
   const page = await loginAs(browser, "zz_e2e_admin");
   const headers = { Origin: ADMIN };
   const row = await bankRowId(page, B.B_IDS.slotGone, B.B_BANK2);
-  const guide = await (await page.request.get(`/api/admin/banks/${B.B_BANK2_ID}/guide`)).json();
+  const {
+    guides: [guide],
+  } = await (await page.request.get(`/api/admin/banks/${B.B_BANK2_ID}/guide`)).json();
   const up = await page.request.post(`/api/admin/customer-banks/${row}/photos`, {
     headers,
     multipart: {
@@ -792,16 +824,24 @@ test("Trang 4: quản trị gỡ khung ảnh lúc trang đang mở, ảnh của 
     },
   });
   expect(up.status()).toBe(204);
-  await open(page, detail(B.B_IDS.slotGone));
+  await open(page, detail(B.B_IDS.slotGone, "banks"));
   await expect(bank2(page).getByRole("img")).toHaveCount(1);
 
   // Người quản ngân hàng thay khung bằng khung mới cùng tên: khung cũ bị gỡ, ảnh của khung cũ vẫn là ảnh đang dùng của dòng ngân hàng.
   const saved = await page.request.put(`/api/admin/banks/${B.B_BANK2_ID}/guide`, {
     headers,
     data: {
-      guide: guide.guide,
-      seenSlotIds: guide.slots.map((s: { id: string }) => s.id),
-      slots: [{ name: guide.slots[0].name, sampleKey: null, checkName: false, checkCode: false }],
+      guides: [
+        {
+          id: guide.id,
+          name: guide.name,
+          seenSlotIds: guide.slots.map((s: { id: string }) => s.id),
+          slots: [
+            { name: guide.slots[0].name, sampleKey: null, checkName: false, checkCode: false },
+          ],
+        },
+      ],
+      seenGuideIds: [guide.id],
     },
   });
   expect(saved.status()).toBe(204);
@@ -823,7 +863,7 @@ test("Trang 4 hai tab cùng tải ảnh thay thế một khung: người tải s
   const b = await loginAs(browser, "zz_e2e_admin");
   const replace = (page: Page) => page.getByRole("dialog", { name: "Tải ảnh thay thế" });
   for (const page of [a, b]) {
-    await open(page, detail(B.B_IDS.replaceTabs));
+    await open(page, detail(B.B_IDS.replaceTabs, "banks"));
     await bank1(page).getByRole("button", { name: "Tải ảnh thay thế" }).click();
     await replace(page).getByLabel("Ảnh", { exact: true }).setInputFiles(PHOTO);
   }
@@ -845,7 +885,7 @@ test("Trang 4 hai tab cùng tải ảnh thay thế một khung: người tải s
   );
   await confirm.getByRole("button", { name: "Huỷ" }).click();
 
-  await open(a, detail(B.B_IDS.replaceTabs));
+  await open(a, detail(B.B_IDS.replaceTabs, "banks"));
   await expect(bank1(a).getByRole("img")).toHaveCount(1);
   await expect(bank1(a).getByText("Ảnh thay thế của E2E Quản trị")).toBeVisible();
   await markPassed(a);
@@ -857,7 +897,7 @@ test("Trang 4 mạng chậm: bấm Không đạt rồi bấm Đạt ngay thì Đ
 }) => {
   test.setTimeout(60_000);
   const page = await loginAs(browser, "zz_e2e_admin");
-  await open(page, detail(B.B_IDS.failThenPass));
+  await open(page, detail(B.B_IDS.failThenPass, "banks"));
   const rsc = /[?&]_rsc=/;
   // Lượt tải lại trang sau khi đánh dấu về trễ 5 giây, như điện thoại ở mạng chậm.
   await page.route(rsc, async (route) => {
@@ -884,7 +924,7 @@ test("Trang 4 hai tab: cùng bấm nút Đạt trong hộp xác nhận đúng m�
   const b = await loginAs(browser, "zz_e2e_admin");
   const confirm = (page: Page) => page.getByRole("dialog", { name: "Đánh dấu Đạt" });
   for (const page of [a, b]) {
-    await open(page, detail(B.B_IDS.sameTime));
+    await open(page, detail(B.B_IDS.sameTime, "banks"));
     await bank1(page).getByRole("button", { name: "Đạt", exact: true }).click();
     await expect(confirm(page)).toBeVisible();
   }
@@ -914,8 +954,8 @@ test("Trang 4 hai tab: tab A bấm Không đạt, tab B đang mở trang cũ b�
 }) => {
   const a = await loginAs(browser, B.B_USER1);
   const b = await loginAs(browser, "zz_e2e_admin");
-  await open(a, detail(B.B_IDS.failFirst));
-  await open(b, detail(B.B_IDS.failFirst));
+  await open(a, detail(B.B_IDS.failFirst, "banks"));
+  await open(b, detail(B.B_IDS.failFirst, "banks"));
   await bank1(a).getByRole("button", { name: "Không đạt" }).click();
   const fail = a.getByRole("dialog", { name: "Đánh dấu Không đạt" });
   await fail.getByLabel("Lý do không đạt", { exact: true }).fill("Ảnh mờ");
@@ -929,7 +969,7 @@ test("Trang 4 hai tab: tab A bấm Không đạt, tab B đang mở trang cũ b�
   await confirm.getByRole("button", { name: "Huỷ" }).click();
   expect(await voucherCount(b, B.B_NAMES.failFirst)).toBe(0);
 
-  await open(b, detail(B.B_IDS.failFirst));
+  await open(b, detail(B.B_IDS.failFirst, "banks"));
   await expect(bank1(b).locator("header")).toContainText("Không đạt");
   await markPassed(b);
   expect(await voucherCount(b, B.B_NAMES.failFirst)).toBe(1);
@@ -937,7 +977,7 @@ test("Trang 4 hai tab: tab A bấm Không đạt, tab B đang mở trang cũ b�
 
 test("Trang 4: bấm đúp nút Đạt trong hộp xác nhận chỉ gửi một request", async ({ browser }) => {
   const page = await loginAs(browser, "zz_e2e_admin");
-  await open(page, detail(B.B_IDS.doubleClick));
+  await open(page, detail(B.B_IDS.doubleClick, "banks"));
   const posts: string[] = [];
   page.on("request", (r) => {
     if (r.method() === "POST" && r.url().endsWith("/review")) posts.push(r.url());
@@ -968,7 +1008,7 @@ test("Trang 4 phân quyền: Nhân viên mở hồ sơ ngoài phạm vi và gọ
     (
       await staff.request.patch(`/api/admin/customers/${B.B_IDS.only2}`, {
         headers,
-        data: { fullName: "Đổi Tên", className: "10A1", phone: B.bParentPhone(208) },
+        data: { fullName: "Đổi Tên", className: "10A1", dob: "2000-01-01", phone: B.bParentPhone(208) },
       })
     ).status(),
   ).toBe(404);
@@ -1000,12 +1040,12 @@ test("Trang 4 phân quyền: Nhân viên mở hồ sơ ngoài phạm vi và gọ
     ).status(),
   ).toBe(404);
 
-  await open(admin, detail(B.B_IDS.both));
+  await open(admin, detail(B.B_IDS.both, "banks"));
   const otherPhoto = await bank2(admin).getByRole("img").first().getAttribute("src");
   expect(otherPhoto).toMatch(/^\/api\/admin\/photos\//);
   expect((await admin.request.get(otherPhoto!, { maxRedirects: 0 })).status()).toBe(302);
 
-  await open(staff, detail(B.B_IDS.both));
+  await open(staff, detail(B.B_IDS.both, "banks"));
   await expect(bank1(staff).getByRole("img")).toHaveCount(1);
   await expect(bank2(staff).getByRole("img")).toHaveCount(0);
   await expect(bank2(staff).getByRole("button")).toHaveCount(0);
@@ -1055,7 +1095,8 @@ test("Nhân viên bị bỏ giao ngân hàng lúc đang mở hộp: Lưu ghi ch�
     await staff.context().newPage(),
     await staff.context().newPage(),
   ];
-  for (const page of [notePage, replacePage, editPage]) await open(page, detail(B.B_IDS.lostBank));
+  for (const page of [notePage, replacePage]) await open(page, detail(B.B_IDS.lostBank, "banks"));
+  await open(editPage, detail(B.B_IDS.lostBank));
   await open(zaloPage, `/zalo?q=${encodeURIComponent(B.B_NAMES.lostBank)}`);
 
   await bank2(notePage)
@@ -1095,21 +1136,26 @@ test("Trang 4 rỗng và giờ: hồ sơ chưa chọn ngân hàng chỉ có th�
 }) => {
   for (const device of [DESKTOP, PHONE]) {
     const page = await loginAs(browser, "zz_e2e_admin", device);
-    await open(page, detail(B.B_IDS.none));
-    // Thẻ Thông tin, Quà (chưa gửi ngân hàng nào nên rỗng) và Tin Zalo.
-    await expect(page.getByRole("main").getByRole("region")).toHaveCount(3);
+    await open(page, detail(B.B_IDS.none, "banks"));
+    await expect(page.getByRole("region", { name: "Ngân hàng", exact: true })).toContainText(
+      "Chưa chọn ngân hàng",
+    );
+    // Chưa gửi ngân hàng nào nên chưa có mã voucher, thẻ Quà rỗng.
+    await open(page, detail(B.B_IDS.none, "gifts"));
+    await expect(page.getByRole("main").getByRole("region")).toHaveCount(1);
     await expect(
       page.getByRole("region", { name: "Quà", exact: true }).getByRole("listitem"),
     ).toHaveCount(0);
+    await open(page, detail(B.B_IDS.none, "zalo"));
     await expect(page.getByRole("region", { name: "Tin Zalo mã voucher" })).toContainText(
       "Chưa gửi",
     );
 
-    await open(page, detail(B.B_IDS.long));
+    await open(page, detail(B.B_IDS.long, "banks"));
     await expect(bank1(page).getByText("Chưa có ảnh")).toBeVisible();
     await expect(bank1(page).getByText("Chưa có ghi chú")).toBeVisible();
 
-    await open(page, detail(B.B_IDS.late));
+    await open(page, detail(B.B_IDS.late, "zalo"));
     const zalo = page.getByRole("region", { name: "Tin Zalo mã voucher" });
     await expect(zalo).toContainText(B.B_LATE_VOUCHER);
     await expect(zalo).toContainText("31/10/2026 23:45");

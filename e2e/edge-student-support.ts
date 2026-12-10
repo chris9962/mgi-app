@@ -120,6 +120,8 @@ export async function onDevice(page: Page, store: Record<string, string>) {
       sessionStorage.setItem(flag, "1");
       for (const k of ["mgi.schoolId", "mgi.profiles", "mgi.thanksSeen"])
         localStorage.removeItem(k);
+      // Máy mới chưa mở hồ sơ nào: tab không còn giữ hồ sơ của máy trước.
+      sessionStorage.removeItem("mgi.tab");
       for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v);
     },
     { origin: STUDENT, store, flag: `zz-e2e-device-${deviceSeq}` },
@@ -300,6 +302,14 @@ export const cameraOptions = (file: string) => ({
 
 // Gửi kiểm tra từng ngân hàng (2026-11-17): hộp "Đã hoàn thành ...?" tự mở khi ngân hàng vừa đủ ảnh, khi vào màn còn ngân hàng đủ ảnh chưa gửi, và sau khi gửi một ngân hàng mà ngân hàng kế đã đủ ảnh.
 export const sendDialog = (page: Page) => page.getByRole("dialog", { name: "Gửi kiểm tra" });
+
+// Hướng dẫn chỉ hiện từng bước một: mã giới thiệu ở bước "Sao chép mã giới thiệu", khung ảnh ở bước "Gửi ảnh chụp màn hình".
+export const guideStep = (panel: Locator, label: string) =>
+  panel.getByRole("button", { name: new RegExp(`^Bước \\d+: ${label}`) }).click();
+
+// Khung cuối có ảnh thì hộp Gửi kiểm tra tự mở; Radix Dialog ẩn phần còn lại khỏi cây trợ năng nên tìm tab đang mở bằng CSS.
+export const tabPanel = (page: Page) => page.locator('[role="tabpanel"]:not([hidden])');
+
 // Hồ sơ dựng qua API đã đủ ảnh một ngân hàng thì vào màn là hộp hỏi gửi mở: test không kiểm việc gửi thì đóng để bấm tiếp được.
 export async function dismissSend(page: Page) {
   await sendDialog(page)

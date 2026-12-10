@@ -138,7 +138,8 @@ test.describe("trang Ngân hàng nhóm Nghiệp vụ", () => {
     );
     await expect(meta(page, NH, "dòng")).toHaveText("16 dòng");
     await expect(rows(page, NH)).toHaveCount(1);
-    await card(page, NH).getByRole("link", { name, exact: true }).click();
+    // Link tên ngân hàng mở thẳng tab Ngân hàng của hồ sơ.
+    await rows(page, NH).getByRole("link", { name: B.B_BANK1, exact: true }).click();
     await page.waitForURL(new RegExp(B.bWaitId(B.B_WAIT_COUNT - 1)));
     const bank = card(page, B.B_BANK1);
     await bank.getByRole("button", { name: "Đạt", exact: true }).click();
@@ -399,7 +400,7 @@ test.describe("Tin Zalo", () => {
         "zalo",
         0,
       ]);
-      await open(page, `/customers/${B.B_IDS.longError}`);
+      await open(page, `/customers/${B.B_IDS.longError}?tab=zalo`);
       await expect(card(page, "Tin Zalo mã voucher")).toContainText(B.B_LONG_ZALO_ERROR);
       expect([device.viewport.width, "chi tiết", await pageOverflow(page)]).toEqual([
         device.viewport.width,

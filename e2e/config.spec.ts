@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import QRCode from "qrcode";
-import { typeSteps } from "./guide-support";
+import { fillAppLink, typeSteps } from "./guide-support";
 import { openSidebarGroups } from "./sidebar-groups";
 
 const PASSWORD = "e2e23test";
@@ -52,11 +52,16 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E VPBank" }).click();
   const guide = page.getByRole("dialog", { name: /Hướng dẫn mở tài khoản/ });
   await typeSteps(guide, ["Tải app", "Mở tài khoản"]);
+  await fillAppLink(guide);
   await guide.getByLabel("Tên ảnh 1").fill("Ảnh màn hình chính");
   await guide.getByRole("button", { name: "Thêm ảnh" }).click();
   await guide.getByLabel("Tên ảnh 2").fill("Ảnh chuyển khoản");
   await guide.getByRole("button", { name: "Lưu" }).click();
-  await expect(page.getByRole("row", { name: /ZZE2E VPBank/ }).getByText("2 ảnh")).toBeVisible();
+  await expect(guide).toBeHidden();
+  // Bảng ngân hàng không còn cột số ảnh: mở lại hộp để thấy 2 khung đã lưu.
+  await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E VPBank" }).click();
+  await expect(guide.getByLabel("Tên ảnh 2")).toHaveValue("Ảnh chuyển khoản");
+  await guide.getByRole("button", { name: "Huỷ" }).click();
 
   await page.goto("/banks/codes");
   await page.waitForLoadState("networkidle");
@@ -161,6 +166,6 @@ test("Cài đặt vẽ QR ngay khi gõ link Zalo", async ({ page }) => {
   await loginAs(page, "zz_e2e_admin");
   await page.goto("/settings");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Link Zalo").fill("https://zalo.me/0900000000");
+  await page.getByLabel("Link Zalo", { exact: true }).fill("https://zalo.me/0900000000");
   await expect(page.getByRole("img", { name: "QR kết bạn Zalo" })).toBeVisible();
 });

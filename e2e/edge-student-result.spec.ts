@@ -22,6 +22,7 @@ import {
   withZalo,
   withZaloOa,
   type ApiStudent,
+  tabPanel,
 } from "./edge-student-support";
 
 // Máy đặt múi giờ khác Việt Nam: màn kết quả vẫn phải hiện giờ Việt Nam.
@@ -245,7 +246,7 @@ test("F11 ngân hàng 1 đã gửi bị Không đạt, ngân hàng 2 chưa gửi
   await page.goto("/");
   await dismissSend(page);
   await page.getByRole("tab").first().click();
-  const panel = page.getByRole("tabpanel");
+  const panel = tabPanel(page);
   await expect(panel.getByText("Không đạt", { exact: true })).toBeVisible();
   await expect(panel.getByText("Lý do: Sai mã giới thiệu")).toBeVisible();
   await expect(panel.getByText("Đã kiểm tra xong.")).toHaveCount(0);

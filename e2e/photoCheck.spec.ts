@@ -1,4 +1,4 @@
-import { confirmSend, dismissThanks } from "./edge-student-support";
+import { confirmSend, dismissThanks, guideStep, tabPanel } from "./edge-student-support";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -50,9 +50,10 @@ async function submitWithScreens(browser: Browser) {
   await page.getByRole("button", { name: /ZZE2E HS VPBank/ }).click();
   await page.getByRole("button", { name: /ZZE2E HS TPBank/ }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
-  const panel = page.getByRole("tabpanel");
+  const panel = tabPanel(page);
   for (const [tab, buffer] of Object.entries(screens)) {
     await page.getByRole("tab", { name: new RegExp(tab) }).click();
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     const names = await panel
       .locator('input[type="file"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0]));
@@ -94,6 +95,9 @@ test("Học sinh nộp ảnh có họ tên và mã, worker kiểm một vòng: T
   await expect(row).toContainText("Xác thực ảnh 0/1");
 
   await row.getByRole("link", { name: STUDENT }).click();
+  // Hồ sơ chia tab từ 2026-12-03: thẻ ngân hàng ở tab Ngân hàng.
+  await admin.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+  await admin.goto(`${admin.url()}?tab=banks`);
   const vpbank = admin.getByRole("region", { name: "ZZE2E HS VPBank" });
   const vpCheck = vpbank.getByRole("region", { name: "Xác thực ảnh" });
   await expect(vpCheck.getByRole("listitem")).toHaveCount(1);

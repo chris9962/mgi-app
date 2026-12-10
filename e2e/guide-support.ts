@@ -2,12 +2,17 @@ import type { Locator } from "@playwright/test";
 
 type Editable = HTMLElement & { ckeditorInstance: { setData: (html: string) => void } };
 
-export const guideEditor = (dialog: Locator) => dialog.getByRole("textbox", { name: /^Các bước/ });
+// Từ 2026-12-08 hướng dẫn có 4 bước, mỗi bước một ô Mô tả; test soạn chữ ở ô của bước 1.
+export const guideEditor = (dialog: Locator) =>
+  dialog.getByRole("region", { name: /^Bước 1 - / }).getByRole("textbox", { name: "Mô tả" });
+
+// Bước 1 phải có link tải app mới lưu được (chốt 2026-12-08).
+export const fillAppLink = (dialog: Locator) =>
+  dialog.getByLabel("Link tải app").fill("https://example.com/tai-app");
 
 export async function typeSteps(dialog: Locator, steps: string[]) {
   const editor = guideEditor(dialog);
   await editor.click();
-  await dialog.getByRole("button", { name: "Danh sách đánh số", exact: true }).click();
   for (const [i, step] of steps.entries()) {
     if (i) await editor.press("Enter");
     await editor.pressSequentially(step);

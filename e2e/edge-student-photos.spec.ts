@@ -1,4 +1,4 @@
-import { dismissSend, sendDialog } from "./edge-student-support";
+import { dismissSend, guideStep, sendDialog, tabPanel } from "./edge-student-support";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
@@ -36,11 +36,12 @@ async function atB3(
   await onDevice(page, device(SCHOOL.photo, s));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
+  await guideStep(tabPanel(page), "Gửi ảnh chụp màn hình");
   return s;
 }
 
 const slotItem = (page: Page, name: string) =>
-  page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: name });
+  tabPanel(page).getByRole("listitem", { includeHidden: true }).filter({ hasText: name });
 
 function countUploads(page: Page) {
   const seen = { n: 0 };
@@ -56,7 +57,7 @@ async function pick(
   slot: string,
   file: string | { name: string; mimeType: string; buffer: Buffer },
 ) {
-  await page.getByRole("tabpanel").getByLabel(`${slot}: chọn ảnh`).setInputFiles(file);
+  await tabPanel(page).getByLabel(`${slot}: chọn ảnh`).setInputFiles(file);
 }
 
 test("E1 file văn bản đổi đuôi .jpg: báo chỉ nhận ảnh, khung vẫn trống", async ({
@@ -72,7 +73,7 @@ test("E1 file văn bản đổi đuôi .jpg: báo chỉ nhận ảnh, khung vẫ
   await expect(slotItem(page, MAIN).getByRole("alert")).toHaveText(
     "Chỉ nhận ảnh jpg, png, webp hoặc heic.",
   );
-  await expect(page.getByRole("tabpanel").getByLabel(`${MAIN}: chọn ảnh`)).toBeEnabled();
+  await expect(tabPanel(page).getByLabel(`${MAIN}: chọn ảnh`)).toBeEnabled();
 });
 
 test("E2 file .txt: báo không mở được ảnh, không gửi lên máy chủ", async ({ page, request }) => {
@@ -123,7 +124,7 @@ test("E5 ảnh HEIC thật mà Chrome không mở được: gửi bản gốc, m
     mimeType: "image/heic",
     buffer: readFileSync("tests/fixtures/heic-320x240.heic"),
   });
-  await expect(page.getByRole("tabpanel").getByLabel(`${MAIN}: chọn lại`)).toBeAttached({
+  await expect(tabPanel(page).getByLabel(`${MAIN}: chọn lại`)).toBeAttached({
     timeout: 30_000,
   });
   await expect(slotItem(page, MAIN).getByText("Đã gửi")).toBeVisible();
@@ -147,11 +148,11 @@ test("E6, E7 ảnh JPEG 6000x8000 và ảnh PNG 1x1: gửi được, ảnh lớn
     .png()
     .toBuffer();
   await pick(page, MAIN, { name: "lon.jpg", mimeType: "image/jpeg", buffer: big });
-  await expect(page.getByRole("tabpanel").getByLabel(`${MAIN}: chọn lại`)).toBeAttached({
+  await expect(tabPanel(page).getByLabel(`${MAIN}: chọn lại`)).toBeAttached({
     timeout: 60_000,
   });
   await pick(page, TRANSFER, { name: "nho.png", mimeType: "image/png", buffer: tiny });
-  await expect(page.getByRole("tabpanel").getByLabel(`${TRANSFER}: chọn lại`)).toBeAttached({
+  await expect(tabPanel(page).getByLabel(`${TRANSFER}: chọn lại`)).toBeAttached({
     timeout: 30_000,
   });
   const [main, transfer] = (await s.me()).banks[0].slots;
@@ -177,9 +178,9 @@ test("E8 đang tải ảnh ở một khung: ô chọn của khung đó khoá, kh
   });
   await pick(page, MAIN, PHOTO);
   await expect(slotItem(page, MAIN).getByText("Đang tải ảnh")).toBeVisible();
-  await expect(page.getByRole("tabpanel").getByLabel(`${MAIN}: chọn ảnh`)).toBeDisabled();
+  await expect(tabPanel(page).getByLabel(`${MAIN}: chọn ảnh`)).toBeDisabled();
   await pick(page, TRANSFER, PHOTO);
-  await expect(page.getByRole("tabpanel").getByLabel(`${TRANSFER}: chọn lại`)).toBeAttached({
+  await expect(tabPanel(page).getByLabel(`${TRANSFER}: chọn lại`)).toBeAttached({
     timeout: 30_000,
   });
   await expect(slotItem(page, MAIN).getByText("Đang tải ảnh")).toBeVisible();
@@ -187,7 +188,7 @@ test("E8 đang tải ảnh ở một khung: ô chọn của khung đó khoá, kh
   await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${BANK_NAME_P3}?`);
   await dismissSend(page);
   release();
-  await expect(page.getByRole("tabpanel").getByLabel(`${MAIN}: chọn lại`)).toBeAttached({
+  await expect(tabPanel(page).getByLabel(`${MAIN}: chọn lại`)).toBeAttached({
     timeout: 30_000,
   });
   await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${BANK_NAME_P1}?`);

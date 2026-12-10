@@ -116,6 +116,16 @@ export async function createBank(
   return (r.body as { id: string }).id;
 }
 
+// Máy chủ chỉ kiểm dạng khoá ảnh QR, không đọc file trên S3.
+export const QR_KEY = "qr/2026-12-10/00000000-0000-4000-8000-0000000000e2.webp";
+
+// Ngân hàng tạo mới có sẵn một hướng dẫn; mã giới thiệu phải gắn một hướng dẫn của ngân hàng.
+export async function guideIdOf(admin: Page, bankId: string): Promise<string> {
+  const r = await api(admin, "GET", `/api/admin/banks/${bankId}/guide`);
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  return (r.body as { guides: { id: string }[] }).guides[0].id;
+}
+
 export async function createCode(
   admin: Page,
   bankId: string,
@@ -126,7 +136,9 @@ export async function createCode(
     bankId,
     displayName,
     code: "ZZE2E-C",
-    qrKey: null,
+    guideId: await guideIdOf(admin, bankId),
+    giftAmount: "30000",
+    qrKey: QR_KEY,
     openUrl: "",
     monthlyQuota: "10",
     priority: "0",

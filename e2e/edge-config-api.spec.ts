@@ -12,6 +12,7 @@ import {
   open,
   ORIGIN,
   PASSWORD,
+  QR_KEY,
   WARD,
 } from "./edge-config-support";
 import { DEFAULT_CONFIRM_MESSAGE } from "../src/lib/settingsForm";
@@ -165,16 +166,47 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     contactPhone: "0903111222",
   };
   const bank = { code: "ZZCNUL2", name: "ZZE2E Ký tự lạ mới", sortOrder: "1", managerIds: [] };
+  // Từ 2026-12-08 mỗi ngân hàng có danh sách hướng dẫn 4 bước; ô chữ dài của bước là mô tả bước Tải ứng dụng.
+  const {
+    guides: [current],
+  } = (await api(admin, "GET", `/api/admin/banks/${bankId}/guide`)).body as {
+    guides: { id: string; name: string; slots: { id: string }[] }[];
+  };
   const guide = {
-    guide: "<p>Tải app</p>",
-    slots: [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }],
-    seenSlotIds: [],
+    guides: [
+      {
+        id: current.id,
+        name: current.name,
+        steps: {
+          download: {
+            title: "Tải ứng dụng",
+            description: "<p>Tải app</p>",
+            linkKind: "one",
+            url: "https://example.com/app",
+            appStoreUrl: "",
+            googlePlayUrl: "",
+          },
+          code: { title: "Sao chép mã giới thiệu", description: "", showCode: true },
+          clip: {
+            title: "Đăng ký tài khoản trong app",
+            description: "",
+            clipKey: null,
+            clipName: null,
+          },
+        },
+        slots: [{ name: "Ảnh một", sampleKey: null, checkName: false, checkCode: false }],
+        seenSlotIds: current.slots.map((s) => s.id),
+      },
+    ],
+    seenGuideIds: [current.id],
   };
   const code = {
     bankId,
     displayName: "ZZE2E Ký tự lạ mới",
     code: "ZZC-NUL",
-    qrKey: null,
+    guideId: current.id,
+    giftAmount: "30000",
+    qrKey: QR_KEY,
     openUrl: "https://example.com/mo",
     monthlyQuota: "5",
     priority: "0",
@@ -212,7 +244,13 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     ],
     [admin, "POST", "/api/admin/banks", bank, ["code", "name"]],
     [admin, "PATCH", `/api/admin/banks/${bankId}`, { ...bank, code: "ZZCNUL" }, ["code", "name"]],
-    [admin, "PUT", `/api/admin/banks/${bankId}/guide`, guide, ["guide", "slots.0.name"]],
+    [
+      admin,
+      "PUT",
+      `/api/admin/banks/${bankId}/guide`,
+      guide,
+      ["guides.0.name", "guides.0.steps.download.description", "guides.0.slots.0.name"],
+    ],
     [admin, "POST", "/api/admin/referral-codes", code, ["displayName", "code", "openUrl"]],
     [
       admin,
@@ -262,16 +300,20 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
           const r = await api(page, method, url, withChar(base, path, ch));
           const label = `${method} ${url} ${path} U+${ch.charCodeAt(0).toString(16).padStart(4, "0")}`;
           const expected =
-            ch === "\t" && path === "guide"
+            ch === "\t" && path === "guides.0.steps.download.description"
               ? [label, 204, undefined]
               : [label, 400, path.split(".")[0]];
           expect([label, r.status, (r.body as { field?: string } | null)?.field]).toEqual(expected);
         }
       }
     }
-    expect((await api(admin, "GET", `/api/admin/banks/${bankId}/guide`)).body).toMatchObject({
-      guide: "<p>Tải app</p> x",
-    });
+    expect(
+      (
+        (await api(admin, "GET", `/api/admin/banks/${bankId}/guide`)).body as {
+          guides: { steps: { download: { description: string } } }[];
+        }
+      ).guides[0].steps.download.description,
+    ).toBe("<p>Tải app</p> x");
   } finally {
     expect((await api(admin, "PATCH", "/api/admin/settings", before)).status).toBe(204);
   }

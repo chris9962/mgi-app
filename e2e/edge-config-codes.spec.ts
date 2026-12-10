@@ -8,10 +8,12 @@ import {
   createSchool,
   createUser,
   expectDialogFits,
+  guideIdOf,
   LONG_WORD,
   open,
   pageScroll,
   PHONE,
+  QR_KEY,
 } from "./edge-config-support";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -388,7 +390,7 @@ test("Mã: tháng trước 1900 trên URL bị bỏ như ngày, bấm Tháng sau
   await expect(page.getByText(label(next), { exact: true })).toBeVisible();
 });
 
-test("Mã: form báo lỗi đúng ô: tên trống, thiếu cả mã text lẫn QR, số lượt và độ ưu tiên sai hoặc bỏ trống, link sai dạng, tên trùng cùng ngân hàng", async ({
+test("Mã: form báo lỗi đúng ô: tên trống, thiếu ảnh QR, số lượt và độ ưu tiên sai hoặc bỏ trống, link sai dạng, tên trùng cùng ngân hàng", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -405,9 +407,22 @@ test("Mã: form báo lỗi đúng ô: tên trống, thiếu cả mã text lẫn 
   await name.fill("   ");
   await submit();
   await expect(name).toHaveAccessibleDescription("Nhập tên hiển thị");
-  await expect(text).toHaveAccessibleDescription("Nhập mã text hoặc chọn ảnh QR");
+  // Từ 2026-12-10 ảnh QR bắt buộc, mã text để trống được.
+  const qr = d.getByRole("button", { name: "Chọn ảnh QR" });
+  await expect(qr).toHaveAccessibleDescription("Chưa chọn ảnh QR");
+  await expect(text).toHaveAccessibleDescription("");
   await name.fill("ZZE2E Mã form mới");
   await text.fill("ZZC-FORM");
+  await page.route(
+    (url) => url.pathname === "/api/admin/uploads",
+    (route) => route.fulfill({ json: { key: QR_KEY } }),
+  );
+  await pickFile(page, qr, {
+    name: "qr.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("ảnh QR"),
+  });
+  await expect(d.getByRole("img", { name: "Ảnh QR đã chọn" })).toBeVisible();
 
   const quota = d.getByLabel("Số lượt mỗi tháng");
   for (const [bad, msg] of [
@@ -467,7 +482,9 @@ test("Mã: ba request tạo cùng tên cùng ngân hàng cùng lúc thì một 2
     bankId: bank,
     displayName: "ZZE2E Đồng thời",
     code: "ZZC-DONG",
-    qrKey: null,
+    guideId: await guideIdOf(page, bank),
+    giftAmount: "30000",
+    qrKey: QR_KEY,
     openUrl: "",
     monthlyQuota: "5",
     priority: "0",
@@ -493,7 +510,9 @@ test("Mã: API với ngân hàng không có, trường không có, trường đ�
     bankId: bank,
     displayName: "ZZE2E Id lạ",
     code: "ZZC-ID",
-    qrKey: null,
+    guideId: await guideIdOf(page, bank),
+    giftAmount: "30000",
+    qrKey: QR_KEY,
     openUrl: "",
     monthlyQuota: "5",
     priority: "0",
@@ -582,7 +601,9 @@ test("Mã: Nhân viên được giao một ngân hàng chỉ thấy mã ngân h�
     bankId: other,
     displayName: "ZZE2E Lấn",
     code: "X",
-    qrKey: null,
+    guideId: MISSING,
+    giftAmount: "30000",
+    qrKey: QR_KEY,
     openUrl: "",
     monthlyQuota: "5",
     priority: "0",
@@ -640,7 +661,9 @@ test("Mã: tạo mã cho ngân hàng vừa tắt, bằng API hay ở tab còn m�
     bankId: off,
     displayName: "ZZE2E Mã cho ngân hàng tắt",
     code: "ZZC-TAT",
-    qrKey: null,
+    guideId: await guideIdOf(one, off),
+    giftAmount: "30000",
+    qrKey: QR_KEY,
     openUrl: "",
     monthlyQuota: "5",
     priority: "0",
@@ -659,6 +682,16 @@ test("Mã: tạo mã cho ngân hàng vừa tắt, bằng API hay ở tab còn m�
   await d.getByLabel("Ngân hàng").selectOption(live);
   await d.getByLabel("Tên hiển thị").fill("ZZE2E Mã hai tab tắt");
   await d.getByLabel("Mã text (Mã giới thiệu)").fill("ZZC-HAITAB");
+  await two.route(
+    (url) => url.pathname === "/api/admin/uploads",
+    (route) => route.fulfill({ json: { key: QR_KEY } }),
+  );
+  await pickFile(two, d.getByRole("button", { name: "Chọn ảnh QR" }), {
+    name: "qr.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("ảnh QR"),
+  });
+  await expect(d.getByRole("img", { name: "Ảnh QR đã chọn" })).toBeVisible();
   expect(
     (await api(one, "POST", `/api/admin/banks/${live}/active`, { active: false })).status,
   ).toBe(204);
@@ -683,6 +716,17 @@ test("Mã: link có dấu cách giữa lưu như mgst-app; ảnh QR là file vă
   await expect(d.getByRole("alert")).toHaveText("Chỉ nhận ảnh jpg, png, webp hoặc heic.");
   await expect(d.getByRole("button", { name: "Chọn ảnh QR" })).toBeVisible();
   await expect(d.getByRole("img", { name: "Ảnh QR đã chọn" })).toHaveCount(0);
+  // Ảnh QR bắt buộc từ 2026-12-10: chọn lại ảnh hợp lệ mới tạo được mã.
+  await page.route(
+    (url) => url.pathname === "/api/admin/uploads",
+    (route) => route.fulfill({ json: { key: QR_KEY } }),
+  );
+  await pickFile(page, d.getByRole("button", { name: "Chọn ảnh QR" }), {
+    name: "qr.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("ảnh QR"),
+  });
+  await expect(d.getByRole("img", { name: "Ảnh QR đã chọn" })).toBeVisible();
   await d.getByLabel("Mã text (Mã giới thiệu)").fill("ZZC-LINK");
   await d.getByLabel("Link mở tài khoản trong QR").fill("https://exa mple.com/mo");
   await d.getByRole("button", { name: "Tạo mã" }).click();
@@ -761,7 +805,7 @@ test("Mã: đang tải ảnh QR thì nút chọn ảnh QR bị khoá, không ch�
   await d.getByRole("button", { name: "Huỷ" }).click();
 });
 
-test("Mã: bấm ảnh QR đã chọn thì mở ảnh toàn màn hình; đóng bằng nút Đóng hay hai lần Esc thì hộp Thêm mã vẫn mở, chữ đang gõ còn", async ({
+test("Mã: bấm ảnh QR đã chọn thì mở ảnh toàn màn hình; Esc không đóng, nút Đóng đóng ảnh, hộp Thêm mã vẫn mở, chữ đang gõ còn", async ({
   page,
 }) => {
   await apiLogin(page, "zz_e2e_admin");
@@ -780,23 +824,22 @@ test("Mã: bấm ảnh QR đã chọn thì mở ảnh toàn màn hình; đóng b
     buffer: Buffer.from("ảnh một"),
   });
   const viewer = page.getByRole("dialog", { name: "Ảnh QR", exact: true });
-  for (const close of [
-    () => viewer.getByRole("button", { name: "Đóng" }).click(),
-    async () => {
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("Escape");
-    },
-  ]) {
-    await d.getByRole("button", { name: "Xem ảnh QR cỡ lớn" }).click();
-    await expect(viewer.getByRole("img", { name: "Ảnh QR" })).toHaveAttribute(
-      "src",
-      `/api/admin/images?key=${encodeURIComponent(key)}`,
-    );
-    await close();
-    await expect(viewer).toHaveCount(0);
-    await expect(d).toBeVisible();
-    await expect(d.getByLabel("Tên hiển thị")).toHaveValue("ZZE2E Tên đang gõ");
-  }
+  await d.getByRole("button", { name: "Xem ảnh QR cỡ lớn" }).click();
+  await expect(viewer.getByRole("img", { name: "Ảnh QR" })).toHaveAttribute(
+    "src",
+    `/api/admin/images?key=${encodeURIComponent(key)}`,
+  );
+  await expect(viewer.getByRole("button", { name: "Đóng" })).toBeFocused();
+  // Đo 2026-12-10: Esc trong khoảng 20 ms sau khi khung nhận tiêu điểm thì Radix chưa ghi khung là lớp trên cùng và đóng hộp mã; từ 50 ms thì không.
+  await page.waitForTimeout(100);
+  // Từ 2026-12-04 chỉ nút Đóng đóng khung xem ảnh: lỡ bấm Esc thì giữ nguyên.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole("button", { name: "Đóng" }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(d).toBeVisible();
+  await expect(d.getByLabel("Tên hiển thị")).toHaveValue("ZZE2E Tên đang gõ");
   await d.getByRole("button", { name: "Huỷ" }).click();
 });
 
@@ -840,6 +883,16 @@ test("Thêm mã: đang lưu thì Huỷ bị khoá, không có nút Đóng, nhấ
   const d = await openAdd(page);
   await d.getByLabel("Tên hiển thị").fill("ZZE2E Mã giữ hộp");
   await d.getByLabel("Mã text (Mã giới thiệu)").fill("ZZC-GIU");
+  await page.route(
+    (url) => url.pathname === "/api/admin/uploads",
+    (route) => route.fulfill({ json: { key: QR_KEY } }),
+  );
+  await pickFile(page, d.getByRole("button", { name: "Chọn ảnh QR" }), {
+    name: "qr.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("ảnh QR"),
+  });
+  await expect(d.getByRole("img", { name: "Ảnh QR đã chọn" })).toBeVisible();
   await d.getByRole("button", { name: "Tạo mã" }).click();
   await expect(d.getByRole("button", { name: "Tạo mã" })).toBeDisabled();
   await expect(d.getByRole("button", { name: "Huỷ" })).toBeDisabled();
