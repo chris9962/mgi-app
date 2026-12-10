@@ -3,7 +3,7 @@ import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/vide
 import { apiStudent, expect, loginAs, note, openMenu, test } from "../support";
 import { MB, look } from "./support";
 
-const INFO = { fullName: "Phan Thị Mỹ Duyên", className: "10A2", parentPhone: "0978567890" };
+const INFO = { fullName: "Phan Thị Mỹ Duyên", className: "10A2", phone: "0978567890" };
 const UNTICK = ["SĐT phụ huynh", "Gửi lúc"];
 
 test.beforeAll(async ({ playwright }) => {

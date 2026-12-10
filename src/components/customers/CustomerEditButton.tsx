@@ -7,34 +7,54 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
-import { CustomerEditForm } from "@/lib/customerForm";
+import { CustomerEditForm, needsParentPhone } from "@/lib/customerForm";
+import { vietnamDay } from "@/lib/dates";
 
 export type CustomerEditDefaults = {
   id: string;
   fullName: string;
   className: string;
-  parentPhone: string;
+  dob: string | null;
+  phone: string;
+  parentPhone: string | null;
 };
 
 export function CustomerEditButton({ customer }: { customer: CustomerEditDefaults }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        <Pencil size={16} aria-hidden />
+        Sửa thông tin
+      </Button>
+      {open && <CustomerEditDialog customer={customer} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+// Dựng lại mỗi lần mở: ô Ngày sinh lấy ngày đã lưu mới nhất sau router.refresh.
+function CustomerEditDialog({
+  customer,
+  onClose,
+}: {
+  customer: CustomerEditDefaults;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [dob, setDob] = useState(customer.dob ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
 
-  function close() {
-    setOpen(false);
-    setErrors({});
-    setFormError("");
-  }
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
-    const raw = Object.fromEntries(
-      ["fullName", "className", "parentPhone"].map((k) => [k, String(f.get(k) ?? "")]),
-    );
+    const raw = {
+      ...Object.fromEntries(
+        ["fullName", "className", "phone", "parentPhone"].map((k) => [k, String(f.get(k) ?? "")]),
+      ),
+      dob,
+    };
     const parsed = CustomerEditForm.safeParse(raw);
     if (!parsed.success)
       return setErrors(
@@ -46,69 +66,74 @@ export function CustomerEditButton({ customer }: { customer: CustomerEditDefault
     const r = await apiSend("PATCH", `/api/admin/customers/${customer.id}`, raw);
     setPending(false);
     if (!r.ok) return r.field ? setErrors({ [r.field]: r.message }) : setFormError(r.message);
-    close();
+    onClose();
     router.refresh();
   }
 
   return (
-    <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        <Pencil size={16} aria-hidden />
-        Sửa thông tin
-      </Button>
-      {open && (
-        <Dialog
-          open
-          title="Sửa thông tin"
-          onClose={close}
-          dismissible={!pending}
-          footer={
-            <>
-              <Button variant="secondary" disabled={pending} onClick={close}>
-                Huỷ
-              </Button>
-              <Button type="submit" form="customer-edit" disabled={pending}>
-                Lưu
-              </Button>
-            </>
-          }
-        >
-          <form
-            id="customer-edit"
-            onSubmit={submit}
-            noValidate
-            className="flex flex-col gap-3.5 pb-1"
-          >
-            <div className="grid grid-cols-[2fr_1fr] items-start gap-3 narrow:grid-cols-1">
-              <TextField
-                name="fullName"
-                label="Họ tên"
-                defaultValue={customer.fullName}
-                error={errors.fullName}
-                data-autofocus
-              />
-              <TextField
-                name="className"
-                label="Lớp"
-                defaultValue={customer.className}
-                error={errors.className}
-              />
-            </div>
-            <TextField
-              name="parentPhone"
-              label="SĐT phụ huynh"
-              inputMode="numeric"
-              defaultValue={customer.parentPhone}
-              error={errors.parentPhone}
-            />
-            {formError && (
-              <p role="alert" className="text-[12.5px] text-danger">
-                {formError}
-              </p>
-            )}
-          </form>
-        </Dialog>
-      )}
-    </>
+    <Dialog
+      open
+      title="Sửa thông tin"
+      onClose={onClose}
+      dismissible={!pending}
+      footer={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" form="customer-edit" disabled={pending}>
+            Lưu
+          </Button>
+        </>
+      }
+    >
+      <form id="customer-edit" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
+        <div className="grid grid-cols-[2fr_1fr] items-start gap-3 narrow:grid-cols-1">
+          <TextField
+            name="fullName"
+            label="Họ tên"
+            defaultValue={customer.fullName}
+            error={errors.fullName}
+            data-autofocus
+          />
+          <TextField
+            name="className"
+            label="Lớp"
+            defaultValue={customer.className}
+            error={errors.className}
+          />
+        </div>
+        <TextField
+          name="dob"
+          label="Ngày sinh"
+          type="date"
+          max={vietnamDay()}
+          value={dob}
+          onChange={(e) => setDob(e.target.value)}
+          error={errors.dob}
+        />
+        <TextField
+          name="phone"
+          label="SĐT"
+          inputMode="numeric"
+          defaultValue={customer.phone}
+          error={errors.phone}
+        />
+        {needsParentPhone(dob) && (
+          <TextField
+            name="parentPhone"
+            label="SĐT phụ huynh"
+            inputMode="numeric"
+            defaultValue={customer.parentPhone ?? ""}
+            error={errors.parentPhone}
+          />
+        )}
+        {formError && (
+          <p role="alert" className="text-[12.5px] text-danger">
+            {formError}
+          </p>
+        )}
+      </form>
+    </Dialog>
   );
 }

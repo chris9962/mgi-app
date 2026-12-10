@@ -89,7 +89,7 @@ async function customerRows(actor: SessionUser, f: CustomerFilters) {
       fullName: customers.fullName,
       className: customers.className,
       schoolName: schools.name,
-      parentPhone: customers.parentPhone,
+      phone: customers.phone,
       status: customers.status,
       submittedAt: customers.submittedAt,
     })
@@ -206,7 +206,7 @@ const CUSTOMER_COLUMNS: Column<CustomerExportRow>[] = [
   { ...customer("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
   { ...customer("className"), width: 8, value: (r) => r.className },
   { ...customer("schoolName"), width: 26, value: (r) => r.schoolName },
-  { ...customer("parentPhone"), width: 14, type: "text", value: (r) => r.parentPhone },
+  { ...customer("phone"), width: 14, type: "text", value: (r) => r.phone },
   { ...customer("status"), width: 16, value: (r) => CUSTOMER_STATUS_LABEL[r.status] },
   {
     ...customer("submittedAt"),
@@ -261,7 +261,7 @@ const CUSTOMER_BANK_COLUMNS: Column<CustomerBankRow>[] = [
   { ...customerBank("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
   { ...customerBank("className"), width: 8, value: (r) => r.className },
   { ...customerBank("schoolName"), width: 26, value: (r) => r.schoolName },
-  { ...customerBank("parentPhone"), width: 14, type: "text", value: (r) => r.parentPhone },
+  { ...customerBank("phone"), width: 14, type: "text", value: (r) => r.phone },
   { ...customerBank("bankName"), width: 16, value: (r) => r.bankName },
   { ...customerBank("referralCode"), width: 16, type: "text", value: (r) => r.referralCode },
   {

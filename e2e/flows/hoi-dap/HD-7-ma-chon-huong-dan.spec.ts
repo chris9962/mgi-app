@@ -18,8 +18,8 @@ import {
 import { GUIDE_WITH_CODE, MB, TPB, adminRequest, look, show } from "./support";
 
 const CODE = VIDEO_CODES.find((c) => c.bank === "MB")!;
-const OPENING = { fullName: "Võ Ngọc Trâm", className: "10A4", parentPhone: "0938456123" };
-const PASSED = { fullName: "Đỗ Minh Quân", className: "11A1", parentPhone: "0947321654" };
+const OPENING = { fullName: "Võ Ngọc Trâm", className: "10A4", phone: "0938456123" };
+const PASSED = { fullName: "Đỗ Minh Quân", className: "11A1", phone: "0947321654" };
 const OUT = "e2e/videos/hoi-dap/HD-7-ma-chon-huong-dan.webm";
 const DESKTOP = { width: 1366, height: 768 };
 const ACTIONS = { position: "bottom-right", fontSize: 12 } as const;

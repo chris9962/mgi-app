@@ -31,7 +31,8 @@ async function student(existingBankIds: string[] = []): Promise<Customer> {
       schoolId: p.schoolId,
       fullName: "Học Sinh Sửa",
       className: "10A1",
-      parentPhone: `0910000${phoneSeq}`,
+      phone: `0910000${phoneSeq}`,
+      dob: "2000-01-01",
       consent: true,
       existingBankIds,
     }),
@@ -47,7 +48,8 @@ const edit = (over: Record<string, unknown> = {}) =>
   CustomerSelfEditForm.parse({
     fullName: "  Tên   Mới ",
     className: "11 b2",
-    parentPhone: "0910 000 799",
+    phone: "0910 000 799",
+    dob: "2000-01-01",
     existingBankIds: [],
     ...over,
   });
@@ -69,7 +71,7 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
       info: {
         fullName: "Học Sinh Sửa",
         className: "10A1",
-        parentPhone: c.parentPhone,
+        phone: c.phone,
         existingBankIds: [p.bank.a],
       },
     });
@@ -81,7 +83,7 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
       fullName: "Tên Mới",
       nameSearch: "ten moi",
       className: "11B2",
-      parentPhone: "0910000799",
+      phone: "0910000799",
       status: "new",
     });
     expect(
@@ -96,7 +98,7 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
 
   test("tick đủ ngân hàng thì thành no_bank, bỏ tick thì về new", async () => {
     const c = await student();
-    const own = { parentPhone: c.parentPhone };
+    const own = { phone: c.phone };
     expect(
       await updateOwnCustomer(c, edit({ ...own, existingBankIds: [p.bank.a, p.bank.b] }), MONTH),
     ).toEqual({ ok: true });
@@ -121,17 +123,13 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
     const other = await student();
     const c = await student();
     expect(
-      await updateOwnCustomer(
-        c,
-        edit({ fullName: "học sinh sửa", parentPhone: other.parentPhone }),
-        MONTH,
-      ),
+      await updateOwnCustomer(c, edit({ fullName: "học sinh sửa", phone: other.phone }), MONTH),
     ).toMatchObject({ ok: false, status: 409, message: "Thông tin đã có hồ sơ.", duplicate: true });
-    expect((await fresh(c)).parentPhone).toBe(c.parentPhone);
+    expect((await fresh(c)).phone).toBe(c.phone);
     expect(
       await updateOwnCustomer(
         c,
-        edit({ fullName: c.fullName, className: "10A9", parentPhone: c.parentPhone }),
+        edit({ fullName: c.fullName, className: "10A9", phone: c.phone }),
         MONTH,
       ),
     ).toEqual({ ok: true });
@@ -154,7 +152,8 @@ describe("học sinh sửa họ tên, lớp, SĐT phụ huynh tới khi có ngâ
     CustomerEditForm.parse({
       fullName: " Tên  Đã Gửi ",
       className: "12 c1",
-      parentPhone: "0910 000 900",
+      phone: "0910 000 900",
+      dob: "2000-01-01",
       ...over,
     });
   async function submitted() {
@@ -175,7 +174,7 @@ describe("học sinh sửa họ tên, lớp, SĐT phụ huynh tới khi có ngâ
       fullName: "Tên Đã Gửi",
       nameSearch: "ten da gui",
       className: "12C1",
-      parentPhone: "0910000900",
+      phone: "0910000900",
       status: "pending_review",
     });
     const banks = await db
@@ -192,10 +191,32 @@ describe("học sinh sửa họ tên, lớp, SĐT phụ huynh tới khi có ngâ
       targetType: "customers",
       ip: "203.0.113.5",
       detail: {
-        before: { fullName: "Học Sinh Sửa", className: "10A1", parentPhone: c.parentPhone },
-        after: { fullName: "Tên Đã Gửi", className: "12C1", parentPhone: "0910000900" },
+        before: { fullName: "Học Sinh Sửa", className: "10A1", phone: c.phone },
+        after: {
+          fullName: "Tên Đã Gửi",
+          className: "12C1",
+          dob: "2000-01-01",
+          phone: "0910000900",
+          parentPhone: null,
+        },
       },
     });
+  });
+
+  test("đổi ngày sinh sang dưới 18 tuổi thì lưu SĐT phụ huynh; đổi lại đủ 18 tuổi thì xoá", async () => {
+    const c = await submitted();
+    expect(
+      await updateOwnDetails(
+        c,
+        details({ phone: "0910000901", dob: "2015-03-04", parentPhone: "0912345678" }),
+        null,
+      ),
+    ).toEqual({ ok: true });
+    expect(await fresh(c)).toMatchObject({ dob: "2015-03-04", parentPhone: "0912345678" });
+    expect(
+      await updateOwnDetails(c, details({ phone: "0910000901", parentPhone: "0912345678" }), null),
+    ).toEqual({ ok: true });
+    expect(await fresh(c)).toMatchObject({ dob: "2000-01-01", parentPhone: null });
   });
 
   test("có ngân hàng Đạt thì không sửa được", async () => {
@@ -209,17 +230,13 @@ describe("học sinh sửa họ tên, lớp, SĐT phụ huynh tới khi có ngâ
     const other = await student();
     const c = await submitted();
     expect(
-      await updateOwnDetails(
-        c,
-        details({ fullName: "học sinh sửa", parentPhone: other.parentPhone }),
-        null,
-      ),
+      await updateOwnDetails(c, details({ fullName: "học sinh sửa", phone: other.phone }), null),
     ).toMatchObject({ ok: false, status: 409, message: "Thông tin đã có hồ sơ.", duplicate: true });
-    expect((await fresh(c)).parentPhone).toBe(c.parentPhone);
+    expect((await fresh(c)).phone).toBe(c.phone);
     expect(
       await updateOwnDetails(
         c,
-        details({ fullName: c.fullName, className: "10A9", parentPhone: c.parentPhone }),
+        details({ fullName: c.fullName, className: "10A9", phone: c.phone }),
         null,
       ),
     ).toEqual({ ok: true });

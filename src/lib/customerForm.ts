@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
+import { vietnamDay } from "./dates";
 import { requiredLine } from "./formText";
+import { isDay } from "./urlParams";
 
 const PHONE = "SĐT phải có 10 số, bắt đầu bằng 0.";
 // Học sinh thấy câu lỗi của máy chủ: mọi câu phải là tiếng Việt, không để câu mặc định tiếng Anh của zod lọt ra.
@@ -26,28 +28,66 @@ export const customerInfo = {
         .max(20, "Tối đa 20 ký tự")
         .refine(noControlChar, CONTROL_CHAR_MESSAGE),
     ),
-  parentPhone: phone,
+  phone,
 };
 
-export const CustomerForm = z.object(
-  {
-    schoolId: uuid(),
-    ...customerInfo,
-    existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD),
-    consent: z.literal(true, { error: "Chưa đồng ý điều khoản xử lý dữ liệu cá nhân." }),
-  },
-  { error: BAD },
-);
+// Chưa tới sinh nhật lần thứ 18 là dưới 18 tuổi (chốt 2026-12-10). So chuỗi YYYY-MM-DD: sinh 29/02 thì năm không nhuận đủ tuổi từ 01/03.
+export const isUnder18 = (dob: string, today: string): boolean =>
+  `${Number(dob.slice(0, 4)) + 18}${dob.slice(4)}` > today;
+
+export const needsParentPhone = (dob: string): boolean =>
+  isDay(dob) && isUnder18(dob, vietnamDay());
+
+const contact = {
+  ...customerInfo,
+  dob: z
+    .string({ error: "Nhập ngày sinh" })
+    .refine(isDay, "Nhập ngày sinh")
+    .refine((v) => v < vietnamDay(), "Ngày sinh phải trước ngày nhập"),
+  parentPhone: z.string({ error: PHONE }).optional(),
+};
+
+type AgeFields = { dob: string; parentPhone?: string };
+
+// Ô SĐT phụ huynh tuỳ ngày sinh nên kiểm ở mức object; when cho lỗi này báo cùng lượt với lỗi ô khác.
+const withParentPhoneByAge = <S extends typeof contact>(shape: S) =>
+  z
+    .object(shape, { error: BAD })
+    .superRefine(
+      (v, ctx) => {
+        const { dob, parentPhone } = v as AgeFields;
+        if (isUnder18(dob, vietnamDay()) && !phone.safeParse(parentPhone ?? "").success)
+          ctx.addIssue({ code: "custom", path: ["parentPhone"], message: PHONE });
+      },
+      {
+        when: (payload) => contact.dob.safeParse((payload.value as { dob?: unknown })?.dob).success,
+      },
+    )
+    // Đủ 18 tuổi thì không lưu SĐT phụ huynh dù form gửi lên.
+    .transform((v) => {
+      const { dob, parentPhone } = v as AgeFields;
+      return {
+        ...v,
+        parentPhone: isUnder18(dob, vietnamDay()) ? phone.parse(parentPhone) : null,
+      } as Omit<typeof v, "parentPhone"> & { parentPhone: string | null };
+    });
+
+export const CustomerForm = withParentPhoneByAge({
+  schoolId: uuid(),
+  ...contact,
+  existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD),
+  consent: z.literal(true, { error: "Chưa đồng ý điều khoản xử lý dữ liệu cá nhân." }),
+});
 
 // Người quản ngân hàng sửa thông tin khai ở B1; trường và ngân hàng đã có không đổi được.
-export const CustomerEditForm = z.object(customerInfo, { error: BAD });
+export const CustomerEditForm = withParentPhoneByAge(contact);
 export type CustomerEditValues = z.output<typeof CustomerEditForm>;
 
 // Học sinh tự sửa B1 trước khi gửi kiểm tra: đổi được cả ngân hàng đã có, trường thì không.
-export const CustomerSelfEditForm = z.object(
-  { ...customerInfo, existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD) },
-  { error: BAD },
-);
+export const CustomerSelfEditForm = withParentPhoneByAge({
+  ...contact,
+  existingBankIds: z.array(uuid(), { error: BAD }).max(50, BAD),
+});
 export type CustomerSelfEditValues = z.output<typeof CustomerSelfEditForm>;
 export type CustomerSelfEditInput = z.input<typeof CustomerSelfEditForm>;
 

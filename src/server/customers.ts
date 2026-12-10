@@ -21,7 +21,7 @@ import {
 } from "./db/schema";
 import { writeAudit } from "./audit";
 import { s3PhotoStore, type PhotoStore } from "./customerPhotos";
-import { writeCustomerInfo } from "./customerDetail";
+import { writeCustomerInfo, type AuditedInfo } from "./customerDetail";
 import { syncCustomerStatus } from "./customerStatus";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
 import { hashToken } from "./auth/session";
@@ -269,7 +269,7 @@ export async function createCustomer(
   const [duplicate] = await db
     .select({ id: customers.id })
     .from(customers)
-    .where(and(eq(customers.nameSearch, nameSearch), eq(customers.parentPhone, values.parentPhone)))
+    .where(and(eq(customers.nameSearch, nameSearch), eq(customers.phone, values.phone)))
     .limit(1);
   if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true };
   const candidates = await loadCandidates(db, school.id, month);
@@ -282,6 +282,8 @@ export async function createCustomer(
         fullName: values.fullName,
         nameSearch,
         className: values.className,
+        dob: values.dob,
+        phone: values.phone,
         parentPhone: values.parentPhone,
         createdIp: ip && isIP(ip) ? ip : null,
         consentAt: new Date(),
@@ -318,7 +320,9 @@ export async function ownCustomerInfo(
     info: {
       fullName: customer.fullName,
       className: customer.className,
-      parentPhone: customer.parentPhone,
+      dob: customer.dob ?? "",
+      phone: customer.phone,
+      parentPhone: customer.parentPhone ?? "",
       existingBankIds: [...existing],
     },
   };
@@ -359,7 +363,7 @@ export async function updateOwnCustomer(
       .where(
         and(
           eq(customers.nameSearch, plain(values.fullName)),
-          eq(customers.parentPhone, values.parentPhone),
+          eq(customers.phone, values.phone),
           ne(customers.id, customer.id),
         ),
       )
@@ -375,6 +379,8 @@ export async function updateOwnCustomer(
         fullName: values.fullName,
         nameSearch: plain(values.fullName),
         className: values.className,
+        dob: values.dob,
+        phone: values.phone,
         parentPhone: values.parentPhone,
         status: noBank ? "no_bank" : "new",
       })
@@ -409,7 +415,7 @@ export async function updateOwnDetails(
       .where(
         and(
           eq(customers.nameSearch, plain(values.fullName)),
-          eq(customers.parentPhone, values.parentPhone),
+          eq(customers.phone, values.phone),
           ne(customers.id, customer.id),
         ),
       )
@@ -423,9 +429,11 @@ export async function updateOwnDetails(
       })
       .from(customerBanks)
       .where(eq(customerBanks.customerId, customer.id));
-    const pick = ({ fullName, className, parentPhone }: CustomerEditValues) => ({
+    const pick = ({ fullName, className, dob, phone, parentPhone }: AuditedInfo) => ({
       fullName,
       className,
+      dob,
+      phone,
       parentPhone,
     });
     await writeCustomerInfo(tx, before, rows, pick(values));
@@ -795,6 +803,8 @@ export async function studentState(
     },
     school,
     pendingSince: pending?.at ? new Date(pending.at).toISOString() : null,
+    dob: customer.dob,
+    phone: customer.phone,
     parentPhone: customer.parentPhone,
     voucher,
     eligibleBanks,
@@ -852,7 +862,7 @@ async function studentVoucher(
     // Nhân viên xoá tin Đang gửi thì hồ sơ không còn tin: web vẫn báo mã sẽ gửi qua Zalo.
     zalo: {
       status: zalo ? ZALO_STATUS[zalo.status] : "waiting",
-      phone: zalo?.toPhone ?? customer.parentPhone,
+      phone: zalo?.toPhone ?? customer.phone,
       sentAt: zalo?.status === "sent" ? (zalo.sentAt?.toISOString() ?? null) : null,
     },
     issuing: order && state === "ordered" ? PRODUCT_ISSUING[order.product] : null,

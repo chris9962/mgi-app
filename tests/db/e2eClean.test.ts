@@ -99,7 +99,7 @@ async function realProfile() {
       fullName: "Kiểm Dọn",
       nameSearch: "kiem don",
       className: "10A1",
-      parentPhone: "0910000999",
+      phone: "0910000999",
       status: "banks_selected",
       tokenHash: hashToken(randomUUID()),
     })

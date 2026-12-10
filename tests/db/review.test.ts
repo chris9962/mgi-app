@@ -34,7 +34,7 @@ async function student(a: Status = "pending", b: Status | null = "pending") {
   return insertCustomer(p, {
     fullName: "Review Trần Minh Anh",
     className: "11A3",
-    parentPhone: "0987654321",
+    phone: "0987654321",
     status: a === "selected" ? "banks_selected" : "pending_review",
     submittedAt: a === "selected" ? null : new Date(),
     banks: [{ key: "A", status: a }, ...(b ? [{ key: "B", status: b }] : [])],

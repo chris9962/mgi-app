@@ -77,7 +77,7 @@ beforeAll(async () => {
   const bao = await insertCustomer(p, {
     fullName: "Nhds Nguyễn Gia Bảo",
     status: "pending_review",
-    parentPhone: "0909888711",
+    phone: "0909888711",
     createdAt: at("2026-11-03T17:30:00Z"),
     submittedAt: at("2026-11-03T18:00:00Z"),
     banks: [

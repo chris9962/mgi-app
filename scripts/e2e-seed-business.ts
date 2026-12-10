@@ -32,7 +32,7 @@ type Spec = {
   n: number;
   schoolId?: string;
   className?: string;
-  parentPhone?: string;
+  phone?: string;
   createdAt?: Date;
   banks?: { bank: 1 | 2; status: BankStatus; note?: string }[];
   voucher?: { code: string; issuedAt: Date };
@@ -244,7 +244,7 @@ export async function seedBusiness(adminId: string) {
       id: B.B_IDS.dup2,
       fullName: B.B_NAMES.dup2,
       n: 212,
-      parentPhone: B.bParentPhone(211),
+      phone: B.bParentPhone(211),
       schoolId: B.B_SCHOOL2_ID,
       banks: [{ bank: 1, status: "selected" }],
     },
@@ -371,7 +371,8 @@ export async function seedBusiness(adminId: string) {
       fullName: s.fullName,
       nameSearch: plain(s.fullName),
       className: s.className ?? "10A1",
-      parentPhone: s.parentPhone ?? B.bParentPhone(s.n),
+      phone: s.phone ?? B.bParentPhone(s.n),
+      dob: "2000-01-01",
       status: customerStatus(rows),
       tokenHash: newCustomerToken().tokenHash,
       submittedAt: rows.some((r) => r.status !== "selected") ? (s.createdAt ?? new Date()) : null,

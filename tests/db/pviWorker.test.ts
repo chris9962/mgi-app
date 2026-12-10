@@ -54,7 +54,7 @@ const failing =
 async function queuedOrder() {
   const c = await insertCustomer(p, {
     fullName: "Pviwk Trần Minh Anh",
-    parentPhone: "0987654321",
+    phone: "0987654321",
     status: "reviewed",
     banks: [{ key: "A", status: "passed" }],
   });
@@ -66,7 +66,7 @@ async function queuedOrder() {
       product: "motorbike",
       startDate: "2026-11-26",
       fullName: "Pviwk Trần Minh Anh",
-      parentPhone: "0987654321",
+      phone: "0987654321",
       address: "12 Lê Lợi",
       licensePlate: "84B1-12345",
       vehicleType: "1002",

@@ -49,7 +49,7 @@ beforeAll(async () => {
     fullName: "Locds Nguyễn Gia Bảo",
     status: "pending_review",
     submittedAt: at("2026-11-03T17:30:00Z"),
-    parentPhone: "0909888777",
+    phone: "0909888777",
     banks: [
       { key: "A", status: "passed" },
       { key: "C", status: "pending" },

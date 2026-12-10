@@ -45,7 +45,7 @@ export async function createLoginLink(
   actor: SessionUser,
   customerId: string,
   ip: string | null,
-): Promise<{ ok: true; url: string; expiresAt: Date; parentPhone: string } | Fail> {
+): Promise<{ ok: true; url: string; expiresAt: Date; phone: string } | Fail> {
   if (!can(actor, "customers")) return NOT_FOUND;
   return db.transaction(async (tx) => {
     const locked = await lockCustomer(tx, actor, customerId);
@@ -79,7 +79,7 @@ export async function createLoginLink(
       ok: true as const,
       url: studentLoginLink(code),
       expiresAt,
-      parentPhone: locked.customer.parentPhone,
+      phone: locked.customer.phone,
     };
   });
 }

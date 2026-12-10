@@ -405,7 +405,7 @@ test.describe("B. B1 khai thông tin", () => {
     const fields = [
       ["Họ và tên", "Nhập họ và tên"],
       ["Lớp", "Nhập lớp"],
-      ["SĐT phụ huynh", PHONE_ERROR],
+      ["SĐT", PHONE_ERROR],
     ];
     for (const [label, error] of fields) {
       const box = page.getByLabel(label, { exact: true });
@@ -428,9 +428,7 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(next(page)).toBeDisabled();
   });
 
-  test("B6 tới B8 lớp quá dài, SĐT phụ huynh sai dạng, SĐT phụ huynh có dấu chấm", async ({
-    page,
-  }) => {
+  test("B6 tới B8 lớp quá dài, SĐT sai dạng, SĐT có dấu chấm", async ({ page }) => {
     await fillInfo(page, info("Võ Thị Số Điện Thoại"));
     const cls = page.getByLabel("Lớp");
     await cls.fill("A".repeat(21));
@@ -438,7 +436,7 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(cls).toHaveAccessibleDescription("Tối đa 20 ký tự");
     await cls.fill("11 a3");
 
-    const phone = page.getByLabel("SĐT phụ huynh");
+    const phone = page.getByLabel("SĐT", { exact: true });
     for (const bad of [
       "091234567",
       "09123456789",
@@ -463,7 +461,7 @@ test.describe("B. B1 khai thông tin", () => {
       if (r.method() === "POST" && new URL(r.url()).pathname === "/api/customers") posts += 1;
     });
     await fillInfo(page, info("Đỗ Bấm Hai Lần"));
-    await page.getByLabel("SĐT phụ huynh").focus();
+    await page.getByLabel("SĐT", { exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();

@@ -2,7 +2,7 @@ import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/vide
 import { apiStudent, expect, loginAs, note, openMenu, test } from "../support";
 import { MB, look, openCustomer, show } from "./support";
 
-const INFO = { fullName: "Đỗ Ngọc Anh", className: "11A2", parentPhone: "0939456789" };
+const INFO = { fullName: "Đỗ Ngọc Anh", className: "11A2", phone: "0939456789" };
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -25,14 +25,14 @@ test("Học sinh nhắn Zalo OA xin vào lại hồ sơ thì làm sao?", async (
       page,
       [
         "Tin nhắn tới Zalo OA:",
-        `${INFO.fullName} - ${INFO.className} - ${VIDEO_SCHOOL.name} - SĐT phụ huynh ${INFO.parentPhone}`,
+        `${INFO.fullName} - ${INFO.className} - ${VIDEO_SCHOOL.name} - SĐT phụ huynh ${INFO.phone}`,
       ],
       4000,
     );
   });
 
   await test.step("Bước 1: tìm hồ sơ, lấy SĐT phụ huynh trong hồ sơ", async () => {
-    await openCustomer(page, INFO.parentPhone, INFO.fullName);
+    await openCustomer(page, INFO.phone, INFO.fullName);
     await show(info);
     await note(page, ["Bước 1: lấy SĐT phụ huynh ghi trong hồ sơ."], 3000);
   });

@@ -75,7 +75,7 @@ const orderColumns = (v: InsuranceOrderValues, profile: Profile) => ({
   fullName: v.fullName,
   className: v.product === "student" ? v.className : profile.className,
   schoolName: profile.schoolName,
-  phone: v.product === "student" ? profile.parentPhone : v.parentPhone,
+  phone: v.product === "student" ? profile.phone : v.phone,
   address: v.product === "student" ? "" : v.address,
   dob: v.product === "electric" ? v.dob : null,
   householdSize: v.product === "electric" ? v.householdSize : 0,

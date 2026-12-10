@@ -379,7 +379,7 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
   zalo: async (customerId, status) => {
     const id = await hsbCustomer(customerId);
     const [c] = await db
-      .select({ phone: s.customers.parentPhone })
+      .select({ phone: s.customers.phone })
       .from(s.customers)
       .where(eq(s.customers.id, id));
     const now = new Date();

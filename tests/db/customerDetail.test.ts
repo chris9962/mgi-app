@@ -31,14 +31,15 @@ const edit = (v: Partial<Record<string, string>> = {}) =>
   CustomerEditForm.parse({
     fullName: "Detail Trần Minh Anh",
     className: "11a3",
-    parentPhone: "0987654321",
+    phone: "0987654321",
+    dob: "2000-01-01",
     ...v,
   });
 
-async function submitted(fullName = "Detail Trần Minh Anh", parentPhone = "0987654321") {
+async function submitted(fullName = "Detail Trần Minh Anh", phone = "0987654321") {
   const c = await insertCustomer(p, {
     fullName,
-    parentPhone,
+    phone,
     status: "pending_review",
     submittedAt: new Date(),
     banks: [
@@ -162,22 +163,40 @@ describe("sửa thông tin", () => {
     const r = await updateCustomerInfo(
       staffA,
       c.id,
-      edit({ fullName: "Detail Lê Thị Đào", className: "12 b1", parentPhone: "0987 000 111" }),
+      edit({
+        fullName: "Detail Lê Thị Đào",
+        className: "12 b1",
+        phone: "0987 000 111",
+        dob: "2015-03-04",
+        parentPhone: "0912 345 678",
+      }),
       null,
     );
     expect(r).toEqual({ ok: true });
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
-    expect([row.fullName, row.nameSearch, row.className, row.parentPhone]).toEqual([
+    expect([
+      row.fullName,
+      row.nameSearch,
+      row.className,
+      row.phone,
+      row.dob,
+      row.parentPhone,
+    ]).toEqual([
       "Detail Lê Thị Đào",
       "detail le thi dao",
       "12B1",
       "0987000111",
+      "2015-03-04",
+      "0912345678",
     ]);
     const [a] = await db
       .select()
       .from(auditLog)
       .where(and(eq(auditLog.action, "update_customer"), eq(auditLog.targetId, c.id)));
     expect(a.userId).toBe(staffA.id);
+    expect(a.detail).toMatchObject({
+      after: { dob: "2015-03-04", phone: "0987000111", parentPhone: "0912345678" },
+    });
   });
 
   test("sửa họ tên thì xếp lại lượt kiểm ảnh cho ngân hàng có khung kiểm họ tên", async () => {

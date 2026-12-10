@@ -2,7 +2,7 @@ import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/vide
 import { apiReview, apiStudent, expect, loginAs, note, openMenu, test } from "../support";
 import { MB, adminRequest, look } from "./support";
 
-const INFO = { fullName: "Võ Quốc Huy", className: "12A1", parentPhone: "0987345678" };
+const INFO = { fullName: "Võ Quốc Huy", className: "12A1", phone: "0987345678" };
 
 // Mã voucher cấp khi học sinh có ngân hàng Đạt đầu tiên.
 test.beforeAll(async ({ playwright }) => {
@@ -22,7 +22,7 @@ test("Làm sao tặng bảo hiểm cho học sinh?", async ({ page }) => {
     await openMenu(page, "Mã voucher");
     await look(page);
     const box = page.getByRole("search").getByPlaceholder("Mã voucher, họ tên, SĐT phụ huynh…");
-    await box.pressSequentially(INFO.parentPhone, { delay: 40 });
+    await box.pressSequentially(INFO.phone, { delay: 40 });
     await box.press("Enter");
     await page.waitForURL(/[?&]q=/);
     await expect(page.getByRole("row")).toHaveCount(2);

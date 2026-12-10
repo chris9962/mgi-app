@@ -326,8 +326,10 @@ export const customers = pgTable(
     fullName: text("full_name").notNull(),
     nameSearch: text("name_search").notNull(),
     className: text("class_name").notNull(),
-    parentPhone: text("parent_phone").notNull(),
-    // Học sinh không khai hai ô này ở B1; nhân viên nhập lúc tặng bảo hiểm.
+    phone: text("phone").notNull(),
+    // Chỉ học sinh dưới 18 tuổi lúc khai mới có (chốt 2026-12-10).
+    parentPhone: text("parent_phone"),
+    // Học sinh không khai địa chỉ ở B1; nhân viên nhập lúc tặng bảo hiểm.
     address: text("address").notNull().default(""),
     dob: date("dob"),
     status: customerStatus("status").notNull().default("new"),
@@ -343,9 +345,13 @@ export const customers = pgTable(
   },
   (t) => [
     index("customers_school_created").on(t.schoolId, t.createdAt.desc()),
-    index("customers_parent_phone").on(t.parentPhone),
+    index("customers_phone").on(t.phone),
     index("customers_name_search_trgm").using("gin", t.nameSearch.op("gin_trgm_ops")),
-    check("customers_parent_phone_format", sql`${t.parentPhone} ~ '^0[0-9]{9}$'`),
+    check("customers_phone_format", sql`${t.phone} ~ '^0[0-9]{9}$'`),
+    check(
+      "customers_parent_phone_format",
+      sql`${t.parentPhone} is null or ${t.parentPhone} ~ '^0[0-9]{9}$'`,
+    ),
   ],
 );
 

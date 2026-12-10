@@ -278,7 +278,7 @@ function zaloWhere(actor: SessionUser, f: ZaloFilters): SQL | undefined {
       ? digits
         ? or(
             like(zaloMessages.toPhone, containsPattern(digits)),
-            like(customers.parentPhone, containsPattern(digits)),
+            like(customers.phone, containsPattern(digits)),
           )
         : likeEachTerm(customers.nameSearch, f.q)
       : undefined,
@@ -366,21 +366,21 @@ export async function queueVoucherZalo(
 ): Promise<{ ok: true } | Fail> {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ parentPhone: customers.parentPhone, voucherId: vouchers.id })
+      .select({ phone: customers.phone, voucherId: vouchers.id })
       .from(customers)
       .leftJoin(vouchers, eq(vouchers.customerId, customers.id))
       .where(and(eq(customers.id, customerId), scopeOf(actor)))
       .for("update", { of: customers });
     if (!row) return fail("Không tìm thấy hồ sơ.", 404);
     if (!row.voucherId) return fail("Hồ sơ chưa có mã voucher.", 409);
-    const messageId = await queueVoucherMessage(tx, customerId, row.parentPhone);
+    const messageId = await queueVoucherMessage(tx, customerId, row.phone);
     if (!messageId) return fail("Mã này đã có tin Zalo.", 409);
     await writeAudit(tx, {
       userId: actor.id,
       action: "send_zalo",
       targetType: "zalo_messages",
       targetId: messageId,
-      detail: { customerId, toPhone: row.parentPhone },
+      detail: { customerId, toPhone: row.phone },
       ip,
     });
     return { ok: true as const };

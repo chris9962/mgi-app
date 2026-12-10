@@ -12,7 +12,7 @@ import {
 } from "../support";
 import { MB, TPB, adminRequest, look, openCustomer, openTab, show } from "./support";
 
-const INFO = { fullName: "Trần Gia Hân", className: "10A5", parentPhone: "0916234567" };
+const INFO = { fullName: "Trần Gia Hân", className: "10A5", phone: "0916234567" };
 const ACCOUNT = { accountNumber: "0916234567", accountName: "TRAN GIA HAN" };
 
 // Quà có từ ngân hàng Đạt thứ hai: Đạt MB rồi TPBank, học sinh nhập tài khoản nhận quà của TPBank.
@@ -38,7 +38,7 @@ test("Làm sao đánh dấu đã chuyển khoản quà?", async ({ page }) => {
     await loginAs(page, VIDEO_USERS.manager.username, VIDEO_PASSWORD);
     await openMenu(page, "Hồ sơ học sinh");
     await look(page);
-    await openCustomer(page, INFO.parentPhone, INFO.fullName);
+    await openCustomer(page, INFO.phone, INFO.fullName);
     await look(page);
   });
 

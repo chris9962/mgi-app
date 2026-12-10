@@ -71,7 +71,8 @@ export type CustomerDetail = {
   id: string;
   fullName: string;
   className: string;
-  parentPhone: string;
+  phone: string;
+  parentPhone: string | null;
   address: string;
   dob: string | null;
   status: CustomerStatus;
@@ -107,6 +108,7 @@ export async function getCustomerDetail(
       fullName: customers.fullName,
       nameSearch: customers.nameSearch,
       className: customers.className,
+      phone: customers.phone,
       parentPhone: customers.parentPhone,
       address: customers.address,
       dob: customers.dob,
@@ -211,7 +213,7 @@ export async function getCustomerDetail(
       .where(
         and(
           eq(customers.nameSearch, c.nameSearch),
-          eq(customers.parentPhone, c.parentPhone),
+          eq(customers.phone, c.phone),
           ne(customers.id, id),
           customerWhere(actor, parseCustomerFilters({})),
         ),
@@ -252,6 +254,7 @@ export async function getCustomerDetail(
     id: c.id,
     fullName: c.fullName,
     className: c.className,
+    phone: c.phone,
     parentPhone: c.parentPhone,
     address: c.address,
     dob: c.dob,
@@ -343,7 +346,15 @@ export async function lockCustomer(tx: Tx, actor: SessionUser, id: string) {
 }
 
 type CustomerInfoPatch = Partial<
-  Pick<typeof customers.$inferSelect, "fullName" | "className" | "parentPhone" | "address" | "dob">
+  Pick<
+    typeof customers.$inferSelect,
+    "fullName" | "className" | "phone" | "parentPhone" | "address" | "dob"
+  >
+>;
+
+export type AuditedInfo = Pick<
+  typeof customers.$inferSelect,
+  "fullName" | "className" | "dob" | "phone" | "parentPhone"
 >;
 
 // Gọi sau khi đã khoá dòng hồ sơ.
@@ -396,9 +407,11 @@ export async function updateCustomerInfo(
       .where(eq(vouchers.customerId, id));
     if (voucher) return fail("Hồ sơ đã có voucher, không sửa được thông tin.", 409);
     await writeCustomerInfo(tx, before, rows, values);
-    const pick = ({ fullName, className, parentPhone }: CustomerEditValues) => ({
+    const pick = ({ fullName, className, dob, phone, parentPhone }: AuditedInfo) => ({
       fullName,
       className,
+      dob,
+      phone,
       parentPhone,
     });
     await writeAudit(tx, {

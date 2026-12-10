@@ -174,7 +174,7 @@ describe("kho mã giới thiệu", () => {
           fullName: "HS",
           nameSearch: "hs",
           className: "11A1",
-          parentPhone: `09100000${10 + i}`,
+          phone: `09100000${10 + i}`,
           tokenHash: `zz-code-${r.id}-${i}`,
         })
         .returning({ id: customers.id });
@@ -301,7 +301,7 @@ describe("hướng dẫn của mã", () => {
           fullName: "HS",
           nameSearch: "hs",
           className: "11A1",
-          parentPhone: `09100001${10 + i}`,
+          phone: `09100001${10 + i}`,
           tokenHash: `zz-guide-${r.id}-${i}`,
         })
         .returning({ id: customers.id });

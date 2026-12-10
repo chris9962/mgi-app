@@ -6,7 +6,9 @@ import { flowVideo } from "../video";
 
 const NAME = "Nguyễn Gia Hân";
 const CLASS = "10A2";
-const PARENT = "0905123456";
+const PHONE_NUMBER = "0905123456";
+const PARENT_PHONE = "0912345678";
+const DOB = `${new Date().getFullYear() - 16}-05-20`;
 const BANK = "Ngân hàng TMCP Quân đội (MB Bank)";
 let customerId = "";
 
@@ -31,7 +33,7 @@ test.beforeAll(async ({ playwright }) => {
   const request = await playwright.request.newContext();
   const s = await apiStudent(
     { request },
-    { fullName: NAME, className: CLASS, parentPhone: PARENT },
+    { fullName: NAME, className: CLASS, phone: PHONE_NUMBER },
     [BANK],
     { schoolId: VIDEO_SCHOOL.id },
   );
@@ -59,10 +61,12 @@ test("Học sinh khai trùng hồ sơ, mở link đăng nhập nhân viên gửi
     await card(page, "Học sinh đã có hồ sơ", `${NAME} mở web trên máy không còn hồ sơ cũ.`);
   });
 
-  await test.step("Khai lại họ tên, lớp, SĐT phụ huynh như hồ sơ cũ", async () => {
+  await test.step("Khai lại họ tên, lớp, SĐT như hồ sơ cũ", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).pressSequentially(NAME, { delay: 40 });
     await page.getByLabel("Lớp").pressSequentially(CLASS, { delay: 40 });
-    await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT, { delay: 40 });
+    await page.getByLabel("Ngày sinh").fill(DOB);
+    await page.getByLabel("SĐT", { exact: true }).pressSequentially(PHONE_NUMBER, { delay: 40 });
+    await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT_PHONE, { delay: 40 });
     await page.getByRole("button", { name: "điều khoản xử lý dữ liệu cá nhân" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Đồng ý" }).click();
     await expect(page.getByRole("checkbox", { name: "Đồng ý" })).toBeChecked();

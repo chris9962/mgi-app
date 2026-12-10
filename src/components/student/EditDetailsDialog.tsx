@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
-import { CustomerEditForm } from "@/lib/customerForm";
+import { CustomerEditForm, needsParentPhone } from "@/lib/customerForm";
+import { vietnamDay } from "@/lib/dates";
 import { studentApi } from "@/lib/studentApi";
 import type { StudentState } from "@/lib/studentState";
 
@@ -21,6 +22,9 @@ export function EditDetailsDialog({
   onClose: () => void;
   onChange: () => Promise<void>;
 }) {
+  const [typedDob, setDob] = useState(state.dob ?? "");
+  // Hộp khoá lúc đang sửa thì hiện ngày đã lưu như các ô khác, không giữ ngày vừa chọn.
+  const dob = locked ? (state.dob ?? "") : typedDob;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
@@ -31,7 +35,9 @@ export function EditDetailsDialog({
     const raw = {
       fullName: f.get("fullName"),
       className: f.get("className"),
-      parentPhone: f.get("parentPhone"),
+      dob,
+      phone: f.get("phone"),
+      parentPhone: f.get("parentPhone") ?? "",
     };
     const parsed = CustomerEditForm.safeParse(raw);
     setFormError("");
@@ -111,15 +117,37 @@ export function EditDetailsDialog({
           disabled={locked}
         />
         <TextField
-          name="parentPhone"
-          label="SĐT phụ huynh"
+          name="dob"
+          label="Ngày sinh"
+          type="date"
+          max={vietnamDay()}
+          value={dob}
+          onChange={(e) => setDob(e.target.value)}
+          error={errors.dob}
+          disabled={locked}
+        />
+        <TextField
+          name="phone"
+          label="SĐT"
           type="tel"
           inputMode="numeric"
           autoComplete="off"
-          defaultValue={state.parentPhone}
-          error={errors.parentPhone}
+          defaultValue={state.phone}
+          error={errors.phone}
           disabled={locked}
         />
+        {needsParentPhone(dob) && (
+          <TextField
+            name="parentPhone"
+            label="SĐT phụ huynh"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="off"
+            defaultValue={state.parentPhone ?? ""}
+            error={errors.parentPhone}
+            disabled={locked}
+          />
+        )}
         {!locked && formError && (
           <p role="alert" className="text-sm text-danger">
             {formError}

@@ -52,7 +52,7 @@ describe("token của học sinh", () => {
         fullName: "HS",
         nameSearch: "hs",
         className: "11A1",
-        parentPhone: "0910000001",
+        phone: "0910000001",
       })
       .returning({ id: customers.id });
     const { token } = await startCustomerSession(db, row.id, null);
@@ -74,7 +74,7 @@ describe("token của học sinh", () => {
         fullName: "HS",
         nameSearch: "hs",
         className: "11A1",
-        parentPhone: "0910000002",
+        phone: "0910000002",
       })
       .returning({ id: customers.id });
     const { token } = await startCustomerSession(db, row.id, null);

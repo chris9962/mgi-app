@@ -12,7 +12,7 @@ export type GiftStudent = {
   fullName: string;
   className: string;
   schoolName: string;
-  parentPhone: string;
+  phone: string;
   address: string;
   dob: string | null;
 };
@@ -42,7 +42,7 @@ export function GiftInsuranceButton({
             startDate: defaultStartDate(),
             fullName: student.fullName,
             className: student.className,
-            parentPhone: student.parentPhone,
+            phone: student.phone,
             address: student.address,
             dob: student.dob ?? "",
             licensePlate: "",

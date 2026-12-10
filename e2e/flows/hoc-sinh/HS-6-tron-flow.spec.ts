@@ -17,7 +17,9 @@ import { flowVideo } from "../video";
 
 const NAME = "Trần Minh Anh";
 const CLASS = "11A3";
-const PARENT = "0987654321";
+const PHONE_NUMBER = "0987654321";
+const PARENT_PHONE = "0912345678";
+const DOB = `${new Date().getFullYear() - 16}-05-20`;
 const POLICY = "26/11/HS/000123";
 const MB = "MB Bank";
 const TPB = "TPBank";
@@ -105,10 +107,12 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await expect(page.getByText(VIDEO_SCHOOL.name)).toBeVisible();
   });
 
-  await test.step("Khai họ tên, lớp, SĐT phụ huynh", async () => {
+  await test.step("Khai họ tên, lớp, ngày sinh, SĐT, SĐT phụ huynh", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).pressSequentially(NAME, { delay: 40 });
     await page.getByLabel("Lớp").pressSequentially(CLASS, { delay: 40 });
-    await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT, { delay: 40 });
+    await page.getByLabel("Ngày sinh").fill(DOB);
+    await page.getByLabel("SĐT", { exact: true }).pressSequentially(PHONE_NUMBER, { delay: 40 });
+    await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT_PHONE, { delay: 40 });
   });
 
   await test.step("Chọn ngân hàng đã có tài khoản", async () => {

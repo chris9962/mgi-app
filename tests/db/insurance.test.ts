@@ -48,7 +48,7 @@ const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) =>
   const own = {
     motorbike: {
       fullName: "Bhds Trần Minh Anh",
-      parentPhone: "0987654321",
+      phone: "0987654321",
       address: "12 Lê Lợi",
       licensePlate: "84B1-12345",
       vehicleType: "1002",
@@ -58,7 +58,7 @@ const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) =>
     },
     electric: {
       fullName: "Bhds Trần Minh Anh",
-      parentPhone: "0987654321",
+      phone: "0987654321",
       address: "12 Lê Lợi",
       dob: "2009-05-01",
       householdSize: "4",
@@ -71,7 +71,7 @@ const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) =>
 async function issued(fullName = "Bhds Trần Minh Anh") {
   const c = await insertCustomer(p, {
     fullName,
-    parentPhone: "0987654321",
+    phone: "0987654321",
     status: "reviewed",
     banks: [{ key: "A", status: "passed" }],
   });
@@ -141,7 +141,7 @@ describe("Tặng bảo hiểm", () => {
   test("ô đã sửa trong hộp chỉ ghi vào đơn; hồ sơ và lượt kiểm ảnh giữ nguyên", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bhds Sai Tên",
-      parentPhone: "0987000000",
+      phone: "0987000000",
       status: "pending_review",
       banks: [{ key: "A", status: "pending" }],
     });
@@ -162,7 +162,7 @@ describe("Tặng bảo hiểm", () => {
       "2009-05-01",
     ]);
     const row = await customerRow(c.id);
-    expect([row.fullName, row.parentPhone, row.address, row.dob]).toEqual([
+    expect([row.fullName, row.phone, row.address, row.dob]).toEqual([
       "Bhds Sai Tên",
       "0987000000",
       "",
@@ -715,7 +715,7 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
       c.code,
       form("motorbike", {
         fullName: "Bhds Tên Khác",
-        parentPhone: "0911000111",
+        phone: "0911000111",
         licensePlate: "84B1-99002",
       }),
     );

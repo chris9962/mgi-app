@@ -141,7 +141,7 @@ describe("cảnh báo của ops-watch", () => {
     const seller = await makeActor("ntf_seller", "staff", ["vouchers", "insurance"]);
     const c = await insertCustomer(p, {
       fullName: "Ntf Trần Minh Anh",
-      parentPhone: "0987654321",
+      phone: "0987654321",
       status: "reviewed",
       banks: [{ key: "A", status: "passed" }],
     });
@@ -153,7 +153,7 @@ describe("cảnh báo của ops-watch", () => {
         product: "motorbike",
         startDate: "2026-11-26",
         fullName: "Ntf Trần Minh Anh",
-        parentPhone: "0987654321",
+        phone: "0987654321",
         address: "12 Lê Lợi",
         licensePlate: "84B1-12345",
         vehicleType: "1002",
@@ -205,7 +205,7 @@ describe("đơn cần làm tay lúc tạo", () => {
     const create = async (product: "student" | "motorbike", fullName: string) => {
       const c = await insertCustomer(p, {
         fullName,
-        parentPhone: "0987654321",
+        phone: "0987654321",
         status: "reviewed",
         banks: [{ key: "A", status: "passed" }],
       });
@@ -220,7 +220,7 @@ describe("đơn cần làm tay lúc tạo", () => {
                 product,
                 startDate: "2026-11-26",
                 fullName,
-                parentPhone: "0987654321",
+                phone: "0987654321",
                 address: "12 Lê Lợi",
                 licensePlate: "84B1-54321",
                 vehicleType: "1002",
@@ -291,7 +291,7 @@ describe("thông báo của worker", () => {
   test("tin Zalo lỗi: chỉ người xem được hồ sơ đó; người đã tắt loại này không nhận", async () => {
     const c = await insertCustomer(p, {
       fullName: "Ntf Lê Thu Hà",
-      parentPhone: "0987654321",
+      phone: "0987654321",
       status: "reviewed",
       banks: [{ key: "A", status: "passed" }],
     });

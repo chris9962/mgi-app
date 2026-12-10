@@ -7,14 +7,15 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { CONSENT_SECTIONS, CONSENT_TITLE } from "@/lib/consent";
-import { CustomerForm, type CustomerSelfEditInput } from "@/lib/customerForm";
+import { CustomerForm, needsParentPhone, type CustomerSelfEditInput } from "@/lib/customerForm";
+import { vietnamDay } from "@/lib/dates";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import { upsertProfile, writeTab } from "@/lib/studentDevice";
 import type { StudentSchool } from "@/lib/studentState";
 import type { InfoDraft } from "./DuplicateProfile";
 import { BankLogo, Bottom } from "./parts";
 
-const EMPTY = { fullName: "", className: "", parentPhone: "" };
+const EMPTY = { fullName: "", className: "", dob: "", phone: "", parentPhone: "" };
 type Key = keyof typeof EMPTY;
 
 const isDuplicate = (data: unknown) =>
@@ -42,7 +43,9 @@ export function InfoForm({
       ? {
           fullName: start.fullName,
           className: start.className,
-          parentPhone: start.parentPhone,
+          dob: start.dob,
+          phone: start.phone,
+          parentPhone: start.parentPhone ?? "",
         }
       : EMPTY,
   );
@@ -80,8 +83,15 @@ export function InfoForm({
     event.preventDefault();
     if (!parsed.success || pending) return;
     setPending(true);
-    const { fullName, className, parentPhone, existingBankIds } = parsed.data;
-    const draft = { fullName, className, parentPhone, existingBankIds };
+    const { fullName, className, dob, phone, parentPhone, existingBankIds } = parsed.data;
+    const draft = {
+      fullName,
+      className,
+      dob,
+      phone,
+      parentPhone: parentPhone ?? "",
+      existingBankIds,
+    };
     if (initial) {
       const saved = await studentApi("PATCH", "/api/customers/me", {
         ...values,
@@ -121,13 +131,23 @@ export function InfoForm({
         autoCapitalize="characters"
         {...field("className")}
       />
+      <TextField label="Ngày sinh" type="date" max={vietnamDay()} {...field("dob")} />
       <TextField
-        label="SĐT phụ huynh"
+        label="SĐT"
         type="tel"
         inputMode="numeric"
         autoComplete="off"
-        {...field("parentPhone")}
+        {...field("phone")}
       />
+      {needsParentPhone(values.dob) && (
+        <TextField
+          label="SĐT phụ huynh"
+          type="tel"
+          inputMode="numeric"
+          autoComplete="off"
+          {...field("parentPhone")}
+        />
+      )}
       {school.banks.length > 0 && (
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-[13px] text-text-2">Ngân hàng đã có tài khoản</legend>

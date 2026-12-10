@@ -54,7 +54,7 @@ beforeAll(async () => {
   voucherExporter = await makeActor("export_voucher", "staff", ["export_excel", "vouchers"]);
   const anh = await insertCustomer(p, {
     fullName: "Xuatds Trần Minh Anh",
-    parentPhone: "0987654321",
+    phone: "0987654321",
     status: "reviewed",
     submittedAt: new Date("2026-11-03T02:48:00Z"),
     banks: [

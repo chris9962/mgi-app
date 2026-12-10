@@ -32,7 +32,8 @@ async function submittedStudent(browser: Browser): Promise<Page> {
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
   await page.getByLabel("Họ và tên", { exact: true }).fill(STUDENT);
   await page.getByLabel("Lớp").fill("12c2");
-  await page.getByLabel("SĐT phụ huynh").fill("0977123456");
+  await page.getByLabel("Ngày sinh").fill("2000-01-01");
+  await page.getByLabel("SĐT", { exact: true }).fill("0977123456");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await page.getByRole("button", { name: /ZZE2E HS VPBank/ }).click();
@@ -112,9 +113,10 @@ test("Người quản ngân hàng đánh dấu Đạt, voucher hiện ở Trang 
   await expect(details).toContainText("Hồ sơ đã duyệt, không thể thay đổi.");
   await expect(details.getByLabel("Họ và tên")).toHaveValue(STUDENT);
   await expect(details.getByLabel("Lớp")).toHaveValue("12C2");
-  await expect(details.getByLabel("SĐT phụ huynh")).toHaveValue("0977123456");
-  for (const label of ["Họ và tên", "Lớp", "SĐT phụ huynh"])
-    await expect(details.getByLabel(label)).toBeDisabled();
+  await expect(details.getByLabel("Ngày sinh")).toHaveValue("2000-01-01");
+  await expect(details.getByLabel("SĐT", { exact: true })).toHaveValue("0977123456");
+  for (const label of ["Họ và tên", "Lớp", "Ngày sinh", "SĐT"])
+    await expect(details.getByLabel(label, { exact: true })).toBeDisabled();
   await expect(details.getByRole("button", { name: "Lưu" })).toHaveCount(0);
   await details.getByRole("button", { name: "Đóng" }).last().click();
   await expect(details).toHaveCount(0);

@@ -47,20 +47,21 @@ const bearer = (token: string) =>
 const cookie = (token: string) =>
   new Request(SITE, { headers: { cookie: `a=b; ${STUDENT_COOKIE}=${token}` } });
 
-const form = (schoolId: string, fullName: string, parentPhone: string) =>
+const form = (schoolId: string, fullName: string, phone: string) =>
   CustomerForm.parse({
     schoolId,
     fullName,
     className: "11A3",
-    parentPhone,
+    phone,
+    dob: "2000-01-01",
     consent: true,
     existingBankIds: [],
   });
 
-const withBank = (fullName: string, parentPhone: string) =>
+const withBank = (fullName: string, phone: string) =>
   insertCustomer(p, {
     fullName,
-    parentPhone,
+    phone,
     status: "banks_selected",
     banks: [{ key: "A", status: "selected" }],
   });
@@ -130,7 +131,7 @@ describe("hồ sơ trùng", () => {
     const rows = await db
       .select({ id: customers.id })
       .from(customers)
-      .where(eq(customers.parentPhone, "0911000201"));
+      .where(eq(customers.phone, "0911000201"));
     expect(rows).toHaveLength(1);
   });
 
@@ -192,7 +193,7 @@ describe("link đăng nhập", () => {
     const a = await createLoginLink(staffA, c.id, null);
     if (!a.ok) throw new Error(a.message);
     expect(a.url).toMatch(/\/r\/[A-Za-z0-9_-]{20}$/);
-    expect(a.parentPhone).toBe("0911000501");
+    expect(a.phone).toBe("0911000501");
     const week = 7 * 24 * 60 * 60 * 1000;
     expect(a.expiresAt.getTime() - before).toBeGreaterThanOrEqual(week - 1000);
     expect(a.expiresAt.getTime() - before).toBeLessThan(week + 60_000);
@@ -259,7 +260,7 @@ describe("chép token cũ sang bảng phiên đăng nhập", () => {
         fullName: "Token Cũ",
         nameSearch: "token cu",
         className: "11A3",
-        parentPhone: "0911000601",
+        phone: "0911000601",
         tokenHash,
         lastSeenAt: new Date("2026-12-01T03:00:00Z"),
       })

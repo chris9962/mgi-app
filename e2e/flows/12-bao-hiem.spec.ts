@@ -25,7 +25,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
   await loginAs(page, "zz_e2e_admin");
   const student = await apiStudent(
     page,
-    { fullName: NAME, className: "10a3", parentPhone: "0977500600" },
+    { fullName: NAME, className: "10a3", phone: "0977500600" },
     [VPB, TPB],
   );
   await useStudentDevice(page, student);

@@ -28,7 +28,7 @@ export const InsuranceOrderForm = z.discriminatedUnion(
       product: z.literal("motorbike"),
       startDate,
       fullName: customerInfo.fullName,
-      parentPhone: customerInfo.parentPhone,
+      phone: customerInfo.phone,
       address,
       // Biển số nằm trong chữ ký: dấu nháy lẫn vào làm PVI trả -105 (đơn mgst-app 2026-10-03). Dấu cách thì bỏ, mgst-app không gửi dấu cách.
       licensePlate: z
@@ -50,7 +50,7 @@ export const InsuranceOrderForm = z.discriminatedUnion(
       product: z.literal("electric"),
       startDate,
       fullName: customerInfo.fullName,
-      parentPhone: customerInfo.parentPhone,
+      phone: customerInfo.phone,
       address,
       dob: day("Nhập ngày sinh").refine((v) => v < vietnamDay(), "Ngày sinh phải trước ngày nhập"),
       householdSize: z.coerce

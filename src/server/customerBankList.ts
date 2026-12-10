@@ -23,7 +23,7 @@ export type CustomerBankRow = {
   fullName: string;
   className: string;
   schoolName: string;
-  parentPhone: string;
+  phone: string;
   createdAt: Date;
   reviewerId: string | null;
   reviewer: string | null;
@@ -68,7 +68,7 @@ const rowColumns = {
   fullName: customers.fullName,
   className: customers.className,
   schoolName: schools.name,
-  parentPhone: customers.parentPhone,
+  phone: customers.phone,
   createdAt: customers.createdAt,
   reviewerId: customerBanks.reviewedBy,
   reviewer: users.fullName,

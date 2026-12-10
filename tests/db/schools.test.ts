@@ -82,7 +82,7 @@ test("cột Hồ sơ và Đạt ≥ 1 đếm đúng hồ sơ của trường", a
     fullName: "A",
     nameSearch: "a",
     className: "11A1",
-    parentPhone: "0900000002",
+    phone: "0900000002",
   };
   await db.insert(customers).values([
     { ...base, tokenHash: "zz-test-1-" + r.id },

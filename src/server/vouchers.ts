@@ -48,7 +48,7 @@ export type VoucherRow = {
   state: VoucherState;
   order: VoucherOrder | null;
   // Điền sẵn hộp Tặng bảo hiểm.
-  info: { parentPhone: string; address: string; dob: string | null };
+  info: { phone: string; address: string; dob: string | null };
 };
 
 export type VoucherOrder = {
@@ -80,7 +80,7 @@ export function voucherWhere(f: VoucherFilters): SQL | undefined {
         or(
           like(vouchers.code, containsPattern(t.toUpperCase())),
           like(customers.nameSearch, containsPattern(t)),
-          /^\d+$/.test(t) ? like(customers.parentPhone, containsPattern(t)) : undefined,
+          /^\d+$/.test(t) ? like(customers.phone, containsPattern(t)) : undefined,
         ),
       ),
     ),
@@ -109,7 +109,7 @@ const voucherColumns = {
   schoolName: schools.name,
   issuedAt: vouchers.issuedAt,
   zaloStatus: zaloMessages.status,
-  parentPhone: customers.parentPhone,
+  phone: customers.phone,
   address: customers.address,
   dob: customers.dob,
   order: {
@@ -147,7 +147,7 @@ export const voucherRows = async (
     .orderBy(desc(vouchers.issuedAt), desc(vouchers.id))
     .limit(page.limit)
     .offset(page.offset);
-  return rows.map(({ order, parentPhone, address, dob, ...r }) => ({
+  return rows.map(({ order, phone, address, dob, ...r }) => ({
     ...r,
     state: voucherState(order?.status),
     order: order && {
@@ -156,7 +156,7 @@ export const voucherRows = async (
       product: order.product,
       certificateNo: certificateNo(order),
     },
-    info: { parentPhone, address, dob },
+    info: { phone, address, dob },
   }));
 };
 

@@ -13,6 +13,8 @@ import { ZaloButton } from "./ZaloButton";
 export type InfoDraft = {
   fullName: string;
   className: string;
+  dob: string;
+  phone: string;
   parentPhone: string;
   existingBankIds: string[];
 };
@@ -31,12 +33,8 @@ export function DuplicateProfile({
   onEdit: () => void;
 }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
-  const phone = formatPhone(draft.parentPhone);
-  const text = supportText([
-    `${draft.fullName} - ${draft.className}`,
-    school.name,
-    `SĐT phụ huynh ${phone}`,
-  ]);
+  const phone = formatPhone(draft.phone);
+  const text = supportText([`${draft.fullName} - ${draft.className}`, school.name, `SĐT ${phone}`]);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-0.5 pt-1.5">

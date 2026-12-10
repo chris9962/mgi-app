@@ -216,7 +216,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
                 startDate: o.startDate,
                 fullName: o.fullName,
                 className: o.className,
-                parentPhone: o.phone,
+                phone: o.phone,
                 address: o.address,
                 dob: o.dob ?? "",
                 licensePlate: o.licensePlate,

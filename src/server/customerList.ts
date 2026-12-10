@@ -24,7 +24,7 @@ export type CustomerListRow = {
   fullName: string;
   className: string;
   schoolName: string;
-  parentPhone: string;
+  phone: string;
   status: CustomerStatus;
   submittedAt: Date | null;
   createdAt: Date;
@@ -59,7 +59,7 @@ export function customerSearch(q: string): SQL | undefined {
   if (!q) return undefined;
   const digits = phoneDigits(q);
   return digits
-    ? like(customers.parentPhone, containsPattern(digits))
+    ? like(customers.phone, containsPattern(digits))
     : likeEachTerm(customers.nameSearch, q);
 }
 
@@ -93,7 +93,7 @@ const rowColumns = {
   fullName: customers.fullName,
   className: customers.className,
   schoolName: schools.name,
-  parentPhone: customers.parentPhone,
+  phone: customers.phone,
   status: customers.status,
   submittedAt: customers.submittedAt,
   createdAt: customers.createdAt,

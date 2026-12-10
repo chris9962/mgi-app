@@ -30,16 +30,16 @@ export function withEdgeData() {
   test.afterAll(() => void dbOp("clean"));
 }
 
-export type Info = { fullName: string; className: string; parentPhone: string };
+export type Info = { fullName: string; className: string; phone: string; dob?: string };
 
 let phoneSeq = 0;
-// Mỗi hồ sơ một SĐT phụ huynh riêng để tìm lại được.
+// Mỗi hồ sơ một SĐT riêng để tìm lại được.
 export function info(fullName: string, extra: Partial<Info> = {}): Info {
   phoneSeq += 1;
   const n = String((Date.now() % 100000) * 10 + (phoneSeq % 10))
     .padStart(6, "0")
     .slice(-6);
-  return { fullName, className: "10A1", parentPhone: `0922${n}`, ...extra };
+  return { fullName, className: "10A1", phone: `0922${n}`, dob: "2000-01-01", ...extra };
 }
 
 export type ApiStudent = {
@@ -70,7 +70,7 @@ export async function apiCreate(
 ): Promise<ApiStudent> {
   const res = await request.post(`${STUDENT}/api/customers`, {
     headers: ORIGIN,
-    data: { schoolId, ...who, consent: true, existingBankIds },
+    data: { schoolId, dob: "2000-01-01", ...who, consent: true, existingBankIds },
   });
   expect(res.status(), await res.text()).toBe(201);
   const { id, token } = await res.json();
@@ -137,7 +137,8 @@ export const device = (schoolId: string, s?: ApiStudent, seenThanks = true) => (
 export async function fillInfo(page: Page, who: Info) {
   await page.getByLabel("Họ và tên", { exact: true }).fill(who.fullName);
   await page.getByLabel("Lớp").fill(who.className);
-  await page.getByLabel("SĐT phụ huynh").fill(who.parentPhone);
+  await page.getByLabel("Ngày sinh").fill(who.dob ?? "2000-01-01");
+  await page.getByLabel("SĐT", { exact: true }).fill(who.phone);
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
 }
 

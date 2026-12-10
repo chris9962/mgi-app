@@ -15,8 +15,8 @@ import {
 
 const { admin, thao } = VIDEO_USERS;
 const BANK = "Ngân hàng TMCP Quân đội (MB Bank)";
-const BIKE = { fullName: "Lê Gia Bảo", className: "10A1", parentPhone: "0912345678" };
-const ACCIDENT = { fullName: "Phạm Thảo Vy", className: "12A2", parentPhone: "0934567890" };
+const BIKE = { fullName: "Lê Gia Bảo", className: "10A1", phone: "0912345678" };
+const ACCIDENT = { fullName: "Phạm Thảo Vy", className: "12A2", phone: "0934567890" };
 const POLICY = "26/11/HS/000124";
 const codes: Record<string, string> = {};
 
@@ -106,7 +106,7 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
 
   await test.step("Thông tin hồ sơ đã có thì điền sẵn, thiếu thì phải nhập", async () => {
     await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(BIKE.fullName);
-    await expect(dialog.getByLabel("SĐT phụ huynh")).toHaveValue(BIKE.parentPhone);
+    await expect(dialog.getByLabel("SĐT phụ huynh")).toHaveValue(BIKE.phone);
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog.getByLabel("Địa chỉ")).toHaveAccessibleDescription("Nhập địa chỉ");
     await expect(dialog.getByLabel("Biển số xe")).toHaveAccessibleDescription("Nhập biển số xe");

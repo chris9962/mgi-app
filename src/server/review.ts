@@ -81,7 +81,7 @@ export async function reviewCustomerBank(
         id: customers.id,
         fullName: customers.fullName,
         className: customers.className,
-        parentPhone: customers.parentPhone,
+        phone: customers.phone,
         status: customers.status,
         firstPassedAt: customers.firstPassedAt,
         schoolName: schools.name,
@@ -161,7 +161,7 @@ export async function reviewCustomerBank(
           break;
         }
       }
-      await queueVoucherMessage(tx, c.id, c.parentPhone);
+      await queueVoucherMessage(tx, c.id, c.phone);
     }
 
     await syncCustomerStatus(tx, c.id);

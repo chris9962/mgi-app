@@ -20,7 +20,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
       ["fullName", "Họ tên"],
       ["className", "Lớp"],
       ["schoolName", "Trường"],
-      ["parentPhone", "SĐT phụ huynh"],
+      ["phone", "SĐT phụ huynh"],
       ["status", "Trạng thái"],
       ["submittedAt", "Gửi lúc"],
     ]),
@@ -40,7 +40,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
       ["fullName", "Họ tên"],
       ["className", "Lớp"],
       ["schoolName", "Trường"],
-      ["parentPhone", "SĐT phụ huynh"],
+      ["phone", "SĐT phụ huynh"],
     ]),
     ...group("Ngân hàng", [
       ["bankName", "Ngân hàng"],

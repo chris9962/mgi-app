@@ -49,7 +49,7 @@ export async function deleteCustomer(
       .select({
         fullName: customers.fullName,
         className: customers.className,
-        parentPhone: customers.parentPhone,
+        phone: customers.phone,
         schoolName: schools.name,
       })
       .from(customers)

@@ -16,8 +16,8 @@ import {
 
 const VPB = "ZZE2E HS VPBank";
 const TPB = "ZZE2E HS TPBank";
-const SENT = { fullName: "Vũ Thị Gửi Được", className: "10a2", parentPhone: "0977100200" };
-const REFUSED = { fullName: "Đặng Văn Lỗi Số", className: "10a2", parentPhone: "0977300400" };
+const SENT = { fullName: "Vũ Thị Gửi Được", className: "10a2", phone: "0977100200" };
+const REFUSED = { fullName: "Đặng Văn Lỗi Số", className: "10a2", phone: "0977300400" };
 const FIXED_PHONE = "0977300499";
 
 test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo, sửa SĐT, Gửi lại", async ({
@@ -39,7 +39,7 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo, 
     await chapter(page, "Worker Zalo chạy một vòng");
     const out = zaloSend();
     const lines = logLines(out, "[zalo-e2e]");
-    expect(lines.some((l) => l.includes(`tới ${SENT.parentPhone}`))).toBe(true);
+    expect(lines.some((l) => l.includes(`tới ${SENT.phone}`))).toBe(true);
     await note(page, ["Log của worker Zalo:", ...lines.map((l) => l.slice(0, 160))], 4000);
     await page.reload();
     const zalo = page.getByRole("region", { name: "Tin Zalo cho phụ huynh" });
@@ -49,7 +49,7 @@ test("Flow 6: worker gửi mã qua Zalo; tin lỗi 3 lần hiện ở Tin Zalo, 
 
   await test.step("Học sinh thứ hai Đạt; Zalo từ chối số phụ huynh 3 lần", async () => {
     await apiReview(page, bankOf(refused, VPB).id, "passed");
-    const out = zaloRefused(REFUSED.parentPhone, 3);
+    const out = zaloRefused(REFUSED.phone, 3);
     expect(out).toContain("vòng 3: gửi 0, chờ thử lại 0, lỗi 1");
     await note(page, ["Gửi tin cho Đặng Văn Lỗi Số:", ...logLines(out, "[zalo-e2e]")], 4000);
   });

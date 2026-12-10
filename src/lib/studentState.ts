@@ -56,7 +56,9 @@ export type StudentState = {
   school: { id: string; name: string; active: boolean };
   // Giờ gửi muộn nhất của các ngân hàng đang chờ kiểm tra; null khi không còn ngân hàng nào chờ.
   pendingSince: string | null;
-  parentPhone: string;
+  dob: string | null;
+  phone: string;
+  parentPhone: string | null;
   voucher: StudentVoucher | null;
   eligibleBanks: StudentBankInfo[];
   existingBanks: string[];

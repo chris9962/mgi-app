@@ -27,7 +27,7 @@ export type OrderFormState = {
   startDate: string;
   fullName: string;
   className: string;
-  parentPhone: string;
+  phone: string;
   address: string;
   dob: string;
   licensePlate: string;
@@ -40,14 +40,14 @@ export type OrderFormState = {
 const FIELDS: Record<InsuranceProduct, (keyof OrderFormState)[]> = {
   motorbike: [
     "fullName",
-    "parentPhone",
+    "phone",
     "address",
     "licensePlate",
     "vehicleType",
     "chassisNumber",
     "engineNumber",
   ],
-  electric: ["fullName", "parentPhone", "address", "dob", "householdSize"],
+  electric: ["fullName", "phone", "address", "dob", "householdSize"],
   student: ["fullName", "className"],
 };
 
@@ -199,7 +199,7 @@ export function OrderDialog({
           <>
             <div className={pair}>
               {text("fullName", "Họ tên học sinh")}
-              {text("parentPhone", "SĐT phụ huynh", { inputMode: "numeric" })}
+              {text("phone", "SĐT phụ huynh", { inputMode: "numeric" })}
             </div>
             <AddressField
               label="Địa chỉ"

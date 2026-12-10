@@ -22,7 +22,7 @@ afterAll(cleanTestUsers);
 async function message(status: "queued" | "sent" | "failed" = "queued") {
   const c = await insertCustomer(p, {
     fullName: "Zalodel Trần Minh Anh",
-    parentPhone: "0987654321",
+    phone: "0987654321",
     status: "reviewed",
     banks: [{ key: "A", status: "passed" }],
   });

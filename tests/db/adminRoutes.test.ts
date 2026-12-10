@@ -50,7 +50,7 @@ beforeAll(async () => {
     cookie[k] = (await createSession(u.id)).token;
   const c = await insertCustomer(p, {
     fullName: "Routeds Trần Minh Anh",
-    parentPhone: "0987654321",
+    phone: "0987654321",
     status: "pending_review",
     submittedAt: new Date(),
     banks: [

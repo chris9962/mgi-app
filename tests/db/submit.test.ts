@@ -50,7 +50,8 @@ async function student(): Promise<Customer> {
       schoolId,
       fullName: "Học Sinh Gửi",
       className: "11A3",
-      parentPhone: `0987000${phoneSeq}`,
+      phone: `0987000${phoneSeq}`,
+      dob: "2000-01-01",
       consent: true,
       existingBankIds: [],
     }),
@@ -294,7 +295,7 @@ describe("Màn kết quả", () => {
       [2, "pending", null, 0],
     ]);
     expect(state.pendingSince).toBe(row.submittedAt!.toISOString());
-    expect(state.parentPhone).toBe(row.parentPhone);
+    expect(state.phone).toBe(row.phone);
     expect(state.voucher).toBeNull();
   });
 

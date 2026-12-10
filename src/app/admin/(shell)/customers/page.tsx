@@ -169,7 +169,7 @@ export default async function CustomersPage({
                   </td>
                   <td>{c.className}</td>
                   <td>{c.schoolName}</td>
-                  <td className="tabular-nums">{formatPhone(c.parentPhone)}</td>
+                  <td className="tabular-nums">{formatPhone(c.phone)}</td>
                   <td>
                     <BankCell banks={c.banks} />
                   </td>

@@ -11,6 +11,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isUuid(id)) return notFound();
   const r = await createLoginLink(auth.user, id, ipFrom(request));
   return r.ok
-    ? Response.json({ url: r.url, expiresAt: r.expiresAt, parentPhone: r.parentPhone })
+    ? Response.json({ url: r.url, expiresAt: r.expiresAt, phone: r.phone })
     : failResponse(r);
 }

@@ -3,7 +3,7 @@ import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/vide
 import { ADMIN, apiStudent, expect, note, test } from "../support";
 import { MB, TPB, look, openCustomer, openTab, show } from "./support";
 
-const INFO = { fullName: "Nguyễn Minh Khang", className: "11A3", parentPhone: "0905123456" };
+const INFO = { fullName: "Nguyễn Minh Khang", className: "11A3", phone: "0905123456" };
 let staffCookies: Cookie[] = [];
 
 // Clip không có cảnh đăng nhập và cảnh mở hết nhóm menu (chốt 2026-12-06): đăng nhập trước khi quay, mở thẳng trang.
@@ -31,7 +31,7 @@ test("Làm sao duyệt hồ sơ học sinh?", async ({ page }) => {
     await page.goto(`${ADMIN}/customers`);
     await page.waitForLoadState("networkidle");
     await look(page);
-    await openCustomer(page, INFO.parentPhone, INFO.fullName);
+    await openCustomer(page, INFO.phone, INFO.fullName);
     await look(page);
   });
 

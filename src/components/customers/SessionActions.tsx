@@ -12,7 +12,7 @@ import { apiSend } from "@/lib/api";
 import { formatDateTime } from "@/lib/dates";
 import { formatPhone } from "@/lib/text";
 
-type LoginLink = { url: string; expiresAt: string; parentPhone: string };
+type LoginLink = { url: string; expiresAt: string; phone: string };
 
 export function SessionActions({
   customerId,
@@ -122,7 +122,7 @@ function LinkDialog({ link, onClose }: { link: LoginLink; onClose: () => void })
       </span>
       <InfoList
         items={[
-          ["SĐT phụ huynh", formatPhone(link.parentPhone)],
+          ["SĐT phụ huynh", formatPhone(link.phone)],
           [
             "Hết hạn lúc",
             <span key="e" className="tabular-nums">

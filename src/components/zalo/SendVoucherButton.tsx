@@ -7,13 +7,7 @@ import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { apiSend } from "@/lib/api";
 import { formatPhone } from "@/lib/text";
 
-export function SendVoucherButton({
-  customerId,
-  parentPhone,
-}: {
-  customerId: string;
-  parentPhone: string;
-}) {
+export function SendVoucherButton({ customerId, phone }: { customerId: string; phone: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
@@ -25,7 +19,7 @@ export function SendVoucherButton({
         <ConfirmDialog
           open
           title="Gửi mã qua Zalo"
-          text={`Gửi mã voucher tới Zalo của ${formatPhone(parentPhone)}?`}
+          text={`Gửi mã voucher tới Zalo của ${formatPhone(phone)}?`}
           confirmLabel="Gửi"
           onConfirm={async () => {
             const r = await apiSend("POST", `/api/admin/customers/${customerId}/zalo`);

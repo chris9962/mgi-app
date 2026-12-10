@@ -11,7 +11,7 @@ import {
   type Student,
 } from "../support";
 
-const INFO = { fullName: "Lê Hoàng Phúc", className: "11A1", parentPhone: "0938765432" };
+const INFO = { fullName: "Lê Hoàng Phúc", className: "11A1", phone: "0938765432" };
 const BANK = "Ngân hàng TMCP Quân đội (MB Bank)";
 let student: Student;
 
@@ -58,7 +58,7 @@ test("Nhân viên tạo link đăng nhập, đăng xuất học sinh", async ({ 
 
   await test.step("Tìm hồ sơ theo SĐT phụ huynh", async () => {
     const box = page.getByRole("search").getByPlaceholder("Họ tên, SĐT phụ huynh…");
-    await box.pressSequentially(INFO.parentPhone, { delay: 40 });
+    await box.pressSequentially(INFO.phone, { delay: 40 });
     await box.press("Enter");
     await page.waitForURL(/[?&]q=/);
     await page.waitForLoadState("networkidle");

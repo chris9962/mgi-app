@@ -158,7 +158,8 @@ async function main() {
     fullName: E2E_MOBILE_CUSTOMER,
     nameSearch: plain(E2E_MOBILE_CUSTOMER),
     className: "10A3",
-    parentPhone: "0922333444",
+    phone: "0922333444",
+    dob: "2000-01-01",
     tokenHash: newCustomerToken().tokenHash,
   });
   await (await import("./e2e-seed-business")).seedBusiness(admin.id);

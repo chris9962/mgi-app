@@ -39,7 +39,7 @@ async function queued(
   const submittedAt = new Date();
   const c = await insertCustomer(program, {
     fullName,
-    parentPhone: "0987654321",
+    phone: "0987654321",
     status: "reviewed",
     submittedAt,
     banks: [{ key: bank, status: "passed" }],
@@ -419,7 +419,7 @@ describe("Gửi lại và gửi mã cấp trước khi có kênh Zalo", () => {
   test("Gửi mã qua Zalo: xếp một tin cho mã chưa có tin; bấm lần hai, chưa có mã, ngoài phạm vi đều bị từ chối", async () => {
     const c = await insertCustomer(p, {
       fullName: "Zaloold Phạm Thu Hà",
-      parentPhone: "0987111222",
+      phone: "0987111222",
       status: "reviewed",
       banks: [{ key: "A", status: "passed" }],
     });

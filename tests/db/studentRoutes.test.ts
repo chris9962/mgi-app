@@ -59,7 +59,8 @@ beforeAll(async () => {
       schoolId,
       fullName: "Học Sinh Route",
       className: "10A1",
-      parentPhone: "0910000601",
+      phone: "0910000601",
+      dob: "2000-01-01",
       consent: true,
       existingBankIds: [],
     }),
@@ -120,7 +121,8 @@ describe("route ghi của học sinh", () => {
       schoolId,
       fullName: "A",
       className: "10A1",
-      parentPhone: "0910000602",
+      phone: "0910000602",
+      dob: "2000-01-01",
       consent: true,
       existingBankIds: [],
     };
@@ -141,7 +143,8 @@ describe("route ghi của học sinh", () => {
       schoolId,
       fullName: "Học Sinh IP",
       className: "10A1",
-      parentPhone: "0910000603",
+      phone: "0910000603",
+      dob: "2000-01-01",
       consent: true,
       existingBankIds: [],
     };
@@ -151,20 +154,20 @@ describe("route ghi của học sinh", () => {
     const [row] = await db
       .select({ ip: customers.createdIp })
       .from(customers)
-      .where(eq(customers.parentPhone, "0910000603"));
+      .where(eq(customers.phone, "0910000603"));
     expect(row.ip).toBe("203.0.113.9");
   });
 });
 
 describe("route sửa thông tin ở bước 1", () => {
   test("trùng họ tên và SĐT phụ huynh của hồ sơ khác thì 409 kèm duplicate và link Zalo, như lúc tạo hồ sơ", async () => {
-    const values = { className: "10A1", existingBankIds: [] };
+    const values = { className: "10A1", dob: "2000-01-01", existingBankIds: [] };
     const c = await createCustomer(
       CustomerForm.parse({
         ...values,
         schoolId,
         fullName: "Học Sinh Route",
-        parentPhone: "0910000609",
+        phone: "0910000609",
         consent: true,
       }),
       null,
@@ -178,7 +181,7 @@ describe("route sửa thông tin ở bước 1", () => {
           Origin: SITE,
           Authorization: `Bearer ${c.token}`,
         },
-        body: JSON.stringify({ ...values, fullName: "Học Sinh Route", parentPhone: "0910000601" }),
+        body: JSON.stringify({ ...values, fullName: "Học Sinh Route", phone: "0910000601" }),
       }),
     );
     expect(res.status).toBe(409);

@@ -77,7 +77,8 @@ const form = (extra: Record<string, unknown> = {}) => ({
   schoolId,
   fullName: "  Trần   Minh Anh ",
   className: "11 a3",
-  parentPhone: "0987654321",
+  phone: "0987654321",
+  dob: "2000-01-01",
   consent: true,
   existingBankIds: [],
   ...extra,
@@ -108,7 +109,7 @@ beforeAll(async () => {
       fullName: "HS",
       nameSearch: "hs",
       className: "10A1",
-      parentPhone: "0910000101",
+      phone: "0910000101",
       tokenHash: "zz-b1-full",
     })
     .returning({ id: customers.id });
@@ -152,9 +153,46 @@ describe("B1 khai thông tin", () => {
       CustomerForm.safeParse(form(extra)).success === false;
     expect(fails({ fullName: " " })).toBe(true);
     expect(fails({ className: "  " })).toBe(true);
-    expect(fails({ parentPhone: "09876543210" })).toBe(true);
+    expect(fails({ phone: "09876543210" })).toBe(true);
     expect(fails({ existingBankIds: ["x"] })).toBe(true);
     expect(fails({ schoolId: "abc" })).toBe(true);
+  });
+
+  test("ngày sinh lưu vào hồ sơ; dưới 18 tuổi lưu SĐT phụ huynh, đủ 18 tuổi để trống", async () => {
+    const minor = await createCustomer(
+      CustomerForm.parse(
+        form({ phone: "0987654330", dob: "2015-03-04", parentPhone: "0912 345 678" }),
+      ),
+      null,
+    );
+    const adult = await createCustomer(
+      CustomerForm.parse(
+        form({ phone: "0987654331", dob: "2000-01-01", parentPhone: "0912345678" }),
+      ),
+      null,
+    );
+    if (!minor.ok || !adult.ok) throw new Error("Không tạo được hồ sơ");
+    const read = async (id: string) =>
+      (
+        await db
+          .select({
+            dob: customers.dob,
+            phone: customers.phone,
+            parentPhone: customers.parentPhone,
+          })
+          .from(customers)
+          .where(eq(customers.id, id))
+      )[0];
+    expect(await read(minor.id)).toEqual({
+      dob: "2015-03-04",
+      phone: "0987654330",
+      parentPhone: "0912345678",
+    });
+    expect(await read(adult.id)).toEqual({
+      dob: "2000-01-01",
+      phone: "0987654331",
+      parentPhone: null,
+    });
   });
 
   test("lưu hồ sơ: lớp viết hoa bỏ khoảng trắng, họ tên gọn khoảng trắng, name_search bỏ dấu, ngân hàng đã có, IP", async () => {
@@ -168,7 +206,7 @@ describe("B1 khai thông tin", () => {
       fullName: "Trần Minh Anh",
       className: "11A3",
       nameSearch: "tran minh anh",
-      parentPhone: "0987654321",
+      phone: "0987654321",
       status: "new",
       createdIp: "203.0.113.7",
     });
@@ -191,7 +229,7 @@ describe("B1 khai thông tin", () => {
   test("đã có mọi ngân hàng của chương trình ở trường, kể cả ngân hàng hết lượt, thì hồ sơ là no_bank", async () => {
     const r = await createCustomer(
       CustomerForm.parse(
-        form({ parentPhone: "0987654322", existingBankIds: [bank.MB, bank.VPB, bank.FULL] }),
+        form({ phone: "0987654322", existingBankIds: [bank.MB, bank.VPB, bank.FULL] }),
       ),
       null,
     );
@@ -205,7 +243,7 @@ describe("B1 khai thông tin", () => {
 
   test("ngân hàng chưa có chỉ đang hết lượt thì hồ sơ vẫn là new", async () => {
     const r = await createCustomer(
-      CustomerForm.parse(form({ parentPhone: "0987654323", existingBankIds: [bank.MB, bank.VPB] })),
+      CustomerForm.parse(form({ phone: "0987654323", existingBankIds: [bank.MB, bank.VPB] })),
       null,
     );
     if (!r.ok) throw new Error(r.message);

@@ -12,7 +12,7 @@ const base = { startDate: "2026-12-01", fullName: "Trần Minh Anh" };
 const motorbike = {
   ...base,
   product: "motorbike",
-  parentPhone: "0987 654 321",
+  phone: "0987 654 321",
   address: "  12  Lê Lợi ",
   licensePlate: " 84b1-12345 ",
   vehicleType: "1002",
@@ -22,7 +22,7 @@ const motorbike = {
 const electric = {
   ...base,
   product: "electric",
-  parentPhone: "0987654321",
+  phone: "0987654321",
   address: "12 Lê Lợi",
   dob: "2009-05-01",
   householdSize: "4",
@@ -34,7 +34,7 @@ const fieldsOf = (raw: unknown) =>
 describe("ô nhập của đơn bảo hiểm", () => {
   test("xe máy: chuẩn hoá SĐT, địa chỉ, biển số", () => {
     expect(InsuranceOrderForm.parse(motorbike)).toMatchObject({
-      parentPhone: "0987654321",
+      phone: "0987654321",
       address: "12 Lê Lợi",
       licensePlate: "84B1-12345",
     });

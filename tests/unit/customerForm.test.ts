@@ -1,13 +1,22 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import type { ZodType } from "zod";
-import { BankChoiceForm, CustomerForm, PhotoTargetForm } from "../../src/lib/customerForm";
+import {
+  BankChoiceForm,
+  CustomerEditForm,
+  CustomerForm,
+  CustomerSelfEditForm,
+  PhotoTargetForm,
+  isUnder18,
+  needsParentPhone,
+} from "../../src/lib/customerForm";
 
 const UUID = "3f2b9c1e-8a4d-4f6b-9c2e-1a2b3c4d5e6f";
 const VALID = {
   schoolId: UUID,
   fullName: "Trần Minh Anh",
   className: "11A3",
-  parentPhone: "0987654321",
+  phone: "0987654321",
+  dob: "2000-01-01",
   consent: true,
   existingBankIds: [],
 };
@@ -23,7 +32,7 @@ describe("câu báo lỗi của form học sinh", () => {
     ["thiếu trường", CustomerForm, {}],
     ["id trường sai", CustomerForm, { ...VALID, schoolId: "abc" }],
     ["họ tên là số", CustomerForm, { ...VALID, fullName: 123 }],
-    ["SĐT phụ huynh là số", CustomerForm, { ...VALID, parentPhone: 987654321 }],
+    ["SĐT phụ huynh là số", CustomerForm, { ...VALID, phone: 987654321 }],
     ["ngân hàng đã có sai id", CustomerForm, { ...VALID, existingBankIds: ["x"] }],
     ["ngân hàng đã có không phải mảng", CustomerForm, { ...VALID, existingBankIds: "x" }],
     ["lớp quá dài", CustomerForm, { ...VALID, className: "A".repeat(30) }],
@@ -62,5 +71,75 @@ describe("ký tự điều khiển", () => {
     expect(CustomerForm.parse({ ...VALID, fullName: "Trần\tMinh\nAnh" }).fullName).toBe(
       "Trần Minh Anh",
     );
+  });
+});
+
+describe("tuổi tính tới ngày khai", () => {
+  test("chưa tới sinh nhật lần thứ 18 là dưới 18 tuổi, đúng ngày sinh nhật là đủ 18 tuổi", () => {
+    expect(isUnder18("2008-12-11", "2026-12-10")).toBe(true);
+    expect(isUnder18("2008-12-10", "2026-12-10")).toBe(false);
+    expect(isUnder18("2000-01-01", "2026-12-10")).toBe(false);
+    expect(isUnder18("2010-06-01", "2026-12-10")).toBe(true);
+  });
+  test("sinh 29/02: năm không nhuận đủ 18 tuổi từ 01/03", () => {
+    expect(isUnder18("2008-02-29", "2026-02-28")).toBe(true);
+    expect(isUnder18("2008-02-29", "2026-03-01")).toBe(false);
+  });
+});
+
+describe("ngày sinh và SĐT phụ huynh theo tuổi", () => {
+  // Giờ Việt Nam 2026-12-10 10:00.
+  beforeAll(() => setSystemTime(new Date("2026-12-10T03:00:00Z")));
+  afterAll(() => setSystemTime());
+
+  const forms: [string, ZodType][] = [
+    ["form khai", CustomerForm],
+    ["form học sinh tự sửa", CustomerSelfEditForm],
+    ["form nhân viên sửa", CustomerEditForm],
+  ];
+  const issues = (schema: ZodType, input: unknown) =>
+    schema.safeParse(input).error?.issues.map((i) => [String(i.path[0]), i.message]) ?? [];
+
+  for (const [name, schema] of forms) {
+    test(`${name}: dưới 18 tuổi thiếu SĐT phụ huynh thì báo lỗi ở ô SĐT phụ huynh`, () => {
+      expect(issues(schema, { ...VALID, dob: "2008-12-11" })).toEqual([
+        ["parentPhone", "SĐT phải có 10 số, bắt đầu bằng 0."],
+      ]);
+      expect(issues(schema, { ...VALID, dob: "2008-12-11", parentPhone: "0912" })).toEqual([
+        ["parentPhone", "SĐT phải có 10 số, bắt đầu bằng 0."],
+      ]);
+    });
+    test(`${name}: dưới 18 tuổi lưu SĐT phụ huynh đã bỏ dấu cách, dấu chấm`, () => {
+      const r = schema.safeParse({ ...VALID, dob: "2008-12-11", parentPhone: "0912 345.678" });
+      expect((r.data as { parentPhone: string | null }).parentPhone).toBe("0912345678");
+    });
+    test(`${name}: đủ 18 tuổi thì không lưu SĐT phụ huynh dù form gửi lên`, () => {
+      const r = schema.safeParse({ ...VALID, dob: "2008-12-10", parentPhone: "0912345678" });
+      expect((r.data as { parentPhone: string | null }).parentPhone).toBeNull();
+      const blank = schema.safeParse({ ...VALID, dob: "2008-12-10", parentPhone: "" });
+      expect((blank.data as { parentPhone: string | null }).parentPhone).toBeNull();
+    });
+    test(`${name}: ngày sinh bắt buộc, đúng dạng, trước ngày khai`, () => {
+      expect(issues(schema, { ...VALID, dob: undefined })).toEqual([["dob", "Nhập ngày sinh"]]);
+      expect(issues(schema, { ...VALID, dob: "" })).toEqual([["dob", "Nhập ngày sinh"]]);
+      expect(issues(schema, { ...VALID, dob: "2008-02-30" })).toEqual([["dob", "Nhập ngày sinh"]]);
+      expect(issues(schema, { ...VALID, dob: "2026-12-10" })).toEqual([
+        ["dob", "Ngày sinh phải trước ngày nhập"],
+      ]);
+    });
+  }
+
+  test("form hiện ô SĐT phụ huynh khi ngày sinh hợp lệ và dưới 18 tuổi tới ngày hiện tại", () => {
+    expect(needsParentPhone("2008-12-11")).toBe(true);
+    expect(needsParentPhone("2008-12-10")).toBe(false);
+    expect(needsParentPhone("")).toBe(false);
+    expect(needsParentPhone("2008-02-30")).toBe(false);
+  });
+
+  test("thiếu SĐT phụ huynh báo cùng lượt với lỗi ô khác", () => {
+    expect(issues(CustomerForm, { ...VALID, fullName: " ", dob: "2008-12-11" })).toEqual([
+      ["fullName", "Nhập họ và tên"],
+      ["parentPhone", "SĐT phải có 10 số, bắt đầu bằng 0."],
+    ]);
   });
 });

@@ -280,7 +280,7 @@ function InsuranceCard({ c, user }: { c: CustomerDetail; user: SessionUser }) {
         fullName: c.fullName,
         className: c.className,
         schoolName: c.schoolName,
-        parentPhone: c.parentPhone,
+        phone: c.phone,
         address: c.address,
         dob: c.dob,
       }}
@@ -348,11 +348,11 @@ export default async function CustomerPage({
       "SĐT phụ huynh",
       <a
         key="pp"
-        href={`tel:${c.parentPhone}`}
+        href={`tel:${c.phone}`}
         className="text-link tabular-nums hover:underline"
-        aria-label={`Gọi ${formatPhone(c.parentPhone)}`}
+        aria-label={`Gọi ${formatPhone(c.phone)}`}
       >
-        {formatPhone(c.parentPhone)}
+        {formatPhone(c.phone)}
       </a>,
     ],
     ...(c.address ? ([["Địa chỉ", c.address]] as InfoItem[]) : []),
@@ -412,6 +412,8 @@ export default async function CustomerPage({
                       id: c.id,
                       fullName: c.fullName,
                       className: c.className,
+                      dob: c.dob,
+                      phone: c.phone,
                       parentPhone: c.parentPhone,
                     }}
                   />
@@ -584,7 +586,7 @@ export default async function CustomerPage({
             )}
             {c.voucher && !c.zalo && (
               <div className="flex justify-end">
-                <SendVoucherButton customerId={c.id} parentPhone={c.parentPhone} />
+                <SendVoucherButton customerId={c.id} phone={c.phone} />
               </div>
             )}
           </Card>
