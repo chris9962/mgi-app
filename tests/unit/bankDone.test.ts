@@ -50,7 +50,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
         heading: "Mở thêm 1 ngân hàng, nhận thêm:",
         lines: [
           { icon: "insurance", text: "Bảo hiểm PVI 1 năm" },
-          { icon: "gift", text: "Quà tới 50.000 đồng vào tài khoản" },
+          { icon: "gift", text: "Quà từ 10.000 đến 50.000 đồng vào tài khoản" },
           { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
         ],
       },
@@ -69,14 +69,15 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       heading: "Xong TPBank, nhận thêm:",
       lines: [
         { icon: "insurance", text: "Bảo hiểm PVI 1 năm" },
-        { icon: "gift", text: "Quà tới 50.000 đồng vào tài khoản TPBank" },
+        { icon: "gift", text: "Quà từ 10.000 đến 50.000 đồng vào tài khoản TPBank" },
         { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
       ],
     });
     expect(v.primary).toEqual({ action: "next", label: "Làm tiếp TPBank", bankId: "tp" });
   });
 
-  test("3. xong ngân hàng thứ 2: quà vừa có thêm Bảo hiểm và quỹ khuyến học; khung Mở thêm không còn quỹ", () => {
+  // Quà ghi gộp từ ngân hàng thứ 1, bảo hiểm ghi số mã trên một dòng (chốt 2026-12-11).
+  test("3. xong ngân hàng thứ 2: quà gộp cả ngân hàng thứ 1, có Bảo hiểm và quỹ khuyến học; khung Mở thêm không còn quỹ", () => {
     const s = state(
       [
         bank("mb", "MB Bank", "passed", money(30000)),
@@ -86,12 +87,30 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     );
     const v = bankDoneView(s, "tp")!;
     expect(v.earned).toEqual([
-      { icon: "gift", text: "30.000 đồng vào tài khoản TPBank" },
-      { icon: "insurance", text: "Bảo hiểm PVI 1 năm" },
+      { icon: "gift", text: "60.000 đồng vào tài khoản của 2 ngân hàng" },
+      { icon: "insurance", text: "1 mã Bảo hiểm PVI 1 năm" },
       { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
     ]);
     expect(v.mission?.lines.map((l) => l.icon)).toEqual(["insurance", "gift"]);
     expect(v.done).toBe(2);
+  });
+
+  test("xong ngân hàng thứ 3, trường còn ngân hàng: 2 mã Bảo hiểm trên một dòng, quỹ khuyến học vẫn ghi", () => {
+    const s = state(
+      [
+        bank("mb", "MB Bank", "passed", money(30000)),
+        bank("tp", "TPBank", "pending", money(30000)),
+        bank("vp", "VPBank", "pending", money(20000), true),
+      ],
+      1,
+    );
+    const v = bankDoneView(s, "vp")!;
+    expect([v.title, v.pendingLabel]).toEqual(["Hoàn thành VPBank!", true]);
+    expect(v.earned).toEqual([
+      { icon: "gift", text: "80.000 đồng vào tài khoản của 3 ngân hàng" },
+      { icon: "insurance", text: "2 mã Bảo hiểm PVI 1 năm" },
+      { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
+    ]);
   });
 
   test("4. xong ngân hàng cuối của trường: tổng tiền, quà ví, số mã bảo hiểm, quỹ; chỉ nút Xem quà", () => {
@@ -120,7 +139,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     });
   });
 
-  test("ví ShopeePay vừa xong: dòng quà là 80 xu và voucher", () => {
+  test("ví ShopeePay vừa xong: tiền của ngân hàng thứ 1 ghi tên ngân hàng, ví ghi 80 xu và voucher", () => {
     const s = state(
       [
         bank("mb", "MB Bank", "passed", money(30000)),
@@ -128,10 +147,12 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       ],
       2,
     );
-    expect(bankDoneView(s, "sp")!.earned[0]).toEqual({
-      icon: "gift",
-      text: "ShopeePay tặng 80 xu và voucher",
-    });
+    expect(bankDoneView(s, "sp")!.earned).toEqual([
+      { icon: "gift", text: "30.000 đồng vào tài khoản MB Bank" },
+      { icon: "gift", text: "ShopeePay tặng 80 xu và voucher" },
+      { icon: "insurance", text: "1 mã Bảo hiểm PVI 1 năm" },
+      { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
+    ]);
   });
 
   test("mã Công ty chuyển quà: không có dòng tiền của ngân hàng", () => {
