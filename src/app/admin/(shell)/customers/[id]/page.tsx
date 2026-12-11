@@ -484,7 +484,7 @@ export default async function CustomerPage({
   );
   const info: InfoItem[] = [
     ["Họ tên", c.fullName],
-    ["Lớp", c.className],
+    ...(c.className ? ([["Lớp", c.className]] as InfoItem[]) : []),
     ["Trường", c.schoolName],
     ["SĐT", tel(c.phone)],
     ...(c.parentPhone ? ([["SĐT phụ huynh", tel(c.parentPhone)]] as InfoItem[]) : []),

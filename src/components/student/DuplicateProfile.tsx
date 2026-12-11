@@ -33,7 +33,11 @@ export function DuplicateProfile({
 }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const phone = formatPhone(draft.phone);
-  const text = supportText([`${draft.fullName} - ${draft.className}`, school.name, `SĐT ${phone}`]);
+  const text = supportText([
+    [draft.fullName, draft.className].filter(Boolean).join(" - "),
+    school.name,
+    `SĐT ${phone}`,
+  ]);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-0.5 pt-1.5">
@@ -41,7 +45,7 @@ export function DuplicateProfile({
           {draft.fullName}
         </p>
         <p className="text-[15px] text-text-2">
-          {draft.className} - {phone}
+          {[draft.className, phone].filter(Boolean).join(" - ")}
         </p>
       </div>
       {zaloUrl && (

@@ -7,7 +7,7 @@ export function supportLines({
   vouchers,
 }: Pick<StudentState, "customer" | "school" | "vouchers">): string[] {
   return [
-    `${customer.fullName} - ${customer.className}`,
+    [customer.fullName, customer.className].filter(Boolean).join(" - "),
     school.name,
     ...vouchers.flatMap((v) =>
       v.certificate ? [`Số giấy chứng nhận ${v.certificate.number}`] : [],

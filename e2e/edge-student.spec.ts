@@ -404,7 +404,6 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(next(page)).toBeDisabled();
     const fields = [
       ["Họ và tên", "Nhập họ và tên"],
-      ["Lớp", "Nhập lớp"],
       ["SĐT", PHONE_ERROR],
     ];
     for (const [label, error] of fields) {
@@ -426,6 +425,24 @@ test.describe("B. B1 khai thông tin", () => {
     await box.blur();
     await expect(box).toHaveAccessibleDescription("Tối đa 100 ký tự");
     await expect(next(page)).toBeDisabled();
+  });
+
+  test("B11 bỏ trống Lớp hoặc chỉ gõ khoảng trắng: ô Lớp không báo lỗi, tạo được hồ sơ không có lớp, đầu màn không có dấu gạch thừa", async ({
+    page,
+  }) => {
+    await fillInfo(page, info("Lý Không Ghi Lớp", { className: "" }));
+    const cls = page.getByLabel("Lớp");
+    await cls.fill("   ");
+    await cls.blur();
+    await expect(cls).not.toHaveAttribute("aria-invalid", "true");
+    await expect(cls).toHaveAccessibleDescription("");
+    await expect(next(page)).toBeEnabled();
+    await next(page).click();
+    await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
+    const head = page.locator("header");
+    await expect(head).toContainText(NAME.schoolPhoto);
+    await expect(head).not.toContainText(`- ${NAME.schoolPhoto}`);
+    expect((await (await fromDevice(page)).me()).customer.className).toBe("");
   });
 
   test("B6 tới B8 lớp quá dài, SĐT sai dạng, SĐT có dấu chấm", async ({ page }) => {

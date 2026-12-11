@@ -166,8 +166,8 @@ export default async function InsurancePage({
                       </Link>
                     ) : (
                       o.fullName
-                    )}{" "}
-                    - {o.className}
+                    )}
+                    {o.className && ` - ${o.className}`}
                   </td>
                   <td>{o.schoolName}</td>
                   <td>{orderTag(o.status)}</td>

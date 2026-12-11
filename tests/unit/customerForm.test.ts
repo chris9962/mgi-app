@@ -52,6 +52,23 @@ describe("câu báo lỗi của form học sinh", () => {
   }
 });
 
+describe("ô Lớp không bắt buộc", () => {
+  test("lớp bỏ trống hoặc chỉ có khoảng trắng: 3 form đều qua, lưu chuỗi rỗng", () => {
+    for (const className of ["", "   "]) {
+      expect(CustomerForm.parse({ ...VALID, className }).className).toBe("");
+      expect(CustomerEditForm.parse({ ...VALID, className }).className).toBe("");
+      expect(CustomerSelfEditForm.parse({ ...VALID, className }).className).toBe("");
+    }
+  });
+
+  test("lớp có chữ vẫn viết hoa, bỏ khoảng trắng, tối đa 20 ký tự", () => {
+    expect(CustomerForm.parse({ ...VALID, className: " 11 a3 " }).className).toBe("11A3");
+    expect(messages(CustomerForm, { ...VALID, className: "1".repeat(21) })).toEqual([
+      "Tối đa 20 ký tự",
+    ]);
+  });
+});
+
 describe("ký tự điều khiển", () => {
   test("NUL và ký tự điều khiển trong họ tên, lớp bị từ chối", () => {
     for (const bad of [

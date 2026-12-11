@@ -135,7 +135,7 @@ describe("B1 khai thông tin", () => {
     const fails = (extra: Record<string, unknown>) =>
       CustomerForm.safeParse(form(extra)).success === false;
     expect(fails({ fullName: " " })).toBe(true);
-    expect(fails({ className: "  " })).toBe(true);
+    expect(fails({ className: "A".repeat(21) })).toBe(true);
     expect(fails({ phone: "09876543210" })).toBe(true);
     expect(fails({ schoolId: "abc" })).toBe(true);
   });

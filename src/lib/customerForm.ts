@@ -18,16 +18,11 @@ const phone = z
 
 export const customerInfo = {
   fullName: requiredLine("Nhập họ và tên", 100),
+  // Lớp không bắt buộc (chốt 2026-12-11): bỏ trống thì lưu chuỗi rỗng, cột class_name giữ not null.
   className: z
-    .string({ error: "Nhập lớp" })
+    .string({ error: BAD })
     .transform((v) => v.replace(/\s+/g, "").toUpperCase())
-    .pipe(
-      z
-        .string()
-        .min(1, "Nhập lớp")
-        .max(20, "Tối đa 20 ký tự")
-        .refine(noControlChar, CONTROL_CHAR_MESSAGE),
-    ),
+    .pipe(z.string().max(20, "Tối đa 20 ký tự").refine(noControlChar, CONTROL_CHAR_MESSAGE)),
   phone,
 };
 

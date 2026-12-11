@@ -50,8 +50,9 @@ export function voucherCode(input: VoucherInput, secret: string, attempt = 0): s
   const school = abbreviate(input.schoolName);
   const name = nameInitials(input.fullName);
   const fixed = `${school}-${name}--`.length + CHECK_LENGTH;
-  // Lớp là phần duy nhất dài tới 20 ký tự nên chỉ cắt phần lớp.
-  const parts = [school, name, classPart(input.className).slice(0, Math.max(1, CODE_MAX - fixed))];
+  // Lớp là phần duy nhất dài tới 20 ký tự nên chỉ cắt phần lớp. Lớp trống thì bỏ phần lớp, mã không có hai dấu gạch liền nhau.
+  const cls = classPart(input.className).slice(0, Math.max(1, CODE_MAX - fixed));
+  const parts = cls ? [school, name, cls] : [school, name];
   const message = [
     input.customerId,
     input.provinceCode,

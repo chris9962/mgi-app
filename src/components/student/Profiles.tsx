@@ -98,7 +98,7 @@ export function ProfileSheet({
                       {p.fullName}
                     </span>
                     <span className="text-xs text-text-2">
-                      {p.className} - {p.school.name}
+                      {[p.className, p.school.name].filter(Boolean).join(" - ")}
                     </span>
                     <span>
                       <span

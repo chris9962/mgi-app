@@ -22,6 +22,14 @@ describe("thông tin hồ sơ trong hộp Hỗ trợ qua Zalo", () => {
     expect(supportLines({ ...base, vouchers: [voucher] })).toEqual(lines);
   });
 
+  test("hồ sơ không có lớp: dòng đầu chỉ có họ tên, câu sao chép không có dấu gạch thừa", () => {
+    const noClass = { ...base, customer: { ...base.customer, className: "" } };
+    expect(supportLines({ ...noClass, vouchers: [] })).toEqual(["Võ Ngọc Hân", "THPT Lê Quý Đôn"]);
+    expect(supportText(supportLines({ ...noClass, vouchers: [] }))).toBe(
+      "Võ Ngọc Hân - THPT Lê Quý Đôn",
+    );
+  });
+
   test("mỗi mã đã có giấy chứng nhận ghi một dòng Số giấy chứng nhận như thẻ bảo hiểm", () => {
     const vouchers = [
       { ...voucher, certificate: certificate("GCN-001") },

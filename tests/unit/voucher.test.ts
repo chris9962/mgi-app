@@ -60,6 +60,11 @@ describe("viết tắt", () => {
 });
 
 describe("mã voucher", () => {
+  test("lớp trống hoặc không có chữ, số: mã bỏ phần lớp, không có hai dấu gạch liền nhau", () => {
+    for (const className of ["", "--"])
+      expect(voucherCode({ ...base, className }, SECRET)).toMatch(/^ND-TMA-[A-Z0-9]{4}$/);
+  });
+
   test("đúng dạng ví dụ thiết kế, 4 ký tự kiểm trong bảng chữ dễ đọc", () => {
     const code = voucherCode(base, SECRET);
     expect(code).toMatch(/^ND-TMA-11A3-[A-Z0-9]{4}$/);

@@ -208,7 +208,7 @@ export function Result({
   return (
     <>
       <AppHead
-        title={`${state.customer.fullName} - ${state.customer.className}`}
+        title={[state.customer.fullName, state.customer.className].filter(Boolean).join(" - ")}
         action={
           <button
             type="button"
