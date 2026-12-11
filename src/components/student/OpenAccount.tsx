@@ -2,7 +2,7 @@
 
 import { clsx } from "clsx";
 import { Check, ExternalLink, ImageUp, Send } from "lucide-react";
-import { use, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { use, useRef, useState, type KeyboardEvent } from "react";
 import { GuideSteps, guideItems } from "@/components/guide/GuideSteps";
 import { emptyGuideSteps } from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
@@ -177,14 +177,12 @@ function BankPanel({ bank, visible, onSaved, onBusy, onChangePhotos }: PanelProp
 
 // inDialog: trong hộp Mở thêm ngân hàng; thanh 2 bước và nút Đóng của hộp thay hai nút Quay lại chọn ngân hàng, Không mở thêm ngân hàng.
 // onBackToBanks: trong hộp, bỏ ngân hàng chưa gửi xong thì về bước chọn ngân hàng của hộp.
-// onSubmitted: left là số ngân hàng còn chưa gửi sau lần gửi này.
 type Props = {
   state: StudentState;
   inDialog?: boolean;
   startBank?: string;
   onChange: () => Promise<void>;
   onEdit: () => Promise<string | null>;
-  onSubmitted?: (left: number) => void;
   onBackToBanks?: () => Promise<void>;
 };
 
@@ -194,23 +192,25 @@ export function OpenAccount({
   startBank,
   onChange,
   onEdit,
-  onSubmitted,
   onBackToBanks,
 }: Props) {
   const banks = state.banks;
   const open = banks.filter(isOpen);
   const sent = banks.filter((b) => !isOpen(b));
-  const [active, setActive] = useState(startBank ?? open[0]?.id ?? banks[0]?.id ?? "");
+  // Ngân hàng đang làm vừa đủ ảnh thì chuyển Chờ kiểm tra ở máy chủ: tab tự sang ngân hàng còn đang làm. Tab đã gửi học sinh tự bấm thì giữ.
+  const [picked, setPicked] = useState(() => {
+    const id = startBank ?? open[0]?.id ?? banks[0]?.id ?? "";
+    return { id, wasOpen: open.some((b) => b.id === id) };
+  });
+  const setActive = (id: string) => setPicked({ id, wasOpen: open.some((b) => b.id === id) });
+  const active =
+    picked.wasOpen && !open.some((b) => b.id === picked.id) && open.length ? open[0].id : picked.id;
   const [confirmBack, setConfirmBack] = useState<1 | 2 | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
-  // Ngân hàng đang hỏi "đã hoàn thành chưa" trước khi gửi.
-  const [confirmSubmit, setConfirmSubmit] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [sending, setSending] = useState(false);
   const nav = useStepNav();
   const leaving = nav.pending;
   const setLeaving = nav.setPending;
-  const [busySlots, setBusySlots] = useState<string[]>([]);
   // Ngân hàng đã gửi đổi ảnh ở bước 3 như ở màn Kết quả (chốt 2026-12-11); có kết quả kiểm tra thì hộp tự đóng.
   const [photosOf, setPhotosOf] = useState<string | null>(null);
   const photosBank = banks.find((b) => b.id === photosOf && b.status === "pending");
@@ -219,50 +219,12 @@ export function OpenAccount({
   const current = banks.find((b) => b.id === active) ?? banks[0];
   const hasPhoto = open.some((b) => b.slots.some((s) => s.photo));
   const reportUpload = use(UploadContext);
-  const markBusy = (slotId: string, busy: boolean) => {
-    reportUpload?.(busy);
-    setBusySlots((list) => (busy ? [...list, slotId] : list.filter((id) => id !== slotId)));
-  };
+  const markBusy = (_slotId: string, busy: boolean) => reportUpload?.(busy);
   // Ảnh vừa nộp có thể lấp đúng khung mà câu lỗi đang nhắc: câu cũ không được ở lại tới lần bấm sau.
   const photoSaved = () => {
     setError("");
     return onChange();
   };
-
-  // Không có nút gửi riêng: hộp "đã hoàn thành chưa" tự mở khi ngân hàng vừa đủ ảnh (feedback 2026-11-16), và khi vào màn
-  // mà còn ngân hàng đủ ảnh chưa gửi (kể cả ngân hàng không có khung ảnh), nên bấm Huỷ rồi cũng không kẹt.
-  const wasComplete = useRef(new Map<string, boolean>());
-  useEffect(() => {
-    let ask: string | null = null;
-    for (const b of banks) {
-      const before = wasComplete.current.get(b.id) ?? false;
-      const now = complete(b);
-      wasComplete.current.set(b.id, now);
-      if (!before && now && isOpen(b)) ask ??= b.id;
-    }
-    if (ask) setConfirmSubmit(ask);
-  }, [banks]);
-
-  async function submitBank(id: string) {
-    setSending(true);
-    setError("");
-    setConfirmSubmit(null);
-    const r = await studentApi("POST", `/api/customers/me/banks/${id}/submit`);
-    if (r.ok) {
-      // Chuyển sang ngân hàng còn đang mở để học sinh làm tiếp; ngân hàng đó đã đủ ảnh thì hỏi gửi luôn.
-      const next = open.find((b) => b.id !== id);
-      if (next) setActive(next.id);
-      await onChange();
-      setSending(false);
-      if (next && complete(next)) setConfirmSubmit(next.id);
-      else onSubmitted?.(open.length - 1);
-      return;
-    }
-    // Hồ sơ đã đổi ở máy chủ (tab khác đã gửi, người quản lý thêm khung ảnh): tải lại để màn khớp máy chủ.
-    if (r.status === 400 || r.status === 409) await onChange();
-    setSending(false);
-    setError(r.message);
-  }
 
   // Bỏ các ngân hàng chưa gửi: quay lại bước 1, bước 2, hay dừng mở thêm sau khi đã gửi ít nhất một ngân hàng.
   async function dropOpen(target: 1 | 2 | "stop"): Promise<string | null> {
@@ -309,7 +271,6 @@ export function OpenAccount({
     tabs.current[next]?.focus();
   }
 
-  const asking = confirmSubmit ? banks.find((b) => b.id === confirmSubmit) : undefined;
   // Trong hộp chỉ một ngân hàng thì không cần thanh tab, như phác thảo 2026-12-04.
   const tabbed = !inDialog || banks.length > 1;
   return (
@@ -420,7 +381,7 @@ export function OpenAccount({
               variant="secondary"
               large
               block
-              disabled={leaving !== null || sending}
+              disabled={leaving !== null}
               onClick={() => askBack(2)}
             >
               Quay lại chọn ngân hàng
@@ -431,7 +392,7 @@ export function OpenAccount({
               variant="secondary"
               large
               block
-              disabled={leaving !== null || sending}
+              disabled={leaving !== null}
               onClick={() => setConfirmStop(true)}
             >
               Không mở thêm ngân hàng
@@ -443,20 +404,6 @@ export function OpenAccount({
         <BankPhotosDialog bank={photosBank} onClose={() => setPhotosOf(null)} onChange={onChange} />
       )}
       {/* Chỉ dựng hộp khi mở, như các trang quản lý: mở lại thì không còn câu lỗi của lần trước. */}
-      {asking && (
-        <ConfirmDialog
-          open
-          title="Gửi kiểm tra"
-          text={`Đã hoàn thành ${asking.name}?`}
-          confirmLabel="Gửi kiểm tra"
-          busy={sending || asking.slots.some((s) => busySlots.includes(s.id))}
-          onConfirm={async () => {
-            await submitBank(asking.id);
-            return null;
-          }}
-          onClose={() => setConfirmSubmit(null)}
-        />
-      )}
       {confirmBack && (
         <ConfirmDialog
           open

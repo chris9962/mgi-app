@@ -1,0 +1,114 @@
+import { bankGiftLabel } from "./giftForm";
+import type { StudentBank, StudentState } from "./studentState";
+
+// Mỗi hồ sơ góp quỹ khuyến học một lần, ở ngân hàng thứ 2 (chốt 2026-12-11). Web chỉ hiện dòng này, database không lưu.
+export const STUDY_FUND = 25_000;
+// Mã giới thiệu tặng từ 10.000 tới 50.000 đồng: ngân hàng chưa gửi ghi số cao nhất (chốt 2026-12-11).
+export const MAX_BANK_GIFT = 50_000;
+
+const counted = (b: StudentBank) => b.status === "pending" || b.status === "passed";
+const money = (amount: number) => bankGiftLabel(amount);
+
+// Ngân hàng vừa đủ ảnh giữa hai lần tải hồ sơ. Đổi ảnh của ngân hàng đã gửi không đổi trạng thái nên không tính.
+export function justDone(prev: StudentState, next: StudentState): string | null {
+  const before = new Map(prev.banks.map((b) => [b.id, b.status]));
+  return next.banks.find((b) => counted(b) && before.get(b.id) === "selected")?.id ?? null;
+}
+
+export type DoneLine = { icon: "gift" | "insurance" | "fund"; text: string };
+export type DonePrimary =
+  | { action: "next"; label: string; bankId: string }
+  | { action: "add"; label: string }
+  | { action: "close"; label: string };
+export type DoneView = {
+  title: string;
+  done: number;
+  total: number;
+  // Quà của ngân hàng vừa xong chưa chắc: ngân hàng có thể Không đạt. Hộp tổng kết thì không ghi nhãn này.
+  pendingLabel: boolean;
+  earned: DoneLine[];
+  mission: { heading: string; lines: DoneLine[] } | null;
+  primary: DonePrimary;
+};
+
+const INSURANCE: DoneLine = { icon: "insurance", text: "Bảo hiểm PVI 1 năm" };
+const FUND: DoneLine = { icon: "fund", text: `${money(STUDY_FUND)} góp vào quỹ khuyến học` };
+
+function giftLine(bank: StudentBank): DoneLine[] {
+  if (!bank.gift) return [];
+  return [
+    {
+      icon: "gift",
+      text:
+        bank.gift.amount === null
+          ? `${bank.name} tặng ${bankGiftLabel(null)}`
+          : `${money(bank.gift.amount)} vào tài khoản ${bank.name}`,
+    },
+  ];
+}
+
+// Nội dung hộp chúc mừng theo bảng "Câu chữ theo trường hợp" của plan 2026-12-11. Ngân hàng thứ n đếm ngân hàng Chờ kiểm tra và Đạt.
+export function bankDoneView(state: StudentState, bankId: string): DoneView | null {
+  const bank = state.banks.find((b) => b.id === bankId);
+  if (!bank) return null;
+  const done = state.banks.filter(counted);
+  const n = done.length;
+  const total = Math.max(state.bankTotal, n);
+  const next = state.banks.find(
+    (b) => b.status === "selected" && b.added === bank.added && b.id !== bank.id,
+  );
+  const canAdd = state.school.active && state.eligibleBanks.length > 0;
+  const nextLines = (name: string | null): DoneLine[] => [
+    INSURANCE,
+    {
+      icon: "gift",
+      text: `Quà tới ${money(MAX_BANK_GIFT)} vào tài khoản${name ? ` ${name}` : ""}`,
+    },
+    ...(n + 1 === 2 ? [FUND] : []),
+  ];
+  const mission = next
+    ? { heading: `Xong ${next.name}, nhận thêm:`, lines: nextLines(next.name) }
+    : canAdd
+      ? { heading: "Mở thêm 1 ngân hàng, nhận thêm:", lines: nextLines(null) }
+      : null;
+  const primary: DonePrimary = next
+    ? { action: "next", label: `Làm tiếp ${next.name}`, bankId: next.id }
+    : canAdd
+      ? { action: "add", label: "Mở thêm ngân hàng" }
+      : { action: "close", label: "Xem quà" };
+  if (!mission && n === total) {
+    const paid = done.filter((b) => b.gift && b.gift.amount !== null);
+    const sum = paid.reduce((s, b) => s + (b.gift?.amount ?? 0), 0);
+    const earned: DoneLine[] = [
+      ...(paid.length
+        ? [
+            {
+              icon: "gift" as const,
+              text: `${money(sum)} vào tài khoản của ${paid.length} ngân hàng`,
+            },
+          ]
+        : []),
+      ...done.filter((b) => b.gift?.amount === null).flatMap(giftLine),
+      ...(n >= 2 ? [{ icon: "insurance" as const, text: `${n - 1} mã Bảo hiểm PVI 1 năm` }] : []),
+      ...(n >= 2 ? [FUND] : []),
+    ];
+    return {
+      title: `Hoàn thành cả ${total} ngân hàng!`,
+      done: n,
+      total,
+      pendingLabel: false,
+      earned,
+      mission: null,
+      primary,
+    };
+  }
+  return {
+    title: `Hoàn thành ${bank.name}!`,
+    done: n,
+    total,
+    pendingLabel: true,
+    earned: [...giftLine(bank), ...(n >= 2 ? [INSURANCE] : []), ...(n === 2 ? [FUND] : [])],
+    mission,
+    primary,
+  };
+}

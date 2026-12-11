@@ -24,8 +24,6 @@ import {
   createCustomer,
   reserveBanks,
   studentState,
-  submitBank,
-  submitForReview,
   type Customer,
 } from "../../src/server/customers";
 import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
@@ -140,38 +138,52 @@ beforeAll(async () => {
 });
 afterAll(cleanTestUsers);
 
-describe("Gửi kiểm tra", () => {
-  test("còn khung chưa có ảnh thì bị từ chối, không đổi trạng thái", async () => {
+const statusOf = async (c: Customer) =>
+  (await db.select({ s: customers.status }).from(customers).where(eq(customers.id, c.id)))[0].s;
+
+describe("Ảnh cuối lưu xong là gửi kiểm tra (chốt 2026-12-11)", () => {
+  test("ngân hàng còn khung chưa có ảnh: vẫn đang làm, hồ sơ chưa gửi", async () => {
     const c = await student();
     await put(c, "A", "A1");
-    await put(c, "A", "A2");
-    expect(await submitForReview(c)).toMatchObject({ ok: false, status: 400 });
-    expect(
-      (await db.select().from(customerBanks).where(eq(customerBanks.customerId, c.id))).map(
-        (r) => r.status,
-      ),
-    ).toEqual(["selected", "selected"]);
-    expect(
-      (await db.select({ s: customers.status }).from(customers).where(eq(customers.id, c.id)))[0].s,
-    ).toBe("banks_selected");
+    expect([(await rowOf(c, "A")).status, (await rowOf(c, "B")).status]).toEqual([
+      "selected",
+      "selected",
+    ]);
+    expect(await statusOf(c)).toBe("banks_selected");
+    expect((await db.select().from(customers).where(eq(customers.id, c.id)))[0].submittedAt).toBe(
+      null,
+    );
   });
 
-  test("đủ ảnh mọi khung chưa bỏ: dòng ngân hàng sang pending, học sinh sang pending_review, xếp lượt kiểm ảnh cho ngân hàng có khung bật kiểm", async () => {
+  test("ảnh cuối của ngân hàng lưu xong: ngân hàng sang pending có giờ gửi, hồ sơ sang pending_review, xếp lượt kiểm ảnh cho ngân hàng có khung bật kiểm; khung đã bỏ không tính; ngân hàng kia vẫn đang làm", async () => {
     const c = await student();
     await put(c, "A", "A1");
     await put(c, "A", "A2");
-    await put(c, "B", "B1");
-    expect(await submitForReview(c)).toEqual({ ok: true });
+    const a = await rowOf(c, "A");
+    expect([a.status, (await rowOf(c, "B")).status]).toEqual(["pending", "selected"]);
+    expect(a.submittedAt).toBeInstanceOf(Date);
+    expect(await statusOf(c)).toBe("pending_review");
+    const [first] = await db.select().from(customers).where(eq(customers.id, c.id));
+    expect(first.submittedAt).toBeInstanceOf(Date);
+    // Ngân hàng B còn đang làm: hướng dẫn và mã giới thiệu vẫn hiện, chưa có ngân hàng mở thêm.
+    const state = await studentState(first, MONTH, fakeStore().store);
+    expect(state.banks.map((x) => [x.status, x.slots.length, x.referralCode !== ""])).toEqual([
+      ["pending", 2, false],
+      ["selected", 1, true],
+    ]);
+    expect(state.eligibleBanks).toEqual([]);
+    expect(state.bankTotal).toBe(2);
+    await put(first, "B", "B1");
     const rows = await db
       .select()
       .from(customerBanks)
       .where(eq(customerBanks.customerId, c.id))
       .orderBy(customerBanks.slot);
     expect(rows.map((r) => r.status)).toEqual(["pending", "pending"]);
-    expect(rows.every((r) => r.submittedAt instanceof Date)).toBe(true);
-    const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
-    expect(row.status).toBe("pending_review");
-    expect(row.submittedAt).toBeInstanceOf(Date);
+    // Giờ gửi của hồ sơ là lần đầu có ngân hàng đủ ảnh.
+    expect(
+      (await db.select().from(customers).where(eq(customers.id, c.id)))[0].submittedAt,
+    ).toEqual(first.submittedAt);
     const checks = await db
       .select()
       .from(photoChecks)
@@ -181,64 +193,23 @@ describe("Gửi kiểm tra", () => {
           rows.map((r) => r.id),
         ),
       );
-    expect(checks.map((x) => [x.customerBankId, x.status])).toEqual([
-      [(await rowOf(c, "A")).id, "pending"],
-    ]);
+    expect(checks.map((x) => [x.customerBankId, x.status])).toEqual([[a.id, "pending"]]);
+    expect(await cancelBanks(first, fakeStore().store)).toMatchObject({ ok: false, status: 409 });
   });
 
-  test("sau khi gửi vẫn đổi được ảnh của ngân hàng Chờ kiểm tra (chốt 2026-12-11), không quay lại, không gửi lại được", async () => {
+  test("sau khi đủ ảnh vẫn đổi được ảnh của ngân hàng Chờ kiểm tra: ngân hàng giữ pending và giờ gửi, ảnh mới được kiểm lại", async () => {
     const c = await student();
     await put(c, "A", "A1");
     await put(c, "A", "A2");
-    await put(c, "B", "B1");
-    await submitForReview(c);
+    const before = await rowOf(c, "A");
     const [locked] = await db.select().from(customers).where(eq(customers.id, c.id));
-    const fake = fakeStore();
-    const cb = await rowOf(c, "A");
+    await db.delete(photoChecks).where(eq(photoChecks.customerBankId, before.id));
+    await put(locked, "A", "A1");
+    const after = await rowOf(c, "A");
+    expect([after.status, after.submittedAt]).toEqual(["pending", before.submittedAt]);
     expect(
-      await uploadPhoto(locked, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, fake.store),
-    ).toEqual({ ok: true });
-    expect((await rowOf(c, "A")).status).toBe("pending");
-    expect(await cancelBanks(locked, fake.store)).toMatchObject({ ok: false, status: 409 });
-    expect(await submitForReview(locked)).toMatchObject({ ok: false, status: 409 });
-  });
-});
-
-describe("Gửi kiểm tra từng ngân hàng (chốt 2026-11-17)", () => {
-  const statusOf = async (c: Customer) =>
-    (await db.select({ s: customers.status }).from(customers).where(eq(customers.id, c.id)))[0].s;
-
-  test("ngân hàng đủ ảnh gửi được dù ngân hàng kia chưa đủ; hồ sơ sang Chờ kiểm tra nhưng ngân hàng còn lại vẫn nộp ảnh; gửi nốt thì không còn dòng đang chọn", async () => {
-    const c = await student();
-    await put(c, "A", "A1");
-    await put(c, "A", "A2");
-    const b = await rowOf(c, "B");
-    expect(await submitBank(c, b.id)).toMatchObject({ ok: false, status: 400 });
-    const a = await rowOf(c, "A");
-    expect(await submitBank(c, a.id)).toEqual({ ok: true, submitted: 1 });
-    expect([(await rowOf(c, "A")).status, (await rowOf(c, "B")).status]).toEqual([
-      "pending",
-      "selected",
-    ]);
-    expect(await statusOf(c)).toBe("pending_review");
-    expect(await submitBank(c, a.id)).toMatchObject({ ok: false, status: 409 });
-    const [locked] = await db.select().from(customers).where(eq(customers.id, c.id));
-    expect(locked.submittedAt).toBeInstanceOf(Date);
-    // Ngân hàng B còn đang chọn: nộp ảnh, xem hướng dẫn, gửi riêng vẫn được.
-    await put(locked, "B", "B1");
-    const state = await studentState(locked, MONTH, fakeStore().store);
-    expect(state.banks.map((x) => [x.status, x.slots.length, x.referralCode !== ""])).toEqual([
-      ["pending", 2, false],
-      ["selected", 1, true],
-    ]);
-    expect(state.eligibleBanks).toEqual([]);
-    expect(await submitBank(locked, b.id)).toEqual({ ok: true, submitted: 2 });
-    expect(await statusOf(c)).toBe("pending_review");
-    // Giờ gửi của hồ sơ là lần gửi đầu tiên.
-    expect(
-      (await db.select().from(customers).where(eq(customers.id, c.id)))[0].submittedAt,
-    ).toEqual(locked.submittedAt);
-    expect(await cancelBanks(locked, fakeStore().store)).toMatchObject({ ok: false, status: 409 });
+      (await db.select().from(photoChecks).where(eq(photoChecks.customerBankId, before.id))).length,
+    ).toBe(1);
   });
 
   test("không mở thêm: bỏ ngân hàng chưa gửi, giữ ngân hàng đã gửi, trả lượt; gửi hết rồi thì giữ chỗ thêm được ngân hàng còn lại", async () => {
@@ -246,7 +217,10 @@ describe("Gửi kiểm tra từng ngân hàng (chốt 2026-11-17)", () => {
     await put(c, "A", "A1");
     await put(c, "A", "A2");
     await put(c, "B", "B1");
-    expect(await submitBank(c, (await rowOf(c, "A")).id)).toEqual({ ok: true, submitted: 1 });
+    await db
+      .update(customerBanks)
+      .set({ status: "selected", submittedAt: null })
+      .where(eq(customerBanks.id, (await rowOf(c, "B")).id));
     const fake = fakeStore();
     expect(await cancelBanks(c, fake.store)).toEqual({ ok: true });
     const rows = await db.select().from(customerBanks).where(eq(customerBanks.customerId, c.id));
@@ -254,9 +228,9 @@ describe("Gửi kiểm tra từng ngân hàng (chốt 2026-11-17)", () => {
     expect(await statusOf(c)).toBe("pending_review");
     const [after] = await db.select().from(customers).where(eq(customers.id, c.id));
     // Đã gửi hết ngân hàng đã chọn: ngân hàng B còn lượt hiện lại để mở thêm, A thì không.
-    expect((await studentState(after, MONTH, fake.store)).eligibleBanks.map((x) => x.id)).toEqual([
-      bank.B,
-    ]);
+    const state = await studentState(after, MONTH, fake.store);
+    expect(state.eligibleBanks.map((x) => x.id)).toEqual([bank.B]);
+    expect(state.bankTotal).toBe(2);
     expect(await reserveBanks(after, [bank.A], MONTH)).toMatchObject({ ok: false, status: 409 });
     expect(await reserveBanks(after, [bank.B], MONTH)).toEqual({ ok: true });
     const again = await db
@@ -286,14 +260,14 @@ describe("Màn kết quả", () => {
     await put(c, "A", "A1");
     await put(c, "A", "A2");
     await put(c, "B", "B1");
-    await submitForReview(c);
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     const state = await studentState(row, MONTH, fakeStore().store);
     expect(state.banks.map((b) => [b.slot, b.status, b.steps, b.slots.length])).toEqual([
       [1, "pending", null, 2],
       [2, "pending", null, 1],
     ]);
-    expect(state.pendingSince).toBe(row.submittedAt!.toISOString());
+    // Giờ gửi muộn nhất của các ngân hàng đang chờ: B đủ ảnh sau A.
+    expect(state.pendingSince).toBe((await rowOf(c, "B")).submittedAt!.toISOString());
     expect(state.phone).toBe(row.phone);
     expect(state.vouchers).toEqual([]);
   });
@@ -303,7 +277,6 @@ describe("Màn kết quả", () => {
     await put(c, "A", "A1");
     await put(c, "A", "A2");
     await put(c, "B", "B1");
-    await submitForReview(c);
     const reviewedAt = new Date("2026-11-04T07:05:00Z");
     await db
       .update(customerBanks)

@@ -151,9 +151,6 @@ export function AddBanksDialog({
               startBank={startBank}
               onChange={onChange}
               onEdit={noEdit}
-              onSubmitted={(left) => {
-                if (!left) onClose();
-              }}
               onBackToBanks={async () => {
                 setNotice(undefined);
                 await onChange();

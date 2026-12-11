@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
 import { formatPhone } from "@/lib/text";
-import { markThanksSeen, thanksSeen } from "@/lib/studentDevice";
+import type { DonePrimary } from "@/lib/bankDone";
 import type {
   CustomerBankStatus,
   StudentGift,
@@ -27,13 +27,13 @@ import type {
   StudentVoucher,
 } from "@/lib/studentState";
 import { AddBanksDialog, type AddStart } from "./AddBanksDialog";
+import { BankDoneDialog } from "./BankDoneDialog";
 import { BankPhotosDialog } from "./BankPhotosDialog";
 import { ClaimInsuranceDialog } from "./ClaimInsuranceDialog";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { GIFT_LABEL } from "./GiftDialog";
 import { AppHead, BankGiftLine, BankLogo } from "./parts";
 import { SupportButton } from "./SupportButton";
-import { ThanksDialog } from "./ThanksDialog";
 import { VoucherGuideDialog } from "./VoucherGuideDialog";
 
 const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
@@ -183,20 +183,25 @@ function GiftBox({ gift, onGift }: { gift: StudentGift; onGift: (bankId: string)
 export const logoOf = (state: StudentState) => (bankId: string) =>
   state.banks.find((b) => b.bankId === bankId)?.logoUrl ?? null;
 
-// holdThanks: hộp Nhận quà hoặc hộp Điều khoản đang mở thì lời cảm ơn chờ, mở sau khi hộp đó đóng.
+// done: ngân hàng vừa đủ ảnh, hiện hộp chúc mừng. holdDone: hộp Nhận quà hoặc hộp Điều khoản đang mở thì hộp chúc mừng chờ, mở sau khi hộp đó đóng.
 export function Result({
   state,
   onGift,
   onChange,
-  holdThanks,
+  done,
+  onDoneClose,
+  holdDone,
 }: {
   state: StudentState;
   onGift: (bankId: string) => void;
   onChange: () => Promise<void>;
-  holdThanks: boolean;
+  done: string | null;
+  onDoneClose: () => void;
+  holdDone: boolean;
 }) {
-  const customerId = state.customer.id;
   const [adding, setAdding] = useState<AddStart | null>(null);
+  // Nút Mở thêm ngân hàng của hộp chúc mừng mở lại hộp Mở thêm từ bước chọn, kể cả khi hộp đang mở ở bước Mở tài khoản.
+  const [addKey, setAddKey] = useState(0);
   const [editing, setEditing] = useState(false);
   const [photosOf, setPhotosOf] = useState<string | null>(null);
   // Ngân hàng vừa có kết quả kiểm tra thì hộp Ảnh tự đóng: dòng đó không còn đổi ảnh được.
@@ -207,8 +212,17 @@ export function Result({
   const insured = new Set(state.vouchers.map((v) => v.bankId));
   // Luật 12 của plan 2026-12-09: khoá từ ngân hàng Đạt đầu như cũ, dù mã voucher cấp từ ngân hàng Đạt thứ 2.
   const canEdit = !state.banks.some((b) => b.status === "passed");
-  const [thanksOpen, setThanksOpen] = useState(() => !thanksSeen(localStorage, customerId));
   const [insurance, setInsurance] = useState<"guide" | "claim" | null>(null);
+  const closeDone = (primary?: DonePrimary) => {
+    onDoneClose();
+    if (primary?.action === "add") {
+      setAddKey((k) => k + 1);
+      setAdding({ step: 1 });
+    } else if (primary?.action === "next") {
+      // Hộp Mở thêm đang mở thì tab đã tự sang ngân hàng còn đang làm.
+      if (!adding) setAdding({ step: 2, bankId: primary.bankId });
+    } else if (primary || !state.banks.some((b) => b.status === "selected")) setAdding(null);
+  };
   return (
     <>
       <AppHead
@@ -348,17 +362,10 @@ export function Result({
           }}
         />
       )}
-      {thanksOpen && !holdThanks && state.thanksText && (
-        <ThanksDialog
-          text={state.thanksText}
-          onClose={() => {
-            markThanksSeen(localStorage, customerId);
-            setThanksOpen(false);
-          }}
-        />
-      )}
+      {done && !holdDone && <BankDoneDialog state={state} bankId={done} onClose={closeDone} />}
       {adding && (
         <AddBanksDialog
+          key={addKey}
           state={state}
           start={adding}
           onClose={() => setAdding(null)}

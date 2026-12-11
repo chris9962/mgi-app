@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import path from "node:path";
-import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, max, ne } from "drizzle-orm";
 import { db } from "./db/client";
 import {
   bankGuides,
@@ -22,7 +22,6 @@ import { writeAudit } from "./audit";
 import { s3PhotoStore, type PhotoStore } from "./customerPhotos";
 import { writeCustomerInfo, type AuditedInfo } from "./customerDetail";
 import { syncCustomerStatus } from "./customerStatus";
-import { queuePhotoChecks, type Tx } from "./photoChecks";
 import { hashToken } from "./auth/session";
 import { startCustomerSession, studentTokenFromRequest } from "./customerSessions";
 import { publicSchool } from "./schools";
@@ -497,124 +496,6 @@ export async function reserveBanks(
   });
 }
 
-// Gửi mọi ngân hàng còn đang chọn trong một lần (route /submit cũ); từng ngân hàng thì submitBank.
-export async function submitForReview(customer: Customer): Promise<{ ok: true } | Fail> {
-  return db.transaction(async (tx) => {
-    // Khoá hồ sơ trước khi kiểm ảnh: ảnh ghi cùng lúc phải chờ, không lọt vào hồ sơ đã gửi.
-    const [current] = await tx
-      .select({ status: customers.status })
-      .from(customers)
-      .where(eq(customers.id, customer.id))
-      .for("update");
-    if (!current) return fail("Không tìm thấy hồ sơ.", 404);
-    const rows = await tx
-      .select({ id: customerBanks.id, guideId: customerBanks.guideId })
-      .from(customerBanks)
-      .where(and(eq(customerBanks.customerId, customer.id), eq(customerBanks.status, "selected")));
-    if (!rows.length) return fail("Hồ sơ đã gửi kiểm tra.", 409);
-    return submitRows(tx, customer.id, rows);
-  });
-}
-
-// Học sinh nộp đủ ảnh một ngân hàng thì gửi riêng ngân hàng đó (chủ dự án chốt 2026-11-17); ngân hàng khác vẫn nộp tiếp.
-export async function submitBank(
-  customer: Customer,
-  customerBankId: string,
-): Promise<{ ok: true; submitted: number } | Fail> {
-  return db.transaction(async (tx) => {
-    const [current] = await tx
-      .select({ status: customers.status })
-      .from(customers)
-      .where(eq(customers.id, customer.id))
-      .for("update");
-    if (!current) return fail("Không tìm thấy hồ sơ.", 404);
-    const [row] = await tx
-      .select({
-        id: customerBanks.id,
-        guideId: customerBanks.guideId,
-        status: customerBanks.status,
-      })
-      .from(customerBanks)
-      .where(and(eq(customerBanks.id, customerBankId), eq(customerBanks.customerId, customer.id)));
-    if (!row) return fail("Không tìm thấy ngân hàng.", 404);
-    if (row.status !== "selected") return fail("Ngân hàng đã gửi kiểm tra.", 409);
-    const r = await submitRows(tx, customer.id, [row]);
-    if (!r.ok) return r;
-    const [{ n }] = await tx
-      .select({ n: count() })
-      .from(customerBanks)
-      .where(and(eq(customerBanks.customerId, customer.id), ne(customerBanks.status, "selected")));
-    return { ok: true as const, submitted: n };
-  });
-}
-
-// Mọi khung chưa bỏ của từng ngân hàng phải có ảnh; giờ gửi của hồ sơ là lần gửi đầu tiên; xếp lượt kiểm ảnh cho ngân hàng có khung bật kiểm.
-async function submitRows(
-  tx: Tx,
-  customerId: string,
-  rows: { id: string; guideId: string }[],
-): Promise<{ ok: true } | Fail> {
-  {
-    const [slots, photos] = await Promise.all([
-      tx
-        .select({
-          id: bankPhotoSlots.id,
-          guideId: bankPhotoSlots.guideId,
-          checkName: bankPhotoSlots.checkName,
-          checkCode: bankPhotoSlots.checkCode,
-        })
-        .from(bankPhotoSlots)
-        .where(
-          and(
-            inArray(
-              bankPhotoSlots.guideId,
-              rows.map((r) => r.guideId),
-            ),
-            isNull(bankPhotoSlots.removedAt),
-          ),
-        ),
-      tx
-        .select({ customerBankId: proofPhotos.customerBankId, slotId: proofPhotos.slotId })
-        .from(proofPhotos)
-        .where(
-          and(
-            inArray(
-              proofPhotos.customerBankId,
-              rows.map((r) => r.id),
-            ),
-            isNull(proofPhotos.replacedAt),
-          ),
-        ),
-    ]);
-    const has = new Set(photos.map((p) => `${p.customerBankId}:${p.slotId}`));
-    const missing = rows.some((r) =>
-      slots.some((sl) => sl.guideId === r.guideId && !has.has(`${r.id}:${sl.id}`)),
-    );
-    if (missing) return fail("Còn khung chưa có ảnh.", 400);
-    const now = new Date();
-    await tx
-      .update(customerBanks)
-      .set({ status: "pending", submittedAt: now })
-      .where(
-        inArray(
-          customerBanks.id,
-          rows.map((r) => r.id),
-        ),
-      );
-    await tx
-      .update(customers)
-      .set({ submittedAt: sql`coalesce(${customers.submittedAt}, ${now})` })
-      .where(eq(customers.id, customerId));
-    await syncCustomerStatus(tx, customerId);
-    // Ngân hàng không có khung nào bật kiểm thì không xếp lượt kiểm ảnh.
-    const checked = rows
-      .filter((r) => slots.some((sl) => sl.guideId === r.guideId && (sl.checkName || sl.checkCode)))
-      .map((r) => r.id);
-    await queuePhotoChecks(tx, checked);
-    return { ok: true as const };
-  }
-}
-
 async function chosenBanks(customer: Customer, store: PhotoStore): Promise<StudentBank[]> {
   const rows = await db
     .select({
@@ -729,17 +610,14 @@ export async function studentState(
   const chosen = await chosenBanks(customer, store);
   const firstRoundOpen = chosen.some((b) => b.status === "selected" && !b.added);
   let eligibleBanks: StudentState["eligibleBanks"] = [];
+  const candidates = await loadCandidates(db, customer.schoolId, month);
+  const openable = openBanksOf(candidates, new Set(chosen.map((b) => b.bankId)));
   // Hồ sơ mới, hay đã gửi hết ngân hàng chọn ở bước 2 ban đầu: tính ngân hàng còn mở thêm được, bỏ ngân hàng đã có dòng.
   if (
     status === "new" ||
     (!firstRoundOpen && (status === "pending_review" || status === "reviewed"))
-  ) {
-    const candidates = await loadCandidates(db, customer.schoolId, month);
-    eligibleBanks = await withLogoUrls(
-      openBanksOf(candidates, new Set(chosen.map((b) => b.bankId))),
-      store,
-    );
-  }
+  )
+    eligibleBanks = await withLogoUrls(openable, store);
   const done = status === "pending_review" || status === "reviewed";
   const vouchers = done ? await studentVouchers(customer, store) : [];
   // Hồ sơ lưu giờ gửi lần đầu; ngân hàng mở thêm gửi sau có giờ gửi riêng.
@@ -764,6 +642,8 @@ export async function studentState(
     needsConsent: customer.consentVersion !== CONSENT_VERSION,
     vouchers,
     eligibleBanks,
+    // Hộp chúc mừng ghi "Đã xong x/y": y là ngân hàng đã chọn cộng ngân hàng của trường còn mở thêm được.
+    bankTotal: chosen.length + openable.length,
     banks: chosen,
     zaloUrl: settings.zaloUrl,
     zaloOaUrl: settings.zaloOaUrl,

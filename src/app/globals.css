@@ -441,6 +441,45 @@ body {
     animation: none;
   }
 }
+/* Hộp chúc mừng (plan 2026-12-11): cúp phóng to rồi về cỡ thường trong 0,4 giây, thanh tiến độ chạy từ số cũ, hoa giấy rơi một lần. Hộp nằm ngoài [data-student] nên tự tắt theo Giảm chuyển động. */
+@keyframes trophy-in {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+}
+@utility anim-trophy {
+  animation: trophy-in 400ms var(--ease-out);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes bar-grow {
+  from {
+    width: var(--bar-from);
+  }
+}
+@utility anim-bar {
+  animation: bar-grow 700ms var(--ease-out) 250ms backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes confetti-fall {
+  from {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), 620px, 0) rotate(540deg);
+    opacity: 0;
+  }
+}
+@utility anim-confetti {
+  animation: confetti-fall 1900ms cubic-bezier(0.3, 0.6, 0.5, 1) both;
+}
 /* Các phần tử con hiện lần lượt, cách nhau 60 ms; từ phần tử thứ 7 hiện cùng lúc để danh sách dài không chờ lâu. */
 @utility anim-stagger {
   & > * {

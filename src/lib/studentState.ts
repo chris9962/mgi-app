@@ -67,6 +67,8 @@ export type StudentState = {
   needsConsent: boolean;
   vouchers: StudentVoucher[];
   eligibleBanks: StudentBankInfo[];
+  // Số ngân hàng trường cho mở: ngân hàng đã chọn cộng ngân hàng còn mở thêm được.
+  bankTotal: number;
   banks: StudentBank[];
   zaloUrl: string;
   zaloOaUrl: string;

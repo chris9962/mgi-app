@@ -6,12 +6,7 @@ import { setupProgram, type Program } from "../db/fixtures";
 import { screenshot } from "../support/screenshot";
 import { db } from "../../src/server/db/client";
 import { customerBanks, customers, proofPhotos } from "../../src/server/db/schema";
-import {
-  createCustomer,
-  reserveBanks,
-  submitForReview,
-  type Customer,
-} from "../../src/server/customers";
+import { createCustomer, reserveBanks, type Customer } from "../../src/server/customers";
 import { s3PhotoStore, uploadPhoto } from "../../src/server/customerPhotos";
 import { deleteImage, readImage } from "../../src/server/storage";
 import { CustomerForm } from "../../src/lib/customerForm";
@@ -136,7 +131,7 @@ describe("B3 gửi ảnh qua API", () => {
     expect(await readImage(rows[0].s3Key)).not.toBeNull();
   }, 30_000);
 
-  test("hồ sơ bị gửi kiểm tra trong lúc ảnh đang ghi S3: từ chối và object vừa ghi bị xoá trên S3", async () => {
+  test("ngân hàng có kết quả kiểm tra trong lúc ảnh đang ghi S3: từ chối và object vừa ghi bị xoá trên S3", async () => {
     const s = await student();
     expect((await send(s.token, s.customerBankId, await screenshot(400, 600, "png"))).status).toBe(
       201,
@@ -151,7 +146,10 @@ describe("B3 gửi ảnh qua API", () => {
           written = r.key;
           keys.add(r.key);
         }
-        expect(await submitForReview(s.customer)).toEqual({ ok: true });
+        await db
+          .update(customerBanks)
+          .set({ status: "passed" })
+          .where(eq(customerBanks.id, s.customerBankId));
         return r;
       },
     };

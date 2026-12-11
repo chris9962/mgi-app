@@ -18,7 +18,6 @@ import {
   createCustomer,
   reserveBanks,
   studentState,
-  submitForReview,
   type Customer,
 } from "../../src/server/customers";
 import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
@@ -119,7 +118,7 @@ describe("trường đã đóng", () => {
     expect((await studentState(c, MONTH, fakeStore().store)).school.active).toBe(false);
   });
 
-  test("học sinh đã giữ chỗ vẫn nộp ảnh và gửi kiểm tra được, nhưng không quay lại bỏ chỗ", async () => {
+  test("học sinh đã giữ chỗ vẫn nộp ảnh, đủ ảnh thì ngân hàng chuyển Chờ kiểm tra, nhưng không quay lại bỏ chỗ", async () => {
     const c = await student();
     expect(await reserveBanks(c, [bankId], MONTH)).toEqual({ ok: true });
     await setSchoolActive(manager, schoolId, false);
@@ -133,7 +132,6 @@ describe("trường đã đóng", () => {
     expect(
       await uploadPhoto(held, { customerBankId: cb.id, slotId }, FAKE_WEBP, fake.store),
     ).toEqual({ ok: true });
-    expect(await submitForReview(held)).toEqual({ ok: true });
     expect((await fresh(c)).status).toBe("pending_review");
   });
 });

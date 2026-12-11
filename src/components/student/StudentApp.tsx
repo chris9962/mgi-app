@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { clsx } from "clsx";
 import Image from "next/image";
 import { Button } from "@/components/ui/Button";
+import { justDone } from "@/lib/bankDone";
 import { BRAND_SHORT } from "@/lib/brand";
 import type { CustomerSelfEditInput } from "@/lib/customerForm";
 import {
@@ -35,6 +36,7 @@ import {
   Steps,
   UploadContext,
 } from "./parts";
+import { BankDoneDialog } from "./BankDoneDialog";
 import { BanksFull, ChooseBanks } from "./ChooseBanks";
 import { ConsentAgainDialog } from "./Consent";
 import { DuplicateProfile, type InfoDraft } from "./DuplicateProfile";
@@ -264,6 +266,9 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   const [switching, setSwitching] = useState(false);
   // Số ảnh đang tải lên: đổi hồ sơ lúc này thì ảnh mất mà không báo.
   const [uploads, setUploads] = useState(0);
+  // Ngân hàng vừa đủ ảnh: máy chủ chuyển Chờ kiểm tra lúc lưu ảnh cuối, web so hai lần tải hồ sơ để mở hộp chúc mừng.
+  const [doneBank, setDoneBank] = useState<string | null>(null);
+  const shownState = useRef<StudentState | null>(null);
 
   // Đồng bộ với localStorage, sessionStorage và máy chủ lúc mở web: máy giữ token, tab giữ hồ sơ đang mở, máy chủ giữ hồ sơ.
   useEffect(() => {
@@ -271,6 +276,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     resolveScreen({ link: linkId, login: loginCode, known: null }).then((r) => {
       if (stale) return;
       lastStep.current = stepOf(r.screen);
+      shownState.current = r.screen.kind === "profile" ? r.screen.state : null;
       setProfiles(r.profiles);
       setCurrentId(r.current);
       if (r.pick) setSheet(true);
@@ -300,6 +306,13 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     const load = ++loads.current;
     const r = await resolveScreen({ link, login, known, onSwitch: () => setSwitching(true) });
     if (load !== loads.current) return;
+    const next = r.screen.kind === "profile" ? r.screen.state : null;
+    const prev = shownState.current;
+    shownState.current = next;
+    if (next && prev?.customer.id === next.customer.id) {
+      const done = justDone(prev, next);
+      if (done) setDoneBank(done);
+    } else setDoneBank(null);
     setBack(stepOf(r.screen) < lastStep.current);
     lastStep.current = stepOf(r.screen);
     setPendingStep(null);
@@ -663,6 +676,8 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
               notice={screen.notice}
               giftFor={giftFor}
               onGift={setGiftFor}
+              done={doneBank}
+              onDoneClose={() => setDoneBank(null)}
               onChange={async (notice) => {
                 if (ownTab(id)) await go({ notice });
               }}
@@ -689,11 +704,22 @@ type ProfileProps = {
   notice?: string;
   giftFor: GiftTarget | null;
   onGift: (target: GiftTarget | null) => void;
+  done: string | null;
+  onDoneClose: () => void;
   onChange: (notice?: string) => Promise<void>;
   onEdit: () => Promise<string | null>;
 };
 
-function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfileProps) {
+function Profile({
+  state,
+  notice,
+  giftFor,
+  onGift,
+  done,
+  onDoneClose,
+  onChange,
+  onEdit,
+}: ProfileProps) {
   const { status } = state.customer;
   if (!state.school.active && status === "new") return <AppHead shown title="Trường đã đóng" />;
   const giftTarget = giftFor && state.gifts.find((g) => !g.claim && g.bankId === giftFor.bankId);
@@ -727,6 +753,10 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
         return (
           <>
             <OpenAccount state={state} onChange={() => onChange()} onEdit={onEdit} />
+            {/* Còn ngân hàng đang làm thì tab đã tự chuyển sang ngân hàng đó: nút Làm tiếp chỉ đóng hộp. */}
+            {done && !gift && !state.needsConsent && (
+              <BankDoneDialog state={state} bankId={done} onClose={onDoneClose} />
+            )}
             {gift}
           </>
         );
@@ -736,7 +766,9 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
             state={state}
             onGift={(bankId) => onGift({ bankId })}
             onChange={() => onChange()}
-            holdThanks={Boolean(gift) || state.needsConsent}
+            done={done}
+            onDoneClose={onDoneClose}
+            holdDone={Boolean(gift) || state.needsConsent}
           />
           {gift}
         </>

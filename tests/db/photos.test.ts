@@ -25,7 +25,6 @@ import {
   createCustomer,
   reserveBanks,
   studentState,
-  submitForReview,
   type Customer,
 } from "../../src/server/customers";
 import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
@@ -116,7 +115,6 @@ async function submitted() {
   await upload(c, "A", "A1", fake);
   await upload(c, "A", "A2", fake);
   await upload(c, "B", "B1", fake);
-  expect(await submitForReview(c)).toEqual({ ok: true });
   const [fresh] = await db.select().from(customers).where(eq(customers.id, c.id));
   return { c: fresh, fake };
 }
@@ -266,11 +264,9 @@ describe("nộp ảnh", () => {
     expect(fake.objects.size).toBe(0);
   });
 
-  test("hồ sơ bị gửi kiểm tra trong lúc ảnh đang ghi S3: ảnh mới thay ảnh cũ, xếp lượt kiểm ảnh mới", async () => {
+  test("ngân hàng chuyển Chờ kiểm tra trong lúc ảnh đang ghi S3 (khung còn lại vừa lưu xong): ảnh mới thay ảnh cũ, xếp lượt kiểm ảnh mới", async () => {
     const c = await student();
     const fake = fakeStore();
-    await upload(c, "A", "A2", fake);
-    await upload(c, "B", "B1", fake);
     const old = await upload(c, "A", "A1", fake);
     const cb = await rowOf(c, "A");
     let queued = "";
@@ -278,7 +274,7 @@ describe("nộp ảnh", () => {
       ...fake.store,
       put: async (bytes: Uint8Array) => {
         const r = await fake.store.put(bytes);
-        expect(await submitForReview(c)).toEqual({ ok: true });
+        await upload(c, "A", "A2", fake);
         [{ id: queued }] = await pendingChecks(cb.id);
         return r;
       },
@@ -626,11 +622,11 @@ describe("các bước hướng dẫn trên web học sinh", () => {
 });
 
 describe("Quay lại chọn ngân hàng", () => {
+  // Ngân hàng B chỉ có một khung: nộp ảnh đó là B chuyển Chờ kiểm tra, nên chỉ nộp một khung của A.
   test("xoá dòng đã chọn và ảnh, xoá object trên S3, học sinh về new, trả lượt cho mã", async () => {
     const c = await student();
     const fake = fakeStore();
     const a = await upload(c, "A", "A1", fake);
-    const b = await upload(c, "B", "B1", fake);
     expect(await cancelBanks(c, fake.store)).toEqual({ ok: true });
     expect(await db.select().from(customerBanks).where(eq(customerBanks.customerId, c.id))).toEqual(
       [],
@@ -640,9 +636,9 @@ describe("Quay lại chọn ngân hàng", () => {
         .select()
         .from(proofPhotos)
         .where(isNull(proofPhotos.replacedAt))
-        .then((rows) => rows.filter((r) => [a.stored, b.stored].includes(r.s3Key))),
+        .then((rows) => rows.filter((r) => r.s3Key === a.stored)),
     ).toEqual([]);
-    expect(fake.removed).toEqual(expect.arrayContaining([a.stored!, b.stored!]));
+    expect(fake.removed).toEqual([a.stored!]);
     expect(fake.objects.size).toBe(0);
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     expect(row.status).toBe("new");
