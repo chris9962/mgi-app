@@ -17,7 +17,7 @@ import { BankForm, GuideForm } from "../../src/lib/bankForm";
 import type { SessionUser } from "../../src/lib/types";
 
 const form = (code: string, name: string, managerIds: string[] = []) =>
-  BankForm.parse({ code, name: TEST_NAME + name, sortOrder: "1", managerIds });
+  BankForm.parse({ code, name: TEST_NAME + name, shortName: "ZZ gọn", sortOrder: "1", managerIds });
 
 let manager: SessionUser;
 let holder: SessionUser;
@@ -69,6 +69,7 @@ describe("ngân hàng", () => {
       BankForm.parse({
         code: "ZZTL",
         name: TEST_NAME + "L",
+        shortName: "ZZ gọn",
         sortOrder: "1",
         managerIds: [],
         logoKey,
@@ -85,6 +86,16 @@ describe("ngân hàng", () => {
     expect(await logoOf()).toBeNull();
   });
 
+  test("tên gọn: lưu khi tạo, sửa được; danh sách trả về", async () => {
+    const r = await createBank(manager, { ...form("ZZSHORT", "Tên đầy đủ"), shortName: "Gọn 1" });
+    if (!r.ok) throw new Error(r.message);
+    const shortOf = async () => (await listBanks(manager)).find((b) => b.id === r.id)?.shortName;
+    expect(await shortOf()).toBe("Gọn 1");
+    expect(
+      await updateBank(manager, r.id, { ...form("ZZSHORT", "Tên đầy đủ"), shortName: "Gọn 2" }),
+    ).toEqual({ ok: true });
+    expect(await shortOf()).toBe("Gọn 2");
+  });
   test("loại ngân hàng: mặc định Ngân hàng, sửa thành Ví điện tử, không gửi thì giữ; danh sách trả về", async () => {
     const r = await createBank(manager, form("ZZKIND", "Ví"));
     if (!r.ok) throw new Error(r.message);
@@ -104,6 +115,7 @@ describe("ngân hàng", () => {
       BankForm.parse({
         code: "ZZTK",
         name: TEST_NAME + "K",
+        shortName: "ZZ gọn",
         sortOrder: "1",
         managerIds: [],
         ...extra,

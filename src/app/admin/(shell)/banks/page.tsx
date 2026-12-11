@@ -88,6 +88,7 @@ export default async function BanksPage() {
                         id: b.id,
                         code: b.code,
                         name: b.name,
+                        shortName: b.shortName,
                         kind: b.kind,
                         sortOrder: b.sortOrder,
                         logoKey: b.logoKey,

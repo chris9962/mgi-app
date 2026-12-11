@@ -48,7 +48,13 @@ async function main() {
 
   const [wallet] = await db
     .insert(banks)
-    .values({ code: VIDEO_WALLET.code, name: VIDEO_WALLET.name, kind: "wallet", sortOrder: 13 })
+    .values({
+      code: VIDEO_WALLET.code,
+      name: VIDEO_WALLET.name,
+      shortName: VIDEO_WALLET.name,
+      kind: "wallet",
+      sortOrder: 13,
+    })
     .returning({ id: banks.id });
   const walletSeed = guideSeeds.find((g) => g.code === VIDEO_WALLET.code)!;
   await db.insert(bankGuides).values({

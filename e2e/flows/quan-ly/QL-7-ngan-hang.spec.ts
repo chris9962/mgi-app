@@ -31,6 +31,7 @@ test("Ngân hàng: thêm ngân hàng có logo, giao người quản, cài hướ
     await form.getByLabel("Mã ngân hàng").fill("VCB");
     await form.getByLabel("Độ ưu tiên").fill("10");
     await form.getByLabel("Tên ngân hàng").fill(BANK);
+    await form.getByLabel("Tên gọn").fill("ZZE2E gọn");
   });
 
   await test.step("Chọn logo; chọn nhầm ảnh thì bấm vào ô Logo để đổi", async () => {

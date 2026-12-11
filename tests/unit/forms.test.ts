@@ -129,9 +129,29 @@ describe("ảnh học sinh", () => {
     expect(extForMime("image/heif")).toBe("heic");
     expect(extForMime("text/html")).toBeNull();
   });
+  test("tên gọn của ngân hàng bắt buộc, bỏ dấu cách hai đầu", () => {
+    const bank = (shortName: unknown) =>
+      BankForm.safeParse({
+        code: "MB",
+        name: "MB Bank",
+        shortName,
+        sortOrder: "1",
+        managerIds: [],
+      });
+    expect(bank(" MB Bank ").data?.shortName).toBe("MB Bank");
+    expect(bank("  ").error?.issues[0].message).toBe("Nhập tên gọn");
+    expect(bank(undefined).success).toBe(false);
+  });
   test("logo ngân hàng chỉ nhận khoá ảnh trong thư mục logos hoặc null; không gửi thì để trống", () => {
     const bank = (extra: object) =>
-      BankForm.safeParse({ code: "MB", name: "MB Bank", sortOrder: "1", managerIds: [], ...extra });
+      BankForm.safeParse({
+        code: "MB",
+        name: "MB Bank",
+        shortName: "ZZ gọn",
+        sortOrder: "1",
+        managerIds: [],
+        ...extra,
+      });
     expect(bank({ logoKey: `logos/2026-11-05/${UUID}.webp` }).success).toBe(true);
     expect(bank({ logoKey: null }).success).toBe(true);
     expect(bank({}).success).toBe(true);
@@ -141,7 +161,14 @@ describe("ảnh học sinh", () => {
   });
   test("số tổng đài và thông tin tổng quan: trống thì null, không gửi thì để trống, tổng đài chỉ gồm số, tổng quan giữ xuống dòng", () => {
     const bank = (extra: object) =>
-      BankForm.safeParse({ code: "MB", name: "MB Bank", sortOrder: "1", managerIds: [], ...extra });
+      BankForm.safeParse({
+        code: "MB",
+        name: "MB Bank",
+        shortName: "ZZ gọn",
+        sortOrder: "1",
+        managerIds: [],
+        ...extra,
+      });
     expect(bank({ hotline: " 1900 545426 ", overview: "Dòng 1\r\nDòng 2 " }).data).toMatchObject({
       hotline: "1900 545426",
       overview: "Dòng 1\nDòng 2",
@@ -159,7 +186,14 @@ describe("ảnh học sinh", () => {
   });
   test("hồ sơ ngân hàng: website phải có https, năm thành lập 4 chữ số trong 1900 tới 2100, trống thì null", () => {
     const bank = (extra: object) =>
-      BankForm.safeParse({ code: "MB", name: "MB Bank", sortOrder: "1", managerIds: [], ...extra });
+      BankForm.safeParse({
+        code: "MB",
+        name: "MB Bank",
+        shortName: "ZZ gọn",
+        sortOrder: "1",
+        managerIds: [],
+        ...extra,
+      });
     expect(
       bank({
         website: "https://www.mbbank.com.vn",

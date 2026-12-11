@@ -8,7 +8,6 @@ import {
   Clock,
   Download,
   Gift,
-  Landmark,
   LoaderCircle,
   Pencil,
   Plus,
@@ -19,12 +18,10 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { formatDateTime } from "@/lib/dates";
-import { bankGiftLabel } from "@/lib/giftForm";
 import { formatPhone } from "@/lib/text";
 import { markThanksSeen, thanksSeen } from "@/lib/studentDevice";
 import type {
   CustomerBankStatus,
-  StudentBank,
   StudentGift,
   StudentState,
   StudentVoucher,
@@ -33,7 +30,7 @@ import { AddBanksDialog, type AddStart } from "./AddBanksDialog";
 import { ClaimInsuranceDialog } from "./ClaimInsuranceDialog";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { GIFT_LABEL } from "./GiftDialog";
-import { AppHead, BankLogo } from "./parts";
+import { AppHead, BankGiftLine, BankLogo } from "./parts";
 import { SupportButton } from "./SupportButton";
 import { ThanksDialog } from "./ThanksDialog";
 import { VoucherGuideDialog } from "./VoucherGuideDialog";
@@ -182,32 +179,6 @@ function GiftBox({ gift, onGift }: { gift: StudentGift; onGift: (bankId: string)
   );
 }
 
-// Mã Ngân hàng tự chuyển: ngân hàng chuyển sau khi học sinh gửi kiểm tra, nên dòng hiện cả lúc Chờ kiểm tra và Không đạt (chốt 2026-12-10).
-function BankGiftLine({ name, gift }: { name: string; gift: NonNullable<StudentBank["gift"]> }) {
-  const { amount, paid } = gift;
-  const [Icon, title, line] =
-    amount === null
-      ? [Gift, `${name} tặng ${bankGiftLabel(amount)}`, "Xem trong app Shopee"]
-      : [
-          Landmark,
-          `${name} tặng ${bankGiftLabel(amount)}`,
-          paid
-            ? `Đã chuyển vào tài khoản ${name}`
-            : `Chuyển vào tài khoản ${name} trong 2-5 ngày làm việc`,
-        ];
-  return (
-    <div className="ml-[84px] flex flex-col gap-0.5 rounded-[10px] bg-surface px-2.5 py-2 text-[13px] text-text-2">
-      <strong className="flex items-center gap-1.5 text-sm text-text">
-        <Icon size={16} aria-hidden className="flex-none text-accent-ink" />
-        <span className="wrap-anywhere">{title}</span>
-      </strong>
-      <span className={amount !== null && paid ? "font-semibold text-ok-ink" : undefined}>
-        {line}
-      </span>
-    </div>
-  );
-}
-
 export const logoOf = (state: StudentState) => (bankId: string) =>
   state.banks.find((b) => b.bankId === bankId)?.logoUrl ?? null;
 
@@ -307,7 +278,7 @@ export function Result({
                         </span>
                       </p>
                     )}
-                    {b.gift && <BankGiftLine name={b.name} gift={b.gift} />}
+                    {b.gift && <BankGiftLine className="ml-[84px]" name={b.name} gift={b.gift} />}
                     {gift && <GiftBox gift={gift} onGift={onGift} />}
                     {insured.has(b.bankId) && (
                       <p className="ml-[84px] flex items-center gap-1.5 text-[13px] text-text-2">

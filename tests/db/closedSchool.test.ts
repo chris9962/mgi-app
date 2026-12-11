@@ -71,7 +71,13 @@ beforeAll(async () => {
   schoolId = s.id;
   const b = await createBank(
     manager,
-    BankForm.parse({ code: "ZZCLOSE", name: TEST_NAME + "Đóng", sortOrder: "1", managerIds: [] }),
+    BankForm.parse({
+      code: "ZZCLOSE",
+      name: TEST_NAME + "Đóng",
+      shortName: "ZZ gọn",
+      sortOrder: "1",
+      managerIds: [],
+    }),
   );
   if (!b.ok) throw new Error(b.message);
   bankId = b.id;

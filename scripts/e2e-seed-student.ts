@@ -163,9 +163,14 @@ export async function seedStudentEdge() {
     { id: BANK.p4, name: NAME.p4, guide: plainGuide },
     { id: BANK.stale, name: NAME.stale, guide: plainGuide },
   ];
-  await db
-    .insert(s.banks)
-    .values(banks.map((b, i) => ({ ...b, code: `ZZE2EHB${i + 1}`, sortOrder: 80 + i })));
+  await db.insert(s.banks).values(
+    banks.map((b, i) => ({
+      ...b,
+      shortName: b.name,
+      code: `ZZE2EHB${i + 1}`,
+      sortOrder: 80 + i,
+    })),
+  );
   // Hướng dẫn mượn id của ngân hàng (khác bảng nên không trùng khoá): khung và mã gắn hướng dẫn mà không cần thêm hằng id.
   await db
     .insert(s.bankGuides)

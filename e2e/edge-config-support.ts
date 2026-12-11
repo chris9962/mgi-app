@@ -111,7 +111,13 @@ export async function createBank(
   managerIds: string[] = [],
   sortOrder = "50",
 ): Promise<string> {
-  const r = await api(admin, "POST", "/api/admin/banks", { code, name, sortOrder, managerIds });
+  const r = await api(admin, "POST", "/api/admin/banks", {
+    code,
+    name,
+    shortName: name,
+    sortOrder,
+    managerIds,
+  });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   return (r.body as { id: string }).id;
 }

@@ -46,6 +46,7 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
   await bank.getByLabel("Mã ngân hàng").fill("ZZE2E");
   await bank.getByLabel("Độ ưu tiên").fill("1");
   await bank.getByLabel("Tên ngân hàng").fill("ZZE2E VPBank");
+  await bank.getByLabel("Tên gọn").fill("ZZE2E gọn");
   await bank.getByRole("button", { name: "Tạo ngân hàng" }).click();
   await expect(page.getByRole("cell", { name: "ZZE2E VPBank", exact: true })).toBeVisible();
 
@@ -109,10 +110,17 @@ test("Nhân viên được giao một ngân hàng chỉ thấy ngân hàng đó"
       await post({
         code: "ZZE2EA",
         name: "ZZE2E Ngân hàng giao",
+        shortName: "ZZE2E gọn",
         sortOrder: "1",
         managerIds: [staff.id],
       }),
-      await post({ code: "ZZE2EB", name: "ZZE2E Ngân hàng khác", sortOrder: "2", managerIds: [] }),
+      await post({
+        code: "ZZE2EB",
+        name: "ZZE2E Ngân hàng khác",
+        shortName: "ZZE2E gọn",
+        sortOrder: "2",
+        managerIds: [],
+      }),
     ];
   });
   expect(status).toEqual([201, 201]);
@@ -138,6 +146,7 @@ test("bấm Enter trong ô tìm trường lúc chưa có kết quả thì không
       body: JSON.stringify({
         code: "ZZE2EC",
         name: "ZZE2E Ngân hàng Enter",
+        shortName: "ZZE2E gọn",
         sortOrder: "1",
         managerIds: [],
       }),

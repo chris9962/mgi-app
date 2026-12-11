@@ -41,6 +41,7 @@ const addBank = async (key: string, sortOrder: number) => {
     BankForm.parse({
       code: "ZZB1" + key,
       name: TEST_NAME + "B1 " + key,
+      shortName: "ZZ gọn",
       sortOrder: String(sortOrder),
       managerIds: [],
     }),

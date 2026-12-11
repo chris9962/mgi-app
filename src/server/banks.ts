@@ -24,6 +24,7 @@ export type BankRow = {
   id: string;
   code: string;
   name: string;
+  shortName: string;
   kind: "bank" | "wallet";
   logoKey: string | null;
   hotline: string | null;
@@ -95,6 +96,7 @@ export async function listBanks(actor: SessionUser): Promise<BankRow[]> {
       id: banks.id,
       code: banks.code,
       name: banks.name,
+      shortName: banks.shortName,
       kind: banks.kind,
       logoKey: banks.logoKey,
       hotline: banks.hotline,
@@ -176,6 +178,7 @@ export async function createBank(
         .values({
           code: values.code,
           name: values.name,
+          shortName: values.shortName,
           sortOrder: values.sortOrder,
           logoKey: values.logoKey,
           ...profileOf(values),
@@ -232,6 +235,7 @@ export async function updateBank(
         .set({
           code: values.code,
           name: values.name,
+          shortName: values.shortName,
           sortOrder: values.sortOrder,
           logoKey: values.logoKey,
           ...profileOf(values),

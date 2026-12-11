@@ -72,7 +72,7 @@ async function realProfile() {
     .returning({ id: schools.id });
   [{ id: ids.bank }] = await db
     .insert(banks)
-    .values({ code: `KD${tag}`, name: `Kiểm Dọn ${tag}` })
+    .values({ code: `KD${tag}`, name: `Kiểm Dọn ${tag}`, shortName: `Kiểm Dọn ${tag}` })
     .returning({ id: banks.id });
   [{ id: ids.guide }] = await db
     .insert(bankGuides)

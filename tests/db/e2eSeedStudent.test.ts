@@ -13,7 +13,7 @@ describe("scripts/e2e-seed-student.ts", () => {
     const tag = randomUUID().slice(0, 8);
     const [bank] = await db
       .insert(banks)
-      .values({ code: `ZT${tag}`, name: `${TEST_NAME}Khung thật ${tag}` })
+      .values({ code: `ZT${tag}`, name: `${TEST_NAME}Khung thật ${tag}`, shortName: "Khung thật" })
       .returning({ id: banks.id });
     const [guide] = await db
       .insert(bankGuides)

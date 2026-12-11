@@ -165,7 +165,13 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     contactName: "Người liên hệ",
     contactPhone: "0903111222",
   };
-  const bank = { code: "ZZCNUL2", name: "ZZE2E Ký tự lạ mới", sortOrder: "1", managerIds: [] };
+  const bank = {
+    code: "ZZCNUL2",
+    name: "ZZE2E Ký tự lạ mới",
+    shortName: "ZZE2E gọn",
+    sortOrder: "1",
+    managerIds: [],
+  };
   // Từ 2026-12-08 mỗi ngân hàng có danh sách hướng dẫn 4 bước; ô chữ dài của bước là mô tả bước Tải ứng dụng.
   const {
     guides: [current],
@@ -242,8 +248,14 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
       school,
       ["name", "provinceCode", "wardCode", "contactName", "contactPhone"],
     ],
-    [admin, "POST", "/api/admin/banks", bank, ["code", "name"]],
-    [admin, "PATCH", `/api/admin/banks/${bankId}`, { ...bank, code: "ZZCNUL" }, ["code", "name"]],
+    [admin, "POST", "/api/admin/banks", bank, ["code", "name", "shortName"]],
+    [
+      admin,
+      "PATCH",
+      `/api/admin/banks/${bankId}`,
+      { ...bank, code: "ZZCNUL" },
+      ["code", "name", "shortName"],
+    ],
     [
       admin,
       "PUT",

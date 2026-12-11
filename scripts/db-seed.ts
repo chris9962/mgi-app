@@ -36,6 +36,7 @@ async function seedBanks(): Promise<string> {
   const rows = bankList.map((b) => ({
     code: b.code,
     name: b.name,
+    shortName: b.shortName,
     sortOrder: b.sortOrder,
     active: b.active,
     hotline: b.hotline,

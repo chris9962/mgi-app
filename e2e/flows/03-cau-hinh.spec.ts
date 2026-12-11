@@ -54,6 +54,7 @@ test("Flow 3: cấu hình trường, ngân hàng, hướng dẫn, mã giới thi
     await form.getByLabel("Mã ngân hàng").fill("ZZE2EF3");
     await form.getByLabel("Độ ưu tiên").fill("99");
     await form.getByLabel("Tên ngân hàng").fill(BANK);
+    await form.getByLabel("Tên gọn").fill("ZZE2E gọn");
     await form
       .getByRole("combobox", { name: "Người quản ngân hàng này" })
       .pressSequentially("zz_e2e_staff", { delay: 40 });

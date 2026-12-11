@@ -60,6 +60,7 @@ export async function setupProgram(
       BankForm.parse({
         code: `Z${tag.slice(0, 5).toUpperCase()}${k}`,
         name: `${TEST_NAME}${tag} ${k}`,
+        shortName: "ZZ gọn",
         sortOrder: String(i),
         managerIds: [],
       }),

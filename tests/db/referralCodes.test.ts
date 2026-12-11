@@ -53,13 +53,20 @@ beforeAll(async () => {
     BankForm.parse({
       code: "ZZCA",
       name: TEST_NAME + "Bank A",
+      shortName: "ZZ gọn",
       sortOrder: "1",
       managerIds: [staff.id],
     }),
   );
   const b = await createBank(
     manager,
-    BankForm.parse({ code: "ZZCB", name: TEST_NAME + "Bank B", sortOrder: "2", managerIds: [] }),
+    BankForm.parse({
+      code: "ZZCB",
+      name: TEST_NAME + "Bank B",
+      shortName: "ZZ gọn",
+      sortOrder: "2",
+      managerIds: [],
+    }),
   );
   const s = await createSchool(
     manager,

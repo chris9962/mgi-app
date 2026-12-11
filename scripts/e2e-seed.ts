@@ -63,6 +63,7 @@ async function seedStudentWeb(adminId: string): Promise<Record<string, string>> 
       .values({
         code: `ZZE2EH${i + 1}`,
         name: `${E2E_NAME}HS ${b.key}`,
+        shortName: `${E2E_NAME}HS ${b.key}`,
         logoKey: logo.key,
         sortOrder: 90 + i,
         guide: [

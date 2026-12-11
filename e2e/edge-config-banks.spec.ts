@@ -113,6 +113,7 @@ test("Ngân hàng: mã viết thường lưu in hoa; mã sai dạng, mã trùng 
   let d = await openForm();
   await d.getByLabel("Mã ngân hàng").fill("zzcthuong");
   await d.getByLabel("Tên ngân hàng").fill("ZZE2E Mã thường");
+  await d.getByLabel("Tên gọn").fill("ZZE2E gọn");
   await d.getByRole("button", { name: "Tạo ngân hàng" }).click();
   await expect(d).toBeHidden();
   await expect(rowOf(page, "ZZE2E Mã thường").getByRole("cell").first()).toHaveText("ZZCTHUONG");
@@ -121,6 +122,7 @@ test("Ngân hàng: mã viết thường lưu in hoa; mã sai dạng, mã trùng 
   const code = d.getByLabel("Mã ngân hàng");
   const submit = () => d.getByRole("button", { name: "Tạo ngân hàng" }).click();
   await d.getByLabel("Tên ngân hàng").fill("ZZE2E Mã sai");
+  await d.getByLabel("Tên gọn").fill("ZZE2E gọn");
   for (const bad of ["Z", "ZZCABCDEFGH", "ZZĐ", "ZZ-C", "ZZ C", "   "]) {
     await code.fill(bad);
     await submit();
@@ -155,6 +157,7 @@ test("Ngân hàng: mã viết thường lưu in hoa; mã sai dạng, mã trùng 
       await api(page, "POST", "/api/admin/banks", {
         code: "ZZCRONG",
         name: "ZZE2E Rỗng",
+        shortName: "ZZE2E gọn",
         sortOrder: "",
         managerIds: [],
       })
@@ -224,6 +227,7 @@ test("Ngân hàng: người quản đã bị khoá thì sửa tên ngân hàng v
   const r = await api(page, "POST", "/api/admin/banks", {
     code: "ZZCNGHI2",
     name: "ZZE2E Giao người khoá",
+    shortName: "ZZE2E gọn",
     sortOrder: "1",
     managerIds: [fresh.id],
   });
@@ -242,6 +246,7 @@ test("Ngân hàng: máy chủ báo lỗi ở ô Người quản thì lỗi gắn
   const d = page.getByRole("dialog", { name: "Thêm ngân hàng" });
   await d.getByLabel("Mã ngân hàng").fill("ZZCPICK");
   await d.getByLabel("Tên ngân hàng").fill("ZZE2E Lỗi ô người quản");
+  await d.getByLabel("Tên gọn").fill("ZZE2E gọn");
   await page.route(
     (url) => url.pathname === "/api/admin/banks",
     (route) =>
@@ -282,7 +287,13 @@ test("Ngân hàng: Nhân viên được giao chỉ sửa ngân hàng mình, khô
     staff.getByRole("dialog", { name: "Sửa ngân hàng" }).getByText("Người quản ngân hàng này"),
   ).toHaveCount(0);
 
-  const edit = { code: "ZZCMINE", name: "ZZE2E Của mình sửa", sortOrder: "3", managerIds: [] };
+  const edit = {
+    code: "ZZCMINE",
+    name: "ZZE2E Của mình sửa",
+    shortName: "ZZE2E gọn",
+    sortOrder: "3",
+    managerIds: [],
+  };
   expect((await api(staff, "PATCH", `/api/admin/banks/${mine}`, edit)).status).toBe(204);
   await open(admin, "/banks");
   await expect(rowOf(admin, "ZZE2E Của mình sửa")).toContainText("E2E C Nhân viên ngân hàng");
@@ -667,6 +678,7 @@ test("Thêm ngân hàng, Hướng dẫn: đang lưu thì Huỷ bị khoá, khôn
       fill: async (d) => {
         await d.getByLabel("Mã ngân hàng").fill("ZZCGIUMOI");
         await d.getByLabel("Tên ngân hàng").fill("ZZE2E Giữ hộp mới");
+        await d.getByLabel("Tên gọn").fill("ZZE2E gọn");
       },
     },
     {
@@ -717,6 +729,7 @@ test("Logo ngân hàng: file 23 MB báo lỗi ở ô logo, không gửi lên má
   const d = page.getByRole("dialog", { name: "Thêm ngân hàng" });
   await d.getByLabel("Mã ngân hàng").fill("ZZLOGO");
   await d.getByLabel("Tên ngân hàng").fill("ZZE2E Logo");
+  await d.getByLabel("Tên gọn").fill("ZZE2E gọn");
   const uploads = uploadsOf(page);
   const pick = d.getByRole("button", { name: "Chọn logo" });
   await pickFile(page, pick, {

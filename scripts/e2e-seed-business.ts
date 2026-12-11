@@ -79,7 +79,9 @@ export async function seedBusiness(adminId: string) {
   ];
   await db
     .insert(banks)
-    .values(bankRows.map((b) => ({ ...b, guide: ["Tải app.", "Mở tài khoản."] })));
+    .values(
+      bankRows.map((b) => ({ ...b, shortName: b.name, guide: ["Tải app.", "Mở tài khoản."] })),
+    );
   // Hướng dẫn mượn id của ngân hàng (khác bảng nên không trùng khoá): seed lại không cần thêm hằng id.
   await db
     .insert(bankGuides)

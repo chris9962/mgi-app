@@ -25,6 +25,7 @@ export const BankForm = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9]{2,10}$/, "Mã ngân hàng 2 tới 10 ký tự, chữ in hoa không dấu hoặc số"),
   name: z.string().trim().min(1, "Nhập tên ngân hàng").refine(noControlChar, CONTROL_CHAR_MESSAGE),
+  shortName: z.string().trim().min(1, "Nhập tên gọn").refine(noControlChar, CONTROL_CHAR_MESSAGE),
   // Không gửi thì giữ loại đang có; ngân hàng mới mặc định là Ngân hàng.
   kind: z.enum(["bank", "wallet"], { error: "Chọn loại" }).optional(),
   sortOrder: blankAsNaN(

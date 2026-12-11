@@ -12,7 +12,15 @@ import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { studentApi } from "@/lib/studentApi";
 import type { CustomerBankStatus, StudentBank, StudentState } from "@/lib/studentState";
 import { CopyButton } from "./CopyButton";
-import { AppHead, BankLogo, Bottom, UploadContext, useStepBack, useStepNav } from "./parts";
+import {
+  AppHead,
+  BankGiftLine,
+  BankLogo,
+  Bottom,
+  UploadContext,
+  useStepBack,
+  useStepNav,
+} from "./parts";
 import { PhotoSlot } from "./PhotoSlot";
 
 const complete = (b: StudentBank) => b.slots.every((s) => s.photo);
@@ -98,18 +106,21 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
   if (!isOpen(bank)) {
     const sent = SENT[bank.status as Exclude<CustomerBankStatus, "selected">];
     return (
-      <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm">
-        <StatusTag size="md" tone={sent.tone}>
-          {sent.label}
-        </StatusTag>
-        {bank.failReason ? (
-          <p className="text-sm whitespace-pre-line text-text-2 wrap-anywhere">
-            {"Lý do: "}
-            <span className="text-text">{bank.failReason}</span>
-          </p>
-        ) : (
-          <p className="text-sm text-text-2">{sent.hint}</p>
-        )}
+      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <StatusTag size="md" tone={sent.tone}>
+            {sent.label}
+          </StatusTag>
+          {bank.failReason ? (
+            <p className="text-sm whitespace-pre-line text-text-2 wrap-anywhere">
+              {"Lý do: "}
+              <span className="text-text">{bank.failReason}</span>
+            </p>
+          ) : (
+            <p className="text-sm text-text-2">{sent.hint}</p>
+          )}
+        </div>
+        {bank.gift && <BankGiftLine name={bank.name} gift={bank.gift} />}
       </div>
     );
   }

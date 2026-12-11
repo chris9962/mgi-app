@@ -17,6 +17,7 @@ export type BankDefaults = {
   id?: string;
   code: string;
   name: string;
+  shortName: string;
   kind: "bank" | "wallet";
   sortOrder: number;
   logoKey: string | null;
@@ -49,6 +50,7 @@ export function BankFormDialog({
   const start = initial ?? {
     code: "",
     name: "",
+    shortName: "",
     kind: "bank",
     sortOrder: 0,
     logoKey: null,
@@ -96,6 +98,7 @@ export function BankFormDialog({
     const raw = {
       code: f.get("code"),
       name: f.get("name"),
+      shortName: f.get("shortName"),
       kind: f.get("kind"),
       sortOrder: f.get("sortOrder"),
       hotline: f.get("hotline"),
@@ -164,6 +167,12 @@ export function BankFormDialog({
           label="Tên ngân hàng"
           defaultValue={start.name}
           error={errors.name}
+        />
+        <TextField
+          name="shortName"
+          label="Tên gọn"
+          defaultValue={start.shortName}
+          error={errors.shortName}
         />
         <Select
           name="kind"

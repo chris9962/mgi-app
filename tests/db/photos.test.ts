@@ -126,6 +126,7 @@ beforeAll(async () => {
       BankForm.parse({
         code: "ZZPH" + k,
         name: TEST_NAME + "Ảnh " + k,
+        shortName: "ZZ gọn",
         sortOrder: String(i),
         managerIds: [],
       }),

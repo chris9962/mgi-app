@@ -189,7 +189,7 @@ test("Làm sao chọn hướng dẫn và số tiền quà cho mã giới thiệu
     }, deviceOf(passed));
     await phone.reload();
     await phone.waitForLoadState("networkidle");
-    const bankPays = phone.getByText(`${MB} tặng 50.000 đồng`);
+    const bankPays = phone.getByText("Ngân hàng tặng 50.000 đồng vào tài khoản", { exact: true });
     await expect(bankPays).toBeVisible();
     await expect(phone.getByRole("button", { name: `Nhận quà ${MB}` })).toHaveCount(0);
     await show(bankPays);

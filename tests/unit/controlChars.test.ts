@@ -37,8 +37,8 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
   [
     "Ngân hàng",
     BankForm,
-    { code: "ZZ", name: "Ngân hàng", sortOrder: "1", managerIds: [] },
-    ["name"],
+    { code: "ZZ", name: "Ngân hàng", shortName: "Gọn", sortOrder: "1", managerIds: [] },
+    ["name", "shortName"],
   ],
   [
     "Hướng dẫn",

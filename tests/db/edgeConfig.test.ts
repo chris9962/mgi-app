@@ -47,7 +47,7 @@ import type { SessionUser } from "../../src/lib/types";
 
 const MISSING = "00000000-0000-4000-8000-00000000c0de";
 const bankForm = (code: string, name: string, managerIds: string[] = []) =>
-  BankForm.parse({ code, name: TEST_NAME + name, sortOrder: "1", managerIds });
+  BankForm.parse({ code, name: TEST_NAME + name, shortName: "ZZ gọn", sortOrder: "1", managerIds });
 const codeForm = async (bankId: string, name: string, schoolIds: string[] = []) =>
   CodeForm.parse({
     bankId,

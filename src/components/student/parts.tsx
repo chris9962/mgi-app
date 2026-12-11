@@ -1,7 +1,9 @@
 import { clsx } from "clsx";
-import { Check, Landmark } from "lucide-react";
+import { Check, Gift, Landmark } from "lucide-react";
 import { createContext, use, useImperativeHandle, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { bankGiftLabel } from "@/lib/giftForm";
+import type { StudentBank } from "@/lib/studentState";
 
 export function BankLogo({ src }: { src: string | null }) {
   if (!src)
@@ -209,4 +211,35 @@ export function Bottom({ children, sticky }: { children: ReactNode; sticky?: boo
       </div>
     );
   return <div className="mt-auto flex flex-col gap-2 pt-6">{children}</div>;
+}
+
+// Mã Ngân hàng tự chuyển: ngân hàng chuyển sau khi học sinh gửi kiểm tra, nên dòng hiện cả lúc Chờ kiểm tra và Không đạt (chốt 2026-12-10).
+// Chủ dự án chốt 2026-12-11: ngân hàng chỉ một câu, không ghi tên vì thẻ ngân hàng đã có tên.
+export function BankGiftLine({
+  name,
+  gift,
+  className,
+}: {
+  name: string;
+  gift: NonNullable<StudentBank["gift"]>;
+  className?: string;
+}) {
+  const [Icon, title, line] =
+    gift.amount === null
+      ? [Gift, `${name} tặng ${bankGiftLabel(gift.amount)}`, "Xem trong app Shopee"]
+      : [Landmark, `Ngân hàng tặng ${bankGiftLabel(gift.amount)} vào tài khoản`, null];
+  return (
+    <div
+      className={clsx(
+        "flex flex-col gap-0.5 rounded-[10px] bg-surface px-2.5 py-2 text-[13px] text-text-2",
+        className,
+      )}
+    >
+      <strong className="flex items-center gap-1.5 text-sm text-text">
+        <Icon size={16} aria-hidden className="flex-none text-accent-ink" />
+        <span className="wrap-anywhere">{title}</span>
+      </strong>
+      {line && <span>{line}</span>}
+    </div>
+  );
 }

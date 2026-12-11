@@ -260,7 +260,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   });
 
   await test.step("Xem quà của từng ngân hàng", async () => {
-    const bankGift = page.getByText(/MB Bank\) tặng 30\.000 đồng$/);
+    const bankGift = page.getByText("Ngân hàng tặng 30.000 đồng vào tài khoản", { exact: true });
     await expect(bankGift).toBeVisible();
     await show(bankGift);
     await look(page, 1500);
@@ -288,31 +288,6 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
       ["MB Bank Đạt đầu: không có bảo hiểm.", "ShopeePay Đạt thứ 2: thêm 1 năm bảo hiểm PVI."],
       3500,
     );
-  });
-
-  await test.step("Nhân viên đánh dấu MB Bank đã chuyển quà", async () => {
-    const { id, token } = await page.evaluate(
-      () => JSON.parse(localStorage.getItem("mgi.profiles") ?? "[]")[0],
-    );
-    const me = await page.request.get(`${STUDENT}/api/customers/me`, {
-      headers: { Origin: STUDENT, Authorization: `Bearer ${token}` },
-    });
-    const mb = ((await me.json()).banks as { id: string; name: string }[]).find((b) =>
-      b.name.includes(MB),
-    )!;
-    await ok(
-      await staff.patch(`/api/admin/customers/${id}/gift`, { data: { customerBankId: mb.id } }),
-    );
-    await card(
-      page,
-      "Ngân hàng chuyển quà",
-      "Nhân viên tra trang của đối tác rồi đánh dấu MB Bank.",
-    );
-    await page.reload();
-    const paid = page.getByText(/^Đã chuyển vào tài khoản .*MB Bank/);
-    await expect(paid).toBeVisible();
-    await show(paid);
-    await look(page, 2500);
   });
 
   await test.step("Bấm icon sách: cách lấy mã voucher trong Zalo", async () => {

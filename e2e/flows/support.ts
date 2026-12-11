@@ -101,7 +101,12 @@ export async function apiStudent(
   page: Api,
   info: StudentInfo,
   bankNames: string[],
-  opts: { screens?: Record<string, Screen>; submit?: boolean; schoolId?: string } = {},
+  opts: {
+    screens?: Record<string, Screen>;
+    submit?: boolean;
+    schoolId?: string;
+    sendOnly?: string;
+  } = {},
 ): Promise<Student> {
   const headers = { Origin: STUDENT };
   const created = await page.request.post(`${STUDENT}/api/customers`, {
@@ -130,7 +135,8 @@ export async function apiStudent(
   ).toBe(204);
   const banks: StudentBank[] = (await me()).banks;
   if (opts.submit === false) return { id, token, info, banks };
-  for (const bank of banks)
+  const sending = opts.sendOnly ? banks.filter((b) => b.name === opts.sendOnly) : banks;
+  for (const bank of sending)
     for (const slot of bank.slots) {
       const res = await page.request.post(`${STUDENT}/api/customers/me/photos`, {
         headers: auth,
@@ -142,9 +148,11 @@ export async function apiStudent(
       });
       expect(res.status()).toBe(201);
     }
-  expect(
-    (await page.request.post(`${STUDENT}/api/customers/me/submit`, { headers: auth })).ok(),
-  ).toBe(true);
+  // sendOnly: gửi kiểm tra riêng một ngân hàng, ngân hàng còn lại chưa gửi nên web ở màn Mở tài khoản.
+  const submitUrl = opts.sendOnly
+    ? `${STUDENT}/api/customers/me/banks/${sending[0].id}/submit`
+    : `${STUDENT}/api/customers/me/submit`;
+  expect((await page.request.post(submitUrl, { headers: auth })).ok()).toBe(true);
   return { id, token, info, banks };
 }
 
