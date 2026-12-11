@@ -536,7 +536,7 @@ export default async function CustomerPage({
                         )}
                       </p>
                     )}
-                    {!g.paidAt && can(user, "vouchers") && (
+                    {!g.paidAt && g.status === "passed" && can(user, "vouchers") && (
                       <div className="flex justify-end">
                         <GiftPaidButton
                           customerId={c.id}

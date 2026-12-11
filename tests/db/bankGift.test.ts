@@ -39,13 +39,13 @@ beforeAll(async () => {
 afterAll(cleanTestUsers);
 
 describe("đánh dấu Ngân hàng đã chuyển", () => {
-  test("dòng Chờ kiểm tra, Đạt của mã Ngân hàng tự chuyển: lưu giờ, người bấm và audit", async () => {
+  test("dòng Đạt của mã Ngân hàng tự chuyển: lưu giờ, người bấm và audit", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bankgift Trần Minh Anh",
       status: "reviewed",
       submittedAt: new Date(),
       banks: [
-        { key: "A", status: "pending" },
+        { key: "A", status: "passed" },
         { key: "B", status: "passed" },
       ],
     });
@@ -71,9 +71,9 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
   test("bấm 2 lần thì lần sau báo đã đánh dấu, giờ đánh dấu giữ lần đầu", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bankgift Hai Lần",
-      status: "pending_review",
+      status: "reviewed",
       submittedAt: new Date(),
-      banks: [{ key: "A", status: "pending" }],
+      banks: [{ key: "A", status: "passed" }],
     });
     expect(await markBankGiftPaid(holder, c.id, c.rows.A, null)).toEqual({ ok: true });
     const first = await paidOf(c.rows.A);
@@ -85,15 +85,21 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
     expect((await paidOf(c.rows.A)).at).toEqual(first.at);
   });
 
-  test("dòng chưa gửi, dòng Không đạt, dòng của mã Công ty chuyển, dòng của hồ sơ khác: từ chối, không ghi gì", async () => {
+  test("dòng chưa gửi, dòng Chờ kiểm tra, dòng Không đạt, dòng của mã Công ty chuyển, dòng của hồ sơ khác: từ chối, không ghi gì", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bankgift Từ Chối",
-      status: "reviewed",
+      status: "pending_review",
       submittedAt: new Date(),
       banks: [
         { key: "D", status: "selected" },
         { key: "C", status: "failed" },
+        { key: "B", status: "pending" },
       ],
+    });
+    expect(await markBankGiftPaid(holder, c.id, c.rows.B, null)).toEqual({
+      ok: false,
+      status: 409,
+      message: "Ngân hàng chưa Đạt.",
     });
     expect(await markBankGiftPaid(holder, c.id, c.rows.D, null)).toEqual({
       ok: false,
@@ -121,7 +127,8 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
       status: 404,
       message: "Không tìm thấy ngân hàng của học sinh.",
     });
-    for (const row of [c.rows.D, c.rows.C, co.rows.E]) expect((await paidOf(row)).at).toBeNull();
+    for (const row of [c.rows.D, c.rows.C, c.rows.B, co.rows.E])
+      expect((await paidOf(row)).at).toBeNull();
   });
 
   test("người không có quyền Quản lý voucher: 403", async () => {
@@ -142,9 +149,9 @@ describe("đánh dấu Ngân hàng đã chuyển", () => {
   test("route nhận customerBankId thì đánh dấu dòng ngân hàng", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bankgift Route",
-      status: "pending_review",
+      status: "reviewed",
       submittedAt: new Date(),
-      banks: [{ key: "B", status: "pending" }],
+      banks: [{ key: "B", status: "passed" }],
     });
     const { token } = await createSession(holder.id);
     const res = await giftRoute(
@@ -177,9 +184,9 @@ describe("dòng tiền trên web học sinh", () => {
         status: "reviewed",
         submittedAt: new Date(),
         banks: [
-          { key: "A", status: "pending" },
+          { key: "A", status: "passed" },
           { key: "B", status: "failed" },
-          { key: "C", status: "passed" },
+          { key: "C", status: "pending" },
           { key: "D", status: "selected" },
         ],
       });
@@ -222,8 +229,8 @@ describe("tab Quà tặng ở trang quản lý", () => {
         status: "reviewed",
         submittedAt: new Date(),
         banks: [
-          { key: "C", status: "passed" },
-          { key: "A", status: "pending" },
+          { key: "C", status: "pending" },
+          { key: "A", status: "passed" },
           { key: "B", status: "failed" },
           { key: "D", status: "selected" },
         ],
@@ -235,6 +242,7 @@ describe("tab Quà tặng ở trang quản lý", () => {
           customerBankId: c.rows.C,
           bankId: p.bank.C,
           bankName: expect.any(String),
+          status: "pending",
           amount: null,
           paidAt: null,
           paidById: null,
@@ -244,6 +252,7 @@ describe("tab Quà tặng ở trang quản lý", () => {
           customerBankId: c.rows.A,
           bankId: p.bank.A,
           bankName: expect.any(String),
+          status: "passed",
           amount: 30_000,
           paidAt: expect.any(Date),
           paidById: holder.id,

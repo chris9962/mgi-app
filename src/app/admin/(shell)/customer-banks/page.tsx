@@ -71,7 +71,7 @@ function GiftCell({ row, canMark }: { row: CustomerBankRow; canMark: boolean }) 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <StatusTag tone="progress">Chờ ngân hàng chuyển</StatusTag>
-      {canMark && (
+      {canMark && row.status === "passed" && (
         <GiftPaidButton
           compact
           customerId={row.customerId}

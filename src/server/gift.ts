@@ -108,6 +108,7 @@ const bankGiftsOf = (customerId: string) =>
       customerBankId: customerBanks.id,
       bankId: customerBanks.bankId,
       bankName: banks.name,
+      status: customerBanks.status,
       amount: sql<
         number | null
       >`case when ${banks.kind} = 'wallet' then null else ${referralCodes.giftAmount} end`,
@@ -245,6 +246,8 @@ export async function markBankGiftPaid(
     if (row.giftPayer !== "bank") return fail("Mã này do công ty chuyển quà.", 409);
     if (row.status === "selected") return fail("Ngân hàng chưa gửi kiểm tra.", 409);
     if (row.status === "failed") return fail("Ngân hàng Không đạt.", 409);
+    // Chủ dự án chốt 2026-12-11: chỉ đánh dấu dòng Đạt. Đạt không đổi được, nên dòng đã đánh dấu luôn còn trên trang quản lý.
+    if (row.status === "pending") return fail("Ngân hàng chưa Đạt.", 409);
     if (row.giftPaidAt) return fail("Đã đánh dấu ngân hàng chuyển.", 409);
     await tx
       .update(customerBanks)
