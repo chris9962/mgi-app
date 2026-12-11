@@ -1,9 +1,69 @@
-import { can } from "@/lib/permissions";
+import { can, canManageAnyBank } from "@/lib/permissions";
+import { qaFor } from "@/lib/qa";
 import type { SessionUser } from "@/lib/types";
 import type { Release, ReleaseSection } from "./types";
 
 // Bản mới nhất đứng đầu: db:announce-release gửi phần tử đầu. Cách viết ở AGENTS.md, mục Viết release note.
 export const RELEASES: Release[] = [
+  {
+    id: "2026-12-11",
+    version: "1.2.0",
+    title: "Cập nhật ngày 11/12/2026",
+    summary: "Mỗi ngân hàng tặng tiền theo mã giới thiệu, từ ngân hàng Đạt thứ 2 tặng 1 năm BH.",
+    sections: [
+      {
+        title: "Thể lệ",
+        items: [
+          "Mỗi ngân hàng tặng tiền vào tài khoản của học sinh, từ 10.000 tới 50.000 đồng theo mã giới thiệu.",
+          "Từ ngân hàng Đạt thứ 2, mỗi ngân hàng Đạt tặng 1 năm BH qua một mã voucher.",
+          "Học sinh dưới 18 tuổi nhận mã voucher qua SĐT phụ huynh.",
+        ],
+      },
+      {
+        title: "Hồ sơ học sinh",
+        items: [
+          "Hồ sơ có Ngày sinh, SĐT của học sinh và SĐT phụ huynh khi dưới 18 tuổi.",
+          "Ô tìm ở Hồ sơ học sinh, Ngân hàng, Mã voucher khớp cả SĐT phụ huynh.",
+          "Tab Quà tặng: bảng Quà có cột Trạng thái của ngân hàng và nút Xác nhận đã chuyển.",
+          "Tab Quà tặng: mỗi mã voucher một thẻ Bảo hiểm.",
+          "Tab Tin nhắn Zalo: mỗi mã voucher một dòng.",
+          "Hồ sơ đã có mã voucher thì không xoá được ngân hàng Đạt.",
+          "Excel thêm cột Ngày sinh, SĐT. Cột Số tiền cần CK đổi tên thành Số tiền quà.",
+          "Bỏ danh sách Ngân hàng đã có tài khoản và trạng thái Không có ngân hàng.",
+        ],
+        visibleTo: (u) => can(u, "customers"),
+      },
+      {
+        title: "Ngân hàng ở Nghiệp vụ",
+        items: ["Thêm bộ lọc và cột Chuyển quà, có nút Xác nhận đã chuyển."],
+        visibleTo: (u) => can(u, "customers"),
+      },
+      {
+        title: "Mã voucher",
+        items: ["Thêm cột Ngân hàng cấp mã, cả trong file Excel."],
+        visibleTo: (u) => can(u, "vouchers"),
+      },
+      {
+        title: "Mã giới thiệu",
+        items: [
+          "Thêm ô Số tiền quà.",
+          "Ảnh QR bắt buộc.",
+          "Người chuyển quà chỉ còn Ngân hàng tự chuyển.",
+        ],
+        visibleTo: canManageAnyBank,
+      },
+      {
+        title: "Ngân hàng ở Cấu hình dữ liệu",
+        items: ["Thêm ô Tên gọn."],
+        visibleTo: canManageAnyBank,
+      },
+      {
+        title: "Hỏi đáp",
+        items: ["Cập nhật 2 câu: đánh dấu ngân hàng đã chuyển quà, số tiền quà của mã giới thiệu."],
+        visibleTo: (u) => qaFor(u).length > 0,
+      },
+    ],
+  },
   {
     id: "2026-12-04",
     version: "1.1.0",
