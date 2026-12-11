@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { photosEditable, type CustomerBankStatus } from "@/lib/studentState";
 import { syncCustomerStatus } from "./customerStatus";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
@@ -64,7 +64,7 @@ async function submitIfComplete(
   tx: Tx,
   customerId: string,
   row: { id: string; guideId: string },
-): Promise<boolean> {
+): Promise<void> {
   const [slots, photos] = await Promise.all([
     tx
       .select({
@@ -80,7 +80,7 @@ async function submitIfComplete(
       .where(and(eq(proofPhotos.customerBankId, row.id), isNull(proofPhotos.replacedAt))),
   ]);
   const has = new Set(photos.map((p) => p.slotId));
-  if (slots.some((sl) => !has.has(sl.id))) return false;
+  if (slots.some((sl) => !has.has(sl.id))) return;
   const now = new Date();
   await tx
     .update(customerBanks)
@@ -92,36 +92,79 @@ async function submitIfComplete(
     .where(eq(customers.id, customerId));
   await syncCustomerStatus(tx, customerId);
   if (slots.some((sl) => sl.checkName || sl.checkCode)) await queuePhotoChecks(tx, [row.id]);
-  return true;
 }
 
+const CUSTOMER_BANK_ID = sql.raw(`"customer_banks"."id"`);
+const CUSTOMER_BANK_GUIDE_ID = sql.raw(`"customer_banks"."guide_id"`);
+// Một tham số cho cả mảng: Postgres nhận tối đa 65.535 tham số mỗi câu, hướng dẫn có thể có nhiều học sinh đang làm hơn thế.
+const anyUuid = (ids: string[]) => sql`any(${sql.param(ids)}::uuid[])`;
+
 // Nhân viên bỏ khung học sinh còn thiếu (chốt 2026-12-11): dòng đang làm đủ ảnh theo bộ khung mới thì gửi kiểm tra ngay, không chờ học sinh tải lại ảnh.
+// Gom mọi dòng vào vài câu SQL: số câu không tăng theo số học sinh đang làm.
 export async function submitCompleteBanks(tx: Tx, guideIds: string[]): Promise<string[]> {
   if (!guideIds.length) return [];
-  const rows = await tx
-    .select({
+  const doing = and(
+    sql`${customerBanks.guideId} = ${anyUuid(guideIds)}`,
+    eq(customerBanks.status, "selected"),
+  );
+  // Khoá theo thứ tự id như nhau ở mọi lần lưu: hai lần lưu hướng dẫn có học sinh chung không chờ chéo nhau. Học sinh lưu ảnh cùng lúc thì một bên chờ.
+  const locked = await tx
+    .select({ id: customers.id })
+    .from(customers)
+    .where(
+      inArray(
+        customers.id,
+        tx.select({ id: customerBanks.customerId }).from(customerBanks).where(doing),
+      ),
+    )
+    .orderBy(customers.id)
+    .for("update");
+  if (!locked.length) return [];
+  const now = new Date();
+  const done = await tx
+    .update(customerBanks)
+    .set({ status: "pending", submittedAt: now })
+    .where(
+      and(
+        doing,
+        sql`${customerBanks.customerId} = ${anyUuid(locked.map((l) => l.id))}`,
+        sql`not exists (select 1 from ${bankPhotoSlots} s where s.guide_id = ${CUSTOMER_BANK_GUIDE_ID} and s.removed_at is null
+          and not exists (select 1 from ${proofPhotos} p where p.customer_bank_id = ${CUSTOMER_BANK_ID} and p.slot_id = s.id and p.replaced_at is null))`,
+      ),
+    )
+    .returning({
       id: customerBanks.id,
       customerId: customerBanks.customerId,
       guideId: customerBanks.guideId,
+    });
+  if (!done.length) return [];
+  // Hồ sơ nào cũng vừa có dòng pending: syncCustomerStatus luôn ra pending_review, đặt thẳng để không chạy một lần cho mỗi hồ sơ.
+  await tx
+    .update(customers)
+    .set({
+      status: "pending_review",
+      submittedAt: sql`coalesce(${customers.submittedAt}, ${now})`,
     })
-    .from(customerBanks)
-    .where(and(inArray(customerBanks.guideId, guideIds), eq(customerBanks.status, "selected")));
-  const submitted: string[] = [];
-  for (const row of rows) {
-    // Khoá hồ sơ như uploadPhoto: học sinh lưu ảnh cùng lúc thì ngân hàng chỉ chuyển Chờ kiểm tra một lần.
-    await tx
-      .select({ id: customers.id })
-      .from(customers)
-      .where(eq(customers.id, row.customerId))
-      .for("update");
-    const [current] = await tx
-      .select({ status: customerBanks.status })
-      .from(customerBanks)
-      .where(eq(customerBanks.id, row.id));
-    if (current?.status === "selected" && (await submitIfComplete(tx, row.customerId, row)))
-      submitted.push(row.id);
-  }
-  return submitted;
+    .where(sql`${customers.id} = ${anyUuid([...new Set(done.map((d) => d.customerId))])}`);
+  const checked = new Set(
+    (
+      await tx
+        .selectDistinct({ guideId: bankPhotoSlots.guideId })
+        .from(bankPhotoSlots)
+        .where(
+          and(
+            sql`${bankPhotoSlots.guideId} = ${anyUuid(guideIds)}`,
+            isNull(bankPhotoSlots.removedAt),
+            or(eq(bankPhotoSlots.checkName, true), eq(bankPhotoSlots.checkCode, true)),
+          ),
+        )
+    ).map((g) => g.guideId),
+  );
+  await queuePhotoChecks(
+    tx,
+    done.filter((d) => checked.has(d.guideId)).map((d) => d.id),
+  );
+  return done.map((d) => d.id);
 }
 
 export async function removeQuietly(store: Pick<PhotoStore, "remove">, keys: string[]) {
