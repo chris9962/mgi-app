@@ -40,17 +40,20 @@ export function ConsentAgainDialog({ onAccepted }: { onAccepted: () => Promise<v
       onClose={() => undefined}
       dismissible={false}
       footer={
-        <Button type="button" onClick={accept} disabled={pending}>
-          Đồng ý
-        </Button>
+        // Câu lỗi ở chân hộp: đặt sau 8 mục điều khoản thì màn điện thoại không thấy.
+        <div className="flex w-full flex-col items-end gap-2">
+          {error && (
+            <p role="alert" className="w-full text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <Button type="button" onClick={accept} disabled={pending}>
+            Đồng ý
+          </Button>
+        </div>
       }
     >
       <ConsentSections />
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
     </Dialog>
   );
 }

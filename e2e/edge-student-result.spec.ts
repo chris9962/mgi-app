@@ -290,3 +290,23 @@ test("F12 điều khoản đổi, máy chưa xem lời cảm ơn: chỉ hộp Đ
   await expect(consent).toHaveCount(0);
   await expect(thanksDialog(page)).toBeVisible();
 });
+
+test("F13 hộp Điều khoản: mất mạng lúc bấm Đồng ý thì câu lỗi hiện ở chân hộp, ngay trên nút Đồng ý", async ({
+  page,
+  request,
+}) => {
+  const s = await apiCreate(request, SCHOOL.photo, info("Đồng Ý Mất Mạng"));
+  dbOp("consentOld", s.id);
+  await onDevice(page, device(SCHOOL.photo, s));
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Điều khoản xử lý dữ liệu cá nhân" });
+  await expect(dialog).toBeVisible();
+  await page.route("**/api/customers/me/consent", (route) => route.abort());
+  const accept = dialog.getByRole("button", { name: "Đồng ý" });
+  await accept.click();
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expectInsideScreen(page, alert);
+  const [alertBox, buttonBox] = [await alert.boundingBox(), await accept.boundingBox()];
+  expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(buttonBox!.y);
+});
