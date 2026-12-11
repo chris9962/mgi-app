@@ -75,6 +75,33 @@ export const RELEASES: Release[] = [
             ),
           },
           {
+            text: "Bước Thông tin: ô Lớp không bắt buộc.",
+            shot: shot(
+              "releases/2026-12-11/e4f0375c-3260-470b-8789-fcb190747d58.webp",
+              "Web học sinh, bước Thông tin: ô Lớp (không bắt buộc) dưới ô Họ và tên.",
+              390,
+              236,
+            ),
+          },
+          {
+            text: "Ngân hàng đủ ảnh thì tự sang Chờ kiểm tra, bỏ nút Gửi kiểm tra. Hộp chúc mừng ghi quà đã có và quà của ngân hàng tiếp theo.",
+            shot: shot(
+              "releases/2026-12-11/503a1acc-0707-4610-adcc-d63387eeb8e6.webp",
+              "Web học sinh: hộp chúc mừng khi xong MB Bank, xong TPBank và xong cả 3 ngân hàng.",
+              1106,
+              605,
+            ),
+          },
+          {
+            text: "Ngân hàng Chờ kiểm tra có nút Đổi ảnh.",
+            shot: shot(
+              "releases/2026-12-11/ce9c56f9-ddc8-47e8-9fca-e168db10bb2b.webp",
+              "Web học sinh: MB Bank Chờ kiểm tra có nút Đổi ảnh, bấm thì hộp Ảnh MB Bank mở ra.",
+              796,
+              544,
+            ),
+          },
+          {
             text: "Mỗi ngân hàng đã gửi kiểm tra có dòng quà của ngân hàng, cả ở màn Mở tài khoản.",
             shot: shot(
               "releases/2026-12-11/55de1578-7fa2-431b-b292-94b9497a8a99.webp",
@@ -115,6 +142,15 @@ export const RELEASES: Release[] = [
               "Tab Thông tin và hộp Sửa thông tin: Ngày sinh, SĐT, SĐT phụ huynh.",
               736,
               769,
+            ),
+          },
+          {
+            text: "Hộp Sửa thông tin: ô Lớp không bắt buộc.",
+            shot: shot(
+              "releases/2026-12-11/53aeb25e-d57f-40a4-9906-151064405a48.webp",
+              "Hộp Sửa thông tin: ô Lớp (không bắt buộc) để trống.",
+              560,
+              345,
             ),
           },
           {
@@ -163,6 +199,15 @@ export const RELEASES: Release[] = [
             ),
           },
           {
+            text: "Tab Ngân hàng: ảnh học sinh đổi khi Chờ kiểm tra ghi giờ đổi.",
+            shot: shot(
+              "releases/2026-12-11/8ee07809-6a88-4d6d-a49e-c25b6db3c7ef.webp",
+              "Thẻ MB Bank Chờ kiểm tra: dưới ảnh ghi Học sinh đổi ảnh lúc 11/12/2026 09:57.",
+              1094,
+              328,
+            ),
+          },
+          {
             text: "Excel thêm cột Ngày sinh, SĐT. Cột Số tiền cần CK đổi tên thành Số tiền quà.",
             shot: shot(
               "releases/2026-12-11/608f7e4e-7347-4211-8e3f-2df0b9727a7b.webp",
@@ -201,6 +246,15 @@ export const RELEASES: Release[] = [
               "Trang Mã voucher: cột Ngân hàng.",
               666,
               282,
+            ),
+          },
+          {
+            text: "Hộp Tặng bảo hiểm: ô Lớp không bắt buộc.",
+            shot: shot(
+              "releases/2026-12-11/98788358-8546-4f4d-a534-74a0321f7ed2.webp",
+              "Hộp Tặng bảo hiểm, loại Bảo hiểm tai nạn học sinh 1 năm: ô Lớp (không bắt buộc).",
+              560,
+              421,
             ),
           },
         ],
