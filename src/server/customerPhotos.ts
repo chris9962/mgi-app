@@ -64,7 +64,7 @@ async function submitIfComplete(
   tx: Tx,
   customerId: string,
   row: { id: string; guideId: string },
-): Promise<void> {
+): Promise<boolean> {
   const [slots, photos] = await Promise.all([
     tx
       .select({
@@ -80,7 +80,7 @@ async function submitIfComplete(
       .where(and(eq(proofPhotos.customerBankId, row.id), isNull(proofPhotos.replacedAt))),
   ]);
   const has = new Set(photos.map((p) => p.slotId));
-  if (slots.some((sl) => !has.has(sl.id))) return;
+  if (slots.some((sl) => !has.has(sl.id))) return false;
   const now = new Date();
   await tx
     .update(customerBanks)
@@ -92,6 +92,36 @@ async function submitIfComplete(
     .where(eq(customers.id, customerId));
   await syncCustomerStatus(tx, customerId);
   if (slots.some((sl) => sl.checkName || sl.checkCode)) await queuePhotoChecks(tx, [row.id]);
+  return true;
+}
+
+// Nhân viên bỏ khung học sinh còn thiếu (chốt 2026-12-11): dòng đang làm đủ ảnh theo bộ khung mới thì gửi kiểm tra ngay, không chờ học sinh tải lại ảnh.
+export async function submitCompleteBanks(tx: Tx, guideIds: string[]): Promise<string[]> {
+  if (!guideIds.length) return [];
+  const rows = await tx
+    .select({
+      id: customerBanks.id,
+      customerId: customerBanks.customerId,
+      guideId: customerBanks.guideId,
+    })
+    .from(customerBanks)
+    .where(and(inArray(customerBanks.guideId, guideIds), eq(customerBanks.status, "selected")));
+  const submitted: string[] = [];
+  for (const row of rows) {
+    // Khoá hồ sơ như uploadPhoto: học sinh lưu ảnh cùng lúc thì ngân hàng chỉ chuyển Chờ kiểm tra một lần.
+    await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.id, row.customerId))
+      .for("update");
+    const [current] = await tx
+      .select({ status: customerBanks.status })
+      .from(customerBanks)
+      .where(eq(customerBanks.id, row.id));
+    if (current?.status === "selected" && (await submitIfComplete(tx, row.customerId, row)))
+      submitted.push(row.id);
+  }
+  return submitted;
 }
 
 export async function removeQuietly(store: Pick<PhotoStore, "remove">, keys: string[]) {

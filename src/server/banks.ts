@@ -12,6 +12,7 @@ import {
 } from "./db/schema";
 import { writeAudit } from "./audit";
 import type { Tx } from "./photoChecks";
+import { submitCompleteBanks } from "./customerPhotos";
 import { isUniqueViolation } from "./db/errors";
 import { matchesEachTerm } from "./search";
 import { can, canManageBank } from "@/lib/permissions";
@@ -366,6 +367,10 @@ export async function saveGuides(
   }
   const kept = new Set(values.guides.flatMap((g) => (g.id ? [g.id] : [])));
   const removed = current.guides.filter((g) => !kept.has(g.id)).map((g) => g.id);
+  const trimmed = values.guides.flatMap((g) => {
+    const before = current.guides.find((c) => c.id === g.id);
+    return before?.slots.some((s) => !g.slots.some((n) => n.id === s.id)) ? [before.id] : [];
+  });
   return db.transaction(async (tx) => {
     // Khoá hướng dẫn trước khi đếm mã: hộp mã ghi mã mới cùng lúc phải chờ, không gắn vào hướng dẫn đang xoá.
     await tx
@@ -393,12 +398,13 @@ export async function saveGuides(
         sortOrder,
         current.guides.find((c) => c.id === g.id),
       );
+    const submitted = await submitCompleteBanks(tx, trimmed);
     await writeAudit(tx, {
       userId: actor.id,
       action: "save_bank_guides",
       targetType: "banks",
       targetId: bankId,
-      detail: { before: current, after: values },
+      detail: { before: current, after: values, ...(submitted.length ? { submitted } : {}) },
       ip,
     });
     return { ok: true as const };

@@ -11,13 +11,14 @@ import {
 } from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
+  auditLog,
   bankPhotoSlots,
   customerBanks,
   customers,
   photoChecks,
   vouchers,
 } from "../../src/server/db/schema";
-import { createBank } from "../../src/server/banks";
+import { createBank, getGuides, saveGuides } from "../../src/server/banks";
 import { createSchool } from "../../src/server/schools";
 import { createCode } from "../../src/server/referralCodes";
 import {
@@ -27,7 +28,7 @@ import {
   type Customer,
 } from "../../src/server/customers";
 import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
-import { BankForm } from "../../src/lib/bankForm";
+import { BankForm, GuideForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { CustomerForm } from "../../src/lib/customerForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
@@ -41,7 +42,7 @@ const bank: Record<string, string> = {};
 const guide: Record<string, string> = {};
 const slot: Record<string, string> = {};
 
-async function student(): Promise<Customer> {
+async function student(bankIds = [bank.A, bank.B]): Promise<Customer> {
   phoneSeq += 1;
   const r = await createCustomer(
     CustomerForm.parse({
@@ -56,7 +57,7 @@ async function student(): Promise<Customer> {
   );
   if (!r.ok) throw new Error(r.message);
   const fresh = async () => (await db.select().from(customers).where(eq(customers.id, r.id)))[0];
-  const res = await reserveBanks(await fresh(), [bank.A, bank.B], MONTH);
+  const res = await reserveBanks(await fresh(), bankIds, MONTH);
   if (!res.ok) throw new Error(res.message);
   return fresh();
 }
@@ -309,5 +310,99 @@ describe("Màn kết quả", () => {
     ]);
     expect(JSON.stringify(state)).not.toContain(`ZZTEST-${c.id.slice(0, 8)}`);
     expect(state.pendingSince).toBeNull();
+  });
+});
+
+// Đặt cuối file: ngân hàng C tạo ở đây hiện trong danh sách mở thêm của các hồ sơ tạo sau.
+describe("Nhân viên bỏ khung ảnh học sinh còn thiếu (chốt 2026-12-11)", () => {
+  test("lưu hướng dẫn: ngân hàng đã đủ ảnh theo bộ khung mới sang Chờ kiểm tra và xếp lượt kiểm ảnh, ghi vào audit; ngân hàng còn thiếu ảnh vẫn đang làm", async () => {
+    const b = await createBank(
+      manager,
+      BankForm.parse({
+        code: "ZZSUC",
+        name: TEST_NAME + "Gửi C",
+        shortName: "ZZ gọn",
+        sortOrder: "2",
+        managerIds: [],
+      }),
+    );
+    if (!b.ok) throw new Error(b.message);
+    bank.C = b.id;
+    guide.C = await firstGuideId(b.id);
+    const code = await createCode(
+      manager,
+      CodeForm.parse({
+        bankId: b.id,
+        guideId: guide.C,
+        displayName: TEST_NAME + "Gửi C",
+        code: "SU-C",
+        qrKey: TEST_QR_KEY,
+        giftAmount: "30000",
+        openUrl: "",
+        monthlyQuota: "100",
+        priority: "0",
+        schoolIds: [schoolId],
+      }),
+    );
+    if (!code.ok) throw new Error(code.message);
+    const rows = await db
+      .insert(bankPhotoSlots)
+      .values([
+        { bankId: b.id, guideId: guide.C, name: "C kiểm tên", sortOrder: 0, checkName: true },
+        { bankId: b.id, guideId: guide.C, name: "C sẽ bỏ", sortOrder: 1 },
+      ])
+      .returning({ id: bankPhotoSlots.id });
+    [slot.C1, slot.C2] = rows.map((r) => r.id);
+    const done = await student([bank.C]);
+    const empty = await student([bank.C]);
+    await put(done, "C", "C1");
+    expect([(await rowOf(done, "C")).status, await statusOf(done)]).toEqual([
+      "selected",
+      "banks_selected",
+    ]);
+
+    const r = await saveGuides(
+      manager,
+      bank.C,
+      GuideForm.parse({
+        seenGuideIds: (await getGuides(bank.C))!.guides.map((g) => g.id),
+        guides: [
+          {
+            id: guide.C,
+            name: "Không nhập mã",
+            seenSlotIds: [slot.C1, slot.C2],
+            slots: [
+              {
+                id: slot.C1,
+                name: "C kiểm tên",
+                sampleKey: null,
+                checkName: true,
+                checkCode: false,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(r).toEqual({ ok: true });
+    const doneRow = await rowOf(done, "C");
+    expect(doneRow.status).toBe("pending");
+    expect(doneRow.submittedAt).toBeInstanceOf(Date);
+    expect(await statusOf(done)).toBe("pending_review");
+    const [doneCustomer] = await db.select().from(customers).where(eq(customers.id, done.id));
+    expect(doneCustomer.submittedAt).toBeInstanceOf(Date);
+    expect(
+      (await db.select().from(photoChecks).where(eq(photoChecks.customerBankId, doneRow.id)))
+        .length,
+    ).toBe(1);
+    expect([(await rowOf(empty, "C")).status, await statusOf(empty)]).toEqual([
+      "selected",
+      "banks_selected",
+    ]);
+    const [audit] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "save_bank_guides"), eq(auditLog.targetId, bank.C)));
+    expect((audit.detail as { submitted: string[] }).submitted).toEqual([doneRow.id]);
   });
 });
