@@ -17,7 +17,7 @@ export function AnnotatedShot({ shot }: { shot: ReleaseShot }) {
         type="button"
         onClick={() => setZoomed(true)}
         aria-label={`Phóng to ảnh: ${shot.alt}`}
-        className="relative block cursor-zoom-in overflow-hidden rounded-[10px] border border-line bg-card"
+        className="relative block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-[10px] border border-line bg-card"
       >
         {/* Link S3 có hạn, không đi qua bộ tối ưu ảnh của Next. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -26,7 +26,7 @@ export function AnnotatedShot({ shot }: { shot: ReleaseShot }) {
           alt={shot.alt}
           width={shot.width}
           height={shot.height}
-          className="block h-auto w-full"
+          className="block h-auto max-w-full"
         />
         {shot.markers.map((m) => (
           <span
