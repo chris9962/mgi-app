@@ -34,9 +34,10 @@ test("Làm sao đánh dấu ngân hàng đã chuyển quà?", async ({ page }) =
     );
   });
 
-  await test.step("Bấm Ngân hàng đã chuyển, xác nhận", async () => {
-    const mb = gift.getByRole("listitem").filter({ hasText: MB });
-    await mb.getByRole("button", { name: `Ngân hàng đã chuyển quà ${MB}` }).click();
+  await test.step("Bấm Xác nhận đã chuyển, bấm Đã chuyển", async () => {
+    const mb = gift.getByRole("row").filter({ hasText: MB });
+    await expect(mb).toContainText("Đạt");
+    await mb.getByRole("button", { name: `Xác nhận đã chuyển quà ${MB}` }).click();
     const dialog = page.getByRole("dialog", { name: "Chuyển quà" });
     await expect(dialog).toContainText(INFO.fullName);
     await look(page);

@@ -30,13 +30,13 @@ export function GiftPaidButton({
   const [label, bankName, question, body] =
     gift.kind === "bank"
       ? [
-          "Ngân hàng đã chuyển",
+          "Xác nhận đã chuyển",
           gift.bankName,
           `${gift.bankName} đã chuyển ${bankGiftLabel(gift.amount)} cho ${fullName}?`,
           { customerBankId: gift.customerBankId },
         ]
       : [
-          "Công ty đã chuyển",
+          "Xác nhận đã chuyển",
           gift.receiveBankName,
           `Đã chuyển ${giftAmountLabel()} vào ${gift.receiveBankName} cho ${fullName}?`,
           { claimId: gift.claimId },

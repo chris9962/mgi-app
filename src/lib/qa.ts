@@ -35,7 +35,7 @@ export const QA: QaItem[] = [
     steps: [
       "Mở Hồ sơ học sinh, mở hồ sơ.",
       "Mở tab Quà tặng.",
-      "Bấm Ngân hàng đã chuyển ở dòng của ngân hàng đó.",
+      "Bấm Xác nhận đã chuyển ở dòng của ngân hàng đó.",
       "Bấm Đã chuyển.",
     ],
     clip: "HD-2-da-chuyen-qua",

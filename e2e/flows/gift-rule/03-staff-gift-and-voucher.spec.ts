@@ -101,9 +101,9 @@ test("Trang quản lý: quà, mã voucher, tin Zalo theo từng ngân hàng", as
     await look(page, 1500);
   });
 
-  await test.step("Bấm Ngân hàng đã chuyển ở dòng MB Bank, xác nhận", async () => {
+  await test.step("Bấm Xác nhận đã chuyển ở dòng MB Bank, bấm Đã chuyển", async () => {
     const button = page.getByRole("button", {
-      name: `Ngân hàng đã chuyển quà ${MB} của ${ALL_PASSED.fullName}`,
+      name: `Xác nhận đã chuyển quà ${MB} của ${ALL_PASSED.fullName}`,
     });
     await show(button);
     await button.click();

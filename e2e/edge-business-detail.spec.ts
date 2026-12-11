@@ -1008,7 +1008,12 @@ test("Trang 4 phân quyền: Nhân viên mở hồ sơ ngoài phạm vi và gọ
     (
       await staff.request.patch(`/api/admin/customers/${B.B_IDS.only2}`, {
         headers,
-        data: { fullName: "Đổi Tên", className: "10A1", dob: "2000-01-01", phone: B.bParentPhone(208) },
+        data: {
+          fullName: "Đổi Tên",
+          className: "10A1",
+          dob: "2000-01-01",
+          phone: B.bParentPhone(208),
+        },
       })
     ).status(),
   ).toBe(404);
@@ -1144,7 +1149,7 @@ test("Trang 4 rỗng và giờ: hồ sơ chưa chọn ngân hàng chỉ có th�
     await open(page, detail(B.B_IDS.none, "gifts"));
     await expect(page.getByRole("main").getByRole("region")).toHaveCount(1);
     await expect(
-      page.getByRole("region", { name: "Quà", exact: true }).getByRole("listitem"),
+      page.getByRole("region", { name: "Quà", exact: true }).getByRole("row"),
     ).toHaveCount(0);
     await open(page, detail(B.B_IDS.none, "zalo"));
     await expect(page.getByRole("region", { name: "Tin Zalo mã voucher" })).toContainText(

@@ -26,6 +26,7 @@ import { orderTag } from "@/components/insurance/orderView";
 import { TopBar } from "@/components/shell/TopBar";
 import { BackLink } from "@/components/ui/BackLink";
 import { Card } from "@/components/ui/Card";
+import { DataTable, TableHead } from "@/components/ui/DataTable";
 import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { UserLink, UserLinks } from "@/components/users/UserLink";
@@ -210,12 +211,126 @@ function BankCard({
   );
 }
 
-function GiftName({ name, amount }: { name: string; amount: string }) {
+// Chủ dự án chốt 2026-12-11: cột Trạng thái của ngân hàng tách khỏi cột Chuyển quà, đọc vào biết dòng nào bấm được.
+function GiftCard({
+  c,
+  user,
+  linkUsers,
+}: {
+  c: CustomerDetail;
+  user: SessionUser;
+  linkUsers: boolean;
+}) {
+  const { banks, slots, waiting } = c.gifts;
+  const canMark = can(user, "vouchers");
+  const statusOf = new Map(c.banks.map((b) => [b.bankId, b.status]));
+  const statusTag = (bankId: string) => {
+    const status = statusOf.get(bankId);
+    return status && bankTag(status, true);
+  };
   return (
-    <strong className="min-w-0 wrap-anywhere">
-      {name}
-      <span className="ml-2 text-[13px] font-normal text-text-2">{amount}</span>
-    </strong>
+    <Card title="Quà" icon={<Gift size={17} aria-hidden />}>
+      {banks.length + slots.length + waiting.length > 0 && (
+        <DataTable caption="Quà của từng ngân hàng, trạng thái ngân hàng và chuyển quà">
+          <TableHead columns={["Ngân hàng", "Quà", "Trạng thái", "Chuyển quà"]} />
+          <tbody>
+            {banks.map((g) => (
+              <tr key={g.customerBankId}>
+                <td className="font-semibold">{g.bankName}</td>
+                <td>{bankGiftLabel(g.amount)}</td>
+                <td>{bankTag(g.status, true)}</td>
+                <td>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {g.paidAt ? (
+                      <StatusTag tone="ok">Ngân hàng đã chuyển</StatusTag>
+                    ) : (
+                      <StatusTag tone="progress">Chờ ngân hàng chuyển</StatusTag>
+                    )}
+                    {!g.paidAt && g.status === "passed" && canMark && (
+                      <GiftPaidButton
+                        compact
+                        customerId={c.id}
+                        fullName={c.fullName}
+                        gift={{
+                          kind: "bank",
+                          customerBankId: g.customerBankId,
+                          bankName: g.bankName,
+                          amount: g.amount,
+                        }}
+                      />
+                    )}
+                  </div>
+                  {g.paidAt && (
+                    <p className="mt-1 text-text-2">
+                      {formatDateTime(g.paidAt)}
+                      {g.paidById && g.paidBy && (
+                        <>
+                          {" - "}
+                          <UserLink
+                            user={{ id: g.paidById, fullName: g.paidBy }}
+                            linked={linkUsers}
+                          />
+                        </>
+                      )}
+                    </p>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {slots.map((g) => (
+              <tr key={g.bankId}>
+                <td className="font-semibold">{g.bankName}</td>
+                <td>{giftAmountLabel()}</td>
+                <td>{statusTag(g.bankId)}</td>
+                <td>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {g.claim?.paidAt ? (
+                      <StatusTag tone="ok">Đã chuyển</StatusTag>
+                    ) : g.claim ? (
+                      <StatusTag tone="progress">Chờ chuyển</StatusTag>
+                    ) : (
+                      <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
+                    )}
+                    {g.claim && !g.claim.paidAt && canMark && (
+                      <GiftPaidButton
+                        compact
+                        customerId={c.id}
+                        fullName={c.fullName}
+                        gift={{
+                          kind: "company",
+                          claimId: g.claim.id,
+                          receiveBankName: g.claim.receiveBankName,
+                        }}
+                      />
+                    )}
+                  </div>
+                  {g.claim && (
+                    <div className="mt-2">
+                      <ClaimInfo claim={g.claim} linked={linkUsers} />
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {waiting.map((w) => (
+              <tr key={w.id}>
+                <td className="font-semibold">{w.bankName}</td>
+                <td />
+                <td>{statusTag(w.bankId)}</td>
+                <td>
+                  <StatusTag tone="neutral">
+                    {w.bankPassed ? "Chưa đủ 2 ngân hàng Đạt" : "Ngân hàng chưa Đạt"}
+                  </StatusTag>
+                  <div className="mt-2">
+                    <ClaimInfo claim={w} linked={linkUsers} />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      )}
+    </Card>
   );
 }
 
@@ -505,96 +620,7 @@ export default async function CustomerPage({
           ))}
         {tab === "gifts" &&
           c.vouchers.map((v) => <InsuranceCard key={v.id} c={c} v={v} user={user} />)}
-        {tab === "gifts" && (
-          <Card title="Quà" icon={<Gift size={17} aria-hidden />}>
-            {c.gifts.banks.length + c.gifts.slots.length + c.gifts.waiting.length > 0 && (
-              <ul className="flex flex-col divide-y divide-line">
-                {c.gifts.banks.map((g) => (
-                  <li
-                    key={g.customerBankId}
-                    className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <GiftName name={g.bankName} amount={bankGiftLabel(g.amount)} />
-                      {g.paidAt ? (
-                        <StatusTag tone="ok">Ngân hàng đã chuyển</StatusTag>
-                      ) : (
-                        <StatusTag tone="progress">Chờ ngân hàng chuyển</StatusTag>
-                      )}
-                    </div>
-                    {g.paidAt && (
-                      <p className="text-[13px] text-text-2">
-                        {formatDateTime(g.paidAt)}
-                        {g.paidById && g.paidBy && (
-                          <>
-                            {" - "}
-                            <UserLink
-                              user={{ id: g.paidById, fullName: g.paidBy }}
-                              linked={linkUsers}
-                            />
-                          </>
-                        )}
-                      </p>
-                    )}
-                    {!g.paidAt && g.status === "passed" && can(user, "vouchers") && (
-                      <div className="flex justify-end">
-                        <GiftPaidButton
-                          customerId={c.id}
-                          fullName={c.fullName}
-                          gift={{
-                            kind: "bank",
-                            customerBankId: g.customerBankId,
-                            bankName: g.bankName,
-                            amount: g.amount,
-                          }}
-                        />
-                      </div>
-                    )}
-                  </li>
-                ))}
-                {c.gifts.slots.map((g) => (
-                  <li key={g.bankId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <GiftName name={g.bankName} amount={giftAmountLabel()} />
-                      {g.claim?.paidAt ? (
-                        <StatusTag tone="ok">Đã chuyển</StatusTag>
-                      ) : g.claim ? (
-                        <StatusTag tone="progress">Chờ chuyển</StatusTag>
-                      ) : (
-                        <StatusTag tone="warn">Chưa nhập tài khoản</StatusTag>
-                      )}
-                    </div>
-                    {g.claim && <ClaimInfo claim={g.claim} linked={linkUsers} />}
-                    {g.claim && !g.claim.paidAt && can(user, "vouchers") && (
-                      <div className="flex justify-end">
-                        <GiftPaidButton
-                          customerId={c.id}
-                          fullName={c.fullName}
-                          gift={{
-                            kind: "company",
-                            claimId: g.claim.id,
-                            receiveBankName: g.claim.receiveBankName,
-                          }}
-                        />
-                      </div>
-                    )}
-                  </li>
-                ))}
-                {c.gifts.waiting.map((w) => (
-                  <li key={w.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <strong>{w.bankName}</strong>
-                      <StatusTag tone="neutral">
-                        {w.bankPassed ? "Chưa đủ 2 ngân hàng Đạt" : "Ngân hàng chưa Đạt"}
-                      </StatusTag>
-                    </div>
-                    <ClaimInfo claim={w} linked={linkUsers} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        )}
+        {tab === "gifts" && <GiftCard c={c} user={user} linkUsers={linkUsers} />}
         {tab === "zalo" && (
           <Card
             title="Tin Zalo mã voucher"
