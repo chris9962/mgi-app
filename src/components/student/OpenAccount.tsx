@@ -1,7 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
-import { Check, ExternalLink, Send } from "lucide-react";
+import { Check, ExternalLink, ImageUp, Send } from "lucide-react";
 import { use, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { GuideSteps, guideItems } from "@/components/guide/GuideSteps";
 import { emptyGuideSteps } from "@/lib/guideSteps";
@@ -10,7 +10,13 @@ import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { studentApi } from "@/lib/studentApi";
-import type { CustomerBankStatus, StudentBank, StudentState } from "@/lib/studentState";
+import {
+  photosEditable,
+  type CustomerBankStatus,
+  type StudentBank,
+  type StudentState,
+} from "@/lib/studentState";
+import { BankPhotosDialog } from "./BankPhotosDialog";
 import { CopyButton } from "./CopyButton";
 import {
   AppHead,
@@ -86,9 +92,10 @@ type PanelProps = {
   visible: boolean;
   onSaved: () => Promise<void>;
   onBusy: (slotId: string, busy: boolean) => void;
+  onChangePhotos: () => void;
 };
 
-function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
+function BankPanel({ bank, visible, onSaved, onBusy, onChangePhotos }: PanelProps) {
   const done = bank.slots.filter((s) => s.photo).length;
   const samples = bank.slots.flatMap((s, i) =>
     s.sampleUrl
@@ -121,6 +128,12 @@ function BankPanel({ bank, visible, onSaved, onBusy }: PanelProps) {
           )}
         </div>
         {bank.gift && <BankGiftLine name={bank.name} gift={bank.gift} />}
+        {photosEditable(bank.status) && (
+          <Button variant="secondary" block onClick={onChangePhotos}>
+            <ImageUp size={16} aria-hidden />
+            Đổi ảnh
+          </Button>
+        )}
       </div>
     );
   }
@@ -198,6 +211,9 @@ export function OpenAccount({
   const leaving = nav.pending;
   const setLeaving = nav.setPending;
   const [busySlots, setBusySlots] = useState<string[]>([]);
+  // Ngân hàng đã gửi đổi ảnh ở bước 3 như ở màn Kết quả (chốt 2026-12-11); có kết quả kiểm tra thì hộp tự đóng.
+  const [photosOf, setPhotosOf] = useState<string | null>(null);
+  const photosBank = banks.find((b) => b.id === photosOf && b.status === "pending");
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const focusError = useRef(false);
   const current = banks.find((b) => b.id === active) ?? banks[0];
@@ -378,6 +394,7 @@ export function OpenAccount({
             visible={b.id === current.id}
             onSaved={photoSaved}
             onBusy={markBusy}
+            onChangePhotos={() => setPhotosOf(b.id)}
           />
         </div>
       ))}
@@ -421,6 +438,9 @@ export function OpenAccount({
             </Button>
           )}
         </Bottom>
+      )}
+      {photosBank && (
+        <BankPhotosDialog bank={photosBank} onClose={() => setPhotosOf(null)} onChange={onChange} />
       )}
       {/* Chỉ dựng hộp khi mở, như các trang quản lý: mở lại thì không còn câu lỗi của lần trước. */}
       {asking && (

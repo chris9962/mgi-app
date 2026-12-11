@@ -7,6 +7,7 @@ import { BANK, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
 import {
   PHONE,
   PHOTO,
+  STUDENT,
   apiCreate,
   apiPhotos,
   apiPick,
@@ -221,6 +222,75 @@ const photosDialog = (page: Page, name: string) =>
   page.getByRole("dialog", { name: `Ảnh ${name}` });
 const keyOf = (url: string) => new URL(url).pathname;
 const firstPhoto = async (s: ApiStudent) => keyOf((await s.me()).banks[0].slots[0].photo!.url);
+
+// Học sinh gửi kiểm tra P1 (2 khung), chưa nộp ảnh P3: còn ở bước 3, tab P3 đang mở.
+async function atStep3(
+  page: Page,
+  request: import("@playwright/test").APIRequestContext,
+  name: string,
+): Promise<ApiStudent> {
+  const s = await apiCreate(request, SCHOOL.photo, info(name));
+  await apiPick(request, s, [BANK.p1, BANK.p3]);
+  const [p1, p3] = (await s.me()).banks;
+  await apiPhotos(
+    request,
+    s,
+    p3.slots.map((slot) => slot.id),
+  );
+  const res = await request.post(`${STUDENT}/api/customers/me/banks/${p1.id}/submit`, {
+    headers: s.auth,
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  await onDevice(page, device(SCHOOL.photo, s));
+  await page.goto("/");
+  await expect(page.getByRole("tablist", { name: "Ngân hàng đã chọn" })).toBeVisible();
+  return s;
+}
+
+const bankTab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(name) });
+
+test("E13 bước 3: ngân hàng đã gửi có nút Đổi ảnh, mở hộp Ảnh, chọn lại ảnh thì ảnh mới thay ảnh cũ, ngân hàng vẫn Chờ kiểm tra; Esc trả con trỏ về nút; ngân hàng Đạt không có nút", async ({
+  page,
+  request,
+}) => {
+  const s = await atStep3(page, request, "Đổi Ảnh Ở Bước Ba");
+  const before = await firstPhoto(s);
+  await bankTab(page, BANK_NAME_P1).click();
+  await expect(tabPanel(page)).toContainText("Chờ kiểm tra");
+  const change = tabPanel(page).getByRole("button", { name: "Đổi ảnh" });
+  await change.click();
+  const dialog = photosDialog(page, BANK_NAME_P1);
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByText("Đã gửi")).toHaveCount(2);
+  await expectInsideScreen(page, dialog);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(change).toBeFocused();
+
+  await change.click();
+  await dialog.getByLabel(`${MAIN}: chọn lại`).setInputFiles({
+    name: "chon-lai.png",
+    mimeType: "image/png",
+    buffer: await sharp({
+      create: { width: 40, height: 60, channels: 3, background: { r: 40, g: 120, b: 200 } },
+    })
+      .png()
+      .toBuffer(),
+  });
+  await expect.poll(() => firstPhoto(s), { timeout: 30_000 }).not.toBe(before);
+  await expect(dialog.getByText("Đang tải ảnh")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Xong" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sendDialog(page)).toHaveCount(0);
+  await expect(tabPanel(page)).toContainText("Chờ kiểm tra");
+  expect((await s.me()).banks.map((b) => b.status)).toEqual(["pending", "selected"]);
+
+  dbOp("review", s.id, "passed");
+  await page.reload();
+  await bankTab(page, BANK_NAME_P1).click();
+  await expect(tabPanel(page)).toContainText("Đạt");
+  await expect(tabPanel(page).getByRole("button", { name: "Đổi ảnh" })).toHaveCount(0);
+});
 
 test("E12 hộp Sửa thông tin ở màn Kết quả: ô bắt buộc có dấu * và aria-required, ô Lớp ghi (không bắt buộc); dưới 18 tuổi thì SĐT phụ huynh có dấu *", async ({
   page,
