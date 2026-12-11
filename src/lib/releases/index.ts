@@ -20,6 +20,18 @@ export const RELEASES: Release[] = [
         ],
       },
       {
+        title: "Web học sinh",
+        items: [
+          "Bước Thông tin có ô Ngày sinh. Học sinh dưới 18 tuổi khai thêm SĐT phụ huynh.",
+          "Bước Thông tin bỏ danh sách Ngân hàng đã có tài khoản.",
+          "Mỗi ngân hàng đã gửi kiểm tra có dòng quà của ngân hàng, cả ở màn Mở tài khoản.",
+          "Mỗi mã voucher một thẻ Bảo hiểm PVI 1 năm, ghi ngân hàng cấp mã.",
+          "Học sinh đồng ý lại khi điều khoản đổi.",
+          "Thêm web vào Màn hình chính của iPhone thì có logo.",
+        ],
+        visibleTo: (u) => can(u, "customers"),
+      },
+      {
         title: "Hồ sơ học sinh",
         items: [
           "Hồ sơ có Ngày sinh, SĐT của học sinh và SĐT phụ huynh khi dưới 18 tuổi.",
@@ -29,7 +41,7 @@ export const RELEASES: Release[] = [
           "Tab Tin nhắn Zalo: mỗi mã voucher một dòng.",
           "Hồ sơ đã có mã voucher thì không xoá được ngân hàng Đạt.",
           "Excel thêm cột Ngày sinh, SĐT. Cột Số tiền cần CK đổi tên thành Số tiền quà.",
-          "Bỏ danh sách Ngân hàng đã có tài khoản và trạng thái Không có ngân hàng.",
+          "Bỏ dòng Đã có TK và trạng thái Không có ngân hàng.",
         ],
         visibleTo: (u) => can(u, "customers"),
       },
