@@ -10,6 +10,7 @@ export function Field({
   error,
   hint,
   hideLabel = false,
+  required = false,
   children,
 }: {
   id: string;
@@ -17,13 +18,27 @@ export function Field({
   error?: string;
   hint?: string;
   hideLabel?: boolean;
+  required?: boolean;
   children: ReactNode;
 }) {
+  const labelEl = (
+    <label htmlFor={id} className={hideLabel ? "sr-only" : "text-[13px] text-text-2"}>
+      {label}
+    </label>
+  );
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-[13px] text-text-2"}>
-        {label}
-      </label>
+      {/* Dấu * nằm ngoài label: tên ô vẫn đúng chữ của nhãn, ô báo bắt buộc bằng aria-required. */}
+      {required && !hideLabel ? (
+        <div className="text-[13px]">
+          {labelEl}
+          <span aria-hidden="true" className="text-danger">
+            {" *"}
+          </span>
+        </div>
+      ) : (
+        labelEl
+      )}
       {children}
       {error ? (
         <span id={`${id}-error`} className="text-[12.5px] text-danger">

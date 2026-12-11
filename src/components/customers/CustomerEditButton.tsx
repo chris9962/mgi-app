@@ -94,11 +94,12 @@ function CustomerEditDialog({
             label="Họ tên"
             defaultValue={customer.fullName}
             error={errors.fullName}
+            required
             data-autofocus
           />
           <TextField
             name="className"
-            label="Lớp"
+            label="Lớp (không bắt buộc)"
             defaultValue={customer.className}
             error={errors.className}
           />
@@ -111,6 +112,7 @@ function CustomerEditDialog({
           value={dob}
           onChange={(e) => setDob(e.target.value)}
           error={errors.dob}
+          required
         />
         <TextField
           name="phone"
@@ -118,6 +120,7 @@ function CustomerEditDialog({
           inputMode="numeric"
           defaultValue={customer.phone}
           error={errors.phone}
+          required
         />
         {needsParentPhone(dob) && (
           <TextField
@@ -126,6 +129,7 @@ function CustomerEditDialog({
             inputMode="numeric"
             defaultValue={customer.parentPhone ?? ""}
             error={errors.parentPhone}
+            required
           />
         )}
         {formError && (

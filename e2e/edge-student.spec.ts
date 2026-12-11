@@ -398,10 +398,13 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
   });
 
-  test("B1, B2 bỏ trống hoặc chỉ khoảng trắng: nút khoá, lỗi hiện dưới đúng ô khi rời ô", async ({
+  test("B1, B2 bỏ trống hoặc chỉ khoảng trắng: lỗi hiện dưới đúng ô khi rời ô; bấm Tiếp tục thì mọi ô thiếu báo lỗi, con trỏ về ô Họ và tên, không gửi lên máy chủ", async ({
     page,
   }) => {
-    await expect(next(page)).toBeDisabled();
+    let posts = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && new URL(r.url()).pathname === "/api/customers") posts += 1;
+    });
     const fields = [
       ["Họ và tên", "Nhập họ và tên"],
       ["SĐT", PHONE_ERROR],
@@ -412,22 +415,73 @@ test.describe("B. B1 khai thông tin", () => {
       await box.blur();
       await expect(box).toHaveAccessibleDescription(error);
     }
-    await expect(next(page)).toBeDisabled();
+    const dob = page.getByLabel("Ngày sinh", { exact: true });
+    const consent = page.getByRole("checkbox", { name: "Đồng ý" });
+    await expect(dob).toHaveAccessibleDescription("");
+    await expect(next(page)).toBeEnabled();
+    await next(page).click();
+    await expect(page.getByLabel("Họ và tên", { exact: true })).toBeFocused();
+    await expect(dob).toHaveAccessibleDescription("Nhập ngày sinh");
+    await expect(consent).toHaveAccessibleDescription(
+      /Chưa đồng ý điều khoản xử lý dữ liệu cá nhân\.$/,
+    );
+    await expect(consent).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Lớp (không bắt buộc)", { exact: true })).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
+    expect(posts).toBe(0);
+
+    await consent.check();
+    await expect(consent).not.toHaveAccessibleDescription(/Chưa đồng ý/);
+  });
+
+  test("B15 ô bắt buộc có dấu * và aria-required, ô Lớp ghi (không bắt buộc), không có dòng chú thích dấu *; dưới 18 tuổi thì SĐT phụ huynh có dấu *", async ({
+    page,
+  }) => {
+    const stars = page.getByRole("main").locator('[aria-hidden="true"]', { hasText: "*" });
+    for (const label of ["Họ và tên", "Ngày sinh", "SĐT"])
+      await expect(page.getByLabel(label, { exact: true }), label).toHaveAttribute(
+        "aria-required",
+        "true",
+      );
+    await expect(page.getByRole("checkbox", { name: "Đồng ý" })).toHaveAttribute(
+      "aria-required",
+      "true",
+    );
+    const cls = page.getByLabel("Lớp (không bắt buộc)", { exact: true });
+    await expect(cls).toBeVisible();
+    await expect(cls).not.toHaveAttribute("aria-required", "true");
+    await expect(stars).toHaveCount(4);
+    await expect(page.getByRole("main")).not.toContainText("là bắt buộc");
+
+    await page
+      .getByLabel("Ngày sinh", { exact: true })
+      .fill(`${new Date().getFullYear() - 16}-05-20`);
+    await expect(page.getByLabel("SĐT phụ huynh", { exact: true })).toHaveAttribute(
+      "aria-required",
+      "true",
+    );
+    await expect(stars).toHaveCount(5);
   });
 
   test("B3 họ tên đúng 100 ký tự thì qua, 101 ký tự báo Tối đa 100 ký tự", async ({ page }) => {
     const name100 = `Nguyễn ${"A".repeat(93)}`;
     expect(name100.length).toBe(100);
     await fillInfo(page, info(name100));
-    await expect(next(page)).toBeEnabled();
     const box = page.getByLabel("Họ và tên", { exact: true });
+    await box.blur();
+    await expect(box).toHaveAccessibleDescription("");
     await box.fill(`${name100}B`);
     await box.blur();
     await expect(box).toHaveAccessibleDescription("Tối đa 100 ký tự");
-    await expect(next(page)).toBeDisabled();
+    await next(page).click();
+    await expect(box).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
   });
 
-  test("B11 bỏ trống Lớp hoặc chỉ gõ khoảng trắng: ô Lớp không báo lỗi, tạo được hồ sơ không có lớp, đầu màn không có dấu gạch thừa", async ({
+  test("B16 bỏ trống Lớp hoặc chỉ gõ khoảng trắng: ô Lớp không báo lỗi, tạo được hồ sơ không có lớp, đầu màn không có dấu gạch thừa", async ({
     page,
   }) => {
     await fillInfo(page, info("Lý Không Ghi Lớp", { className: "" }));
@@ -436,7 +490,6 @@ test.describe("B. B1 khai thông tin", () => {
     await cls.blur();
     await expect(cls).not.toHaveAttribute("aria-invalid", "true");
     await expect(cls).toHaveAccessibleDescription("");
-    await expect(next(page)).toBeEnabled();
     await next(page).click();
     await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
     const head = page.locator("header");
@@ -465,11 +518,9 @@ test.describe("B. B1 khai thông tin", () => {
       await phone.fill(bad);
       await phone.blur();
       await expect(phone, bad).toHaveAccessibleDescription(PHONE_ERROR);
-      await expect(next(page)).toBeDisabled();
     }
     await phone.fill("0912.345.678");
     await expect(phone).not.toHaveAccessibleDescription(PHONE_ERROR);
-    await expect(next(page)).toBeEnabled();
   });
 
   test("B10 Enter gửi form; Enter hai lần liền và bấm đúp chỉ tạo một hồ sơ", async ({ page }) => {

@@ -17,6 +17,8 @@ import { Bottom } from "./parts";
 
 const EMPTY = { fullName: "", className: "", dob: "", phone: "", parentPhone: "" };
 type Key = keyof typeof EMPTY;
+type Checked = Key | "consent";
+const ORDER: Checked[] = ["fullName", "className", "dob", "phone", "parentPhone", "consent"];
 
 const isDuplicate = (data: unknown) =>
   typeof data === "object" && data !== null && "duplicate" in data;
@@ -49,13 +51,14 @@ export function InfoForm({
         }
       : EMPTY,
   );
-  const [touched, setTouched] = useState<Set<Key>>(new Set());
+  const [touched, setTouched] = useState<Set<Checked>>(new Set());
   const [serverError, setServerError] = useState<{ field?: string; message: string } | null>(null);
   const [pending, setPending] = useState(false);
   // Hồ sơ đã có, hay thông tin vừa khai bị báo trùng, thì học sinh đã đồng ý: không hỏi lại.
   const [consent, setConsent] = useState(Boolean(start));
   const [termsOpen, setTermsOpen] = useState(false);
   const termsLinkId = useId();
+  const consentErrorId = useId();
 
   const raw = { ...values, schoolId: school.id, consent };
   const parsed = CustomerForm.safeParse(raw);
@@ -63,7 +66,7 @@ export function InfoForm({
   if (!parsed.success)
     for (const issue of parsed.error.issues)
       if (!errors.has(String(issue.path[0]))) errors.set(String(issue.path[0]), issue.message);
-  const errorOf = (k: Key) =>
+  const errorOf = (k: Checked) =>
     (touched.has(k) ? errors.get(k) : undefined) ??
     (serverError?.field === k ? serverError.message : undefined);
 
@@ -78,9 +81,16 @@ export function InfoForm({
     onBlur: () => setTouched((t) => new Set(t).add(k)),
   });
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!parsed.success || pending) return;
+    if (pending) return;
+    // Nút Tiếp tục luôn bấm được (chốt 2026-12-11): bấm khi còn ô thiếu thì báo lỗi mọi ô và đưa con trỏ tới ô thiếu đầu tiên.
+    if (!parsed.success) {
+      setTouched(new Set(ORDER));
+      const first = ORDER.find((k) => errors.has(k));
+      if (first) (event.currentTarget.elements.namedItem(first) as HTMLElement | null)?.focus();
+      return;
+    }
     setPending(true);
     const { fullName, className, dob, phone, parentPhone } = parsed.data;
     const draft = { fullName, className, dob, phone, parentPhone: parentPhone ?? "" };
@@ -107,25 +117,27 @@ export function InfoForm({
     onSaved();
   }
 
+  const consentError = errorOf("consent");
   const formError =
-    serverError && !(serverError.field && serverError.field in EMPTY) ? serverError.message : "";
+    serverError && !ORDER.includes(serverError.field as Checked) ? serverError.message : "";
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
-      <TextField label="Họ và tên" autoComplete="name" {...field("fullName")} />
+      <TextField label="Họ và tên" autoComplete="name" required {...field("fullName")} />
       <TextField
-        label="Lớp"
+        label="Lớp (không bắt buộc)"
         placeholder="11A3"
         autoComplete="off"
         autoCapitalize="characters"
         {...field("className")}
       />
-      <TextField label="Ngày sinh" type="date" max={vietnamDay()} {...field("dob")} />
+      <TextField label="Ngày sinh" type="date" max={vietnamDay()} required {...field("dob")} />
       <TextField
         label="SĐT"
         type="tel"
         inputMode="numeric"
         autoComplete="off"
+        required
         {...field("phone")}
       />
       {needsParentPhone(values.dob) && (
@@ -134,26 +146,39 @@ export function InfoForm({
           type="tel"
           inputMode="numeric"
           autoComplete="off"
+          required
           {...field("parentPhone")}
         />
       )}
       {!initial && (
-        <div className="flex flex-wrap items-center gap-x-1.5">
-          <Checkbox
-            label="Đồng ý"
-            name="consent"
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-            aria-describedby={termsLinkId}
-          />
-          <button
-            id={termsLinkId}
-            type="button"
-            onClick={() => setTermsOpen(true)}
-            className="min-h-9 text-left text-[13.5px] text-accent-ink underline underline-offset-2"
-          >
-            điều khoản xử lý dữ liệu cá nhân
-          </button>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5">
+            <Checkbox
+              label="Đồng ý"
+              name="consent"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              aria-required
+              aria-invalid={consentError ? true : undefined}
+              aria-describedby={consentError ? `${termsLinkId} ${consentErrorId}` : termsLinkId}
+            />
+            <button
+              id={termsLinkId}
+              type="button"
+              onClick={() => setTermsOpen(true)}
+              className="min-h-9 text-left text-[13.5px] text-accent-ink underline underline-offset-2"
+            >
+              điều khoản xử lý dữ liệu cá nhân
+            </button>
+            <span aria-hidden="true" className="text-[13.5px] text-danger">
+              *
+            </span>
+          </div>
+          {consentError && (
+            <span id={consentErrorId} className="text-[12.5px] text-danger">
+              {consentError}
+            </span>
+          )}
         </div>
       )}
       <Dialog
@@ -180,7 +205,7 @@ export function InfoForm({
         </p>
       )}
       <Bottom sticky>
-        <Button type="submit" large block disabled={!parsed.success || pending}>
+        <Button type="submit" large block disabled={pending}>
           Tiếp tục
         </Button>
       </Bottom>

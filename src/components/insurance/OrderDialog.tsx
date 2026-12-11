@@ -191,7 +191,7 @@ export function OrderDialog({
           <>
             <div className={pair}>
               {text("fullName", "Họ tên học sinh")}
-              {text("className", "Lớp")}
+              {text("className", "Lớp (không bắt buộc)")}
             </div>
             <TextField label="Trường" disabled value={schoolName} />
           </>

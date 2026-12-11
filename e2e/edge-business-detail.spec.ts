@@ -191,7 +191,7 @@ test("Trang 4 URL sai: id không phải uuid, uuid không có trả 404 ở tran
   }
 });
 
-test("Trang 4 Sửa thông tin: ô trống, chỉ khoảng trắng, quá dài, SĐT sai dạng; Huỷ rồi mở lại hiện dữ liệu đã lưu; Enter gửi form; bấm Lưu hai lần chỉ gửi một request", async ({
+test("Trang 4 Sửa thông tin: ô bắt buộc có dấu *, ô Lớp ghi (không bắt buộc); ô trống, chỉ khoảng trắng, quá dài, SĐT sai dạng; Huỷ rồi mở lại hiện dữ liệu đã lưu; Enter gửi form; bấm Lưu hai lần chỉ gửi một request", async ({
   browser,
 }) => {
   const page = await loginAs(browser, "zz_e2e_admin");
@@ -200,11 +200,15 @@ test("Trang 4 Sửa thông tin: ô trống, chỉ khoảng trắng, quá dài, S
   const field = (label: string) => dialog.getByLabel(label, { exact: true });
   const save = dialog.getByRole("button", { name: "Lưu" });
   await page.getByRole("button", { name: "Sửa thông tin" }).click();
+  for (const label of ["Họ tên", "Ngày sinh", "SĐT"])
+    await expect(field(label), label).toHaveAttribute("aria-required", "true");
+  await expect(field("Lớp (không bắt buộc)")).not.toHaveAttribute("aria-required", "true");
+  await expect(dialog.locator('[aria-hidden="true"]', { hasText: "*" })).toHaveCount(3);
   for (const [label, value, message] of [
     ["Họ tên", "", "Nhập họ và tên"],
     ["Họ tên", "     ", "Nhập họ và tên"],
     ["Họ tên", "a".repeat(101), "Tối đa 100 ký tự"],
-    ["Lớp", "1".repeat(21), "Tối đa 20 ký tự"],
+    ["Lớp (không bắt buộc)", "1".repeat(21), "Tối đa 20 ký tự"],
     ["SĐT", "", "SĐT phải có 10 số, bắt đầu bằng 0."],
     ["SĐT", "+84912345678", "SĐT phải có 10 số, bắt đầu bằng 0."],
     ["SĐT", "091234567", "SĐT phải có 10 số, bắt đầu bằng 0."],
@@ -237,7 +241,7 @@ test("Trang 4 Sửa thông tin: ô trống, chỉ khoảng trắng, quá dài, S
       patches.push(r.url());
   });
   await field("Họ tên").fill("  Biên   Sửa    Form   Mới  ");
-  await field("Lớp").fill("12 a1");
+  await field("Lớp (không bắt buộc)").fill("12 a1");
   await field("SĐT").fill("0912 345 678");
   await field("Họ tên").press("Enter");
   await expect(dialog).toHaveCount(0);
@@ -250,7 +254,7 @@ test("Trang 4 Sửa thông tin: ô trống, chỉ khoảng trắng, quá dài, S
   await page.getByRole("button", { name: "Sửa thông tin" }).click();
   await expect(field("Họ tên")).toHaveValue("Biên Sửa Form Mới");
   await field("Họ tên").fill("Biên Sửa Form Hai");
-  await field("Lớp").fill("");
+  await field("Lớp (không bắt buộc)").fill("");
   await save.dblclick();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Biên Sửa Form Hai");

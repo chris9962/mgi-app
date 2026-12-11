@@ -105,11 +105,12 @@ export function EditDetailsDialog({
           defaultValue={state.customer.fullName}
           error={errors.fullName}
           disabled={locked}
+          required={!locked}
           data-autofocus={locked ? undefined : true}
         />
         <TextField
           name="className"
-          label="Lớp"
+          label="Lớp (không bắt buộc)"
           autoComplete="off"
           autoCapitalize="characters"
           defaultValue={state.customer.className}
@@ -125,6 +126,7 @@ export function EditDetailsDialog({
           onChange={(e) => setDob(e.target.value)}
           error={errors.dob}
           disabled={locked}
+          required={!locked}
         />
         <TextField
           name="phone"
@@ -135,6 +137,7 @@ export function EditDetailsDialog({
           defaultValue={state.phone}
           error={errors.phone}
           disabled={locked}
+          required={!locked}
         />
         {needsParentPhone(dob) && (
           <TextField
@@ -146,6 +149,7 @@ export function EditDetailsDialog({
             defaultValue={state.parentPhone ?? ""}
             error={errors.parentPhone}
             disabled={locked}
+            required={!locked}
           />
         )}
         {!locked && formError && (

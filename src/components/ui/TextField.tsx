@@ -10,13 +10,15 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   hint?: string;
 };
 
-export function TextField({ label, error, hint, id, className, ...rest }: Props) {
+// required chỉ hiện dấu * và gắn aria-required, không bật kiểm tra của trình duyệt: form tự kiểm bằng zod.
+export function TextField({ label, error, hint, id, className, required, ...rest }: Props) {
   const auto = useId();
   const inputId = id ?? auto;
   return (
-    <Field id={inputId} label={label} error={error} hint={hint}>
+    <Field id={inputId} label={label} error={error} hint={hint} required={required}>
       <input
         id={inputId}
+        aria-required={required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${inputId}-error` : undefined}
         className={clsx(inputClass, className)}

@@ -222,6 +222,33 @@ const photosDialog = (page: Page, name: string) =>
 const keyOf = (url: string) => new URL(url).pathname;
 const firstPhoto = async (s: ApiStudent) => keyOf((await s.me()).banks[0].slots[0].photo!.url);
 
+test("E12 hộp Sửa thông tin ở màn Kết quả: ô bắt buộc có dấu * và aria-required, ô Lớp ghi (không bắt buộc); dưới 18 tuổi thì SĐT phụ huynh có dấu *", async ({
+  page,
+  request,
+}) => {
+  await atResult(page, request, "Sửa Thông Tin Có Dấu");
+  await page.getByRole("button", { name: "Sửa thông tin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sửa thông tin" });
+  const stars = dialog.locator('[aria-hidden="true"]', { hasText: "*" });
+  for (const label of ["Họ và tên", "Ngày sinh", "SĐT"])
+    await expect(dialog.getByLabel(label, { exact: true }), label).toHaveAttribute(
+      "aria-required",
+      "true",
+    );
+  const cls = dialog.getByLabel("Lớp (không bắt buộc)", { exact: true });
+  await expect(cls).toHaveValue("10A1");
+  await expect(cls).not.toHaveAttribute("aria-required", "true");
+  await expect(stars).toHaveCount(3);
+  await dialog
+    .getByLabel("Ngày sinh", { exact: true })
+    .fill(`${new Date().getFullYear() - 16}-05-20`);
+  await expect(dialog.getByLabel("SĐT phụ huynh", { exact: true })).toHaveAttribute(
+    "aria-required",
+    "true",
+  );
+  await expect(stars).toHaveCount(4);
+});
+
 test("E9 ngân hàng Chờ kiểm tra: bấm dòng mở hộp Ảnh, chọn lại một ảnh thì ảnh mới thay ảnh cũ, ngân hàng vẫn Chờ kiểm tra; Esc và Xong đóng hộp", async ({
   page,
   request,

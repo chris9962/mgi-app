@@ -141,8 +141,10 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
   await expect(details.getByLabel("Lớp")).toHaveValue("12C2");
   await expect(details.getByLabel("Ngày sinh")).toHaveValue("2000-01-01");
   await expect(details.getByLabel("SĐT", { exact: true })).toHaveValue("0977123456");
-  for (const label of ["Họ và tên", "Lớp", "Ngày sinh", "SĐT"])
+  for (const label of ["Họ và tên", "Lớp (không bắt buộc)", "Ngày sinh", "SĐT"])
     await expect(details.getByLabel(label, { exact: true })).toBeDisabled();
+  await expect(details.locator('[aria-required="true"]')).toHaveCount(0);
+  await expect(details.locator('[aria-hidden="true"]', { hasText: "*" })).toHaveCount(0);
   await expect(details.getByRole("button", { name: "Lưu" })).toHaveCount(0);
   await details.getByRole("button", { name: "Đóng" }).last().click();
   await expect(details).toHaveCount(0);
