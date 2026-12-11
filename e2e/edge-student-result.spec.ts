@@ -274,3 +274,19 @@ test("F9 điều khoản đổi sau khi học sinh đã đồng ý: hộp Điề
   await expect(page.getByRole("heading", { name: "Chọn ngân hàng" })).toBeVisible();
   await expect(dialog).toHaveCount(0);
 });
+
+test("F12 điều khoản đổi, máy chưa xem lời cảm ơn: chỉ hộp Điều khoản mở, Đồng ý xong lời cảm ơn mới mở", async ({
+  page,
+  request,
+}) => {
+  const s = await submitted(request, "Đồng Ý Rồi Cảm Ơn");
+  dbOp("consentOld", s.id);
+  await onDevice(page, device(SCHOOL.long, s, false));
+  await page.goto("/");
+  const consent = page.getByRole("dialog", { name: "Điều khoản xử lý dữ liệu cá nhân" });
+  await expect(consent).toBeVisible();
+  await expect(thanksDialog(page)).toHaveCount(0);
+  await consent.getByRole("button", { name: "Đồng ý" }).click();
+  await expect(consent).toHaveCount(0);
+  await expect(thanksDialog(page)).toBeVisible();
+});

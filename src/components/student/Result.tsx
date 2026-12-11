@@ -182,7 +182,7 @@ function GiftBox({ gift, onGift }: { gift: StudentGift; onGift: (bankId: string)
 export const logoOf = (state: StudentState) => (bankId: string) =>
   state.banks.find((b) => b.bankId === bankId)?.logoUrl ?? null;
 
-// holdThanks: hộp Nhận quà đang mở thì lời cảm ơn chờ, mở sau khi hộp quà đóng.
+// holdThanks: hộp Nhận quà hoặc hộp Điều khoản đang mở thì lời cảm ơn chờ, mở sau khi hộp đó đóng.
 export function Result({
   state,
   onGift,

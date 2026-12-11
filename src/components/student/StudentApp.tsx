@@ -736,7 +736,7 @@ function Profile({ state, notice, giftFor, onGift, onChange, onEdit }: ProfilePr
             state={state}
             onGift={(bankId) => onGift({ bankId })}
             onChange={() => onChange()}
-            holdThanks={Boolean(gift)}
+            holdThanks={Boolean(gift) || state.needsConsent}
           />
           {gift}
         </>
