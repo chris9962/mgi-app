@@ -25,9 +25,9 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
 
   await page.getByLabel("Họ và tên", { exact: true }).fill("Trần Minh Anh");
   await page.getByLabel("Lớp").fill("11 a3");
-  await page.getByLabel("Ngày sinh").fill("2000-01-01");
+  await page.getByLabel("Ngày sinh").fill("01/01/2000");
   await expect(page.getByLabel("SĐT phụ huynh")).toHaveCount(0);
-  await page.getByLabel("Ngày sinh").fill(`${new Date().getFullYear() - 16}-05-20`);
+  await page.getByLabel("Ngày sinh").fill(`20/05/${new Date().getFullYear() - 16}`);
   await page.getByLabel("SĐT", { exact: true }).fill("0987 654 321");
   await page.getByLabel("SĐT phụ huynh").fill("0912 345 678");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
@@ -105,7 +105,7 @@ test("tải ảnh lỗi thì khung báo lỗi và thử lại được; ảnh cu
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
   await page.getByLabel("Họ và tên", { exact: true }).fill("Lê Hoàng Nam");
   await page.getByLabel("Lớp").fill("10b1");
-  await page.getByLabel("Ngày sinh").fill("2000-01-01");
+  await page.getByLabel("Ngày sinh").fill("01/01/2000");
   await page.getByLabel("SĐT", { exact: true }).fill("0987000111");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
   await page.getByRole("button", { name: "Tiếp tục" }).click();

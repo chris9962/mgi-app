@@ -297,7 +297,7 @@ test("E12 hộp Sửa thông tin ở màn Kết quả: ô bắt buộc có dấu
   await expect(stars).toHaveCount(3);
   await dialog
     .getByLabel("Ngày sinh", { exact: true })
-    .fill(`${new Date().getFullYear() - 16}-05-20`);
+    .fill(`20/05/${new Date().getFullYear() - 16}`);
   await expect(dialog.getByLabel("SĐT phụ huynh", { exact: true })).toHaveAttribute(
     "aria-required",
     "true",

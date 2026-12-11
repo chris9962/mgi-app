@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { DateField } from "@/components/ui/DateField";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { CONSENT_TITLE } from "@/lib/consent";
@@ -11,6 +12,7 @@ import { vietnamDay } from "@/lib/dates";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import { upsertProfile, writeTab } from "@/lib/studentDevice";
 import type { StudentSchool } from "@/lib/studentState";
+import { dobPickerStart } from "@/lib/typedDate";
 import { ConsentSections } from "./Consent";
 import type { InfoDraft } from "./DuplicateProfile";
 import { Bottom } from "./parts";
@@ -70,14 +72,15 @@ export function InfoForm({
     (touched.has(k) ? errors.get(k) : undefined) ??
     (serverError?.field === k ? serverError.message : undefined);
 
+  const update = (k: Key, value: string) => {
+    setValues((v) => ({ ...v, [k]: value }));
+    if (serverError?.field === k) setServerError(null);
+  };
   const field = (k: Key) => ({
     name: k,
     value: values[k],
     error: errorOf(k),
-    onChange: (e: { target: { value: string } }) => {
-      setValues((v) => ({ ...v, [k]: e.target.value }));
-      if (serverError?.field === k) setServerError(null);
-    },
+    onChange: (e: { target: { value: string } }) => update(k, e.target.value),
     onBlur: () => setTouched((t) => new Set(t).add(k)),
   });
 
@@ -131,7 +134,14 @@ export function InfoForm({
         autoCapitalize="characters"
         {...field("className")}
       />
-      <TextField label="Ngày sinh" type="date" max={vietnamDay()} required {...field("dob")} />
+      <DateField
+        label="Ngày sinh"
+        max={vietnamDay()}
+        pickerStart={dobPickerStart(vietnamDay())}
+        required
+        {...field("dob")}
+        onChange={(v) => update("dob", v)}
+      />
       <TextField
         label="SĐT"
         type="tel"

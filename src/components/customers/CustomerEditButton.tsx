@@ -4,11 +4,13 @@ import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { DateField } from "@/components/ui/DateField";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { CustomerEditForm, needsParentPhone } from "@/lib/customerForm";
 import { vietnamDay } from "@/lib/dates";
+import { dobPickerStart } from "@/lib/typedDate";
 
 export type CustomerEditDefaults = {
   id: string;
@@ -104,13 +106,13 @@ function CustomerEditDialog({
             error={errors.className}
           />
         </div>
-        <TextField
+        <DateField
           name="dob"
           label="Ngày sinh"
-          type="date"
           max={vietnamDay()}
+          pickerStart={dobPickerStart(vietnamDay())}
           value={dob}
-          onChange={(e) => setDob(e.target.value)}
+          onChange={setDob}
           error={errors.dob}
           required
         />

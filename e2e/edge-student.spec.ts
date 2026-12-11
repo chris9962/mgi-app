@@ -457,7 +457,7 @@ test.describe("B. B1 khai thông tin", () => {
 
     await page
       .getByLabel("Ngày sinh", { exact: true })
-      .fill(`${new Date().getFullYear() - 16}-05-20`);
+      .fill(`20/05/${new Date().getFullYear() - 16}`);
     await expect(page.getByLabel("SĐT phụ huynh", { exact: true })).toHaveAttribute(
       "aria-required",
       "true",

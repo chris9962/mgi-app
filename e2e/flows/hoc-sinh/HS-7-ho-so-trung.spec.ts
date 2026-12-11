@@ -7,7 +7,7 @@ const NAME = "Nguyễn Gia Hân";
 const CLASS = "10A2";
 const PHONE_NUMBER = "0905123456";
 const PARENT_PHONE = "0912345678";
-const DOB = `${new Date().getFullYear() - 16}-05-20`;
+const DOB = `20/05/${new Date().getFullYear() - 16}`;
 const BANK = "Ngân hàng TMCP Quân đội (MB Bank)";
 let customerId = "";
 

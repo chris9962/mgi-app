@@ -48,7 +48,7 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp đủ ảnh t
   await test.step("Khai thông tin học sinh và phụ huynh", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).fill(NAME);
     await page.getByLabel("Lớp").fill("11a3");
-    await page.getByLabel("Ngày sinh").fill(`${new Date().getFullYear() - 16}-05-20`);
+    await page.getByLabel("Ngày sinh").fill(`20/05/${new Date().getFullYear() - 16}`);
     await page.getByLabel("SĐT", { exact: true }).fill("0987 654 321");
     await page.getByLabel("SĐT phụ huynh").fill("0912 345 678");
     await page.getByRole("checkbox", { name: "Đồng ý" }).check();

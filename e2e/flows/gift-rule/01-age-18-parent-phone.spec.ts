@@ -61,13 +61,13 @@ test("Ngày sinh quyết định ô SĐT phụ huynh và số nhận mã voucher
   });
 
   await test.step("Sinh đúng ngày này 18 năm trước: không có ô SĐT phụ huynh", async () => {
-    await page.getByLabel("Ngày sinh").fill(full18);
+    await page.getByLabel("Ngày sinh").fill(dmy(full18));
     await expect(parent).toHaveCount(0);
     await note(page, [`Sinh ${dmy(full18)}: đủ 18 tuổi.`, "Không có ô SĐT phụ huynh."], 3500);
   });
 
   await test.step("Sinh sau 1 ngày: hiện ô SĐT phụ huynh", async () => {
-    await page.getByLabel("Ngày sinh").fill(under18);
+    await page.getByLabel("Ngày sinh").fill(dmy(under18));
     await expect(parent).toBeVisible();
     await show(parent);
     await note(

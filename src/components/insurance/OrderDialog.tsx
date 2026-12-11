@@ -5,6 +5,7 @@ import { ClipboardPaste } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { AddressField } from "@/components/ui/AddressField";
 import { Button } from "@/components/ui/Button";
+import { DateField } from "@/components/ui/DateField";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, inputClass } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
@@ -20,6 +21,7 @@ import {
   type InsuranceProduct,
 } from "@/lib/insurance";
 import { ClaimInsuranceForm, InsuranceOrderForm } from "@/lib/insuranceForm";
+import { dobPickerStart } from "@/lib/typedDate";
 import { isDay } from "@/lib/urlParams";
 
 export type OrderFormState = {
@@ -242,7 +244,14 @@ export function OrderDialog({
         )}
         {values.product === "electric" && (
           <div className={pair}>
-            {text("dob", "Ngày sinh", { type: "date", max: vietnamDay() })}
+            <DateField
+              label="Ngày sinh"
+              max={vietnamDay()}
+              pickerStart={dobPickerStart(vietnamDay())}
+              value={values.dob}
+              onChange={(v) => set({ dob: v })}
+              error={errors.dob}
+            />
             {text("householdSize", "Số thành viên trong hộ", { inputMode: "numeric" })}
           </div>
         )}

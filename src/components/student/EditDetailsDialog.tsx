@@ -3,12 +3,14 @@
 import { Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { DateField } from "@/components/ui/DateField";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextField } from "@/components/ui/TextField";
 import { CustomerEditForm, needsParentPhone } from "@/lib/customerForm";
 import { vietnamDay } from "@/lib/dates";
 import { studentApi } from "@/lib/studentApi";
 import type { StudentState } from "@/lib/studentState";
+import { dobPickerStart } from "@/lib/typedDate";
 
 // Sửa ở màn Kết quả tới khi có ngân hàng Đạt (chốt 2026-12-04), sau đó chỉ xem (chốt 2026-12-05); ngân hàng đã có không sửa ở đây vì đổi nó là đổi danh sách ngân hàng được mở.
 export function EditDetailsDialog({
@@ -117,13 +119,13 @@ export function EditDetailsDialog({
           error={errors.className}
           disabled={locked}
         />
-        <TextField
+        <DateField
           name="dob"
           label="Ngày sinh"
-          type="date"
           max={vietnamDay()}
+          pickerStart={dobPickerStart(vietnamDay())}
           value={dob}
-          onChange={(e) => setDob(e.target.value)}
+          onChange={setDob}
           error={errors.dob}
           disabled={locked}
           required={!locked}
