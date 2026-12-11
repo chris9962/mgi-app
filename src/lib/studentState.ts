@@ -24,6 +24,10 @@ export type StudentBankInfo = {
 
 export type CustomerBankStatus = "selected" | "pending" | "passed" | "failed";
 
+// Ngân hàng Chờ kiểm tra vẫn đổi được ảnh, phòng học sinh chọn nhầm ảnh (chốt 2026-12-11).
+export const photosEditable = (status: CustomerBankStatus): boolean =>
+  status === "selected" || status === "pending";
+
 export type StudentPhotoSlot = {
   id: string;
   name: string;

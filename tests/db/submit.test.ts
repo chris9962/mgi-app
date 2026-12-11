@@ -186,7 +186,7 @@ describe("Gửi kiểm tra", () => {
     ]);
   });
 
-  test("sau khi gửi không nộp ảnh, không quay lại, không gửi lại được", async () => {
+  test("sau khi gửi vẫn đổi được ảnh của ngân hàng Chờ kiểm tra (chốt 2026-12-11), không quay lại, không gửi lại được", async () => {
     const c = await student();
     await put(c, "A", "A1");
     await put(c, "A", "A2");
@@ -197,8 +197,8 @@ describe("Gửi kiểm tra", () => {
     const cb = await rowOf(c, "A");
     expect(
       await uploadPhoto(locked, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, fake.store),
-    ).toMatchObject({ ok: false, status: 409 });
-    expect(fake.objects.size).toBe(0);
+    ).toEqual({ ok: true });
+    expect((await rowOf(c, "A")).status).toBe("pending");
     expect(await cancelBanks(locked, fake.store)).toMatchObject({ ok: false, status: 409 });
     expect(await submitForReview(locked)).toMatchObject({ ok: false, status: 409 });
   });
@@ -228,7 +228,7 @@ describe("Gửi kiểm tra từng ngân hàng (chốt 2026-11-17)", () => {
     await put(locked, "B", "B1");
     const state = await studentState(locked, MONTH, fakeStore().store);
     expect(state.banks.map((x) => [x.status, x.slots.length, x.referralCode !== ""])).toEqual([
-      ["pending", 0, false],
+      ["pending", 2, false],
       ["selected", 1, true],
     ]);
     expect(state.eligibleBanks).toEqual([]);
@@ -290,8 +290,8 @@ describe("Màn kết quả", () => {
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
     const state = await studentState(row, MONTH, fakeStore().store);
     expect(state.banks.map((b) => [b.slot, b.status, b.steps, b.slots.length])).toEqual([
-      [1, "pending", null, 0],
-      [2, "pending", null, 0],
+      [1, "pending", null, 2],
+      [2, "pending", null, 1],
     ]);
     expect(state.pendingSince).toBe(row.submittedAt!.toISOString());
     expect(state.phone).toBe(row.phone);

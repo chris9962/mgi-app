@@ -27,6 +27,7 @@ import type {
   StudentVoucher,
 } from "@/lib/studentState";
 import { AddBanksDialog, type AddStart } from "./AddBanksDialog";
+import { BankPhotosDialog } from "./BankPhotosDialog";
 import { ClaimInsuranceDialog } from "./ClaimInsuranceDialog";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { GIFT_LABEL } from "./GiftDialog";
@@ -197,6 +198,9 @@ export function Result({
   const customerId = state.customer.id;
   const [adding, setAdding] = useState<AddStart | null>(null);
   const [editing, setEditing] = useState(false);
+  const [photosOf, setPhotosOf] = useState<string | null>(null);
+  // Ngân hàng vừa có kết quả kiểm tra thì hộp Ảnh tự đóng: dòng đó không còn đổi ảnh được.
+  const photosBank = state.banks.find((b) => b.id === photosOf && b.status === "pending");
   const canAdd = state.school.active && state.eligibleBanks.length > 0;
   const giftOf = new Map(state.gifts.map((g) => [g.bankId, g]));
   // Từ ngân hàng Đạt thứ 2, mỗi ngân hàng một mã voucher 1 năm bảo hiểm (chốt 2026-12-10).
@@ -250,6 +254,32 @@ export function Result({
                 </StatusTag>
               </>
             );
+            const chevron = (
+              <ChevronRight size={18} aria-hidden className="-mr-1 flex-none text-text-2" />
+            );
+            const rowButton =
+              "flex w-full items-center gap-3 px-4 py-3 text-left text-text -outline-offset-2 hover:bg-surface";
+            const extras = (
+              <>
+                {b.failReason && (
+                  <p className="ml-[84px] flex gap-2 rounded-[10px] bg-surface px-2.5 py-2 text-[13px] text-text-2">
+                    <CircleAlert size={16} aria-hidden className="mt-px flex-none text-danger" />
+                    <span className="whitespace-pre-line wrap-anywhere">
+                      {"Lý do: "}
+                      <span className="text-text">{b.failReason}</span>
+                    </span>
+                  </p>
+                )}
+                {b.gift && <BankGiftLine className="ml-[84px]" name={b.name} gift={b.gift} />}
+                {gift && <GiftBox gift={gift} onGift={onGift} />}
+                {insured.has(b.bankId) && (
+                  <p className="ml-[84px] flex items-center gap-1.5 text-[13px] text-text-2">
+                    <ShieldCheck size={15} aria-hidden className="flex-none text-accent-ink" />
+                    Bảo hiểm PVI 1 năm
+                  </p>
+                )}
+              </>
+            );
             return (
               <li key={b.id}>
                 {/* Ngân hàng chọn trong hộp mà chưa gửi: bấm dòng để mở lại hộp ở bước Mở tài khoản. */}
@@ -257,35 +287,24 @@ export function Result({
                   <button
                     type="button"
                     onClick={() => setAdding({ step: 2, bankId: b.id })}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-text -outline-offset-2 hover:bg-surface"
+                    className={rowButton}
                   >
                     {row}
-                    <ChevronRight size={18} aria-hidden className="-mr-1 flex-none text-text-2" />
+                    {chevron}
                   </button>
+                ) : b.status === "pending" ? (
+                  // Bấm dòng Chờ kiểm tra để đổi ảnh; dòng quà nằm ngoài nút (phác thảo 2026-12-11).
+                  <>
+                    <button type="button" onClick={() => setPhotosOf(b.id)} className={rowButton}>
+                      {row}
+                      {chevron}
+                    </button>
+                    <div className="-mt-1 flex flex-col gap-2 px-4 pb-3 empty:hidden">{extras}</div>
+                  </>
                 ) : (
                   <div className="flex flex-col gap-2 px-4 py-3">
                     <div className="flex items-center gap-3">{row}</div>
-                    {b.failReason && (
-                      <p className="ml-[84px] flex gap-2 rounded-[10px] bg-surface px-2.5 py-2 text-[13px] text-text-2">
-                        <CircleAlert
-                          size={16}
-                          aria-hidden
-                          className="mt-px flex-none text-danger"
-                        />
-                        <span className="whitespace-pre-line wrap-anywhere">
-                          {"Lý do: "}
-                          <span className="text-text">{b.failReason}</span>
-                        </span>
-                      </p>
-                    )}
-                    {b.gift && <BankGiftLine className="ml-[84px]" name={b.name} gift={b.gift} />}
-                    {gift && <GiftBox gift={gift} onGift={onGift} />}
-                    {insured.has(b.bankId) && (
-                      <p className="ml-[84px] flex items-center gap-1.5 text-[13px] text-text-2">
-                        <ShieldCheck size={15} aria-hidden className="flex-none text-accent-ink" />
-                        Bảo hiểm PVI 1 năm
-                      </p>
-                    )}
+                    {extras}
                   </div>
                 )}
               </li>
@@ -345,6 +364,9 @@ export function Result({
           onClose={() => setAdding(null)}
           onChange={onChange}
         />
+      )}
+      {photosBank && (
+        <BankPhotosDialog bank={photosBank} onClose={() => setPhotosOf(null)} onChange={onChange} />
       )}
       {editing && (
         <EditDetailsDialog

@@ -15,6 +15,7 @@ import {
   bankPhotoSlots,
   customerBanks,
   customers,
+  photoChecks,
   proofPhotos,
 } from "../../src/server/db/schema";
 import { createBank } from "../../src/server/banks";
@@ -28,6 +29,8 @@ import {
   type Customer,
 } from "../../src/server/customers";
 import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
+import { getCustomerDetail } from "../../src/server/customerDetail";
+import { replacePhoto, reviewCustomerBank } from "../../src/server/review";
 import { BankForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { CustomerForm } from "../../src/lib/customerForm";
@@ -37,6 +40,7 @@ import type { SessionUser } from "../../src/lib/types";
 
 const MONTH = "2026-11";
 let manager: SessionUser;
+let staff: SessionUser;
 let schoolId: string;
 let phoneSeq = 300;
 const bank: Record<string, string> = {};
@@ -97,6 +101,24 @@ async function upload(
       ),
     );
   return { cb, stored: row?.s3Key, result };
+}
+
+const pendingChecks = (customerBankId: string) =>
+  db
+    .select()
+    .from(photoChecks)
+    .where(and(eq(photoChecks.customerBankId, customerBankId), eq(photoChecks.status, "pending")));
+
+// Học sinh đủ ảnh cả 2 ngân hàng rồi bấm Gửi kiểm tra: 2 dòng Chờ kiểm tra.
+async function submitted() {
+  const c = await student();
+  const fake = fakeStore();
+  await upload(c, "A", "A1", fake);
+  await upload(c, "A", "A2", fake);
+  await upload(c, "B", "B1", fake);
+  expect(await submitForReview(c)).toEqual({ ok: true });
+  const [fresh] = await db.select().from(customers).where(eq(customers.id, c.id));
+  return { c: fresh, fake };
 }
 
 const activeRows = (customerBankId: string) =>
@@ -173,6 +195,7 @@ beforeAll(async () => {
     ])
     .returning({ id: bankPhotoSlots.id });
   [slot.A1, slot.A2, slot.Agone, slot.B1] = rows.map((r) => r.id);
+  staff = await makeActor("photo_staff", "staff", [], [bank.A, bank.B]);
 });
 afterAll(cleanTestUsers);
 
@@ -211,32 +234,27 @@ describe("nộp ảnh", () => {
     expect(await activeRows(cbA)).toEqual([]);
   });
 
-  test("hồ sơ đã gửi kiểm tra bị từ chối trước khi ghi S3", async () => {
-    const c = await student();
-    const fake = fakeStore();
-    await upload(c, "A", "A1", fake);
-    await upload(c, "A", "A2", fake);
-    await upload(c, "B", "B1", fake);
-    expect(await submitForReview(c)).toEqual({ ok: true });
-    const [locked] = await db.select().from(customers).where(eq(customers.id, c.id));
+  test("ngân hàng Đạt hoặc Không đạt bị từ chối trước khi ghi S3, ảnh cũ giữ nguyên", async () => {
+    const { c, fake } = await submitted();
+    for (const [key, status] of [
+      ["A", "passed"],
+      ["B", "failed"],
+    ] as const)
+      await db
+        .update(customerBanks)
+        .set({ status })
+        .where(eq(customerBanks.id, (await rowOf(c, key)).id));
     const before = fake.puts();
-    expect(
-      await uploadPhoto(
-        locked,
-        { customerBankId: (await rowOf(c, "A")).id, slotId: slot.A1 },
-        FAKE_WEBP,
-        fake.store,
-      ),
-    ).toMatchObject({ ok: false, status: 409 });
-    expect(
-      await uploadPhoto(
-        c,
-        { customerBankId: (await rowOf(c, "A")).id, slotId: slot.A1 },
-        FAKE_WEBP,
-        fake.store,
-      ),
-    ).toMatchObject({ ok: false, status: 409 });
+    for (const [key, slotKey] of [
+      ["A", "A1"],
+      ["B", "B1"],
+    ] as const)
+      expect((await upload(c, key, slotKey, fake)).result).toMatchObject({
+        ok: false,
+        status: 409,
+      });
     expect(fake.puts()).toBe(before);
+    expect(fake.removed).toEqual([]);
   });
 
   test("file không phải ảnh bị từ chối, không ghi dòng", async () => {
@@ -248,26 +266,31 @@ describe("nộp ảnh", () => {
     expect(fake.objects.size).toBe(0);
   });
 
-  test("hồ sơ bị gửi kiểm tra trong lúc ảnh đang ghi S3 thì từ chối và xoá object vừa ghi", async () => {
+  test("hồ sơ bị gửi kiểm tra trong lúc ảnh đang ghi S3: ảnh mới thay ảnh cũ, xếp lượt kiểm ảnh mới", async () => {
     const c = await student();
     const fake = fakeStore();
     await upload(c, "A", "A2", fake);
     await upload(c, "B", "B1", fake);
-    await upload(c, "A", "A1", fake);
-    const kept = new Set(fake.objects.keys());
+    const old = await upload(c, "A", "A1", fake);
+    const cb = await rowOf(c, "A");
+    let queued = "";
     const store = {
       ...fake.store,
       put: async (bytes: Uint8Array) => {
         const r = await fake.store.put(bytes);
         expect(await submitForReview(c)).toEqual({ ok: true });
+        [{ id: queued }] = await pendingChecks(cb.id);
         return r;
       },
     };
-    const cb = await rowOf(c, "A");
     expect(
       await uploadPhoto(c, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, store),
-    ).toMatchObject({ ok: false, status: 409 });
-    expect(new Set(fake.objects.keys())).toEqual(kept);
+    ).toEqual({ ok: true });
+    expect((await rowOf(c, "A")).status).toBe("pending");
+    expect(fake.removed).toEqual([old.stored!]);
+    const now = await pendingChecks(cb.id);
+    expect(now.length).toBe(1);
+    expect(now[0].id).not.toBe(queued);
   });
 
   test("ghi DB lỗi sau khi đã ghi S3 thì xoá object vừa ghi", async () => {
@@ -361,6 +384,122 @@ describe("nộp ảnh", () => {
       [slot.A2, 241_000],
     ]);
     expect(state.banks[0].slots[1].photo?.url).toContain(stored!);
+  });
+});
+
+describe("đổi ảnh khi ngân hàng Chờ kiểm tra", () => {
+  test("ảnh mới thay ảnh cũ: xoá dòng cũ, xoá object cũ sau commit; ngân hàng vẫn Chờ kiểm tra, giữ giờ gửi", async () => {
+    const { c, fake } = await submitted();
+    const before = await rowOf(c, "A");
+    const old = (await activeRows(before.id)).find((r) => r.slotId === slot.A1)!;
+    const { result, stored } = await upload(c, "A", "A1", fake, new Uint8Array([...FAKE_WEBP, 7]));
+    expect(result).toEqual({ ok: true });
+    const rows = await db
+      .select()
+      .from(proofPhotos)
+      .where(and(eq(proofPhotos.customerBankId, before.id), eq(proofPhotos.slotId, slot.A1)));
+    expect(rows.map((r) => [r.s3Key, r.sizeBytes, r.uploadedBy, r.replacedAt])).toEqual([
+      [stored, 1001, null, null],
+    ]);
+    expect(fake.removed).toEqual([old.s3Key]);
+    expect(fake.objects.has(old.s3Key)).toBe(false);
+    const after = await rowOf(c, "A");
+    expect([after.status, after.submittedAt]).toEqual(["pending", before.submittedAt]);
+  });
+
+  test("khung có kiểm tên hoặc mã thì xếp lượt kiểm ảnh mới; khung không kiểm thì giữ lượt cũ", async () => {
+    const { c, fake } = await submitted();
+    const a = await rowOf(c, "A");
+    const b = await rowOf(c, "B");
+    const [queued] = await pendingChecks(a.id);
+    expect(await pendingChecks(b.id)).toEqual([]);
+    await upload(c, "A", "A2", fake);
+    expect((await pendingChecks(a.id)).map((ch) => ch.id)).toEqual([queued.id]);
+    await upload(c, "B", "B1", fake);
+    expect(await pendingChecks(b.id)).toEqual([]);
+    await upload(c, "A", "A1", fake);
+    const now = await pendingChecks(a.id);
+    expect(now.length).toBe(1);
+    expect(now[0].id).not.toBe(queued.id);
+  });
+
+  test("ngân hàng chuyển Đạt trong lúc ảnh đang ghi S3: từ chối, xoá object vừa ghi, ảnh cũ còn", async () => {
+    const { c, fake } = await submitted();
+    const cb = await rowOf(c, "A");
+    const kept = new Set(fake.objects.keys());
+    const store = {
+      ...fake.store,
+      put: async (bytes: Uint8Array) => {
+        const r = await fake.store.put(bytes);
+        await db.update(customerBanks).set({ status: "passed" }).where(eq(customerBanks.id, cb.id));
+        return r;
+      },
+    };
+    expect(
+      await uploadPhoto(c, { customerBankId: cb.id, slotId: slot.A1 }, FAKE_WEBP, store),
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(new Set(fake.objects.keys())).toEqual(kept);
+    expect((await activeRows(cb.id)).length).toBe(2);
+  });
+
+  test("web nhận khung và ảnh của ngân hàng Chờ kiểm tra, không nhận mã và các bước; ngân hàng Đạt không có khung", async () => {
+    const { c, fake } = await submitted();
+    await db
+      .update(customerBanks)
+      .set({ status: "passed" })
+      .where(eq(customerBanks.id, (await rowOf(c, "B")).id));
+    const [a, b] = (await studentState(c, MONTH, fake.store)).banks;
+    expect([a.status, a.slots.map((s) => [s.id, Boolean(s.photo?.url)])]).toEqual([
+      "pending",
+      [
+        [slot.A1, true],
+        [slot.A2, true],
+      ],
+    ]);
+    expect([a.referralCode, a.qrUrl, a.steps]).toEqual(["", null, null]);
+    expect([b.status, b.slots]).toEqual(["passed", []]);
+  });
+
+  test("nhân viên bấm Đạt với bộ ảnh đã xem trước khi học sinh đổi ảnh: máy chủ từ chối", async () => {
+    const { c, fake } = await submitted();
+    const cb = await rowOf(c, "A");
+    const seen = (await activeRows(cb.id)).map((r) => r.id);
+    await upload(c, "A", "A1", fake, new Uint8Array([...FAKE_WEBP, 9]));
+    expect(
+      await reviewCustomerBank(
+        staff,
+        { customerBankId: cb.id, result: "passed", expected: "pending", photos: seen },
+        null,
+      ),
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      message: "Ảnh vừa được thay. Tải lại trang để xem ảnh mới.",
+    });
+    expect((await rowOf(c, "A")).status).toBe("pending");
+  });
+
+  test("trang quản lý ghi giờ học sinh đổi ảnh cho ảnh gửi sau giờ gửi kiểm tra; ảnh gửi trước và ảnh nhân viên thay thì không", async () => {
+    const { c, fake } = await submitted();
+    const cb = await rowOf(c, "A");
+    await upload(c, "A", "A1", fake, new Uint8Array([...FAKE_WEBP, 5]));
+    const [changed] = (await activeRows(cb.id)).filter((r) => r.slotId === slot.A1);
+    expect(
+      await replacePhoto(
+        staff,
+        { customerBankId: (await rowOf(c, "B")).id, slotId: slot.B1 },
+        FAKE_WEBP,
+        null,
+        fake.store,
+      ),
+    ).toEqual({ ok: true });
+    const detail = await getCustomerDetail(staff, c.id);
+    const at = (bankId: string, slotId: string) =>
+      detail!.banks.find((b) => b.bankId === bankId)!.slots.find((s) => s.id === slotId)!.photo!
+        .studentChangedAt;
+    expect(at(bank.A, slot.A1)).toEqual(changed.createdAt);
+    expect(at(bank.A, slot.A2)).toBeNull();
+    expect(at(bank.B, slot.B1)).toBeNull();
   });
 });
 

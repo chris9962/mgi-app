@@ -1,5 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { photosEditable, type CustomerBankStatus } from "@/lib/studentState";
 import { syncCustomerStatus } from "./customerStatus";
+import { queuePhotoChecks } from "./photoChecks";
 import { db } from "./db/client";
 import { bankPhotoSlots, customerBanks, customers, proofPhotos, schools } from "./db/schema";
 import { deleteImage, presignGet, putImage, type PutResult } from "./storage";
@@ -25,25 +27,21 @@ const fail = (message: string, status: Fail["status"], field?: string): Fail => 
   status,
   field,
 });
-const LOCKED = fail("Hồ sơ đã gửi kiểm tra.", 409);
+const LOCKED = fail("Ngân hàng đã kiểm tra xong.", 409);
+const NO_SLOT = fail("Không tìm thấy khung ảnh.", 404);
 
 type Executor = Pick<typeof db, "select">;
 export type PhotoTarget = { customerBankId: string; slotId: string };
+type Target = { status: CustomerBankStatus; checked: boolean };
 
-// Còn dòng ngân hàng đang chọn thì hồ sơ còn ở bước 3, kể cả khi đã gửi kiểm tra ngân hàng khác.
-async function hasSelectedRows(ex: Executor, customerId: string): Promise<boolean> {
-  const rows = await ex
-    .select({ id: customerBanks.id })
-    .from(customerBanks)
-    .where(and(eq(customerBanks.customerId, customerId), eq(customerBanks.status, "selected")))
-    .limit(1);
-  return rows.length > 0;
-}
-
-// Dòng ngân hàng phải là của học sinh và đang chọn; khung phải thuộc đúng hướng dẫn của dòng đó và chưa bỏ. DB không ràng buộc được điều này.
-async function targetFound(ex: Executor, customerId: string, t: PhotoTarget): Promise<boolean> {
+// Dòng ngân hàng phải là của học sinh; khung phải thuộc đúng hướng dẫn của dòng đó và chưa bỏ. DB không ràng buộc được điều này.
+async function targetOf(ex: Executor, customerId: string, t: PhotoTarget): Promise<Target | null> {
   const [row] = await ex
-    .select({ id: bankPhotoSlots.id })
+    .select({
+      status: customerBanks.status,
+      checkName: bankPhotoSlots.checkName,
+      checkCode: bankPhotoSlots.checkCode,
+    })
     .from(customerBanks)
     .innerJoin(
       bankPhotoSlots,
@@ -53,14 +51,8 @@ async function targetFound(ex: Executor, customerId: string, t: PhotoTarget): Pr
         isNull(bankPhotoSlots.removedAt),
       ),
     )
-    .where(
-      and(
-        eq(customerBanks.id, t.customerBankId),
-        eq(customerBanks.customerId, customerId),
-        eq(customerBanks.status, "selected"),
-      ),
-    );
-  return Boolean(row);
+    .where(and(eq(customerBanks.id, t.customerBankId), eq(customerBanks.customerId, customerId)));
+  return row ? { status: row.status, checked: row.checkName || row.checkCode } : null;
 }
 
 export async function removeQuietly(store: Pick<PhotoStore, "remove">, keys: string[]) {
@@ -77,21 +69,22 @@ export async function uploadPhoto(
   bytes: Uint8Array,
   store = s3PhotoStore,
 ): Promise<{ ok: true } | Fail> {
-  if (!(await hasSelectedRows(db, customer.id))) return LOCKED;
-  if (!(await targetFound(db, customer.id, input))) return fail("Không tìm thấy khung ảnh.", 404);
+  const early = await targetOf(db, customer.id, input);
+  if (!early) return NO_SLOT;
+  if (!photosEditable(early.status)) return LOCKED;
   const up = await store.put(bytes);
   if (!up.ok) return fail(up.message, 400, "file");
   const r = await db
     .transaction(async (tx) => {
-      // Khoá hồ sơ: Gửi kiểm tra hay lần gửi khác cùng khung chạy cùng lúc thì một bên chờ, khung chỉ còn một ảnh.
+      // Khoá hồ sơ: Gửi kiểm tra, nhân viên bấm Đạt hay lần gửi khác cùng khung chạy cùng lúc thì một bên chờ, khung chỉ còn một ảnh.
       await tx
         .select({ id: customers.id })
         .from(customers)
         .where(eq(customers.id, customer.id))
         .for("update");
-      if (!(await hasSelectedRows(tx, customer.id))) return LOCKED;
-      if (!(await targetFound(tx, customer.id, input)))
-        return fail("Không tìm thấy khung ảnh.", 404);
+      const target = await targetOf(tx, customer.id, input);
+      if (!target) return NO_SLOT;
+      if (!photosEditable(target.status)) return LOCKED;
       const old = await tx
         .delete(proofPhotos)
         .where(
@@ -108,6 +101,9 @@ export async function uploadPhoto(
         s3Key: up.key,
         sizeBytes: up.size,
       });
+      // Dòng đang chọn xếp lượt kiểm lúc Gửi kiểm tra; dòng đã gửi thì ảnh mới phải được kiểm lại.
+      if (target.status === "pending" && target.checked)
+        await queuePhotoChecks(tx, [input.customerBankId]);
       return { ok: true as const, oldKeys: old.map((o) => o.key) };
     })
     .catch(async (e) => {

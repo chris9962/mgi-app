@@ -10,7 +10,11 @@ import {
   apiCreate,
   apiPhotos,
   apiPick,
+  apiSubmit,
+  dbOp,
   device,
+  expectInsideScreen,
+  expectNoSideScroll,
   info,
   onDevice,
   withEdgeData,
@@ -192,4 +196,104 @@ test("E8 đang tải ảnh ở một khung: ô chọn của khung đó khoá, kh
     timeout: 30_000,
   });
   await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${BANK_NAME_P1}?`);
+});
+
+// Học sinh đã gửi kiểm tra P1 (2 khung) và P3 (1 khung), đang ở màn Kết quả.
+async function atResult(
+  page: Page,
+  request: import("@playwright/test").APIRequestContext,
+  name: string,
+): Promise<ApiStudent> {
+  const s = await apiCreate(request, SCHOOL.photo, info(name));
+  await apiPick(request, s, [BANK.p1, BANK.p3]);
+  await apiPhotos(request, s);
+  await apiSubmit(request, s);
+  await onDevice(page, device(SCHOOL.photo, s));
+  await page.goto("/");
+  await expect(banks(page)).toBeVisible();
+  return s;
+}
+
+const banks = (page: Page) => page.getByRole("list", { name: "Ngân hàng đã gửi" });
+const bankRow = (page: Page, name: string) =>
+  banks(page).getByRole("button", { name: new RegExp(name) });
+const photosDialog = (page: Page, name: string) =>
+  page.getByRole("dialog", { name: `Ảnh ${name}` });
+const keyOf = (url: string) => new URL(url).pathname;
+const firstPhoto = async (s: ApiStudent) => keyOf((await s.me()).banks[0].slots[0].photo!.url);
+
+test("E9 ngân hàng Chờ kiểm tra: bấm dòng mở hộp Ảnh, chọn lại một ảnh thì ảnh mới thay ảnh cũ, ngân hàng vẫn Chờ kiểm tra; Esc và Xong đóng hộp", async ({
+  page,
+  request,
+}) => {
+  const s = await atResult(page, request, "Đổi Ảnh Chờ Kiểm Tra");
+  const before = await firstPhoto(s);
+  await expect(banks(page).getByRole("button")).toHaveCount(2);
+  await bankRow(page, BANK_NAME_P1).click();
+  const dialog = photosDialog(page, BANK_NAME_P1);
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByText("Đã gửi")).toHaveCount(2);
+  await expect(dialog.getByText(MAIN, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Xong" })).toBeVisible();
+  await expectInsideScreen(page, dialog);
+  await expectNoSideScroll(page);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(bankRow(page, BANK_NAME_P1)).toBeFocused();
+
+  await bankRow(page, BANK_NAME_P1).click();
+  await dialog.getByLabel(`${MAIN}: chọn lại`).setInputFiles({
+    name: "chon-lai.png",
+    mimeType: "image/png",
+    buffer: await sharp({
+      create: { width: 40, height: 60, channels: 3, background: { r: 200, g: 40, b: 40 } },
+    })
+      .png()
+      .toBuffer(),
+  });
+  await expect.poll(() => firstPhoto(s), { timeout: 30_000 }).not.toBe(before);
+  await expect(dialog.getByText("Đang tải ảnh")).toHaveCount(0);
+  await expect(dialog.getByText("Đã gửi")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Xong" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(banks(page).getByText("Chờ kiểm tra")).toHaveCount(2);
+  expect((await s.me()).banks.map((b) => b.status)).toEqual(["pending", "pending"]);
+});
+
+test("E10 file không phải ảnh trong hộp Ảnh: báo lỗi ở khung, ảnh cũ giữ nguyên", async ({
+  page,
+  request,
+}) => {
+  const s = await atResult(page, request, "Đổi Ảnh Sai Tệp");
+  const before = await firstPhoto(s);
+  await bankRow(page, BANK_NAME_P1).click();
+  const dialog = photosDialog(page, BANK_NAME_P1);
+  await dialog.getByLabel(`${MAIN}: chọn lại`).setInputFiles({
+    name: "anh.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("đây không phải ảnh, chỉ là chữ"),
+  });
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: MAIN }).getByRole("alert"),
+  ).toHaveText("Chỉ nhận ảnh jpg, png, webp hoặc heic.");
+  expect(await firstPhoto(s)).toBe(before);
+});
+
+test("E11 ngân hàng có kết quả khi hộp Ảnh đang mở: chọn ảnh thì máy chủ từ chối, hộp đóng, dòng Đạt và Không đạt không bấm được", async ({
+  page,
+  request,
+}) => {
+  const s = await atResult(page, request, "Đổi Ảnh Khi Đã Đạt");
+  const before = await firstPhoto(s);
+  await bankRow(page, BANK_NAME_P1).click();
+  const dialog = photosDialog(page, BANK_NAME_P1);
+  await expect(dialog).toBeVisible();
+  dbOp("review", s.id, "passed,failed");
+  await dialog.getByLabel(`${MAIN}: chọn lại`).setInputFiles(PHOTO);
+  await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+  await expect(banks(page).getByText(/^(✓\s*)?Đạt$/)).toHaveCount(1);
+  await expect(banks(page).getByText("Không đạt", { exact: true })).toHaveCount(1);
+  await expect(banks(page).getByRole("button")).toHaveCount(0);
+  expect(await firstPhoto(s)).toBe(before);
 });

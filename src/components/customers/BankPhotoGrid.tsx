@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { UserLink, type UserRef } from "@/components/users/UserLink";
+import { formatDateTime } from "@/lib/dates";
 
 export type GridSlot = {
   id: string;
   name: string;
-  photo: { id: string; uploadedBy: UserRef | null } | null;
+  photo: { id: string; uploadedBy: UserRef | null; studentChangedAt: Date | null } | null;
 };
 
 export function BankPhotoGrid({
@@ -60,10 +61,16 @@ export function BankPhotoGrid({
                   Chưa có ảnh
                 </span>
               )}
-              {s.photo?.uploadedBy && (
+              {s.photo?.uploadedBy ? (
                 <span className="pb-1.5 text-xs text-text-3">
                   Ảnh thay thế của <UserLink user={s.photo.uploadedBy} linked={linkUsers} />
                 </span>
+              ) : (
+                s.photo?.studentChangedAt && (
+                  <span className="pb-1.5 text-xs text-text-3">
+                    Học sinh đổi ảnh lúc {formatDateTime(s.photo.studentChangedAt)}
+                  </span>
+                )
               )}
             </figure>
           </li>

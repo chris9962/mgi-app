@@ -305,7 +305,7 @@ describe("route nộp ảnh nhận multipart", () => {
     expect(res.status).toBe(400);
   });
 
-  test("hồ sơ chưa chọn ngân hàng thì 409, không ghi S3", async () => {
+  test("hồ sơ chưa chọn ngân hàng thì không có dòng ngân hàng để nộp ảnh: 404, không ghi S3", async () => {
     const res = await photosRoute(
       photoReq(
         form({
@@ -316,7 +316,7 @@ describe("route nộp ảnh nhận multipart", () => {
         `Bearer ${token}`,
       ),
     );
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(404);
   });
 });
 

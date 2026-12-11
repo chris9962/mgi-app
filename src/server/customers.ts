@@ -45,11 +45,12 @@ import type {
   CustomerSelfEditValues,
 } from "@/lib/customerForm";
 import { voucherPhone } from "@/lib/customerForm";
-import type {
-  StudentBank,
-  StudentBankInfo,
-  StudentState,
-  StudentVoucher,
+import {
+  photosEditable,
+  type StudentBank,
+  type StudentBankInfo,
+  type StudentState,
+  type StudentVoucher,
 } from "@/lib/studentState";
 import { voucherState } from "@/lib/voucherState";
 
@@ -643,8 +644,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
     .innerJoin(bankGuides, eq(bankGuides.id, referralCodes.guideId))
     .where(eq(customerBanks.customerId, customer.id))
     .orderBy(asc(customerBanks.slot));
-  // Hướng dẫn, mã và khung ảnh chỉ cần cho dòng đang chọn ở B3; dòng đã gửi web chỉ hiện trạng thái.
-  const guide = rows.some((r) => r.status === "selected");
+  // Hướng dẫn và mã chỉ cần cho dòng đang chọn ở B3; khung ảnh thêm cho dòng Chờ kiểm tra để học sinh đổi ảnh.
+  const guide = rows.some((r) => photosEditable(r.status));
   const [slots, photos] = guide
     ? await Promise.all([
         db
@@ -693,7 +694,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
         r.status === "selected" ? await studentSteps(storedGuideSteps(r.guideSteps), store) : null,
       slots: await Promise.all(
         slots
-          .filter((s) => r.status === "selected" && s.guideId === r.guideId)
+          .filter((s) => photosEditable(r.status) && s.guideId === r.guideId)
           .map(async (s) => {
             const photo = photos.find((p) => p.customerBankId === r.id && p.slotId === s.id);
             return {

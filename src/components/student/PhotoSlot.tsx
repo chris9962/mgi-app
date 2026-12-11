@@ -39,7 +39,7 @@ export function PhotoSlot({
   onBusy,
   onViewSample,
 }: {
-  index: number;
+  index?: number;
   customerBankId: string;
   slot: StudentPhotoSlot;
   onSaved: () => Promise<void>;
@@ -75,7 +75,8 @@ export function PhotoSlot({
   return (
     <li className="flex flex-col gap-2">
       <span className="text-sm font-semibold">
-        {index}. {slot.name}
+        {index !== undefined && `${index}. `}
+        {slot.name}
       </span>
       <div className="grid grid-cols-2 gap-2">
         {slot.sampleUrl ? (

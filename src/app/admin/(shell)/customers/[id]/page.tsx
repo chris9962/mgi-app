@@ -172,6 +172,7 @@ function BankCard({
                   s.photo.uploaderId && s.photo.uploadedBy
                     ? { id: s.photo.uploaderId, fullName: s.photo.uploadedBy }
                     : null,
+                studentChangedAt: s.photo.studentChangedAt,
               },
             }))}
             fullName={customer.fullName}

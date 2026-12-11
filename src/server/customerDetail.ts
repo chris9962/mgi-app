@@ -45,6 +45,8 @@ export type DetailPhoto = {
   uploaderId: string | null;
   uploadedBy: string | null;
   createdAt: Date;
+  // Ảnh học sinh gửi sau giờ gửi kiểm tra của dòng: học sinh đổi ảnh lúc ngân hàng Chờ kiểm tra.
+  studentChangedAt: Date | null;
 };
 export type DetailSlot = { id: string; name: string; removed: boolean; photo: DetailPhoto | null };
 export type DetailBank = {
@@ -141,6 +143,7 @@ export async function getCustomerDetail(
       reviewerId: customerBanks.reviewedBy,
       reviewer: users.fullName,
       reviewedAt: customerBanks.reviewedAt,
+      submittedAt: customerBanks.submittedAt,
       note: customerBanks.note,
       failReason: customerBanks.failReason,
     })
@@ -298,6 +301,8 @@ export async function getCustomerDetail(
           uploaderId: ph.uploaderId,
           uploadedBy: ph.uploadedBy,
           createdAt: ph.createdAt,
+          studentChangedAt:
+            !ph.uploaderId && r.submittedAt && ph.createdAt > r.submittedAt ? ph.createdAt : null,
         }));
       const check = checks.find((ch) => ch.customerBankId === r.id);
       return {
