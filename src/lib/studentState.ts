@@ -13,6 +13,7 @@ export type StudentSchool = {
 export type StudentBankInfo = {
   id: string;
   name: string;
+  kind: "bank" | "wallet";
   logoUrl: string | null;
   hotline: string | null;
   overview: string | null;

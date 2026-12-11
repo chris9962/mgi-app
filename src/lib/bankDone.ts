@@ -77,13 +77,26 @@ export function bankDoneView(state: StudentState, bankId: string): DoneView | nu
     (b) => b.status === "selected" && b.added === bank.added && b.id !== bank.id,
   );
   const canAdd = state.school.active && state.eligibleBanks.length > 0;
+  const range = `Quà từ ${MIN_BANK_GIFT.toLocaleString("vi-VN")} đến ${money(MAX_BANK_GIFT)} vào tài khoản`;
+  // Ví tặng xu, không chuyển tiền vào tài khoản: khung Mở thêm ghi theo loại của ngân hàng còn mở được (chốt 2026-12-11).
+  const wallets = state.eligibleBanks.filter((b) => b.kind === "wallet");
+  const addGift =
+    wallets.length === state.eligibleBanks.length
+      ? wallets.length === 1
+        ? giftText(wallets[0].name, null)
+        : `${bankGiftLabel(null)} vào ví`
+      : wallets.length
+        ? `${range}, hoặc ${bankGiftLabel(null)} vào ví`
+        : range;
   const nextLines = (b: StudentBank | null): DoneLine[] => [
     INSURANCE,
     {
       icon: "gift",
-      text: b?.giftOffer
-        ? giftText(b.name, b.giftOffer.amount)
-        : `Quà từ ${MIN_BANK_GIFT.toLocaleString("vi-VN")} đến ${money(MAX_BANK_GIFT)} vào tài khoản${b ? ` ${b.name}` : ""}`,
+      text: !b
+        ? addGift
+        : b.giftOffer
+          ? giftText(b.name, b.giftOffer.amount)
+          : `${range} ${b.name}`,
     },
     ...(n + 1 === 2 ? [FUND] : []),
   ];

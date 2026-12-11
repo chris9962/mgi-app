@@ -75,6 +75,7 @@ type Candidate = {
   id: string;
   bankId: string;
   bankName: string;
+  bankKind: "bank" | "wallet";
   bankLogoKey: string | null;
   bankHotline: string | null;
   bankOverview: string | null;
@@ -103,6 +104,7 @@ async function loadCandidates(
       id: referralCodes.id,
       bankId: referralCodes.bankId,
       bankName: banks.name,
+      bankKind: banks.kind,
       bankLogoKey: banks.logoKey,
       bankHotline: banks.hotline,
       bankOverview: banks.overview,
@@ -167,6 +169,7 @@ function banksOf(candidates: Candidate[]): ProgramBank[] {
     .map((c) => ({
       id: c.bankId,
       name: c.bankName,
+      kind: c.bankKind,
       logoKey: c.bankLogoKey,
       hotline: c.bankHotline,
       overview: c.bankOverview,

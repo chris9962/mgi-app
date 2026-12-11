@@ -34,7 +34,7 @@ const state = (banks: StudentBank[], eligible: number, bankTotal = 4): StudentSt
   ({
     banks,
     bankTotal,
-    eligibleBanks: Array.from({ length: eligible }, (_, i) => ({ id: `e${i}` })),
+    eligibleBanks: Array.from({ length: eligible }, (_, i) => ({ id: `e${i}`, kind: "bank" })),
     school: { id: "s", name: "THPT", active: true },
   }) as unknown as StudentState;
 
@@ -209,6 +209,49 @@ describe("khung nhiệm vụ ghi đúng quà của mã ngân hàng kế", () => 
       icon: "gift",
       text: "ShopeePay tặng 80 xu và voucher",
     });
+  });
+});
+
+// Khung Mở thêm ghi quà theo loại của ngân hàng còn mở thêm được: ví không có tiền vào tài khoản (chốt 2026-12-11).
+describe("khung Mở thêm 1 ngân hàng ghi quà theo ngân hàng còn mở được", () => {
+  const done = [
+    bank("mb", "MB Bank", "passed", money(30000)),
+    bank("tp", "TPBank", "pending", money(20000)),
+  ];
+  const addLine = (eligible: { name: string; kind: "bank" | "wallet" }[]) => {
+    const s = state(done, 0, 4);
+    s.eligibleBanks = eligible.map((e, i) => ({
+      id: `e${i}`,
+      ...e,
+    })) as StudentState["eligibleBanks"];
+    return bankDoneView(s, "tp")!.mission?.lines[1];
+  };
+  test("chỉ còn ví ShopeePay: ghi quà của ví", () => {
+    expect(addLine([{ name: "ShopeePay", kind: "wallet" }])).toEqual({
+      icon: "gift",
+      text: "ShopeePay tặng 80 xu và voucher",
+    });
+  });
+  test("chỉ còn nhiều ví: ghi 80 xu và voucher vào ví", () => {
+    expect(
+      addLine([
+        { name: "ShopeePay", kind: "wallet" },
+        { name: "MoMo", kind: "wallet" },
+      ])?.text,
+    ).toBe("80 xu và voucher vào ví");
+  });
+  test("còn cả ngân hàng và ví: ghi khoảng tiền hoặc xu vào ví", () => {
+    expect(
+      addLine([
+        { name: "VPBank", kind: "bank" },
+        { name: "ShopeePay", kind: "wallet" },
+      ])?.text,
+    ).toBe("Quà từ 10.000 đến 50.000 đồng vào tài khoản, hoặc 80 xu và voucher vào ví");
+  });
+  test("chỉ còn ngân hàng: ghi khoảng tiền", () => {
+    expect(addLine([{ name: "VPBank", kind: "bank" }])?.text).toBe(
+      "Quà từ 10.000 đến 50.000 đồng vào tài khoản",
+    );
   });
 });
 
