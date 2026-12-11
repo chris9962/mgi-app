@@ -372,12 +372,12 @@ export async function saveGuides(
     return before?.slots.some((s) => !g.slots.some((n) => n.id === s.id)) ? [before.id] : [];
   });
   return db.transaction(async (tx) => {
-    // Khoá hướng dẫn trước khi đếm mã: hộp mã ghi mã mới cùng lúc phải chờ, không gắn vào hướng dẫn đang xoá.
+    // Khoá hướng dẫn trước khi đếm mã: hộp mã (for share) phải chờ; no key update để học sinh chọn ngân hàng (khoá ngoại) không chờ, không khoá vòng với khoá hồ sơ.
     await tx
       .select({ id: bankGuides.id })
       .from(bankGuides)
       .where(eq(bankGuides.bankId, bankId))
-      .for("update");
+      .for("no key update");
     if (removed.length) {
       const [used] = await tx
         .select({ n: count() })

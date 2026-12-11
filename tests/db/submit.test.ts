@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
+import { Client } from "pg";
 import {
   FAKE_WEBP,
   TEST_NAME,
@@ -16,6 +17,7 @@ import {
   customerBanks,
   customers,
   photoChecks,
+  referralCodes,
   vouchers,
 } from "../../src/server/db/schema";
 import { createBank, getGuides, saveGuides } from "../../src/server/banks";
@@ -405,4 +407,69 @@ describe("Nhân viên bỏ khung ảnh học sinh còn thiếu (chốt 2026-12-1
       .where(and(eq(auditLog.action, "save_bank_guides"), eq(auditLog.targetId, bank.C)));
     expect((audit.detail as { submitted: string[] }).submitted).toEqual([doneRow.id]);
   });
+
+  test("lần lưu đang chờ khoá hồ sơ không chặn học sinh khác chọn ngân hàng đó", async () => {
+    const [extra] = await db
+      .insert(bankPhotoSlots)
+      .values({ bankId: bank.C, guideId: guide.C, name: "C sẽ bỏ lần 2", sortOrder: 1 })
+      .returning({ id: bankPhotoSlots.id });
+    const z = await student([bank.C]);
+    const y = await createCustomer(
+      CustomerForm.parse({
+        schoolId,
+        fullName: "Học Sinh Chọn Sau",
+        className: "",
+        phone: "0987000999",
+        dob: "2000-01-01",
+        consent: true,
+      }),
+      null,
+    );
+    if (!y.ok) throw new Error(y.message);
+    const [code] = await db.select().from(referralCodes).where(eq(referralCodes.bankId, bank.C));
+    const holder = new Client({ connectionString: process.env.DATABASE_URL });
+    const chooser = new Client({ connectionString: process.env.DATABASE_URL });
+    await Promise.all([holder.connect(), chooser.connect()]);
+    try {
+      await holder.query("begin");
+      await holder.query("select id from customers where id = $1 for update", [z.id]);
+      const g = (await getGuides(bank.C))!.guides[0];
+      const saving = saveGuides(
+        manager,
+        bank.C,
+        GuideForm.parse({
+          seenGuideIds: [g.id],
+          guides: [
+            {
+              id: g.id,
+              name: g.name,
+              seenSlotIds: g.slots.map((x) => x.id),
+              slots: g.slots.filter((x) => x.id !== extra.id),
+            },
+          ],
+        }),
+      );
+      for (let i = 0; i < 50; i++) {
+        const { rows } = await chooser.query(
+          "select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
+        );
+        if (rows[0].n > 0) break;
+        await Bun.sleep(100);
+      }
+      // Chọn ngân hàng thêm dòng có khoá ngoại tới hướng dẫn: lần lưu đang giữ hướng dẫn mà chặn bước này thì ba thao tác có thể khoá vòng nhau.
+      await chooser.query("begin");
+      await chooser.query("set local lock_timeout = '2s'");
+      await chooser.query(
+        "insert into customer_banks (customer_id, bank_id, slot, referral_code_id, referral_code, guide_id, year_month) values ($1, $2, 1, $3, $4, $5, $6)",
+        [y.id, bank.C, code.id, code.code, guide.C, MONTH],
+      );
+      await chooser.query("rollback");
+      await holder.query("commit");
+      expect(await saving).toEqual({ ok: true });
+    } finally {
+      await holder.query("rollback").catch(() => {});
+      await chooser.query("rollback").catch(() => {});
+      await Promise.all([holder.end(), chooser.end()]);
+    }
+  }, 20000);
 });
