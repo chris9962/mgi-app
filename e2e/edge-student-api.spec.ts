@@ -196,14 +196,16 @@ test("G7 giữ chỗ hai lần cùng ngân hàng, ngân hàng không ở trườ
   expect((await s.me()).banks.map((b) => b.bankId)).toEqual([BANK.p1, BANK.p3]);
 });
 
-test("G8 gửi kiểm tra khi còn khung trống, rồi gửi lần hai: 400, 409", async ({ request }) => {
-  const s = await atB3(request, "Gửi Thiếu Ảnh");
-  const submit = () => request.post(`${STUDENT}/api/customers/me/submit`, { headers: s.auth });
-  await apiPhotos(request, s, [SLOT.p3]);
-  expect(await vietnamese400(await submit())).toBe("Còn khung chưa có ảnh.");
-  await apiPhotos(request, s, [SLOT.p1Main, SLOT.p1Transfer]);
-  expect((await submit()).status()).toBe(204);
-  expect((await submit()).status()).toBe(409);
+test("G8 ngân hàng còn khung trống thì vẫn đang làm; ảnh cuối lưu xong thì ngân hàng Chờ kiểm tra, ngân hàng kia vẫn đang làm", async ({
+  request,
+}) => {
+  const s = await atB3(request, "Ảnh Cuối Là Gửi");
+  await apiPhotos(request, s, [SLOT.p1Transfer, SLOT.p3]);
+  expect((await s.me()).banks.map((b) => b.status)).toEqual(["selected", "selected"]);
+  await apiPhotos(request, s, [SLOT.p1Main, SLOT.p3]);
+  const me = await s.me();
+  expect(me.banks.map((b) => b.status)).toEqual(["pending", "selected"]);
+  expect(me.customer.status).toBe("pending_review");
 });
 
 test("G9 nộp ảnh vào dòng ngân hàng của học sinh khác, vào khung của ngân hàng khác: 404, không ghi ảnh", async ({

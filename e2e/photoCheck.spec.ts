@@ -1,4 +1,4 @@
-import { confirmSend, dismissThanks, guideStep, tabPanel } from "./edge-student-support";
+import { closeDone, guideStep, tabPanel } from "./edge-student-support";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -57,15 +57,16 @@ async function submitWithScreens(browser: Browser) {
     const names = await panel
       .locator('input[type="file"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0]));
-    for (const name of names) {
+    for (const [i, name] of names.entries()) {
       await panel
         .getByLabel(`${name}: chọn ảnh`)
         .setInputFiles({ name: "man-hinh.png", mimeType: "image/png", buffer });
-      await expect(panel.getByLabel(`${name}: chọn lại`)).toBeAttached({ timeout: 30_000 });
+      // Ảnh cuối lưu xong là ngân hàng Chờ kiểm tra: khung không còn nút chọn lại, hộp chúc mừng mở.
+      if (i < names.length - 1)
+        await expect(panel.getByLabel(`${name}: chọn lại`)).toBeAttached({ timeout: 30_000 });
     }
-    await confirmSend(page);
+    await closeDone(page, `Hoàn thành ${tab}!`);
   }
-  await dismissThanks(page);
   await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   await expect(page.getByText("Xác thực ảnh")).toHaveCount(0);
 }

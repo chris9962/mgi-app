@@ -14,11 +14,10 @@ import {
 } from "../../../scripts/video-data";
 import {
   cameraOptions,
-  confirmSend,
+  doneDialog,
   guideStep,
   qrCamera,
   tabPanel,
-  thanksDialog,
 } from "../../edge-student-support";
 import { ADMIN, PHONE, STUDENT, expect, note, test, videoWorkers } from "../support";
 import { flowVideo } from "../video";
@@ -95,15 +94,17 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     };
     const slots =
       code === VIDEO_WALLET.code ? VIDEO_WALLET.slots : guides.find((g) => g.code === code)!.slots!;
-    for (const slot of slots) {
+    for (const [i, slot] of slots.entries()) {
       const input = panel.getByLabel(`${slot.name}: chọn ảnh`, { exact: true });
       await input.evaluate((el) =>
         el.closest("li")!.scrollIntoView({ behavior: "smooth", block: "center" }),
       );
       await input.setInputFiles(file);
-      await expect(
-        panel.getByLabel(`${slot.name}: chọn lại`, { exact: true }).first(),
-      ).toBeAttached({ timeout: 30_000 });
+      // Ảnh cuối lưu xong là ngân hàng Chờ kiểm tra: khung không còn nút chọn lại, hộp chúc mừng mở.
+      if (i < slots.length - 1)
+        await expect(
+          panel.getByLabel(`${slot.name}: chọn lại`, { exact: true }).first(),
+        ).toBeAttached({ timeout: 30_000 });
     }
   }
 
@@ -197,27 +198,29 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await submitPhotos("MB");
   });
 
-  await test.step("Đủ ảnh thì bấm Gửi kiểm tra", async () => {
-    await look(page);
-    await confirmSend(page);
+  await test.step("Đủ ảnh: hộp chúc mừng kèm lời cảm ơn, bấm Làm tiếp ShopeePay", async () => {
+    const done = doneDialog(page, new RegExp(`^Hoàn thành .*${MB}`));
+    await expect(done).toBeVisible({ timeout: 30_000 });
+    await note(
+      page,
+      ["Đủ ảnh là MB Bank tự chuyển Chờ kiểm tra.", "Lần đầu, hộp có lời cảm ơn."],
+      3500,
+    );
+    await done.getByRole("button", { name: `Làm tiếp ${SPP}` }).click();
+    await expect(done).toHaveCount(0);
     await expect(tab(MB)).toContainText("đã gửi");
   });
 
-  await test.step("ShopeePay: chọn ảnh, bấm Gửi kiểm tra", async () => {
+  await test.step("ShopeePay: chọn ảnh, hộp chúc mừng mở, bấm Để sau", async () => {
     await expect(tab(SPP)).toHaveAttribute("aria-selected", "true");
     await look(page);
     await guideStep(panel, "Gửi ảnh chụp màn hình");
     await submitPhotos(VIDEO_WALLET.code);
-    await look(page);
-    await confirmSend(page);
-  });
-
-  await test.step("Đóng lời cảm ơn", async () => {
-    const thanks = thanksDialog(page);
-    await expect(thanks).toBeVisible();
-    await look(page);
-    await thanks.getByRole("button", { name: "Đóng" }).last().click();
-    await expect(thanks).toHaveCount(0);
+    const done = doneDialog(page, `Hoàn thành ${SPP}!`);
+    await expect(done).toBeVisible({ timeout: 30_000 });
+    await look(page, 2500);
+    await done.getByRole("button", { name: "Để sau" }).click();
+    await expect(done).toHaveCount(0);
   });
 
   await test.step("Chờ nhân viên kiểm tra", async () => {

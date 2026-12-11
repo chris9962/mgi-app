@@ -1,10 +1,4 @@
-import {
-  confirmSend,
-  dismissThanks,
-  guideStep,
-  sendDialog,
-  tabPanel,
-} from "./edge-student-support";
+import { closeDone, doneDialog, guideStep, tabPanel } from "./edge-student-support";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
@@ -19,7 +13,7 @@ test.use({
 
 const PHOTO = "public/brand/photo.jpg";
 
-test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, nộp ảnh mọi khung, gửi kiểm tra", async ({
+test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, nộp ảnh mọi khung thì ngân hàng Chờ kiểm tra, hộp chúc mừng mở", async ({
   page,
 }) => {
   await page.goto("/");
@@ -64,7 +58,7 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
     "aria-selected",
     "true",
   );
-  await expect(sendDialog(page)).toHaveCount(0);
+  await expect(doneDialog(page)).toHaveCount(0);
 
   await page.getByRole("tab", { name: /ZZE2E HS VPBank/ }).click();
   const panel = tabPanel(page);
@@ -88,27 +82,24 @@ test("Học sinh quét link trường, khai thông tin, chọn 2 ngân hàng, n�
     const names = await panel
       .locator('input[type="file"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0]));
-    for (const name of names) {
+    for (const [i, name] of names.entries()) {
       await panel.getByLabel(`${name}: chọn ảnh`).setInputFiles(PHOTO);
-      await expect(panel.getByLabel(`${name}: chọn lại`)).toBeAttached({ timeout: 30_000 });
+      // Ảnh cuối lưu xong là ngân hàng Chờ kiểm tra: khung không còn nút chọn lại, hộp chúc mừng mở.
+      if (i < names.length - 1)
+        await expect(panel.getByLabel(`${name}: chọn lại`)).toBeAttached({ timeout: 30_000 });
     }
-    // Nộp xong ảnh cuối thì hộp hỏi đã hoàn thành tự mở và Radix ẩn thanh tab khỏi cây trợ năng; xác nhận gửi riêng ngân hàng này.
-    await expect(
-      page.getByRole("tab", { name: new RegExp(tab), includeHidden: true }),
-    ).toContainText("đủ ảnh");
-    await confirmSend(page);
+    await closeDone(page, `Hoàn thành ${tab}!`);
   }
-  await dismissThanks(page);
   await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   await expect(page.getByText(/voucher/i)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Trần Minh Anh - 11A3" })).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Gửi kiểm tra" })).toHaveCount(0);
+  await expect(doneDialog(page)).toHaveCount(0);
 });
 
-test("đang tải ảnh thì không gửi kiểm tra được; tải ảnh lỗi thì khung báo lỗi và thử lại được", async ({
+test("tải ảnh lỗi thì khung báo lỗi và thử lại được; ảnh cuối đang tải thì hộp chúc mừng chưa mở, tải xong mới mở", async ({
   page,
 }) => {
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
@@ -123,16 +114,13 @@ test("đang tải ảnh thì không gửi kiểm tra được; tải ảnh lỗi
   await page.getByRole("button", { name: "Tiếp tục" }).click();
 
   const panel = tabPanel(page);
-  for (const tab of ["ZZE2E HS MB", "ZZE2E HS TPBank"]) {
-    await page.getByRole("tab", { name: new RegExp(tab) }).click();
-    await guideStep(panel, "Gửi ảnh chụp màn hình");
-    await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
-    await expect(panel.getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached({
-      timeout: 30_000,
-    });
-    // Hộp hỏi đã hoàn thành tự mở: để sau, test này kiểm lúc đang tải ảnh.
-    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
-  }
+  await page.getByRole("tab", { name: /ZZE2E HS MB/ }).click();
+  await guideStep(panel, "Gửi ảnh chụp màn hình");
+  await page.route("**/api/customers/me/photos", (route) => route.abort("connectionreset"));
+  await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
+  await expect(panel.getByRole("alert")).toContainText("Không tải được ảnh");
+  await expect(panel.getByText("Đang tải ảnh")).toHaveCount(0);
+  await page.unroute("**/api/customers/me/photos");
 
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -140,20 +128,12 @@ test("đang tải ảnh thì không gửi kiểm tra được; tải ảnh lỗi
     await gate;
     await route.continue();
   });
-  await panel.getByLabel("Ảnh màn hình chính: chọn lại").setInputFiles(PHOTO);
+  await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
   await expect(panel.getByText("Đang tải ảnh")).toBeVisible();
+  await expect(doneDialog(page)).toHaveCount(0);
   release();
-  await expect(panel.getByText("Đang tải ảnh")).toHaveCount(0, { timeout: 30_000 });
-  await expect(sendDialog(page)).toHaveCount(0);
-  await page.unroute("**/api/customers/me/photos");
-
-  await page.route("**/api/customers/me/photos", (route) => route.abort("connectionreset"));
-  await panel.getByLabel("Ảnh màn hình chính: chọn lại").setInputFiles(PHOTO);
-  await expect(panel.getByRole("alert")).toContainText("Không tải được ảnh");
-  await expect(panel.getByText("Đang tải ảnh")).toHaveCount(0);
-  await page.unroute("**/api/customers/me/photos");
-  await panel.getByLabel("Ảnh màn hình chính: chọn lại").setInputFiles(PHOTO);
-  await expect(panel.getByRole("alert")).toHaveCount(0, { timeout: 30_000 });
+  await closeDone(page, "Hoàn thành ZZE2E HS MB!");
+  await expect(page.getByRole("tab", { name: /ZZE2E HS MB/ })).toContainText("đã gửi");
 });
 
 test("ảnh 15 MB gửi qua API tới đủ route: proxy không cắt body ở 10 MB, máy chủ đổi sang WebP", async ({

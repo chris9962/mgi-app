@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import QRCode from "qrcode";
-import { DEFAULT_THANKS_TEXT } from "../src/lib/settingsForm";
 
 export const STUDENT = "http://bank.localhost:3100";
 export const ORIGIN = { Origin: STUDENT };
@@ -105,11 +104,6 @@ export async function apiPhotos(request: APIRequestContext, s: ApiStudent, skip:
     }
 }
 
-export async function apiSubmit(request: APIRequestContext, s: ApiStudent) {
-  const res = await request.post(`${STUDENT}/api/customers/me/submit`, { headers: s.auth });
-  expect(res.status(), await res.text()).toBe(204);
-}
-
 let deviceSeq = 0;
 // Máy của học sinh giữ trường và danh sách hồ sơ trong localStorage: đặt một lần ở lần mở trang kế tiếp, tải lại thì giữ thứ web đã ghi.
 export async function onDevice(page: Page, store: Record<string, string>) {
@@ -128,7 +122,7 @@ export async function onDevice(page: Page, store: Record<string, string>) {
   );
 }
 
-// seenThanks: test không kiểm lời cảm ơn thì coi như đã đóng, modal không chặn thao tác trên màn Kết quả.
+// seenThanks: test không kiểm lời cảm ơn thì coi như đã xem, hộp chúc mừng đầu tiên không kèm lời cảm ơn.
 export const device = (schoolId: string, s?: ApiStudent, seenThanks = true) => ({
   "mgi.schoolId": schoolId,
   ...(s ? { "mgi.profiles": JSON.stringify([{ id: s.id, schoolId, token: s.token }]) } : {}),
@@ -300,37 +294,24 @@ export const cameraOptions = (file: string) => ({
   permissions: ["camera"],
 });
 
-// Gửi kiểm tra từng ngân hàng (2026-11-17): hộp "Đã hoàn thành ...?" tự mở khi ngân hàng vừa đủ ảnh, khi vào màn còn ngân hàng đủ ảnh chưa gửi, và sau khi gửi một ngân hàng mà ngân hàng kế đã đủ ảnh.
-export const sendDialog = (page: Page) => page.getByRole("dialog", { name: "Gửi kiểm tra" });
+// Ảnh cuối của ngân hàng lưu xong thì hộp chúc mừng mở (2026-12-11); hồ sơ đủ ảnh từ trước khi mở trang thì không mở.
+export const doneDialog = (page: Page, name: string | RegExp = /^Hoàn thành /) =>
+  page.getByRole("dialog", { name });
+
+// Hộp cuối chỉ có nút Xem quà, không có Để sau: đóng bằng Esc thì dùng được cho mọi hộp chúc mừng.
+export async function closeDone(page: Page, name?: string | RegExp) {
+  const dialog = doneDialog(page, name);
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+}
 
 // Hướng dẫn chỉ hiện từng bước một: mã giới thiệu ở bước "Sao chép mã giới thiệu", khung ảnh ở bước "Gửi ảnh chụp màn hình".
 export const guideStep = (panel: Locator, label: string) =>
   panel.getByRole("button", { name: new RegExp(`^Bước \\d+: ${label}`) }).click();
 
-// Khung cuối có ảnh thì hộp Gửi kiểm tra tự mở; Radix Dialog ẩn phần còn lại khỏi cây trợ năng nên tìm tab đang mở bằng CSS.
+// Khung cuối có ảnh thì hộp chúc mừng tự mở; Radix Dialog ẩn phần còn lại khỏi cây trợ năng nên tìm tab đang mở bằng CSS.
 export const tabPanel = (page: Page) => page.locator('[role="tabpanel"]:not([hidden])');
-
-// Hồ sơ dựng qua API đã đủ ảnh một ngân hàng thì vào màn là hộp hỏi gửi mở: test không kiểm việc gửi thì đóng để bấm tiếp được.
-export async function dismissSend(page: Page) {
-  await sendDialog(page)
-    .waitFor({ state: "visible", timeout: 5_000 })
-    .catch(() => {});
-  if (await sendDialog(page).count())
-    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
-  await expect(sendDialog(page)).toHaveCount(0);
-}
-export async function confirmSend(page: Page) {
-  await sendDialog(page).getByRole("button", { name: "Gửi kiểm tra" }).click();
-  await expect(sendDialog(page)).toHaveCount(0);
-}
-export const thanksDialog = (page: Page) => page.getByRole("dialog", { name: DEFAULT_THANKS_TEXT });
-// Máy tới màn Kết quả lần đầu thì lời cảm ơn mở: test không kiểm lời cảm ơn thì đóng.
-export async function dismissThanks(page: Page) {
-  const thanks = thanksDialog(page);
-  await thanks.waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});
-  if (await thanks.count()) await thanks.getByRole("button", { name: "Đóng" }).last().click();
-  await expect(thanks).toHaveCount(0);
-}
 
 export const PHONE_ERROR = "SĐT phải có 10 số, bắt đầu bằng 0.";
 export const NETWORK = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";

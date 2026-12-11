@@ -1,4 +1,4 @@
-import { dismissSend, guideStep, sendDialog, tabPanel } from "./edge-student-support";
+import { doneDialog, guideStep, tabPanel } from "./edge-student-support";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
@@ -7,11 +7,9 @@ import { BANK, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
 import {
   PHONE,
   PHOTO,
-  STUDENT,
   apiCreate,
   apiPhotos,
   apiPick,
-  apiSubmit,
   dbOp,
   device,
   expectInsideScreen,
@@ -157,20 +155,18 @@ test("E6, E7 ảnh JPEG 6000x8000 và ảnh PNG 1x1: gửi được, ảnh lớn
     timeout: 60_000,
   });
   await pick(page, TRANSFER, { name: "nho.png", mimeType: "image/png", buffer: tiny });
-  await expect(tabPanel(page).getByLabel(`${TRANSFER}: chọn lại`)).toBeAttached({
-    timeout: 30_000,
-  });
+  // Ảnh cuối lưu xong là P1 Chờ kiểm tra: khung không còn nút chọn lại, hộp chúc mừng mở.
+  await expect(doneDialog(page, `Hoàn thành ${BANK_NAME_P1}!`)).toBeVisible({ timeout: 30_000 });
   const [main, transfer] = (await s.me()).banks[0].slots;
   expect(main.photo!.sizeBytes).toBeLessThanOrEqual(300 * 1024);
   expect(transfer.photo!.sizeBytes).toBeGreaterThan(0);
 });
 
-test("E8 đang tải ảnh ở một khung: ô chọn của khung đó khoá, khung khác vẫn tải được, hộp hỏi đã hoàn thành chỉ mở khi xong", async ({
+test("E8 đang tải ảnh ở một khung: ô chọn của khung đó khoá, khung khác vẫn tải được, hộp chúc mừng chỉ mở khi ảnh đang tải xong", async ({
   page,
   request,
 }) => {
-  const s = await atB3(page, request, "Hai Khung Cùng Lúc");
-  await apiPhotos(request, s, [SLOT.p1Main, SLOT.p1Transfer]);
+  await atB3(page, request, "Hai Khung Cùng Lúc");
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
   let first = true;
@@ -189,14 +185,13 @@ test("E8 đang tải ảnh ở một khung: ô chọn của khung đó khoá, kh
     timeout: 30_000,
   });
   await expect(slotItem(page, MAIN).getByText("Đang tải ảnh")).toBeVisible();
-  // P3 đã đủ ảnh từ API nên lượt tải lại đầu tiên hỏi gửi P3; P1 còn khung đang tải thì chưa hỏi.
-  await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${BANK_NAME_P3}?`);
-  await dismissSend(page);
+  await expect(doneDialog(page)).toHaveCount(0);
   release();
-  await expect(tabPanel(page).getByLabel(`${MAIN}: chọn lại`)).toBeAttached({
-    timeout: 30_000,
-  });
-  await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${BANK_NAME_P1}?`);
+  // Ảnh cuối lưu xong là P1 Chờ kiểm tra: khung không còn nút chọn lại, hộp chúc mừng mở.
+  await expect(doneDialog(page, `Hoàn thành ${BANK_NAME_P1}!`)).toBeVisible({ timeout: 30_000 });
+  await expect(
+    doneDialog(page).getByRole("button", { name: `Làm tiếp ${BANK_NAME_P3}` }),
+  ).toBeVisible();
 });
 
 // Học sinh đã gửi kiểm tra P1 (2 khung) và P3 (1 khung), đang ở màn Kết quả.
@@ -208,7 +203,6 @@ async function atResult(
   const s = await apiCreate(request, SCHOOL.photo, info(name));
   await apiPick(request, s, [BANK.p1, BANK.p3]);
   await apiPhotos(request, s);
-  await apiSubmit(request, s);
   await onDevice(page, device(SCHOOL.photo, s));
   await page.goto("/");
   await expect(banks(page)).toBeVisible();
@@ -223,7 +217,7 @@ const photosDialog = (page: Page, name: string) =>
 const keyOf = (url: string) => new URL(url).pathname;
 const firstPhoto = async (s: ApiStudent) => keyOf((await s.me()).banks[0].slots[0].photo!.url);
 
-// Học sinh gửi kiểm tra P1 (2 khung), chưa nộp ảnh P3: còn ở bước 3, tab P3 đang mở.
+// Học sinh nộp đủ ảnh P1 (2 khung) nên P1 Chờ kiểm tra, chưa nộp ảnh P3: còn ở bước 3, tab P3 đang mở.
 async function atStep3(
   page: Page,
   request: import("@playwright/test").APIRequestContext,
@@ -231,16 +225,7 @@ async function atStep3(
 ): Promise<ApiStudent> {
   const s = await apiCreate(request, SCHOOL.photo, info(name));
   await apiPick(request, s, [BANK.p1, BANK.p3]);
-  const [p1, p3] = (await s.me()).banks;
-  await apiPhotos(
-    request,
-    s,
-    p3.slots.map((slot) => slot.id),
-  );
-  const res = await request.post(`${STUDENT}/api/customers/me/banks/${p1.id}/submit`, {
-    headers: s.auth,
-  });
-  expect(res.status(), await res.text()).toBe(200);
+  await apiPhotos(request, s, [SLOT.p3]);
   await onDevice(page, device(SCHOOL.photo, s));
   await page.goto("/");
   await expect(page.getByRole("tablist", { name: "Ngân hàng đã chọn" })).toBeVisible();
@@ -281,7 +266,8 @@ test("E13 bước 3: ngân hàng đã gửi có nút Đổi ảnh, mở hộp �
   await expect(dialog.getByText("Đang tải ảnh")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Xong" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(sendDialog(page)).toHaveCount(0);
+  // Đổi ảnh của ngân hàng đã Chờ kiểm tra không mở lại hộp chúc mừng.
+  await expect(doneDialog(page)).toHaveCount(0);
   await expect(tabPanel(page)).toContainText("Chờ kiểm tra");
   expect((await s.me()).banks.map((b) => b.status)).toEqual(["pending", "selected"]);
 

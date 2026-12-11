@@ -135,6 +135,7 @@ export async function apiStudent(
   ).toBe(204);
   const banks: StudentBank[] = (await me()).banks;
   if (opts.submit === false) return { id, token, info, banks };
+  // Ảnh cuối lưu xong là ngân hàng Chờ kiểm tra. sendOnly: chỉ nộp ảnh một ngân hàng, ngân hàng còn lại chưa gửi nên web ở màn Mở tài khoản.
   const sending = opts.sendOnly ? banks.filter((b) => b.name === opts.sendOnly) : banks;
   for (const bank of sending)
     for (const slot of bank.slots) {
@@ -148,11 +149,6 @@ export async function apiStudent(
       });
       expect(res.status()).toBe(201);
     }
-  // sendOnly: gửi kiểm tra riêng một ngân hàng, ngân hàng còn lại chưa gửi nên web ở màn Mở tài khoản.
-  const submitUrl = opts.sendOnly
-    ? `${STUDENT}/api/customers/me/banks/${sending[0].id}/submit`
-    : `${STUDENT}/api/customers/me/submit`;
-  expect((await page.request.post(submitUrl, { headers: auth })).ok()).toBe(true);
   return { id, token, info, banks };
 }
 
@@ -170,7 +166,7 @@ export async function useStudentDevice(page: Page, s: Student) {
         "mgi.profiles": JSON.stringify([
           { id: s.id, schoolId: E2E_STUDENT_SCHOOL_ID, token: s.token },
         ]),
-        // Flow này không quay lời cảm ơn: modal không che màn Kết quả.
+        // Flow này không quay lời cảm ơn: hộp chúc mừng đầu tiên không kèm lời cảm ơn.
         "mgi.thanksSeen": s.id,
       },
     },

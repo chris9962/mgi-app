@@ -1,13 +1,15 @@
-import { confirmSend, dismissThanks, sendDialog } from "../edge-student-support";
+import { doneDialog } from "../edge-student-support";
 import { E2E_STUDENT_SCHOOL_ID } from "../../scripts/e2e-data";
 import { flowVideo } from "./video";
-import { PHONE, PHOTO, STUDENT, expect, test } from "./support";
+import { PHONE, PHOTO, STUDENT, expect, note, test } from "./support";
 
 test.use({ ...PHONE, baseURL: STUDENT, video: flowVideo(390, 844) });
 
 const NAME = "Trần Minh Anh";
 
-test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi kiểm tra", async ({ page }) => {
+test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp đủ ảnh thì ngân hàng Chờ kiểm tra", async ({
+  page,
+}) => {
   const panel = page.getByRole("tabpanel");
   const tab = (name: string) => page.getByRole("tab", { name: new RegExp(name) });
   const pick = async (...names: string[]) => {
@@ -98,18 +100,19 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
     await expect(panel.getByText("Đã gửi")).toHaveCount(0);
   });
 
-  await test.step("Nộp đủ ảnh TPBank: hộp hỏi đã hoàn thành tự mở, gửi riêng ngân hàng này", async () => {
+  await test.step("Nộp đủ ảnh TPBank: hộp chúc mừng mở, bấm Làm tiếp VPBank", async () => {
     await tab("ZZE2E HS TPBank").click();
-    await upload("Ảnh màn hình chính");
-    await expect(panel.getByText("Đã gửi")).toHaveCount(1);
-    await expect(tab("ZZE2E HS TPBank")).toContainText("đủ ảnh");
-    await expect(sendDialog(page)).toContainText("Đã hoàn thành ZZE2E HS TPBank?");
-    await confirmSend(page);
+    await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
+    const done = doneDialog(page, "Hoàn thành ZZE2E HS TPBank!");
+    await expect(done).toBeVisible({ timeout: 30_000 });
+    await note(page, ["Đủ ảnh là TPBank tự chuyển Chờ kiểm tra."]);
+    await done.getByRole("button", { name: "Làm tiếp ZZE2E HS VPBank" }).click();
+    await expect(done).toHaveCount(0);
     await expect(tab("ZZE2E HS TPBank")).toContainText("đã gửi");
+    await expect(tab("ZZE2E HS VPBank")).toHaveAttribute("aria-selected", "true");
   });
 
   await test.step("Nộp một ảnh VPBank", async () => {
-    await tab("ZZE2E HS VPBank").click();
     await upload("Ảnh màn hình chính");
     await expect(panel.getByText("Đã gửi")).toHaveCount(1);
   });
@@ -124,17 +127,18 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp ảnh, gửi 
     await expect(tabs).toBeInViewport();
   });
 
-  await test.step("Nộp ảnh cuối VPBank: hộp hỏi đã hoàn thành tự mở, gửi xong thấy màn chờ", async () => {
-    await upload("Ảnh chuyển khoản");
-    await expect(panel.getByText("Đã gửi")).toHaveCount(2);
-    await expect(tab("ZZE2E HS VPBank")).toContainText("đủ ảnh");
-    await confirmSend(page);
-    await dismissThanks(page);
+  await test.step("Nộp ảnh cuối VPBank: hộp chúc mừng mở, bấm Để sau thì thấy màn chờ", async () => {
+    await panel.getByLabel("Ảnh chuyển khoản: chọn ảnh").setInputFiles(PHOTO);
+    const done = doneDialog(page, "Hoàn thành ZZE2E HS VPBank!");
+    await expect(done).toBeVisible({ timeout: 30_000 });
+    await expect(done.getByRole("button", { name: "Mở thêm ngân hàng" })).toBeVisible();
+    await done.getByRole("button", { name: "Để sau" }).click();
+    await expect(done).toHaveCount(0);
     await expect(page.getByRole("heading", { name: `${NAME} - 11A3` })).toBeVisible();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await expect(page.getByText(/voucher/i)).toHaveCount(0);
     await page.reload();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
-    await expect(page.getByRole("button", { name: "Gửi kiểm tra" })).toHaveCount(0);
+    await expect(done).toHaveCount(0);
   });
 });

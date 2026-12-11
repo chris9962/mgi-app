@@ -1,12 +1,6 @@
-import {
-  confirmSend,
-  dismissThanks,
-  guideStep,
-  sendDialog,
-  tabPanel,
-} from "./edge-student-support";
+import { closeDone, guideStep, tabPanel } from "./edge-student-support";
 import { expect, test } from "@playwright/test";
-import { BANK, NAME, SCHOOL } from "../scripts/e2e-data-student";
+import { BANK, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
 import { MULTI_PROFILE } from "../src/lib/studentDevice";
 import {
   LATER,
@@ -17,7 +11,6 @@ import {
   apiCreate,
   apiPhotos,
   apiPick,
-  apiSubmit,
   dbOp,
   device,
   expectInsideScreen,
@@ -286,19 +279,25 @@ test.describe("A. Mở link và chọn trường", () => {
     await expect(tabPanel(page).getByLabel("Ảnh màn hình chính: chọn lại")).toBeAttached();
   });
 
-  test("A13 hai tab ở B3: tab kia đã gửi kiểm tra, xác nhận Gửi kiểm tra thì sang màn kết quả", async ({
+  test("A13 hai tab ở B3: tab kia nộp đủ ảnh, tab này nộp lại ảnh cuối thì sang màn kết quả, hộp chúc mừng mở", async ({
     page,
     request,
   }) => {
     const who = info("Hai Tab Gửi");
     const s = await apiCreate(request, SCHOOL.photo, who);
     await apiPick(request, s, [BANK.p1, BANK.p3]);
-    await apiPhotos(request, s);
+    await apiPhotos(request, s, [SLOT.p3]);
     await onDevice(page, device(SCHOOL.photo, s));
     await page.goto("/");
-    await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p1}?`);
-    await apiSubmit(request, s);
-    await confirmSend(page);
+    await expect(page.getByRole("tab", { name: new RegExp(NAME.p3) })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await apiPhotos(request, s, [SLOT.p1Main, SLOT.p1Transfer]);
+    const panel = tabPanel(page);
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
+    await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles("public/brand/photo.jpg");
+    await closeDone(page, `Hoàn thành ${NAME.p3}!`);
     await expect(
       page.getByRole("heading", { name: `${who.fullName} - ${who.className}` }),
     ).toBeVisible();
@@ -594,10 +593,7 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
     const s = await fromDevice(page);
     await apiPhotos(request, s);
-    await apiSubmit(request, s);
     await page.reload();
-    // Gửi đủ mọi ngân hàng thì màn kết quả mở hộp cám ơn trước.
-    await dismissThanks(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${name} - 12A1`);
     expect(dialogs).toEqual([]);
     expect(await page.locator("img[src='x']").count()).toBe(0);

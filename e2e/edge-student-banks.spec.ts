@@ -1,11 +1,4 @@
-import {
-  confirmSend,
-  dismissThanks,
-  dismissSend,
-  guideStep,
-  sendDialog,
-  tabPanel,
-} from "./edge-student-support";
+import { closeDone, doneDialog, guideStep, tabPanel } from "./edge-student-support";
 import { expect, test, type Page } from "@playwright/test";
 import { BANK, CODE, LONG_CODE, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
 import {
@@ -16,7 +9,6 @@ import {
   apiCreate,
   apiPhotos,
   apiPick,
-  apiSubmit,
   dbOp,
   device,
   expectBoxSize,
@@ -35,7 +27,7 @@ withEdgeData();
 
 const next = (page: Page) => page.getByRole("button", { name: "Tiếp tục" });
 const alertIn = (page: Page) => page.getByRole("main").getByRole("alert");
-// Hộp Gửi kiểm tra mở thì Radix ẩn thanh tab khỏi cây trợ năng; tab không bao giờ bị ẩn bằng thuộc tính hidden.
+// Hộp chúc mừng mở thì Radix ẩn thanh tab khỏi cây trợ năng; tab không bao giờ bị ẩn bằng thuộc tính hidden.
 const tab = (page: Page, name: string) =>
   page.getByRole("tab", {
     name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
@@ -52,6 +44,14 @@ async function uploadIn(page: Page, slot: string) {
   await guideStep(panel, "Gửi ảnh chụp màn hình");
   await panel.getByLabel(`${slot}: chọn ảnh`).setInputFiles(PHOTO);
   await expect(panel.getByLabel(`${slot}: chọn lại`)).toBeAttached({ timeout: 30_000 });
+}
+
+// Ảnh cuối lưu xong là ngân hàng Chờ kiểm tra: khung không còn nút chọn lại nên chờ hộp chúc mừng.
+async function finishIn(page: Page, slot: string) {
+  const panel = tabPanel(page);
+  await guideStep(panel, "Gửi ảnh chụp màn hình");
+  await panel.getByLabel(`${slot}: chọn ảnh`).setInputFiles(PHOTO);
+  await expect(doneDialog(page)).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe("C. B2 chọn ngân hàng", () => {
@@ -370,15 +370,15 @@ test.describe("D. B3 mở tài khoản", () => {
     ).toBe("all");
   });
 
-  test("D8 ngân hàng chưa cài hướng dẫn: vào màn là hỏi đã hoàn thành ngay; Huỷ thì tab chỉ có mã, ghi đủ ảnh; ngân hàng kia đủ ảnh gửi xong thì hỏi lại ngân hàng này", async ({
+  test("D8 ngân hàng chưa cài hướng dẫn: vào màn không có hộp nào, tab chỉ có mã, ghi đủ ảnh; ngân hàng kia nộp ảnh cuối thì hộp chúc mừng mở, Làm tiếp về tab ngân hàng này", async ({
     page,
     request,
   }) => {
     const s = await apiCreate(request, SCHOOL.noGuide, info("Chưa Có Hướng Dẫn"));
     await apiPick(request, s, [BANK.p2, BANK.p3]);
     await openAt(page, SCHOOL.noGuide, s);
-    await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p2}?`);
-    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
+    await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await tab(page, NAME.p2).click();
     const panel = tabPanel(page);
     await guideStep(panel, "Sao chép mã giới thiệu");
@@ -390,12 +390,12 @@ test.describe("D. B3 mở tài khoản", () => {
     ).toHaveCount(0);
     await expect(tab(page, NAME.p2)).toContainText("đủ ảnh");
     await tab(page, NAME.p3).click();
-    await uploadIn(page, "Ảnh màn hình chính");
-    await confirmSend(page);
-    await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p2}?`);
-    await confirmSend(page);
-    await dismissThanks(page);
-    await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
+    await finishIn(page, "Ảnh màn hình chính");
+    const done = doneDialog(page, `Hoàn thành ${NAME.p3}!`);
+    await done.getByRole("button", { name: `Làm tiếp ${NAME.p2}` }).click();
+    await expect(done).toHaveCount(0);
+    await expect(tab(page, NAME.p3)).toContainText("đã gửi");
+    await expect(tab(page, NAME.p2)).toHaveAttribute("aria-selected", "true");
   });
 
   test("D9 Quay lại khi chưa có ảnh thì về B2 không hỏi; đã có ảnh thì hỏi, Huỷ giữ nguyên ảnh", async ({
@@ -421,30 +421,31 @@ test.describe("D. B3 mở tài khoản", () => {
     expect((await s.me()).banks[0].slots[0].photo).not.toBeNull();
   });
 
-  test("D10 trường đóng lúc học sinh ở B3: nút Quay lại ẩn, vẫn nộp ảnh và gửi kiểm tra được", async ({
+  test("D10 trường đóng lúc học sinh ở B3: nút Quay lại ẩn, vẫn nộp ảnh cuối được, ngân hàng Chờ kiểm tra", async ({
     page,
     request,
   }) => {
     const s = await apiCreate(request, SCHOOL.closing, info("Trường Đóng Ở B3"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
-    await apiPhotos(request, s, [SLOT.p3]);
+    await apiPhotos(request, s, [SLOT.p1Transfer, SLOT.p3]);
     await openAt(page, SCHOOL.closing, s);
-    // Ngân hàng p1 đã đủ ảnh từ API nên vào màn là hỏi gửi; để sau để kiểm nút Quay lại trước.
-    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
     await expect(page.getByRole("button", { name: "Quay lại chọn ngân hàng" })).toBeVisible();
     dbOp("school", SCHOOL.closing, "closed");
     try {
       await page.reload();
-      // Hộp hỏi gửi p1 mở lại sau khi tải: Radix ẩn phần còn lại khỏi cây trợ năng.
-      await expect(
-        page.getByRole("heading", { name: "Mở tài khoản", includeHidden: true }),
-      ).toBeVisible();
-      await confirmSend(page);
+      await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Quay lại chọn ngân hàng" })).toHaveCount(0);
-      await tab(page, NAME.p3).click();
-      await uploadIn(page, "Ảnh màn hình chính");
-      await confirmSend(page);
-      await dismissThanks(page);
+      await finishIn(page, "Ảnh chuyển khoản");
+      const first = doneDialog(page, `Hoàn thành ${NAME.p1}!`);
+      await first.getByRole("button", { name: `Làm tiếp ${NAME.p3}` }).click();
+      await expect(first).toHaveCount(0);
+      await expect(tab(page, NAME.p3)).toHaveAttribute("aria-selected", "true");
+      await finishIn(page, "Ảnh màn hình chính");
+      // Trường đóng thì không mở thêm được: hộp cuối tổng kết, chỉ có nút Xem quà.
+      const last = doneDialog(page, "Hoàn thành cả 2 ngân hàng!");
+      await expect(last.getByRole("button", { name: "Để sau" })).toHaveCount(0);
+      await last.getByRole("button", { name: "Xem quà" }).click();
+      await expect(last).toHaveCount(0);
       await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     } finally {
       dbOp("school", SCHOOL.closing, "open");
@@ -459,7 +460,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await apiPick(request, noPhoto, [BANK.p1, BANK.p3]);
     const withPhoto = await apiCreate(request, SCHOOL.closing, info("Quay Lại Có Ảnh Trường Đóng"));
     await apiPick(request, withPhoto, [BANK.p1, BANK.p3]);
-    await apiPhotos(request, withPhoto, [SLOT.p3]);
+    await apiPhotos(request, withPhoto, [SLOT.p1Transfer, SLOT.p3]);
     const back = page.getByRole("button", { name: "Quay lại chọn ngân hàng" });
     await openAt(page, SCHOOL.closing, noPhoto);
     await expect(back).toBeVisible();
@@ -474,7 +475,6 @@ test.describe("D. B3 mở tài khoản", () => {
 
       dbOp("school", SCHOOL.closing, "open");
       await openAt(page, SCHOOL.closing, withPhoto);
-      await dismissSend(page);
       await expect(back).toBeVisible();
       dbOp("school", SCHOOL.closing, "closed");
       await back.click();
@@ -497,9 +497,8 @@ test.describe("D. B3 mở tài khoản", () => {
   }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Huỷ Lúc Đang Quay Lại"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
-    await apiPhotos(request, s, [SLOT.p3]);
+    await apiPhotos(request, s, [SLOT.p1Transfer, SLOT.p3]);
     await openAt(page, SCHOOL.photo, s);
-    await dismissSend(page);
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
     await page.route("**/api/customers/me/banks", async (route) => {
@@ -528,9 +527,8 @@ test.describe("D. B3 mở tài khoản", () => {
   }) => {
     const s = await apiCreate(request, SCHOOL.photo, info("Mở Lại Hộp Hỏi"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
-    await apiPhotos(request, s, [SLOT.p3]);
+    await apiPhotos(request, s, [SLOT.p1Transfer, SLOT.p3]);
     await openAt(page, SCHOOL.photo, s);
-    await dismissSend(page);
     await page.route("**/api/customers/me/banks", (route) =>
       route.request().method() === "DELETE"
         ? route.abort("internetdisconnected")
@@ -572,22 +570,23 @@ test.describe("D. B3 mở tài khoản", () => {
     expect((await s.me()).banks).toEqual([]);
   });
 
-  test("D15 hai tab ở B3: tab kia đã gửi kiểm tra, bấm Quay lại thì sang màn kết quả", async ({
+  test("D15 hai tab ở B3: tab kia nộp đủ ảnh mọi ngân hàng, bấm Quay lại thì sang màn kết quả, hộp chúc mừng mở", async ({
     page,
     request,
   }) => {
     const who = info("Hai Tab Quay Lại");
     const s = await apiCreate(request, SCHOOL.photo, who);
     await apiPick(request, s, [BANK.p1, BANK.p3]);
-    await apiPhotos(request, s);
+    await apiPhotos(request, s, [SLOT.p1Transfer, SLOT.p3]);
     await openAt(page, SCHOOL.photo, s);
-    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
-    await apiSubmit(request, s);
+    await expect(page.getByRole("button", { name: "Quay lại chọn ngân hàng" })).toBeVisible();
+    await apiPhotos(request, s, [SLOT.p1Main]);
     await page.getByRole("button", { name: "Quay lại chọn ngân hàng" }).click();
     await page
       .getByRole("dialog", { name: "Quay lại chọn ngân hàng" })
       .getByRole("button", { name: "Quay lại", exact: true })
       .click();
+    await closeDone(page);
     await expect(
       page.getByRole("heading", { name: `${who.fullName} - ${who.className}` }),
     ).toBeVisible();
@@ -680,8 +679,6 @@ test.describe("D. B3 mở tài khoản", () => {
       },
     );
     await openAt(page, SCHOOL.photo, s);
-    // P3 đã đủ ảnh nên hộp Gửi kiểm tra tự mở khi vào màn.
-    await dismissSend(page);
     const panel = tabPanel(page);
     // Hướng dẫn hiện từng bước: QR ở bước Sao chép mã giới thiệu, khung ảnh ở bước Gửi ảnh chụp màn hình.
     await guideStep(panel, "Sao chép mã giới thiệu");
@@ -706,39 +703,37 @@ test.describe("D. B3 mở tài khoản", () => {
     await expectNoSideScroll(page);
   });
 
-  test("D11 vào màn là hỏi gửi ngân hàng đã đủ ảnh, Huỷ được; ngân hàng kia đủ ảnh thì bấm đúp Gửi kiểm tra chỉ gửi một lần; hỏi tiếp ngân hàng đầu, gửi nốt thì vào màn kết quả", async ({
+  test("D11 nộp ảnh cuối của ngân hàng: ngân hàng Chờ kiểm tra, hộp Hoàn thành có nút Làm tiếp ngân hàng kia, tab tự sang ngân hàng kia; nộp ảnh cuối ngân hàng kia thì vào màn kết quả, hộp mời mở thêm ngân hàng", async ({
     page,
     request,
   }) => {
-    const s = await apiCreate(request, SCHOOL.photo, info("Gửi Bấm Đúp"));
+    const s = await apiCreate(request, SCHOOL.photo, info("Ảnh Cuối Là Gửi"));
     await apiPick(request, s, [BANK.p1, BANK.p3]);
-    await apiPhotos(request, s, [SLOT.p3]);
+    await apiPhotos(request, s, [SLOT.p1Transfer, SLOT.p3]);
     await openAt(page, SCHOOL.photo, s);
-    await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p1}?`);
-    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
-    await tab(page, NAME.p3).click();
-    await expect(sendDialog(page)).toHaveCount(0);
-    let posts = 0;
-    page.on("request", (r) => {
-      if (
-        r.method() === "POST" &&
-        /\/api\/customers\/me\/banks\/[^/]+\/submit$/.test(new URL(r.url()).pathname)
-      )
-        posts += 1;
-    });
-    await uploadIn(page, "Ảnh màn hình chính");
-    await sendDialog(page).getByRole("button", { name: "Gửi kiểm tra" }).dblclick();
-    await expect(tab(page, NAME.p3)).toContainText("đã gửi");
-    expect(posts).toBe(1);
-    await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p1}?`);
-    await confirmSend(page);
-    await dismissThanks(page);
+    await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
+    await expect(doneDialog(page)).toHaveCount(0);
+    await finishIn(page, "Ảnh chuyển khoản");
+    const first = doneDialog(page, `Hoàn thành ${NAME.p1}!`);
+    // Trường còn P4 mở thêm được: số ngân hàng tính cả ngân hàng chưa chọn.
+    await expect(first.getByText("Đã xong 1/3 ngân hàng")).toBeVisible();
+    await expect(first.getByRole("button", { name: `Làm tiếp ${NAME.p3}` })).toBeVisible();
+    await expect(tab(page, NAME.p1)).toContainText("đã gửi");
+    await expect(tab(page, NAME.p3)).toHaveAttribute("aria-selected", "true");
+    await first.getByRole("button", { name: "Để sau" }).click();
+    await expect(first).toHaveCount(0);
+    expect((await s.me()).banks.map((b) => b.status)).toEqual(["pending", "selected"]);
+    await finishIn(page, "Ảnh màn hình chính");
+    const last = doneDialog(page, `Hoàn thành ${NAME.p3}!`);
+    await expect(last.getByText("Đã xong 2/3 ngân hàng")).toBeVisible();
+    await expect(last.getByRole("button", { name: "Mở thêm ngân hàng" })).toBeVisible();
+    await last.getByRole("button", { name: "Để sau" }).click();
+    await expect(last).toHaveCount(0);
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await expect(alertIn(page)).toHaveCount(0);
-    expect(posts).toBe(2);
   });
 
-  test("D13 người quản lý bỏ một khung trống lúc học sinh ở B3: nộp vào khung đó thì web tải lại, khung biến mất, hộp hỏi đã hoàn thành mở", async ({
+  test("D13 người quản lý bỏ một khung trống lúc học sinh ở B3: nộp vào khung đó thì web tải lại, khung biến mất", async ({
     page,
     request,
   }) => {
@@ -746,51 +741,38 @@ test.describe("D. B3 mở tài khoản", () => {
     await apiPick(request, s, [BANK.stale, BANK.p3]);
     await apiPhotos(request, s, [SLOT.stale2]);
     await openAt(page, SCHOOL.stale, s);
-    // p3 đã đủ ảnh từ API nên vào màn là hỏi gửi p3; để sau, test này kiểm ngân hàng stale.
-    await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p3}?`);
-    await sendDialog(page).getByRole("button", { name: "Huỷ" }).click();
+    const panel = tabPanel(page);
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
+    // Trang phải tải xong hồ sơ còn khung Ảnh 2 rồi mới bỏ khung.
+    await expect(panel.getByLabel("Ảnh 2: chọn ảnh")).toBeAttached();
     dbOp("slot-remove", SLOT.stale2);
     try {
-      const panel = tabPanel(page);
-      await guideStep(panel, "Gửi ảnh chụp màn hình");
       await panel.getByLabel("Ảnh 2: chọn ảnh").setInputFiles(PHOTO);
       await expect(panel.getByText("2. Ảnh 2")).toHaveCount(0, { timeout: 30_000 });
-      // Khung bị bỏ làm ngân hàng đủ ảnh: hộp hỏi đã hoàn thành tự mở; gửi xong hỏi tiếp p3.
-      await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.stale}?`);
-      await confirmSend(page);
-      await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p3}?`);
-      await confirmSend(page);
-      await dismissThanks(page);
-      await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     } finally {
       dbOp("slot-reset");
     }
   });
 
-  test("D12 người quản lý thêm khung lúc học sinh đã đủ ảnh: Gửi kiểm tra báo còn khung trống, web tải lại hiện khung mới", async ({
+  test("D12 người quản lý thêm khung lúc học sinh đang nộp ảnh: nộp khung cũ cuối cùng thì ngân hàng chưa Chờ kiểm tra, web hiện khung mới; nộp khung mới thì hộp chúc mừng mở", async ({
     page,
     request,
   }) => {
     const s = await apiCreate(request, SCHOOL.stale, info("Khung Vừa Thêm"));
     await apiPick(request, s, [BANK.stale, BANK.p3]);
-    await apiPhotos(request, s);
+    await apiPhotos(request, s, [SLOT.stale2]);
     await openAt(page, SCHOOL.stale, s);
-    await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.stale}?`);
+    await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
     dbOp("slot-add", BANK.stale, SLOT.staleAdded, "Ảnh mới");
     try {
-      await confirmSend(page);
-      await expect(alertIn(page)).toHaveText("Còn khung chưa có ảnh.");
-      await tab(page, NAME.stale).click();
-      await guideStep(tabPanel(page), "Gửi ảnh chụp màn hình");
+      await uploadIn(page, "Ảnh 2");
       await expect(tabPanel(page).getByLabel("Ảnh mới: chọn ảnh")).toBeAttached();
-      await expect(sendDialog(page)).toHaveCount(0);
-      await uploadIn(page, "Ảnh mới");
-      await expect(alertIn(page)).toHaveCount(0);
-      await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.stale}?`);
-      await confirmSend(page);
-      await expect(sendDialog(page)).toContainText(`Đã hoàn thành ${NAME.p3}?`);
-      await confirmSend(page);
-      await dismissThanks(page);
+      await expect(doneDialog(page)).toHaveCount(0);
+      await finishIn(page, "Ảnh mới");
+      // Trường chỉ có 2 ngân hàng và cả 2 đã đủ ảnh: hộp cuối tổng kết, chỉ có nút Xem quà.
+      const last = doneDialog(page, "Hoàn thành cả 2 ngân hàng!");
+      await last.getByRole("button", { name: "Xem quà" }).click();
+      await expect(last).toHaveCount(0);
       await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     } finally {
       dbOp("slot-reset");

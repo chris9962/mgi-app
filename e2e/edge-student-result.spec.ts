@@ -1,23 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BANK, SCHOOL } from "../scripts/e2e-data-student";
+import { BANK, NAME, SCHOOL, SLOT } from "../scripts/e2e-data-student";
 import { DEFAULT_THANKS_TEXT } from "../src/lib/settingsForm";
 import {
   PHONE,
-  STUDENT,
+  PHOTO,
   apiCreate,
   apiPhotos,
   apiPick,
-  apiSubmit,
   dbOp,
   device,
+  doneDialog,
   expectInsideBox,
   expectInsideScreen,
   expectNoSideScroll,
+  guideStep,
   info,
   onDevice,
-  confirmSend,
-  dismissSend,
-  thanksDialog,
   withEdgeData,
   withZalo,
   withZaloOa,
@@ -39,11 +37,17 @@ async function submitted(
   const s = await apiCreate(request, SCHOOL.long, info(fullName, { className: LONG_CLASS }));
   await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
   await apiPhotos(request, s);
-  await apiSubmit(request, s);
   return s;
 }
 
 const banks = (page: Page) => page.getByRole("list", { name: "Ngân hàng đã gửi" });
+
+// Ảnh cuối lưu xong là ngân hàng Chờ kiểm tra: khung không còn nút chọn lại, test chờ hộp chúc mừng.
+async function uploadLast(page: Page, slot: string) {
+  const panel = tabPanel(page);
+  await guideStep(panel, "Gửi ảnh chụp màn hình");
+  await panel.getByLabel(`${slot}: chọn ảnh`).setInputFiles(PHOTO);
+}
 
 test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng dài, gửi lúc 23:30 giờ Việt Nam: chữ xuống dòng, giờ Việt Nam, chưa có khối Bảo hiểm PVI", async ({
   page,
@@ -140,7 +144,6 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
 
   await page.reload();
   await expect(banks(page).getByText("Không đạt", { exact: true })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Gửi kiểm tra" })).toHaveCount(0);
 });
 
 test("F8 nút Zalo nổi ở màn hết lượt và màn kết quả: hộp Hỗ trợ qua Zalo nằm gọn trong khổ 390 px", async ({
@@ -184,49 +187,61 @@ test("F8 nút Zalo nổi ở màn hết lượt và màn kết quả: hộp Hỗ
   }
 });
 
-test("F9 máy tới màn Kết quả lần đầu: lời cảm ơn mở, màn không còn khung cảm ơn; bấm Đóng rồi tải lại thì không mở lại", async ({
+test("F9 ngân hàng đầu tiên đủ ảnh trên máy: hộp chúc mừng có lời cảm ơn, màn không có khung cảm ơn; ngân hàng sau đủ ảnh thì hộp không còn lời cảm ơn, tải lại không mở hộp", async ({
   page,
   request,
 }) => {
-  const s = await submitted(request, "Cảm Ơn Lần Đầu");
-  await onDevice(page, device(SCHOOL.long, s, false));
+  const s = await apiCreate(request, SCHOOL.photo, info("Cảm Ơn Lần Đầu"));
+  await apiPick(request, s, [BANK.p1, BANK.p3]);
+  await apiPhotos(request, s, [SLOT.p1Transfer, SLOT.p3]);
+  await onDevice(page, device(SCHOOL.photo, s, false));
   await page.goto("/");
-  const thanks = thanksDialog(page);
-  await expect(thanks).toBeVisible();
-  await expectInsideScreen(page, thanks.getByRole("button", { name: "Đóng" }));
-  await thanks.getByRole("button", { name: "Đóng" }).last().click();
-  await expect(thanks).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
+  await expect(doneDialog(page)).toHaveCount(0);
+  await uploadLast(page, "Ảnh chuyển khoản");
+  const first = doneDialog(page, `Hoàn thành ${NAME.p1}!`);
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  await expect(first.getByText(DEFAULT_THANKS_TEXT)).toBeVisible();
+  await expectInsideScreen(page, first.getByRole("button", { name: "Để sau" }));
+  await first.getByRole("button", { name: "Để sau" }).click();
+  await expect(first).toHaveCount(0);
   await expect(page.getByText(DEFAULT_THANKS_TEXT)).toHaveCount(0);
+
+  await uploadLast(page, "Ảnh màn hình chính");
+  const second = doneDialog(page, `Hoàn thành ${NAME.p3}!`);
+  await expect(second).toBeVisible({ timeout: 30_000 });
+  await expect(second.getByText(DEFAULT_THANKS_TEXT)).toHaveCount(0);
+  await second.getByRole("button", { name: "Để sau" }).click();
+  await expect(second).toHaveCount(0);
   await expectNoSideScroll(page);
 
   await page.reload();
   await expect(banks(page).getByRole("listitem")).toHaveCount(2);
-  await expect(thanks).toHaveCount(0);
+  await expect(doneDialog(page)).toHaveCount(0);
 });
 
-test("F10 gửi ngân hàng thứ hai rồi tới màn Kết quả: hộp Nhận quà không mở vì ngân hàng chưa Đạt, lời cảm ơn mở; Esc cũng tính là đã đóng", async ({
+test("F10 nộp ảnh cuối của ngân hàng thứ hai rồi tới màn Kết quả: hộp Nhận quà không mở vì ngân hàng chưa Đạt, hộp chúc mừng có lời cảm ơn; Esc cũng tính là đã xem", async ({
   page,
   request,
 }) => {
   const s = await apiCreate(request, SCHOOL.long, info("Quà Rồi Cảm Ơn"));
   await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
-  await apiPhotos(request, s);
-  const [first] = (await s.me()).banks;
-  const sent = await request.post(`${STUDENT}/api/customers/me/banks/${first.id}/submit`, {
-    headers: s.auth,
-  });
-  expect(sent.status(), await sent.text()).toBe(200);
+  await apiPhotos(request, s, [SLOT.longWord]);
   await onDevice(page, device(SCHOOL.long, s, false));
   await page.goto("/");
-  await confirmSend(page);
-  await expect(thanksDialog(page)).toBeVisible();
+  await uploadLast(page, "Ảnh màn hình chính");
+  // Trường chỉ có 2 ngân hàng: hộp cuối tổng kết cả 2 ngân hàng.
+  const done = doneDialog(page, "Hoàn thành cả 2 ngân hàng!");
+  await expect(done).toBeVisible({ timeout: 30_000 });
+  await expect(done.getByText(DEFAULT_THANKS_TEXT)).toBeVisible();
   await expect(page.getByRole("dialog", { name: /Nhận 20\.000/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(thanksDialog(page)).toHaveCount(0);
+  await expect(done).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("mgi.thanksSeen"))).toContain(s.id);
 
   await page.reload();
   await expect(banks(page).getByRole("listitem")).toHaveCount(2);
-  await expect(thanksDialog(page)).toHaveCount(0);
+  await expect(doneDialog(page)).toHaveCount(0);
 });
 
 test("F11 ngân hàng 1 đã gửi bị Không đạt, ngân hàng 2 chưa gửi: màn Mở tài khoản, tab ngân hàng 1 hiện lý do thay chữ Đã kiểm tra xong", async ({
@@ -235,16 +250,10 @@ test("F11 ngân hàng 1 đã gửi bị Không đạt, ngân hàng 2 chưa gửi
 }) => {
   const s = await apiCreate(request, SCHOOL.long, info("Lý Do Không Đạt"));
   await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
-  await apiPhotos(request, s);
-  const [first] = (await s.me()).banks;
-  const sent = await request.post(`${STUDENT}/api/customers/me/banks/${first.id}/submit`, {
-    headers: s.auth,
-  });
-  expect(sent.status(), await sent.text()).toBe(200);
+  await apiPhotos(request, s, [SLOT.longWord]);
   dbOp("review", s.id, "failed");
   await onDevice(page, device(SCHOOL.long, s));
   await page.goto("/");
-  await dismissSend(page);
   await page.getByRole("tab").first().click();
   const panel = tabPanel(page);
   await expect(panel.getByText("Không đạt", { exact: true })).toBeVisible();
@@ -275,20 +284,31 @@ test("F9 điều khoản đổi sau khi học sinh đã đồng ý: hộp Điề
   await expect(dialog).toHaveCount(0);
 });
 
-test("F12 điều khoản đổi, máy chưa xem lời cảm ơn: chỉ hộp Điều khoản mở, Đồng ý xong lời cảm ơn mới mở", async ({
+test("F12 điều khoản đổi, máy chưa xem lời cảm ơn, tab kia nộp ảnh cuối: chỉ hộp Điều khoản mở, Đồng ý xong hộp chúc mừng mới mở, có lời cảm ơn", async ({
   page,
   request,
 }) => {
-  const s = await submitted(request, "Đồng Ý Rồi Cảm Ơn");
+  const s = await apiCreate(request, SCHOOL.long, info("Đồng Ý Rồi Cảm Ơn"));
+  await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
+  await apiPhotos(request, s, [SLOT.longWord]);
   dbOp("consentOld", s.id);
   await onDevice(page, device(SCHOOL.long, s, false));
   await page.goto("/");
   const consent = page.getByRole("dialog", { name: "Điều khoản xử lý dữ liệu cá nhân" });
   await expect(consent).toBeVisible();
-  await expect(thanksDialog(page)).toHaveCount(0);
+  await apiPhotos(request, s, [SLOT.longSpace1, SLOT.longSpace2]);
+  // Học sinh quay lại web thì web tải lại hồ sơ: ngân hàng vừa đủ ảnh nhưng hộp Điều khoản còn mở.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(
+    page.getByRole("list", { name: "Ngân hàng đã gửi", includeHidden: true }),
+  ).toBeVisible();
+  await expect(consent).toBeVisible();
+  await expect(doneDialog(page)).toHaveCount(0);
   await consent.getByRole("button", { name: "Đồng ý" }).click();
   await expect(consent).toHaveCount(0);
-  await expect(thanksDialog(page)).toBeVisible();
+  const done = doneDialog(page, "Hoàn thành cả 2 ngân hàng!");
+  await expect(done).toBeVisible();
+  await expect(done.getByText(DEFAULT_THANKS_TEXT)).toBeVisible();
 });
 
 test("F13 hộp Điều khoản: mất mạng lúc bấm Đồng ý thì câu lỗi hiện ở chân hộp, ngay trên nút Đồng ý", async ({

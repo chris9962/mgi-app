@@ -1,4 +1,4 @@
-import { confirmSend, dismissThanks, guideStep, tabPanel } from "./edge-student-support";
+import { closeDone, guideStep, tabPanel } from "./edge-student-support";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_STUDENT_SCHOOL_ID } from "../scripts/e2e-data";
 
@@ -19,7 +19,7 @@ async function loginAs(browser: Browser, username: string): Promise<Page> {
   return page;
 }
 
-// Học sinh khai, chọn VPBank và TPBank, nộp ảnh mọi khung, gửi kiểm tra; giữ trang để xem lại màn kết quả.
+// Học sinh khai, chọn VPBank và TPBank, nộp ảnh mọi khung thì ngân hàng Chờ kiểm tra; giữ trang để xem lại màn kết quả.
 async function submittedStudent(browser: Browser): Promise<Page> {
   const page = await (
     await browser.newContext({
@@ -46,13 +46,14 @@ async function submittedStudent(browser: Browser): Promise<Page> {
     const names = await panel
       .locator('input[type="file"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.split(":")[0]));
-    for (const name of names) {
+    for (const [i, name] of names.entries()) {
       await panel.getByLabel(`${name}: chọn ảnh`).setInputFiles(PHOTO);
-      await expect(panel.getByLabel(`${name}: chọn lại`)).toBeAttached({ timeout: 30_000 });
+      // Ảnh cuối lưu xong là ngân hàng Chờ kiểm tra: khung không còn nút chọn lại, hộp chúc mừng mở.
+      if (i < names.length - 1)
+        await expect(panel.getByLabel(`${name}: chọn lại`)).toBeAttached({ timeout: 30_000 });
     }
-    await confirmSend(page);
+    await closeDone(page, `Hoàn thành ${tab}!`);
   }
-  await dismissThanks(page);
   await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
   return page;
 }

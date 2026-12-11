@@ -1,6 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { VIDEO_PASSWORD, VIDEO_SCHOOL, VIDEO_USERS } from "../../../scripts/video-data";
-import { thanksDialog } from "../../edge-student-support";
 import { ADMIN, PHONE, STUDENT, apiStudent, expect, note, test } from "../support";
 import { flowVideo } from "../video";
 
@@ -105,12 +104,9 @@ test("Học sinh khai trùng hồ sơ, mở link đăng nhập nhân viên gửi
 
   await test.step("Mở link: web vào thẳng hồ sơ cũ", async () => {
     await page.goto(link);
-    const thanks = thanksDialog(page);
-    await expect(thanks).toBeVisible({ timeout: 20_000 });
-    await look(page);
-    await thanks.getByRole("button", { name: "Đóng" }).last().click();
-    await expect(thanks).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: `${NAME} - ${CLASS}` })).toBeVisible();
+    await expect(page.getByRole("heading", { name: `${NAME} - ${CLASS}` })).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.getByText("Chờ kiểm tra")).toBeVisible();
     await expect(page).toHaveURL(`${STUDENT}/`);
     await look(page, 2500);
