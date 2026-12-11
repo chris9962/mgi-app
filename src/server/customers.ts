@@ -592,6 +592,10 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
         r.status !== "selected" && r.giftPayer === "bank"
           ? { amount: r.kind === "wallet" ? null : r.giftAmount, paid: r.giftPaidAt !== null }
           : null,
+      giftOffer:
+        r.status === "selected" && r.giftPayer === "bank"
+          ? { amount: r.kind === "wallet" ? null : r.giftAmount }
+          : null,
     })),
   );
 }

@@ -3,7 +3,7 @@ import type { StudentBank, StudentState } from "./studentState";
 
 // Mỗi hồ sơ góp quỹ khuyến học một lần, ở ngân hàng thứ 2 (chốt 2026-12-11). Web chỉ hiện dòng này, database không lưu.
 export const STUDY_FUND = 25_000;
-// Mã giới thiệu tặng từ 10.000 tới 50.000 đồng: ngân hàng chưa gửi ghi cả khoảng (chốt 2026-12-11).
+// Mã giới thiệu tặng từ 10.000 tới 50.000 đồng: ngân hàng chưa chọn, hay mã Công ty chuyển, ghi cả khoảng (chốt 2026-12-11).
 export const MIN_BANK_GIFT = 10_000;
 export const MAX_BANK_GIFT = 50_000;
 
@@ -35,17 +35,13 @@ export type DoneView = {
 const INSURANCE: DoneLine = { icon: "insurance", text: "Bảo hiểm PVI 1 năm" };
 const FUND: DoneLine = { icon: "fund", text: `${money(STUDY_FUND)} góp vào quỹ khuyến học` };
 
+const giftText = (name: string, amount: number | null) =>
+  amount === null
+    ? `${name} tặng ${bankGiftLabel(null)}`
+    : `${money(amount)} vào tài khoản ${name}`;
+
 function giftLine(bank: StudentBank): DoneLine[] {
-  if (!bank.gift) return [];
-  return [
-    {
-      icon: "gift",
-      text:
-        bank.gift.amount === null
-          ? `${bank.name} tặng ${bankGiftLabel(null)}`
-          : `${money(bank.gift.amount)} vào tài khoản ${bank.name}`,
-    },
-  ];
+  return bank.gift ? [{ icon: "gift", text: giftText(bank.name, bank.gift.amount) }] : [];
 }
 
 // Quà gộp mọi ngân hàng đã xong, bảo hiểm ghi số mã trên một dòng (chốt 2026-12-11).
@@ -81,16 +77,18 @@ export function bankDoneView(state: StudentState, bankId: string): DoneView | nu
     (b) => b.status === "selected" && b.added === bank.added && b.id !== bank.id,
   );
   const canAdd = state.school.active && state.eligibleBanks.length > 0;
-  const nextLines = (name: string | null): DoneLine[] => [
+  const nextLines = (b: StudentBank | null): DoneLine[] => [
     INSURANCE,
     {
       icon: "gift",
-      text: `Quà từ ${MIN_BANK_GIFT.toLocaleString("vi-VN")} đến ${money(MAX_BANK_GIFT)} vào tài khoản${name ? ` ${name}` : ""}`,
+      text: b?.giftOffer
+        ? giftText(b.name, b.giftOffer.amount)
+        : `Quà từ ${MIN_BANK_GIFT.toLocaleString("vi-VN")} đến ${money(MAX_BANK_GIFT)} vào tài khoản${b ? ` ${b.name}` : ""}`,
     },
     ...(n + 1 === 2 ? [FUND] : []),
   ];
   const mission = next
-    ? { heading: `Xong ${next.name}, nhận thêm:`, lines: nextLines(next.name) }
+    ? { heading: `Xong ${next.name}, nhận thêm:`, lines: nextLines(next) }
     : canAdd
       ? { heading: "Mở thêm 1 ngân hàng, nhận thêm:", lines: nextLines(null) }
       : null;

@@ -198,6 +198,8 @@ describe("dòng tiền trên web học sinh", () => {
         [p.bank.C, { amount: null, paid: false }],
         [p.bank.D, null],
       ]);
+      // Hộp chúc mừng ghi đúng quà của ngân hàng còn đang làm (chốt 2026-12-11).
+      expect(state.banks.map((b) => b.giftOffer)).toEqual([null, null, null, { amount: 30_000 }]);
       expect(state.gifts).toEqual([]);
       expect(await markBankGiftPaid(holder, c.id, c.rows.A, null)).toEqual({ ok: true });
       expect((await studentState(row)).banks[0].gift).toEqual({ amount: 50_000, paid: true });
@@ -210,6 +212,13 @@ describe("dòng tiền trên web học sinh", () => {
       });
       const [coRow] = await db.select().from(customers).where(eq(customers.id, co.id));
       expect((await studentState(coRow)).banks.map((b) => b.gift)).toEqual([null]);
+      const coSelected = await insertCustomer(company, {
+        fullName: "Bankgift Công Ty Đang Làm",
+        status: "banks_selected",
+        banks: [{ key: "E", status: "selected" }],
+      });
+      const [coSelRow] = await db.select().from(customers).where(eq(customers.id, coSelected.id));
+      expect((await studentState(coSelRow)).banks.map((b) => b.giftOffer)).toEqual([null]);
     } finally {
       await db
         .update(referralCodes)

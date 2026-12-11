@@ -9,6 +9,7 @@ const bank = (
   status: Status,
   gift: StudentBank["gift"] = null,
   added = false,
+  giftOffer: StudentBank["giftOffer"] = null,
 ): StudentBank => ({
   id,
   bankId: `b-${id}`,
@@ -25,6 +26,7 @@ const bank = (
   steps: null,
   slots: [],
   gift,
+  giftOffer,
 });
 const money = (amount: number) => ({ amount, paid: false });
 const WALLET = { amount: null, paid: false };
@@ -58,7 +60,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     });
   });
 
-  test("2. xong MB Bank, TPBank đã chọn chưa gửi: khung Xong TPBank, nút Làm tiếp TPBank", () => {
+  test("2. xong MB Bank, TPBank đã chọn chưa gửi, mã Công ty chuyển: khung Xong TPBank ghi khoảng quà, nút Làm tiếp TPBank", () => {
     const s = state(
       [bank("mb", "MB Bank", "pending", money(30000)), bank("tp", "TPBank", "selected")],
       0,
@@ -177,6 +179,36 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       null,
       "Xem quà",
     ]);
+  });
+});
+
+// Ngân hàng kế đã chọn mà mã có quà thì ghi đúng quà sẽ nhận (chốt 2026-12-11).
+describe("khung nhiệm vụ ghi đúng quà của mã ngân hàng kế", () => {
+  test("TPBank tặng 20.000 đồng: ghi số tiền thay cho khoảng", () => {
+    const s = state(
+      [
+        bank("mb", "MB Bank", "pending", money(30000)),
+        bank("tp", "TPBank", "selected", null, false, { amount: 20000 }),
+      ],
+      0,
+    );
+    expect(bankDoneView(s, "mb")!.mission?.lines[1]).toEqual({
+      icon: "gift",
+      text: "20.000 đồng vào tài khoản TPBank",
+    });
+  });
+  test("ví ShopeePay: ghi 80 xu và voucher", () => {
+    const s = state(
+      [
+        bank("mb", "MB Bank", "pending", money(30000)),
+        bank("sp", "ShopeePay", "selected", null, false, { amount: null }),
+      ],
+      0,
+    );
+    expect(bankDoneView(s, "mb")!.mission?.lines[1]).toEqual({
+      icon: "gift",
+      text: "ShopeePay tặng 80 xu và voucher",
+    });
   });
 });
 
