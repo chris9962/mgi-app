@@ -28,6 +28,7 @@ import {
   useStepNav,
 } from "./parts";
 import { PhotoSlot } from "./PhotoSlot";
+import { SupportButton } from "./SupportButton";
 
 const complete = (b: StudentBank) => b.slots.every((s) => s.photo);
 const isOpen = (b: StudentBank) => b.status === "selected";
@@ -430,6 +431,7 @@ export function OpenAccount({
           onClose={() => setConfirmStop(false)}
         />
       )}
+      {!inDialog && <SupportButton state={state} />}
     </>
   );
 }

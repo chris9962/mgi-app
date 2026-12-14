@@ -149,6 +149,7 @@ export function ChooseBanks({
           onClose={() => setInfo(null)}
         />
       )}
+      <SupportButton state={state} raised />
       <Bottom sticky>
         <Button large block disabled={!chosen.length || pending || editing} onClick={submit}>
           Tiếp tục

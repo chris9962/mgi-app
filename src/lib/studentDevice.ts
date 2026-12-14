@@ -5,6 +5,7 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const KEY = {
   profiles: "mgi.profiles",
   schoolId: "mgi.schoolId",
+  supportHintClosed: "mgi.supportHintClosed",
   thanksSeen: "mgi.thanksSeen",
   tab: "mgi.tab",
 } as const;
@@ -154,6 +155,11 @@ export const markThanksSeen = (store: Store, customerId: string) =>
       .slice(0, MAX_PROFILES)
       .join(","),
   );
+
+// Học sinh bấm × ở lời nhắc cạnh nút Zalo thì máy đó không hiện lời nhắc nữa (chốt 2026-12-14).
+export const supportHintClosed = (store: Store) => store.getItem(KEY.supportHintClosed) === "1";
+
+export const closeSupportHint = (store: Store) => store.setItem(KEY.supportHintClosed, "1");
 
 const SCHOOL_LINK =
   /\/t\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;

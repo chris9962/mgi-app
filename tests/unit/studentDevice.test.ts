@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   MAX_PROFILES,
   inChatAppBrowser,
+  closeSupportHint,
   markThanksSeen,
   migrateLegacy,
   profileStage,
@@ -10,6 +11,7 @@ import {
   readTab,
   removeProfile,
   schoolIdInLink,
+  supportHintClosed,
   thanksSeen,
   touchProfile,
   upsertProfile,
@@ -194,6 +196,18 @@ describe("lời cảm ơn ở màn Kết quả", () => {
     const s = memory();
     s.setItem("mgi.thanksSeen", C1);
     expect(thanksSeen(s, C1)).toBe(true);
+  });
+});
+
+describe("lời nhắc cạnh nút Zalo", () => {
+  test("máy chưa bấm × thì lời nhắc còn hiện", () => {
+    expect(supportHintClosed(memory())).toBe(false);
+  });
+
+  test("bấm × thì máy nhớ, kể cả lượt mở web sau", () => {
+    const s = memory();
+    closeSupportHint(s);
+    expect(supportHintClosed(s)).toBe(true);
   });
 });
 
