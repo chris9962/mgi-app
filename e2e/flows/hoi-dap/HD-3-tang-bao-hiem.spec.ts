@@ -31,7 +31,7 @@ test("Làm sao tặng bảo hiểm cho học sinh?", async ({ page }) => {
 
   await test.step("Bấm Tặng bảo hiểm, chọn loại bảo hiểm", async () => {
     await row.getByRole("button", { name: `Tặng bảo hiểm cho ${INFO.fullName}` }).click();
-    await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(INFO.fullName);
+    await expect(dialog.getByLabel("Họ tên chủ xe")).toHaveValue(INFO.fullName);
     await look(page);
     for (const label of [
       "Bảo hiểm tai nạn học sinh 1 năm",

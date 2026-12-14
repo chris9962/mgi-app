@@ -53,7 +53,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
   await test.step("Tặng bảo hiểm: ô có sẵn điền từ hồ sơ, ô thiếu bắt buộc nhập", async () => {
     await page.getByRole("button", { name: `Tặng bảo hiểm cho ${NAME}` }).click();
     await dialog.getByLabel("Loại bảo hiểm").selectOption({ label: "Bảo hiểm xe máy 1 năm" });
-    await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(NAME);
+    await expect(dialog.getByLabel("Họ tên chủ xe")).toHaveValue(NAME);
     await expect(dialog.getByLabel("SĐT", { exact: true })).toHaveValue("0977500600");
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog.getByLabel("Địa chỉ")).toHaveAccessibleDescription("Nhập địa chỉ");

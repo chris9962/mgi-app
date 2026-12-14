@@ -106,7 +106,7 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
   });
 
   await test.step("Thông tin hồ sơ đã có thì điền sẵn, thiếu thì phải nhập", async () => {
-    await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(BIKE.fullName);
+    await expect(dialog.getByLabel("Họ tên chủ xe")).toHaveValue(BIKE.fullName);
     await expect(dialog.getByLabel("SĐT", { exact: true })).toHaveValue(BIKE.phone);
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog.getByLabel("Địa chỉ")).toHaveAccessibleDescription("Nhập địa chỉ");

@@ -200,7 +200,7 @@ export function OrderDialog({
         ) : (
           <>
             <div className={pair}>
-              {text("fullName", "Họ tên học sinh")}
+              {text("fullName", values.product === "motorbike" ? "Họ tên chủ xe" : "Họ tên chủ hộ")}
               {text("phone", "SĐT", { inputMode: "numeric" })}
             </div>
             <AddressField
