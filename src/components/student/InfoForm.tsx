@@ -11,11 +11,12 @@ import { CustomerForm, needsParentPhone, type CustomerSelfEditInput } from "@/li
 import { vietnamDay } from "@/lib/dates";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
 import { upsertProfile, writeTab } from "@/lib/studentDevice";
-import type { StudentSchool } from "@/lib/studentState";
+import type { PublicSchool } from "@/lib/studentState";
 import { dobPickerStart } from "@/lib/typedDate";
 import { ConsentSections } from "./Consent";
 import type { InfoDraft } from "./DuplicateProfile";
 import { Bottom } from "./parts";
+import { FloatingSupport } from "./SupportButton";
 
 const EMPTY = { fullName: "", className: "", dob: "", phone: "", parentPhone: "" };
 type Key = keyof typeof EMPTY;
@@ -35,7 +36,7 @@ export function InfoForm({
   onSaved,
   onDuplicate,
 }: {
-  school: StudentSchool;
+  school: PublicSchool;
   initial?: CustomerSelfEditInput;
   draft?: InfoDraft;
   onSaved: () => void;
@@ -214,6 +215,17 @@ export function InfoForm({
           {formError}
         </p>
       )}
+      {/* Sửa thông tin đã có hồ sơ nên nút Zalo mở hộp có thông tin hồ sơ; hồ sơ mới thì mở thẳng link Zalo. */}
+      <FloatingSupport
+        zaloUrl={school.zaloUrl}
+        lines={
+          initial && [
+            [initial.fullName, initial.className].filter(Boolean).join(" - "),
+            school.name,
+          ]
+        }
+        raised
+      />
       <Bottom sticky>
         <Button type="submit" large block disabled={pending}>
           Tiếp tục

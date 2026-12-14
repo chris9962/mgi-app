@@ -31,46 +31,80 @@ const supportHint = () =>
 const subscribeHint = (fn: () => void) => supportHint().subscribe(fn);
 const hintShown = () => supportHint().shown();
 
-// raised: màn có thanh dính đáy (bước 2), nút nổi đứng trên thanh.
-export function SupportButton({
-  state,
+export function SupportButton({ state, raised }: { state: StudentState; raised?: boolean }) {
+  return <FloatingSupport zaloUrl={state.zaloUrl} lines={supportLines(state)} raised={raised} />;
+}
+
+const FAB =
+  "fixed right-[max(1rem,calc(50vw-224px))] z-20 grid size-[52px] place-items-center rounded-full bg-[#0068ff] text-white shadow-(--elev-lg) hover:bg-[#0058d9] active:bg-[#004bb8]";
+
+// raised: màn có thanh dính đáy (bước 1, bước 2), nút nổi đứng trên thanh. Không có lines (bước 1 chưa có hồ sơ): không có gì để sao chép nên nút mở thẳng link Zalo, không mở hộp.
+export function FloatingSupport({
+  zaloUrl,
+  lines,
   raised = false,
 }: {
-  state: StudentState;
+  zaloUrl: string;
+  lines?: string[];
   raised?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  if (!state.zaloUrl) return null;
+  if (!zaloUrl) return null;
   // Thanh dính đáy cao 61 px (viền, đệm trên, nút lớn 48 px) cộng đệm đáy; nút nổi cách đỉnh thanh 16 px theo plan 2026-12-14.
   const bottom = raised
     ? "bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+77px)]"
     : "bottom-[max(1rem,env(safe-area-inset-bottom))]";
+  const logo = <ZaloLogo size={32} />;
   return (
     <>
       {/* Chừa đáy màn bằng chiều cao nút nổi: cuộn hết thì nút nổi không che nút cuối màn. */}
       <div aria-hidden className="h-16 flex-none" />
-      <SupportHint bottom={bottom} onOpen={() => setOpen(true)} />
+      <SupportHint
+        bottom={bottom}
+        href={lines ? undefined : zaloUrl}
+        onOpen={() => setOpen(true)}
+      />
       {/* Canh theo mép phải khung 480 px của web học sinh trên máy tính. Khối thương hiệu Zalo: màu xanh #0068ff viết cứng. */}
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label="Hỗ trợ qua Zalo"
-        onClick={() => setOpen(true)}
-        className={clsx(
-          "fixed right-[max(1rem,calc(50vw-224px))] z-20 grid size-[52px] place-items-center rounded-full bg-[#0068ff] text-white shadow-(--elev-lg) hover:bg-[#0058d9] active:bg-[#004bb8]",
-          bottom,
-        )}
-      >
-        <ZaloLogo size={32} />
-      </button>
-      {open && <SupportDialog state={state} onClose={() => setOpen(false)} />}
+      {lines ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Hỗ trợ qua Zalo"
+          onClick={() => setOpen(true)}
+          className={clsx(FAB, bottom)}
+        >
+          {logo}
+        </button>
+      ) : (
+        <a
+          href={zaloUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Hỗ trợ qua Zalo"
+          className={clsx(FAB, bottom)}
+        >
+          {logo}
+        </a>
+      )}
+      {open && lines && (
+        <SupportDialog url={zaloUrl} lines={lines} onClose={() => setOpen(false)} />
+      )}
     </>
   );
 }
 
 // Không có aria-live: trình đọc màn hình không đọc lại lời nhắc mỗi phút. Ẩn bằng invisible để nút trong lời nhắc rời thứ tự Tab.
-function SupportHint({ bottom, onOpen }: { bottom: string; onOpen: () => void }) {
+function SupportHint({
+  bottom,
+  href,
+  onOpen,
+}: {
+  bottom: string;
+  href?: string;
+  onOpen: () => void;
+}) {
   const shown = useSyncExternalStore(subscribeHint, hintShown, () => false);
+  const text = "Vui lòng liên hệ để nhận được sự hỗ trợ";
   return (
     <div
       className={clsx(
@@ -80,14 +114,25 @@ function SupportHint({ bottom, onOpen }: { bottom: string; onOpen: () => void })
         !shown && "invisible translate-x-2.5 scale-90 opacity-0",
       )}
     >
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={onOpen}
-        className="flex-1 pt-px text-left text-text"
-      >
-        Vui lòng liên hệ để nhận được sự hỗ trợ
-      </button>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 pt-px text-left text-text"
+        >
+          {text}
+        </a>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={onOpen}
+          className="flex-1 pt-px text-left text-text"
+        >
+          {text}
+        </button>
+      )}
       <button
         type="button"
         aria-label="Ẩn lời nhắc"
@@ -100,8 +145,15 @@ function SupportHint({ bottom, onOpen }: { bottom: string; onOpen: () => void })
   );
 }
 
-function SupportDialog({ state, onClose }: { state: StudentState; onClose: () => void }) {
-  const lines = supportLines(state);
+function SupportDialog({
+  url,
+  lines,
+  onClose,
+}: {
+  url: string;
+  lines: string[];
+  onClose: () => void;
+}) {
   return (
     <Dialog open title="Hỗ trợ qua Zalo" onClose={onClose} width={420}>
       <div className="flex flex-col gap-1.5">
@@ -114,12 +166,7 @@ function SupportDialog({ state, onClose }: { state: StudentState; onClose: () =>
           ))}
         </p>
       </div>
-      <ZaloCopyOpen
-        url={state.zaloUrl}
-        text={supportText(lines)}
-        label="Sao chép và mở Zalo"
-        autoFocus
-      />
+      <ZaloCopyOpen url={url} text={supportText(lines)} label="Sao chép và mở Zalo" autoFocus />
     </Dialog>
   );
 }

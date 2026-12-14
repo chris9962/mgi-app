@@ -8,6 +8,8 @@ import { customerFromRequest, newCustomerToken, touchCustomer } from "../../src/
 import { startCustomerSession } from "../../src/server/customerSessions";
 import { hashToken } from "../../src/server/auth/session";
 import { SchoolForm } from "../../src/lib/schoolForm";
+import { getSettings } from "../../src/server/settings";
+import { GET as getPublicSchool } from "../../src/app/api/schools/[id]/route";
 
 let schoolId: string;
 let manager: Awaited<ReturnType<typeof makeActor>>;
@@ -103,5 +105,18 @@ describe("trường cho web học sinh", () => {
 
   test("id không có thì null", async () => {
     expect(await publicSchool("00000000-0000-4000-8000-000000000000")).toBeNull();
+  });
+
+  test("bước 1 có link Zalo trong Cài đặt để nút Zalo mở thẳng", async () => {
+    const res = await getPublicSchool(
+      new Request(`http://bank.localhost/api/schools/${schoolId}`),
+      {
+        params: Promise.resolve({ id: schoolId }),
+      },
+    );
+    expect(await res.json()).toMatchObject({
+      id: schoolId,
+      zaloUrl: (await getSettings()).zaloUrl,
+    });
   });
 });

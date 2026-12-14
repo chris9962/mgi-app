@@ -26,7 +26,7 @@ import {
   type DeviceSummary,
 } from "@/lib/studentDevice";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
-import type { StudentSchool, StudentState } from "@/lib/studentState";
+import type { PublicSchool, StudentSchool, StudentState } from "@/lib/studentState";
 import {
   AppHead,
   Bottom,
@@ -55,18 +55,18 @@ type Screen =
   | { kind: "error"; message: string; link?: string; login?: string }
   | { kind: "noSchool" }
   | { kind: "closed"; school: StudentSchool }
-  | { kind: "form"; school: StudentSchool; draft?: InfoDraft }
+  | { kind: "form"; school: PublicSchool; draft?: InfoDraft }
   // back: Sửa thông tin quay lại form tạo hồ sơ, hay form sửa hồ sơ đang đăng nhập.
   | {
       kind: "duplicate";
-      school: StudentSchool;
+      school: PublicSchool;
       draft: InfoDraft;
       zaloUrl: string;
       back: "form" | "edit";
     }
   | { kind: "linkExpired"; zaloUrl: string }
   | { kind: "openInBrowser"; url: string }
-  | { kind: "edit"; school: StudentSchool; info: CustomerSelfEditInput }
+  | { kind: "edit"; school: PublicSchool; info: CustomerSelfEditInput }
   | { kind: "profile"; state: StudentState; notice?: string };
 
 const NETWORK = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
@@ -93,8 +93,8 @@ const stepOf = (s: Screen) =>
         : PROFILE_STEP[s.state.customer.status]
       : 0;
 
-async function fetchSchool(id: string): Promise<StudentSchool | null | { failed: number }> {
-  const r = await studentApi<StudentSchool>("GET", `/api/schools/${id}`, undefined, { as: false });
+async function fetchSchool(id: string): Promise<PublicSchool | null | { failed: number }> {
+  const r = await studentApi<PublicSchool>("GET", `/api/schools/${id}`, undefined, { as: false });
   if (r.ok) return r.data;
   return r.status === 404 ? null : { failed: r.status };
 }
