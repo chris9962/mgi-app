@@ -395,22 +395,18 @@ const ops: Record<string, (...args: string[]) => Promise<unknown>> = {
       .from(s.vouchers)
       .where(eq(s.vouchers.customerId, id));
     const now = new Date();
-    const set = {
+    // Mỗi lần gửi một dòng: thay lần gửi cũ để web chỉ còn đúng trạng thái cần thử.
+    await db.delete(s.zaloMessages).where(eq(s.zaloMessages.voucherId, voucher.id));
+    await db.insert(s.zaloMessages).values({
+      customerId: id,
+      voucherId: voucher.id,
+      kind: "voucher",
+      toPhone: c.parentPhone ?? c.phone,
+      attempts: 1,
       status: status as "queued" | "sent" | "failed",
       sentAt: status === "sent" ? now : null,
       triedAt: now,
-    };
-    await db
-      .insert(s.zaloMessages)
-      .values({
-        customerId: id,
-        voucherId: voucher.id,
-        kind: "voucher",
-        toPhone: c.parentPhone ?? c.phone,
-        attempts: 1,
-        ...set,
-      })
-      .onConflictDoUpdate({ target: s.zaloMessages.voucherId, set });
+    });
   },
   // Hồ sơ đã đồng ý bản điều khoản cũ: web phải hỏi lại.
   consentOld: async (customerId) =>

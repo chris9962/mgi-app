@@ -556,11 +556,15 @@ export const zaloMessages = pgTable(
     triedAt: at("tried_at"),
     sentAt: at("sent_at"),
     createdAt: createdAt(),
-    // Một mã voucher một tin (chốt 2026-12-10). Null: tin xếp trước đó, khi mỗi học sinh chỉ có một mã.
+    // Mỗi lần gửi mã voucher một dòng (chốt 2026-12-14). Null: tin xếp trước đó, khi mỗi học sinh chỉ có một mã.
     voucherId: uuid("voucher_id").references(() => vouchers.id),
   },
   (t) => [
-    uniqueIndex("zalo_messages_voucher").on(t.voucherId),
+    // Hai tab cùng bấm Gửi mã voucher thì chỉ một tin Đang gửi.
+    uniqueIndex("zalo_messages_voucher_queued")
+      .on(t.voucherId)
+      .where(sql`${t.status} = 'queued'`),
+    index("zalo_messages_voucher").on(t.voucherId, t.createdAt),
     index("zalo_messages_customer").on(t.customerId),
     index("zalo_messages_queue").on(t.status, t.createdAt),
     check("zalo_messages_attempts_range", sql`${t.attempts} between 0 and 3`),

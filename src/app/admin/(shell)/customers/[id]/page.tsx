@@ -384,6 +384,13 @@ const ZALO_TAG = {
   failed: <StatusTag tone="danger">Lỗi</StatusTag>,
 };
 
+// Lần gửi mới nhất còn Đang gửi thì không gửi thêm: muốn gửi lại phải xoá tin đó ở trang Tin Zalo (chốt 2026-12-14).
+const canSendVoucher = (v: DetailVoucher) => v.zaloSends[0]?.status !== "queued";
+
+const sendVoucherButton = (c: CustomerDetail, v: DetailVoucher) => (
+  <SendVoucherButton customerId={c.id} voucherId={v.id} code={v.code} phone={voucherPhone(c)} />
+);
+
 // Mỗi mã voucher một thẻ, tiêu đề ghi ngân hàng cấp mã (phác thảo 3, 2026-12-10).
 function InsuranceCard({ c, v, user }: { c: CustomerDetail; v: DetailVoucher; user: SessionUser }) {
   const order = v.insurance;
@@ -454,6 +461,9 @@ function InsuranceCard({ c, v, user }: { c: CustomerDetail; v: DetailVoucher; us
             : []),
         ]}
       />
+      {canSendVoucher(v) && (
+        <div className="flex justify-end border-t border-line pt-4">{sendVoucherButton(c, v)}</div>
+      )}
     </Card>
   );
 }
@@ -634,8 +644,8 @@ export default async function CustomerPage({
                   <li key={v.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
                       <strong className="min-w-0 wrap-anywhere">{v.bankName ?? v.code}</strong>
-                      {v.zalo ? (
-                        ZALO_TAG[v.zalo.status]
+                      {v.zaloSends[0] ? (
+                        ZALO_TAG[v.zaloSends[0].status]
                       ) : (
                         <StatusTag tone="neutral">Chưa gửi</StatusTag>
                       )}
@@ -649,33 +659,35 @@ export default async function CustomerPage({
                           </b>,
                         ],
                         ["Ngày cấp", formatDateTime(v.issuedAt)],
-                        ...(v.zalo
-                          ? ([
-                              [
-                                "Gửi tới",
-                                <span key="t" className="tabular-nums">
-                                  {formatPhone(v.zalo.toPhone)}
-                                </span>,
-                              ],
-                              [
-                                "Gửi lúc",
-                                v.zalo.sentAt
-                                  ? formatDateTime(v.zalo.sentAt)
-                                  : muted(`Lần gửi ${v.zalo.attempts}/3`),
-                              ],
-                              ...(v.zalo.error ? [["Lỗi", v.zalo.error]] : []),
-                            ] as [string, React.ReactNode][])
-                          : []),
                       ]}
                     />
-                    {!v.zalo && (
-                      <div className="flex justify-end">
-                        <SendVoucherButton
-                          customerId={c.id}
-                          voucherId={v.id}
-                          phone={voucherPhone(c)}
-                        />
+                    {v.zaloSends.length > 0 && (
+                      <div className="flex flex-col gap-1.5">
+                        <h3 className="text-[13px] text-text-2">Các lần gửi</h3>
+                        <DataTable caption={`Các lần gửi mã voucher ${v.code}`}>
+                          <TableHead
+                            columns={["Tạo lúc", "Gửi tới", "Trạng thái", "Gửi lúc", "Lỗi"]}
+                          />
+                          <tbody>
+                            {v.zaloSends.map((m) => (
+                              <tr key={m.id}>
+                                <td className="tabular-nums">{formatDateTime(m.createdAt)}</td>
+                                <td className="tabular-nums">{formatPhone(m.toPhone)}</td>
+                                <td>{ZALO_TAG[m.status]}</td>
+                                <td className="tabular-nums">
+                                  {m.sentAt
+                                    ? formatDateTime(m.sentAt)
+                                    : muted(`Lần gửi ${m.attempts}/3`)}
+                                </td>
+                                <td>{m.error || muted("Không có")}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </DataTable>
                       </div>
+                    )}
+                    {canSendVoucher(v) && (
+                      <div className="flex justify-end">{sendVoucherButton(c, v)}</div>
                     )}
                   </li>
                 ))}

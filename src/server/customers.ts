@@ -27,6 +27,7 @@ import { startCustomerSession, studentTokenFromRequest } from "./customerSession
 import { publicSchool } from "./schools";
 import { getSettings } from "./settings";
 import { giftState } from "./gift";
+import { latestZaloSend } from "./zalo/latest";
 import { certificateNo, PRODUCT_ISSUING, PRODUCT_LABEL } from "@/lib/insurance";
 import { CONSENT_VERSION } from "@/lib/consent";
 import {
@@ -689,7 +690,7 @@ async function studentVouchers(customer: Customer, store: PhotoStore): Promise<S
       insuranceOrders,
       and(eq(insuranceOrders.voucherId, vouchers.id), ne(insuranceOrders.status, "cancelled")),
     )
-    .leftJoin(zaloMessages, eq(zaloMessages.voucherId, vouchers.id))
+    .leftJoin(zaloMessages, and(eq(zaloMessages.voucherId, vouchers.id), latestZaloSend))
     .where(eq(vouchers.customerId, customer.id))
     .orderBy(asc(vouchers.issuedAt), asc(vouchers.id));
   return Promise.all(
@@ -699,7 +700,7 @@ async function studentVouchers(customer: Customer, store: PhotoStore): Promise<S
         bankId,
         bankName,
         state,
-        // Nhân viên xoá tin Đang gửi thì mã không còn tin: web vẫn báo mã sẽ gửi qua Zalo.
+        // Nhân viên xoá tin Đang gửi của mã chưa gửi lần nào khác thì mã không còn tin: web vẫn báo mã sẽ gửi qua Zalo.
         zalo: {
           status: zalo ? ZALO_STATUS[zalo.status] : "waiting",
           phone: zalo?.toPhone ?? voucherPhone(customer),

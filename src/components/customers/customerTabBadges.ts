@@ -12,13 +12,13 @@ type Source = {
   };
   vouchers: {
     insurance: object | null;
-    zalo: { status: keyof typeof ZALO_STATUS_LABEL } | null;
+    zaloSends: { status: keyof typeof ZALO_STATUS_LABEL }[];
   }[];
 };
 
 // Chấm vàng: tab còn mục đang chờ nhân viên hoặc hệ thống xử lý.
 export function customerTabBadges(c: Source): Record<"banks" | "gifts" | "zalo", TabBadge> {
-  const messages = c.vouchers.flatMap((v) => (v.zalo ? [v.zalo] : []));
+  const messages = c.vouchers.flatMap((v) => v.zaloSends.slice(0, 1));
   const stuck =
     messages.find((m) => m.status === "failed") ?? messages.find((m) => m.status === "queued");
   return {

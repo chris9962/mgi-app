@@ -105,6 +105,14 @@ describe("schema", () => {
     expect(rows.map((r) => r.def).join(" ")).toContain("'voucher'");
   });
 
+  test("mỗi mã voucher tối đa một tin Zalo Đang gửi, nhiều lần gửi khác", async () => {
+    const { rows } = await pool.query(
+      "select indexdef from pg_indexes where tablename = 'zalo_messages' and indexdef like '%UNIQUE%voucher_id%'",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].indexdef).toContain("WHERE (status = 'queued'");
+  });
+
   test("có extension unaccent cho ô tìm không dấu", async () => {
     const { rowCount } = await pool.query("select 1 from pg_extension where extname = 'unaccent'");
     expect(rowCount).toBe(1);

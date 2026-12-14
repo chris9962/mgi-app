@@ -197,4 +197,20 @@ describe("mỗi mã một dòng", () => {
     });
     expect(await codes(holder, { q: "vchbank", zalo: "sent" })).toEqual([fromB.code]);
   });
+
+  test("mã có nhiều lần gửi Zalo: một dòng; cột và bộ lọc Tin Zalo theo lần gửi mới nhất", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Vchresend Gửi Lại",
+      status: "reviewed",
+      banks: [{ key: "A", status: "passed" }],
+    });
+    const v = await insertVoucher(c.id, c.rows.A);
+    const base = { customerId: c.id, voucherId: v.id, kind: "voucher", toPhone: "0987654321" };
+    await db.insert(zaloMessages).values({ ...base, status: "failed", attempts: 3 });
+    await db.insert(zaloMessages).values({ ...base, status: "sent", attempts: 1 });
+    const r = await list(holder, { q: "vchresend" });
+    expect([r.total, r.rows.map((x) => [x.code, x.zaloStatus])]).toEqual([1, [[v.code, "sent"]]]);
+    expect(await codes(holder, { q: "vchresend", zalo: "sent" })).toEqual([v.code]);
+    expect(await codes(holder, { q: "vchresend", zalo: "failed" })).toEqual([]);
+  });
 });

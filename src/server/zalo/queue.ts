@@ -6,6 +6,7 @@ import { customerWhere } from "../customerList";
 import type { Tx } from "../photoChecks";
 import { containsPattern, likeEachTerm, phoneDigits } from "../search";
 import { customersOfSchools } from "../workerScope";
+import { latestZaloSend } from "./latest";
 import type { ZaloResult, ZaloSender } from "./send";
 import { parseCustomerFilters } from "@/lib/customerFilters";
 import { voucherPhone } from "@/lib/customerForm";
@@ -29,21 +30,34 @@ export const ZALO_CHANNEL = "zalo_messages";
 const notifyZalo = (tx: Tx, id: string) =>
   tx.execute(sql`select pg_notify(${ZALO_CHANNEL}, ${id})`);
 
-// Trả null khi mã đã có tin.
+// Trả null khi mã đang có tin Đang gửi (zalo_messages_voucher_queued).
 export async function queueVoucherMessage(
   tx: Tx,
   customerId: string,
-  voucherId: string,
+  voucherId: string | null,
   toPhone: string,
 ): Promise<string | null> {
   const [message] = await tx
     .insert(zaloMessages)
     .values({ customerId, voucherId, kind: ZALO_KIND_VOUCHER, toPhone })
-    .onConflictDoNothing({ target: zaloMessages.voucherId })
+    .onConflictDoNothing({ target: zaloMessages.voucherId, where: sql`status = 'queued'` })
     .returning({ id: zaloMessages.id });
   if (!message) return null;
   await notifyZalo(tx, message.id);
   return message.id;
+}
+
+const QUEUED = "Mã này có tin Đang gửi.";
+
+// Câu riêng sau khi khoá dòng: câu khoá dùng ảnh dữ liệu lúc bắt đầu, không thấy lần gửi bên kia vừa thêm.
+async function lastSend(tx: Tx, voucherId: string) {
+  const [row] = await tx
+    .select({ id: zaloMessages.id, status: zaloMessages.status, toPhone: zaloMessages.toPhone })
+    .from(zaloMessages)
+    .where(eq(zaloMessages.voucherId, voucherId))
+    .orderBy(desc(zaloMessages.createdAt), desc(zaloMessages.id))
+    .limit(1);
+  return row ?? null;
 }
 
 // Phút chờ trước lần thử thứ 2 và thứ 3 sau lỗi tạm thời: mạng đứt vài phút không làm tin hết lượt thử.
@@ -275,6 +289,7 @@ function zaloWhere(actor: SessionUser, f: ZaloFilters): SQL | undefined {
   const digits = f.q ? phoneDigits(f.q) : null;
   return and(
     scopeOf(actor),
+    latestZaloSend,
     f.status === "all" ? undefined : eq(zaloMessages.status, f.status),
     f.q
       ? digits
@@ -325,7 +340,7 @@ export async function listZalo(
   return { rows, total, page: safePage };
 }
 
-// Gửi lại đặt attempts về 0: check của DB chỉ cho tối đa 3 lần, không đặt lại thì worker không gửi được nữa.
+// Gửi lại thêm lần gửi mới: dòng Lỗi giữ nguyên SĐT, lỗi, số lần gửi (chốt 2026-12-14).
 export async function resendZalo(
   actor: SessionUser,
   id: string,
@@ -335,7 +350,12 @@ export async function resendZalo(
   const toPhone = rawPhone.replace(/[\s.]/g, "");
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ status: zaloMessages.status, toPhone: zaloMessages.toPhone })
+      .select({
+        status: zaloMessages.status,
+        toPhone: zaloMessages.toPhone,
+        customerId: zaloMessages.customerId,
+        voucherId: zaloMessages.voucherId,
+      })
       .from(zaloMessages)
       .innerJoin(customers, eq(customers.id, zaloMessages.customerId))
       .where(and(eq(zaloMessages.id, id), scopeOf(actor)))
@@ -344,17 +364,22 @@ export async function resendZalo(
     if (!/^0[0-9]{9}$/.test(toPhone))
       return fail("SĐT phải có 10 số, bắt đầu bằng 0.", 400, "toPhone");
     if (row.status !== "failed") return fail("Tin này không ở trạng thái lỗi.", 409);
-    await tx
-      .update(zaloMessages)
-      .set({ status: "queued", attempts: 0, error: "", toPhone })
-      .where(eq(zaloMessages.id, id));
-    await notifyZalo(tx, id);
+    const last = row.voucherId ? await lastSend(tx, row.voucherId) : null;
+    if (last && last.id !== id)
+      return fail(last.status === "queued" ? QUEUED : "Mã này đã có lần gửi sau tin này.", 409);
+    const messageId = await queueVoucherMessage(tx, row.customerId, row.voucherId, toPhone);
+    if (!messageId) return fail(QUEUED, 409);
     await writeAudit(tx, {
       userId: actor.id,
       action: "resend_zalo",
       targetType: "zalo_messages",
-      targetId: id,
-      detail: { before: row.toPhone, after: toPhone },
+      targetId: messageId,
+      detail: {
+        customerId: row.customerId,
+        voucherId: row.voucherId,
+        toPhone,
+        before: { id, status: row.status, toPhone: row.toPhone },
+      },
       ip,
     });
     return { ok: true as const };
@@ -375,15 +400,17 @@ export async function queueVoucherZalo(
       .where(and(eq(customers.id, customerId), eq(vouchers.id, voucherId), scopeOf(actor)))
       .for("update", { of: customers });
     if (!row) return fail("Không tìm thấy mã voucher.", 404);
+    const before = await lastSend(tx, voucherId);
+    if (before?.status === "queued") return fail(QUEUED, 409);
     const toPhone = voucherPhone(row);
     const messageId = await queueVoucherMessage(tx, customerId, voucherId, toPhone);
-    if (!messageId) return fail("Mã này đã có tin Zalo.", 409);
+    if (!messageId) return fail(QUEUED, 409);
     await writeAudit(tx, {
       userId: actor.id,
       action: "send_zalo",
       targetType: "zalo_messages",
       targetId: messageId,
-      detail: { customerId, voucherId, toPhone },
+      detail: { customerId, voucherId, toPhone, before },
       ip,
     });
     return { ok: true as const };

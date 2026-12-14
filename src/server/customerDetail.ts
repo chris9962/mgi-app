@@ -74,13 +74,17 @@ export type DetailVoucher = {
   issuedAt: Date;
   bankName: string | null;
   insurance: { id: string; code: string; status: OrderStatus; product: InsuranceProduct } | null;
-  zalo: {
-    status: ZaloStatus;
-    toPhone: string;
-    sentAt: Date | null;
-    attempts: number;
-    error: string;
-  } | null;
+  // Mỗi lần gửi một dòng, lần mới nhất trước (chốt 2026-12-14).
+  zaloSends: DetailZaloSend[];
+};
+export type DetailZaloSend = {
+  id: string;
+  status: ZaloStatus;
+  toPhone: string;
+  createdAt: Date;
+  sentAt: Date | null;
+  attempts: number;
+  error: string;
 };
 
 export type CustomerDetail = {
@@ -242,14 +246,17 @@ export async function getCustomerDetail(
       db
         .select({
           voucherId: zaloMessages.voucherId,
+          id: zaloMessages.id,
           status: zaloMessages.status,
           toPhone: zaloMessages.toPhone,
+          createdAt: zaloMessages.createdAt,
           sentAt: zaloMessages.sentAt,
           attempts: zaloMessages.attempts,
           error: zaloMessages.error,
         })
         .from(zaloMessages)
-        .where(eq(zaloMessages.customerId, id)),
+        .where(eq(zaloMessages.customerId, id))
+        .orderBy(desc(zaloMessages.createdAt), desc(zaloMessages.id)),
       db
         .select({ createdAt: customerSessions.createdAt, lastSeenAt: customerSessions.lastSeenAt })
         .from(customerSessions)
@@ -271,21 +278,22 @@ export async function getCustomerDetail(
     duplicates,
     vouchers: voucherRows.map((v) => {
       const order = orders.find((o) => o.voucherId === v.id);
-      const message = messages.find((m) => m.voucherId === v.id);
       return {
         ...v,
         insurance: order
           ? { id: order.id, code: order.code, status: order.status, product: order.product }
           : null,
-        zalo: message
-          ? {
-              status: message.status,
-              toPhone: message.toPhone,
-              sentAt: message.sentAt,
-              attempts: message.attempts,
-              error: message.error,
-            }
-          : null,
+        zaloSends: messages
+          .filter((m) => m.voucherId === v.id)
+          .map((m) => ({
+            id: m.id,
+            status: m.status,
+            toPhone: m.toPhone,
+            createdAt: m.createdAt,
+            sentAt: m.sentAt,
+            attempts: m.attempts,
+            error: m.error,
+          })),
       };
     }),
     gifts: await giftDetail(id),

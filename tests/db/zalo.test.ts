@@ -1,13 +1,21 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db, pool } from "../../src/server/db/client";
-import { auditLog, settings, zaloMessages, zaloTokens } from "../../src/server/db/schema";
+import {
+  auditLog,
+  customers,
+  settings,
+  zaloMessages,
+  zaloTokens,
+} from "../../src/server/db/schema";
+import { getCustomerDetail } from "../../src/server/customerDetail";
 import { zaloPhone, type TemplateMessage } from "../../src/server/zalo/api";
 import {
   clearZaloStop,
+  deleteZalo,
   inSendingHours,
   listZalo,
   queuedZaloIds,
@@ -62,6 +70,12 @@ async function queued(
 
 const messageRow = async (id: string) =>
   (await db.select().from(zaloMessages).where(eq(zaloMessages.id, id)))[0];
+const sendsOf = (voucherId: string) =>
+  db
+    .select()
+    .from(zaloMessages)
+    .where(eq(zaloMessages.voucherId, voucherId))
+    .orderBy(asc(zaloMessages.createdAt));
 const ok: ZaloSender = async () => ({ ok: true, providerMessageId: "zalo-1" });
 const fails =
   (scope: "recipient" | "channel" | "temporary"): ZaloSender =>
@@ -388,12 +402,20 @@ describe("token của Zalo OA", () => {
   });
 });
 
-describe("Gửi lại và gửi mã cấp trước khi có kênh Zalo", () => {
-  test("tin lỗi về queued, attempts về 0, đổi được SĐT nhận, ghi audit", async () => {
+describe("Gửi lại và Gửi mã voucher: mỗi lần gửi một dòng tin", () => {
+  test("Gửi lại thêm lần gửi mới tới SĐT nhập; dòng Lỗi giữ nguyên SĐT, lỗi, số lần gửi; audit ghi SĐT và trạng thái trước, sau", async () => {
     const m = await queued("Zalods Lê Hoàng Nam", "A", "failed", 3);
     expect(await resendZalo(staffA, m.id, "0912 000 111", null)).toEqual({ ok: true });
-    const row = await messageRow(m.id);
-    expect([row.status, row.attempts, row.error, row.toPhone]).toEqual([
+    const [old, next] = await sendsOf(m.voucherId!);
+    expect([old.id, old.status, old.attempts, old.error, old.toPhone]).toEqual([
+      m.id,
+      "failed",
+      3,
+      "SĐT không có tài khoản Zalo",
+      "0987654321",
+    ]);
+    expect([next.customerId, next.status, next.attempts, next.error, next.toPhone]).toEqual([
+      m.customerId,
       "queued",
       0,
       "",
@@ -402,11 +424,16 @@ describe("Gửi lại và gửi mã cấp trước khi có kênh Zalo", () => {
     const [a] = await db
       .select()
       .from(auditLog)
-      .where(and(eq(auditLog.action, "resend_zalo"), eq(auditLog.targetId, m.id)));
-    expect(a.detail).toEqual({ before: "0987654321", after: "0912000111" });
+      .where(and(eq(auditLog.action, "resend_zalo"), eq(auditLog.targetId, next.id)));
+    expect(a.detail).toEqual({
+      customerId: m.customerId,
+      voucherId: m.voucherId,
+      toPhone: "0912000111",
+      before: { id: m.id, status: "failed", toPhone: "0987654321" },
+    });
   });
 
-  test("ngoài phạm vi trả 404, tin chưa lỗi trả 409, SĐT sai trả 400", async () => {
+  test("Gửi lại: ngoài phạm vi trả 404, SĐT sai trả 400, tin chưa lỗi trả 409, dòng Lỗi đã có lần gửi sau trả 409", async () => {
     const m = await queued("Zalods Lê Hoàng Nam", "A", "failed", 3);
     expect(await resendZalo(staffB, m.id, "0987654321", null)).toMatchObject({ status: 404 });
     expect(await resendZalo(staffA, m.id, "12345", null)).toMatchObject({
@@ -415,9 +442,138 @@ describe("Gửi lại và gửi mã cấp trước khi có kênh Zalo", () => {
     });
     const sent = await queued("Zalods Lê Hoàng Nam", "A", "sent", 1);
     expect(await resendZalo(staffA, sent.id, "0987654321", null)).toMatchObject({ status: 409 });
+    expect(await resendZalo(staffA, m.id, "0912000111", null)).toEqual({ ok: true });
+    expect(await resendZalo(staffA, m.id, "0912000222", null)).toMatchObject({ status: 409 });
+    const [, next] = await sendsOf(m.voucherId!);
+    expect(await sendOneZalo(next.id, ok)).toBe("sent");
+    expect(await resendZalo(staffA, m.id, "0912000222", null)).toMatchObject({ status: 409 });
+    expect(await sendsOf(m.voucherId!)).toHaveLength(2);
   });
 
-  test("Gửi mã qua Zalo: xếp một tin cho mã chưa có tin, tới SĐT nhận theo luật 11; bấm lần hai, mã của hồ sơ khác, ngoài phạm vi đều bị từ chối", async () => {
+  test("hai tab cùng bấm Gửi lại một dòng Lỗi: một bên gửi, bên kia trả 409", async () => {
+    const m = await queued("Zalods Hai Tab", "A", "failed", 3);
+    const results = await Promise.all([
+      resendZalo(staffA, m.id, "0912000111", null),
+      resendZalo(staffA, m.id, "0912000222", null),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.find((r) => !r.ok)).toMatchObject({ status: 409 });
+    expect((await sendsOf(m.voucherId!)).map((r) => r.status)).toEqual(["failed", "queued"]);
+  });
+
+  test("Gửi mã voucher: mã có tin Đã gửi hoặc Lỗi thì thêm lần gửi mới tới SĐT nhận đọc lúc bấm; lần gửi cũ giữ nguyên; audit ghi lần gửi trước", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Zaloresend Phạm Thu Hà",
+      phone: "0987111222",
+      dob: "2015-03-04",
+      parentPhone: "0912111222",
+      status: "reviewed",
+      banks: [{ key: "A", status: "passed" }],
+    });
+    const v = await insertVoucher(c.id, c.rows.A);
+    expect(await queueVoucherZalo(staffA, c.id, v.id, null)).toEqual({ ok: true });
+    const [first] = await sendsOf(v.id);
+    expect(await sendOneZalo(first.id, ok)).toBe("sent");
+    await db.update(customers).set({ parentPhone: "0912333444" }).where(eq(customers.id, c.id));
+    expect(await queueVoucherZalo(staffA, c.id, v.id, null)).toEqual({ ok: true });
+    const [, second] = await sendsOf(v.id);
+    expect(await sendOneZalo(second.id, fails("recipient"))).toBe("failed");
+    expect(await queueVoucherZalo(staffA, c.id, v.id, null)).toEqual({ ok: true });
+    const rows = await sendsOf(v.id);
+    expect(rows.map((r) => [r.status, r.toPhone, r.attempts, r.sentAt !== null])).toEqual([
+      ["sent", "0912111222", 1, true],
+      ["failed", "0912333444", 1, false],
+      ["queued", "0912333444", 0, false],
+    ]);
+    const audits = await db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.action, "send_zalo"),
+          inArray(
+            auditLog.targetId,
+            rows.map((r) => r.id),
+          ),
+        ),
+      );
+    const base = { customerId: c.id, voucherId: v.id };
+    expect(rows.map((r) => audits.find((a) => a.targetId === r.id)?.detail)).toEqual([
+      { ...base, toPhone: "0912111222", before: null },
+      {
+        ...base,
+        toPhone: "0912333444",
+        before: { id: rows[0].id, status: "sent", toPhone: "0912111222" },
+      },
+      {
+        ...base,
+        toPhone: "0912333444",
+        before: { id: rows[1].id, status: "failed", toPhone: "0912333444" },
+      },
+    ]);
+  });
+
+  test("mã có tin Đang gửi: Gửi mã voucher trả 409, không thêm dòng; Xoá tin Đang gửi chỉ xoá dòng đó, sau đó gửi lại được", async () => {
+    const m = await queued("Zalodel Võ Minh", "A", "failed", 3);
+    expect(await resendZalo(staffA, m.id, "0912000111", null)).toEqual({ ok: true });
+    expect(await queueVoucherZalo(staffA, m.customerId, m.voucherId!, null)).toEqual({
+      ok: false,
+      message: "Mã này có tin Đang gửi.",
+      status: 409,
+    });
+    const [, next] = await sendsOf(m.voucherId!);
+    expect(await deleteZalo(staffA, next.id, null)).toEqual({ ok: true });
+    expect((await sendsOf(m.voucherId!)).map((r) => [r.id, r.status])).toEqual([[m.id, "failed"]]);
+    expect(await queueVoucherZalo(staffA, m.customerId, m.voucherId!, null)).toEqual({ ok: true });
+    expect((await sendsOf(m.voucherId!)).map((r) => r.status)).toEqual(["failed", "queued"]);
+  });
+
+  test("hai tab cùng bấm Gửi mã voucher cho mã Đã gửi: một bên gửi, bên kia trả 409", async () => {
+    const m = await queued("Zalosame Lý Hoa", "A", "sent", 1);
+    const results = await Promise.all([
+      queueVoucherZalo(staffA, m.customerId, m.voucherId!, null),
+      queueVoucherZalo(staffA, m.customerId, m.voucherId!, null),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.find((r) => !r.ok)).toMatchObject({ status: 409 });
+    expect((await sendsOf(m.voucherId!)).map((r) => r.status)).toEqual(["sent", "queued"]);
+  });
+
+  test("database cho một mã nhiều lần gửi Đã gửi, Lỗi nhưng chỉ một tin Đang gửi", async () => {
+    const m = await queued("Zalodb Một Mã", "A", "sent", 1);
+    const row = {
+      customerId: m.customerId,
+      voucherId: m.voucherId,
+      kind: "voucher",
+      toPhone: "0987654321",
+    };
+    await db.insert(zaloMessages).values({ ...row, status: "failed", attempts: 3 });
+    await db.insert(zaloMessages).values({ ...row, status: "sent", attempts: 1 });
+    await db.insert(zaloMessages).values({ ...row, status: "queued" });
+    await expect(
+      db
+        .insert(zaloMessages)
+        .values({ ...row, status: "queued" })
+        .execute(),
+    ).rejects.toMatchObject({ cause: { constraint: "zalo_messages_voucher_queued" } });
+    expect(await sendsOf(m.voucherId!)).toHaveLength(4);
+  });
+
+  test("hồ sơ: mỗi mã trả các lần gửi, lần mới nhất trước", async () => {
+    const m = await queued("Zalodetail Ngô Lan", "A", "failed", 3);
+    expect(await resendZalo(staffA, m.id, "0912000111", null)).toEqual({ ok: true });
+    const d = (await getCustomerDetail(p.manager, m.customerId))!;
+    expect(
+      d.vouchers.map((v) => v.zaloSends.map((x) => [x.status, x.toPhone, x.attempts, x.error])),
+    ).toEqual([
+      [
+        ["queued", "0912000111", 0, ""],
+        ["failed", "0987654321", 3, "SĐT không có tài khoản Zalo"],
+      ],
+    ]);
+  });
+
+  test("Gửi mã voucher: xếp một tin cho mã chưa có tin, tới SĐT nhận theo luật 11; bấm lần hai khi tin còn Đang gửi, mã của hồ sơ khác, ngoài phạm vi đều bị từ chối", async () => {
     const c = await insertCustomer(p, {
       fullName: "Zaloold Phạm Thu Hà",
       phone: "0987111222",
@@ -496,6 +652,32 @@ describe("Trang Tin Zalo", () => {
       "Zalolist Võ Kim Ngân",
     ]);
     expect(await names(p.manager, { q: "zalolist vo kim" })).toEqual(["Zalolist Võ Kim Ngân"]);
+  });
+  test("chỉ hiện lần gửi mới nhất của mỗi mã; mã đã gửi lại không còn ở bộ lọc Lỗi; xoá lần gửi mới thì dòng Lỗi hiện lại", async () => {
+    const list = async (sp: Record<string, string>) => {
+      const r = await listZalo(p.manager, parseZaloFilters({ q: "zalolatest", ...sp }), 1);
+      return [r.total, r.rows.map((x) => [x.fullName, x.status, x.toPhone])];
+    };
+    const sent = await queued("Zalolatest Đỗ Hà", "A", "failed", 3);
+    const dropped = await queued("Zalolatest Mai Chi", "A", "failed", 3);
+    expect(await resendZalo(staffA, sent.id, "0912000111", null)).toEqual({ ok: true });
+    expect(await resendZalo(staffA, dropped.id, "0912000222", null)).toEqual({ ok: true });
+    const [, next] = await sendsOf(sent.voucherId!);
+    expect(await sendOneZalo(next.id, ok)).toBe("sent");
+    expect(await list({ status: "failed" })).toEqual([0, []]);
+    const [, retry] = await sendsOf(dropped.voucherId!);
+    expect(await deleteZalo(staffA, retry.id, null)).toEqual({ ok: true });
+    expect(await list({})).toEqual([
+      2,
+      [
+        ["Zalolatest Đỗ Hà", "sent", "0912000111"],
+        ["Zalolatest Mai Chi", "failed", "0987654321"],
+      ],
+    ]);
+    expect(await list({ status: "failed" })).toEqual([
+      1,
+      [["Zalolatest Mai Chi", "failed", "0987654321"]],
+    ]);
   });
 });
 

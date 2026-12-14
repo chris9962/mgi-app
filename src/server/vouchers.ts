@@ -25,6 +25,7 @@ import {
 } from "./db/schema";
 import { schoolLabels } from "./schools";
 import { containsPattern, searchTerms } from "./search";
+import { latestZaloSend } from "./zalo/latest";
 import { can } from "@/lib/permissions";
 import { dayRange } from "@/lib/urlParams";
 import type { Params } from "@/lib/urlParams";
@@ -97,7 +98,7 @@ export function voucherWhere(f: VoucherFilters): SQL | undefined {
       : undefined,
     f.state ? stateWhere[f.state] : undefined,
     f.zalo
-      ? sql`exists (select 1 from ${zaloMessages} m where m.voucher_id = ${VOUCHER_ID} and m.status = ${f.zalo})`
+      ? sql`exists (select 1 from ${zaloMessages} where ${sql.raw('"zalo_messages"."voucher_id"')} = ${VOUCHER_ID} and ${sql.raw('"zalo_messages"."status"')} = ${f.zalo} and ${latestZaloSend})`
       : undefined,
   );
 }
@@ -125,7 +126,7 @@ const voucherColumns = {
   },
 };
 
-// Một mã tối đa một đơn chưa huỷ (insurance_orders_one_per_voucher) và một tin Zalo (zalo_messages_voucher) nên join không nhân dòng.
+// Một mã tối đa một đơn chưa huỷ (insurance_orders_one_per_voucher) và chỉ join lần gửi Zalo mới nhất nên join không nhân dòng.
 export const voucherRows = async (
   where: SQL | undefined,
   page: { limit: number; offset: number },
@@ -137,7 +138,7 @@ export const voucherRows = async (
     .innerJoin(schools, eq(schools.id, customers.schoolId))
     .leftJoin(customerBanks, eq(customerBanks.id, vouchers.customerBankId))
     .leftJoin(banks, eq(banks.id, customerBanks.bankId))
-    .leftJoin(zaloMessages, eq(zaloMessages.voucherId, vouchers.id))
+    .leftJoin(zaloMessages, and(eq(zaloMessages.voucherId, vouchers.id), latestZaloSend))
     .leftJoin(
       insuranceOrders,
       and(eq(insuranceOrders.voucherId, vouchers.id), ne(insuranceOrders.status, "cancelled")),

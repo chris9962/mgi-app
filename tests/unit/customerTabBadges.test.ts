@@ -33,9 +33,9 @@ test("Quà tặng: đếm quà của mã Công ty chuyển, quà của mã Ngân
   const slots = [{ claim: claim(new Date()) }, { claim: null }];
   const paid = [{ paidAt: new Date() }];
   const vouchers = [
-    { insurance: { id: "o1" }, zalo: null },
-    { insurance: null, zalo: null },
-    { insurance: { id: "o2" }, zalo: null },
+    { insurance: { id: "o1" }, zaloSends: [] },
+    { insurance: null, zaloSends: [] },
+    { insurance: { id: "o2" }, zaloSends: [] },
   ];
   expect(customerTabBadges(detail({ gifts: { slots, banks: paid }, vouchers })).gifts).toEqual({
     count: 5,
@@ -50,12 +50,23 @@ test("Quà tặng: đếm quà của mã Công ty chuyển, quà của mã Ngân
   ).toEqual({ count: 2, waiting: "Có quà Chờ chuyển" });
 });
 
-test("Tin nhắn Zalo: đếm tin của mọi mã; chấm khi có tin Lỗi hoặc Đang gửi, Lỗi báo trước", () => {
-  const zalo = (...s: ("queued" | "sent" | "failed" | null)[]) =>
+test("Tin nhắn Zalo: đếm mã có tin; chấm theo lần gửi mới nhất của mã khi Lỗi hoặc Đang gửi, Lỗi báo trước", () => {
+  type Status = "queued" | "sent" | "failed";
+  const zalo = (...sends: Status[][]) =>
     customerTabBadges(
-      detail({ vouchers: s.map((status) => ({ insurance: null, zalo: status && { status } })) }),
+      detail({
+        vouchers: sends.map((s) => ({
+          insurance: null,
+          zaloSends: s.map((status) => ({ status })),
+        })),
+      }),
     ).zalo;
-  expect(zalo("sent", null)).toEqual({ count: 1, waiting: null });
-  expect(zalo("sent", "queued")).toEqual({ count: 2, waiting: "Tin Đang gửi" });
-  expect(zalo("queued", "failed")).toEqual({ count: 2, waiting: "Tin Lỗi" });
+  expect(zalo(["sent"], [])).toEqual({ count: 1, waiting: null });
+  expect(zalo(["sent"], ["queued"])).toEqual({ count: 2, waiting: "Tin Đang gửi" });
+  expect(zalo(["queued"], ["failed"])).toEqual({ count: 2, waiting: "Tin Lỗi" });
+  expect(zalo(["sent", "failed", "failed"])).toEqual({ count: 1, waiting: null });
+  expect(zalo(["queued", "failed"], ["sent", "failed"])).toEqual({
+    count: 2,
+    waiting: "Tin Đang gửi",
+  });
 });
