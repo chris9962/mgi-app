@@ -31,7 +31,11 @@ test("Hộp Thêm mã: số tiền quà từ 10.000 tới 50.000 đồng, ảnh 
     await dialog.getByLabel("Ngân hàng").selectOption({ label: SPP });
     await expect(amount).toHaveCount(0);
     await look(page);
-    await note(page, ["Ví ShopeePay tặng 80.000 xu và voucher.", "Hộp không có ô Số tiền quà."], 3500);
+    await note(
+      page,
+      ["Ví ShopeePay tặng 80.000 xu và voucher.", "Hộp không có ô Số tiền quà."],
+      3500,
+    );
   });
 
   await test.step("Chọn SHB: Người chuyển quà chỉ có Ngân hàng tự chuyển, quà điền sẵn 30.000", async () => {

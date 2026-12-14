@@ -65,7 +65,11 @@ test("Trang quản lý: quà, mã voucher, tin Zalo theo từng ngân hàng", as
     await expect(gift.getByText("Chờ ngân hàng chuyển")).toHaveCount(3);
     await expect(gift).toContainText("80.000 xu và voucher");
     await show(gift);
-    await note(page, ["Ngân hàng ghi số tiền của mã.", "ShopeePay ghi 80.000 xu và voucher."], 3500);
+    await note(
+      page,
+      ["Ngân hàng ghi số tiền của mã.", "ShopeePay ghi 80.000 xu và voucher."],
+      3500,
+    );
   });
 
   await test.step("Tab Tin nhắn Zalo: mỗi mã voucher một tin", async () => {
