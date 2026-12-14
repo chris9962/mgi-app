@@ -10,7 +10,7 @@ const suggestAddress = async (q: string) => {
   return r.ok ? r.data : [];
 };
 
-// Cùng hộp với Tặng bảo hiểm của nhân viên; bỏ Loại xe, Số khung, Số máy, thêm ô Mã voucher nhận qua Zalo.
+// Cùng hộp với Tặng bảo hiểm của nhân viên; bỏ Loại xe, thêm ô Mã voucher nhận qua Zalo.
 export function ClaimInsuranceDialog({
   state,
   onClose,

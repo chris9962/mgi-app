@@ -69,7 +69,7 @@ export function OrderDialog({
   initial: OrderFormState;
   schoolName: string;
   fixedProduct?: boolean;
-  // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy chỉ hỏi biển số.
+  // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe.
   forStudent?: boolean;
   suggestAddress?: (q: string) => Promise<string[]>;
   // Trả kết quả gọi máy chủ; thành công thì nơi gọi tự đóng hộp.
@@ -213,21 +213,24 @@ export function OrderDialog({
             />
           </>
         )}
-        {values.product === "motorbike" && forStudent && text("licensePlate", "Biển số xe")}
-        {values.product === "motorbike" && !forStudent && (
+        {values.product === "motorbike" && (
           <>
-            <div className={pair}>
-              {text("licensePlate", "Biển số xe")}
-              <Select
-                label="Loại xe"
-                value={values.vehicleType}
-                onChange={(e) => set({ vehicleType: e.target.value })}
-                error={errors.vehicleType}
-                options={[
-                  { value: DEFAULT_VEHICLE_TYPE, label: vehicleTypeLabel(DEFAULT_VEHICLE_TYPE) },
-                ]}
-              />
-            </div>
+            {forStudent ? (
+              text("licensePlate", "Biển số xe")
+            ) : (
+              <div className={pair}>
+                {text("licensePlate", "Biển số xe")}
+                <Select
+                  label="Loại xe"
+                  value={values.vehicleType}
+                  onChange={(e) => set({ vehicleType: e.target.value })}
+                  error={errors.vehicleType}
+                  options={[
+                    { value: DEFAULT_VEHICLE_TYPE, label: vehicleTypeLabel(DEFAULT_VEHICLE_TYPE) },
+                  ]}
+                />
+              </div>
+            )}
             {overlap && (
               <p
                 role="alert"

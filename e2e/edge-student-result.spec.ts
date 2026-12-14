@@ -125,7 +125,9 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   const voucherCode = dialog.getByLabel("Mã voucher");
   const submit = dialog.getByRole("button", { name: "Nhận bảo hiểm" });
   await expect(dialog.getByLabel("Biển số xe")).toBeVisible();
-  await expect(dialog.getByLabel(/^(Loại xe|Số khung|Số máy)/)).toHaveCount(0);
+  await expect(dialog.getByLabel("Loại xe")).toHaveCount(0);
+  await expect(dialog.getByLabel("Số khung (không bắt buộc)")).toBeVisible();
+  await expect(dialog.getByLabel("Số máy (không bắt buộc)")).toBeVisible();
   await dialog
     .getByLabel("Loại bảo hiểm")
     .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
