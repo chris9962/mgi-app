@@ -162,7 +162,7 @@ const bankColumns = (bank: ExportBank, index: number): Column<CustomerExportRow>
       ? b
       : undefined;
   };
-  // Ví không có số tiền: quà là 80 xu và voucher.
+  // Ví không có số tiền: quà là 80.000 xu và voucher.
   const amount = (r: CustomerExportRow) => {
     const b = bankGift(r);
     if (b) return b.kind === "wallet" ? 0 : b.giftAmount;

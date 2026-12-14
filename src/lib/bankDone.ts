@@ -101,7 +101,7 @@ export function bankDoneView(state: StudentState, bankId: string): DoneView | nu
     ...(n + 1 === 2 ? [FUND] : []),
   ];
   const mission = next
-    ? { heading: `Xong ${next.name}, nhận thêm:`, lines: nextLines(next) }
+    ? { heading: `Làm tiếp ${next.name} để nhận thêm:`, lines: nextLines(next) }
     : canAdd
       ? { heading: "Mở thêm 1 ngân hàng, nhận thêm:", lines: nextLines(null) }
       : null;

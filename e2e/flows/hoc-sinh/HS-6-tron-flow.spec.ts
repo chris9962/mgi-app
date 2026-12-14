@@ -267,7 +267,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await expect(bankGift).toBeVisible();
     await show(bankGift);
     await look(page, 1500);
-    const walletGift = page.getByText(`${SPP} tặng 80 xu và voucher`);
+    const walletGift = page.getByText(`${SPP} tặng 80.000 xu và voucher`);
     await expect(walletGift).toBeVisible();
     await expect(page.getByText("Xem trong app Shopee")).toBeVisible();
     await show(walletGift);

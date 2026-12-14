@@ -53,7 +53,7 @@ export type StudentBank = {
   openUrl: string | null;
   steps: StudentGuideSteps | null;
   slots: StudentPhotoSlot[];
-  // Quà của mã Ngân hàng tự chuyển, có từ lúc gửi kiểm tra. amount null là ví: quà cố định 80 xu và voucher.
+  // Quà của mã Ngân hàng tự chuyển, có từ lúc gửi kiểm tra. amount null là ví: quà cố định 80.000 xu và voucher.
   gift: { amount: number | null; paid: boolean } | null;
   // Quà của mã Ngân hàng tự chuyển khi ngân hàng còn đang làm: hộp chúc mừng ghi đúng quà của ngân hàng kế (chốt 2026-12-11).
   giftOffer: { amount: number | null } | null;

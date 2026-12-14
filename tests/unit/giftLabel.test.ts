@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { GiftPaidForm, bankGiftLabel } from "../../src/lib/giftForm";
 
 describe("nhãn quà của mã Ngân hàng tự chuyển", () => {
-  test("ngân hàng ghi số tiền của mã, ví ghi 80 xu và voucher", () => {
+  test("ngân hàng ghi số tiền của mã, ví ghi 80.000 xu và voucher", () => {
     expect(bankGiftLabel(30_000)).toBe("30.000 đồng");
     expect(bankGiftLabel(50_000)).toBe("50.000 đồng");
-    expect(bankGiftLabel(null)).toBe("80 xu và voucher");
+    expect(bankGiftLabel(null)).toBe("80.000 xu và voucher");
   });
 });
 

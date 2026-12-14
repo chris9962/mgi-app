@@ -68,7 +68,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     const v = bankDoneView(s, "mb")!;
     expect([v.title, v.done, v.total]).toEqual(["Hoàn thành MB Bank!", 1, 4]);
     expect(v.mission).toEqual({
-      heading: "Xong TPBank, nhận thêm:",
+      heading: "Làm tiếp TPBank để nhận thêm:",
       lines: [
         { icon: "insurance", text: "Bảo hiểm PVI 1 năm" },
         { icon: "gift", text: "Quà từ 10.000 đến 50.000 đồng vào tài khoản TPBank" },
@@ -132,7 +132,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       pendingLabel: false,
       earned: [
         { icon: "gift", text: "80.000 đồng vào tài khoản của 3 ngân hàng" },
-        { icon: "gift", text: "ShopeePay tặng 80 xu và voucher" },
+        { icon: "gift", text: "ShopeePay tặng 80.000 xu và voucher" },
         { icon: "insurance", text: "3 mã Bảo hiểm PVI 1 năm" },
         { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
       ],
@@ -141,7 +141,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     });
   });
 
-  test("ví ShopeePay vừa xong: tiền của ngân hàng thứ 1 ghi tên ngân hàng, ví ghi 80 xu và voucher", () => {
+  test("ví ShopeePay vừa xong: tiền của ngân hàng thứ 1 ghi tên ngân hàng, ví ghi 80.000 xu và voucher", () => {
     const s = state(
       [
         bank("mb", "MB Bank", "passed", money(30000)),
@@ -151,7 +151,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     );
     expect(bankDoneView(s, "sp")!.earned).toEqual([
       { icon: "gift", text: "30.000 đồng vào tài khoản MB Bank" },
-      { icon: "gift", text: "ShopeePay tặng 80 xu và voucher" },
+      { icon: "gift", text: "ShopeePay tặng 80.000 xu và voucher" },
       { icon: "insurance", text: "1 mã Bảo hiểm PVI 1 năm" },
       { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
     ]);
@@ -197,7 +197,7 @@ describe("khung nhiệm vụ ghi đúng quà của mã ngân hàng kế", () => 
       text: "20.000 đồng vào tài khoản TPBank",
     });
   });
-  test("ví ShopeePay: ghi 80 xu và voucher", () => {
+  test("ví ShopeePay: ghi 80.000 xu và voucher", () => {
     const s = state(
       [
         bank("mb", "MB Bank", "pending", money(30000)),
@@ -207,7 +207,7 @@ describe("khung nhiệm vụ ghi đúng quà của mã ngân hàng kế", () => 
     );
     expect(bankDoneView(s, "mb")!.mission?.lines[1]).toEqual({
       icon: "gift",
-      text: "ShopeePay tặng 80 xu và voucher",
+      text: "ShopeePay tặng 80.000 xu và voucher",
     });
   });
 });
@@ -229,16 +229,16 @@ describe("khung Mở thêm 1 ngân hàng ghi quà theo ngân hàng còn mở đ�
   test("chỉ còn ví ShopeePay: ghi quà của ví", () => {
     expect(addLine([{ name: "ShopeePay", kind: "wallet" }])).toEqual({
       icon: "gift",
-      text: "ShopeePay tặng 80 xu và voucher",
+      text: "ShopeePay tặng 80.000 xu và voucher",
     });
   });
-  test("chỉ còn nhiều ví: ghi 80 xu và voucher vào ví", () => {
+  test("chỉ còn nhiều ví: ghi 80.000 xu và voucher vào ví", () => {
     expect(
       addLine([
         { name: "ShopeePay", kind: "wallet" },
         { name: "MoMo", kind: "wallet" },
       ])?.text,
-    ).toBe("80 xu và voucher vào ví");
+    ).toBe("80.000 xu và voucher vào ví");
   });
   test("còn cả ngân hàng và ví: ghi khoảng tiền hoặc xu vào ví", () => {
     expect(
@@ -246,7 +246,7 @@ describe("khung Mở thêm 1 ngân hàng ghi quà theo ngân hàng còn mở đ�
         { name: "VPBank", kind: "bank" },
         { name: "ShopeePay", kind: "wallet" },
       ])?.text,
-    ).toBe("Quà từ 10.000 đến 50.000 đồng vào tài khoản, hoặc 80 xu và voucher vào ví");
+    ).toBe("Quà từ 10.000 đến 50.000 đồng vào tài khoản, hoặc 80.000 xu và voucher vào ví");
   });
   test("chỉ còn ngân hàng: ghi khoảng tiền", () => {
     expect(addLine([{ name: "VPBank", kind: "bank" }])?.text).toBe(

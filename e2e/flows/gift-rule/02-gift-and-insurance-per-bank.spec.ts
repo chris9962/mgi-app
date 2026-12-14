@@ -72,7 +72,7 @@ test("Quà và bảo hiểm theo từng ngân hàng", async ({ page }) => {
   await test.step("Hai ngân hàng và ShopeePay Chờ kiểm tra: dòng nào cũng có quà", async () => {
     await openStudent(page, student);
     await expect(page.getByText(BANK_GIFT, { exact: true })).toHaveCount(2);
-    await expect(page.getByText(`${SPP} tặng 80 xu và voucher`)).toBeVisible();
+    await expect(page.getByText(`${SPP} tặng 80.000 xu và voucher`)).toBeVisible();
     await expect(page.getByText(INSURANCE, { exact: true })).toHaveCount(0);
     await expect(insurance).toHaveCount(0);
     await look(page, 2000);
