@@ -128,9 +128,16 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await expect(dialog.getByLabel("Loại xe")).toHaveCount(0);
   await expect(dialog.getByLabel("Số khung (không bắt buộc)")).toBeVisible();
   await expect(dialog.getByLabel("Số máy (không bắt buộc)")).toBeVisible();
+  const ownerName = await dialog.getByLabel("Họ tên chủ xe").inputValue();
+  expect(ownerName).not.toBe("");
+  await dialog
+    .getByLabel("Loại bảo hiểm")
+    .selectOption({ label: "Bảo hiểm tai nạn hộ sử dụng điện 1 năm" });
+  await expect(dialog.getByLabel("Họ tên chủ hộ")).toHaveValue("");
   await dialog
     .getByLabel("Loại bảo hiểm")
     .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
+  await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(ownerName);
   await submit.click();
   await expect(voucherCode).toHaveAccessibleDescription("Nhập mã voucher");
   await voucherCode.fill("ZZE2E-SAI");

@@ -15,6 +15,7 @@ import { formatDay, vietnamDay } from "@/lib/dates";
 import {
   DEFAULT_VEHICLE_TYPE,
   INSURANCE_PRODUCTS,
+  nameOnProductChange,
   policyEndDate,
   PRODUCT_LABEL,
   vehicleTypeLabel,
@@ -167,8 +168,17 @@ export function OrderDialog({
           value={values.product}
           disabled={fixedProduct}
           onChange={(e) => {
+            const product = e.target.value as InsuranceProduct;
             setErrors({});
-            set({ product: e.target.value as InsuranceProduct });
+            set({
+              product,
+              fullName: nameOnProductChange(
+                values.product,
+                product,
+                values.fullName,
+                initial.fullName,
+              ),
+            });
           }}
           options={INSURANCE_PRODUCTS.map((p) => ({ value: p, label: PRODUCT_LABEL[p] }))}
           data-autofocus={fixedProduct ? undefined : true}

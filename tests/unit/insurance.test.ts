@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   certificateNo,
+  nameOnProductChange,
   orderActions,
   ORDER_STATUSES,
   policyEndDate,
@@ -149,5 +150,26 @@ describe("số giấy chứng nhận và ngày kết thúc", () => {
   test("cộng năm giữ ngày; 29/02 về 28/02", () => {
     expect(policyEndDate("2026-12-01")).toBe("2027-12-01");
     expect(policyEndDate("2028-02-29")).toBe("2029-02-28");
+  });
+});
+
+describe("họ tên khi đổi loại bảo hiểm", () => {
+  test("hộ sử dụng điện để trống Họ tên chủ hộ: học sinh không là chủ hộ", () => {
+    expect(nameOnProductChange("motorbike", "electric", "Trần Minh Anh", "Trần Minh Anh")).toBe("");
+    expect(nameOnProductChange("student", "electric", "Lê Văn Bình", "Trần Minh Anh")).toBe("");
+  });
+
+  test("rời hộ sử dụng điện thì điền lại họ tên học sinh", () => {
+    expect(nameOnProductChange("electric", "motorbike", "Nguyễn Văn Chủ Hộ", "Trần Minh Anh")).toBe(
+      "Trần Minh Anh",
+    );
+    expect(nameOnProductChange("electric", "student", "", "Trần Minh Anh")).toBe("Trần Minh Anh");
+  });
+
+  test("đổi giữa xe máy và tai nạn học sinh giữ họ tên đang nhập", () => {
+    expect(nameOnProductChange("motorbike", "student", "Lê Văn Bình", "Trần Minh Anh")).toBe(
+      "Lê Văn Bình",
+    );
+    expect(nameOnProductChange("student", "motorbike", "", "Trần Minh Anh")).toBe("");
   });
 });

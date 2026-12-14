@@ -26,6 +26,17 @@ export const PRODUCT_PRICE: Record<InsuranceProduct, { fee: number; sumInsured: 
   student: { fee: 0, sumInsured: 0 },
 };
 
+// Học sinh không là chủ hộ: hộ sử dụng điện để trống họ tên, rời loại đó thì điền lại họ tên học sinh.
+export function nameOnProductChange(
+  from: InsuranceProduct,
+  to: InsuranceProduct,
+  current: string,
+  studentName: string,
+): string {
+  if (to === "electric") return "";
+  return from === "electric" ? studentName : current;
+}
+
 // API đối tác của PVI chỉ nhận xe máy và tai nạn hộ sử dụng điện; đơn tai nạn học sinh làm tay.
 export const hasPviApi = (product: InsuranceProduct): boolean => product !== "student";
 
