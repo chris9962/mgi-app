@@ -99,15 +99,14 @@ export type StudentGift = {
   } | null;
 };
 
-export type StudentZaloStatus = "waiting" | "sent" | "failed";
-
 // Không có mã voucher: mã chỉ đi qua tin Zalo. issuing là dòng đang cấp của đơn chưa xong. certificate chỉ có khi PVI đã cấp giấy.
 // Mỗi mã một thẻ, ghi ngân hàng cấp mã (chốt 2026-12-10); bankId null là mã không còn gắn dòng ngân hàng.
 export type StudentVoucher = {
   bankId: string | null;
   bankName: string | null;
   state: VoucherState;
-  zalo: { status: StudentZaloStatus; phone: string; sentAt: string | null };
+  // Chỉ có số nhận tin: trạng thái gửi chỉ hiện ở trang quản lý (chốt 2026-12-15).
+  zalo: { phone: string };
   issuing: string | null;
   certificate: { product: string; number: string; url: string; downloadUrl: string } | null;
 };

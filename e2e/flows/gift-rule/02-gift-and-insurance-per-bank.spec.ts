@@ -115,7 +115,7 @@ test("Quà và bảo hiểm theo từng ngân hàng", async ({ page }) => {
     await show(spp);
     await note(page, ["ShopeePay là ví Đạt thứ 2: thêm 1 năm bảo hiểm PVI."], 3000);
     await expect(insurance).toHaveCount(1);
-    await expect(insurance).toContainText("Đã gửi mã voucher qua Zalo số 0918 776 655");
+    await expect(insurance).toContainText("Đã gửi voucher qua Zalo số 0918 776 655");
     await show(insurance);
     await note(
       page,

@@ -17,6 +17,7 @@ export function AddressField({
   onChange,
   error,
   placeholder,
+  required,
   suggest = adminSuggest,
 }: {
   label: string;
@@ -24,6 +25,7 @@ export function AddressField({
   onChange: (value: string) => void;
   error?: string;
   placeholder?: string;
+  required?: boolean;
   suggest?: (q: string) => Promise<string[]>;
 }) {
   const id = useId();
@@ -81,7 +83,7 @@ export function AddressField({
   }
 
   return (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} error={error} required={required}>
       <div ref={anchorRef} className="relative">
         <input
           id={id}
@@ -90,6 +92,7 @@ export function AddressField({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && rows[active] ? `${listId}-${active}` : undefined}
+          aria-required={required || undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           autoComplete="off"

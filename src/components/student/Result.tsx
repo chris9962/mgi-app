@@ -32,6 +32,7 @@ import { BankPhotosDialog } from "./BankPhotosDialog";
 import { ClaimInsuranceDialog } from "./ClaimInsuranceDialog";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { GIFT_LABEL } from "./GiftDialog";
+import { InsuranceContact } from "./InsuranceContact";
 import { AppHead, BankGiftLine, BankLogo } from "./parts";
 import { SupportButton } from "./SupportButton";
 import { VoucherGuideDialog } from "./VoucherGuideDialog";
@@ -43,32 +44,15 @@ const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
   failed: { label: "Không đạt", tone: "danger" },
 };
 
-function ZaloLine({ zalo }: { zalo: StudentVoucher["zalo"] }) {
-  const phone = formatPhone(zalo.phone);
-  const [Icon, tone, text] =
-    zalo.status === "sent"
-      ? [
-          CircleCheck,
-          "text-ok-ink",
-          `Đã gửi mã voucher qua Zalo số ${phone}${zalo.sentAt ? ` lúc ${formatDateTime(zalo.sentAt)}` : ""}`,
-        ]
-      : zalo.status === "failed"
-        ? [CircleAlert, "text-danger", `Không gửi được mã voucher qua Zalo số ${phone}`]
-        : [Clock, "text-text-2", `Mã voucher sẽ gửi qua Zalo số ${phone}`];
-  return (
-    <p className="flex gap-2.5 text-sm leading-relaxed">
-      <Icon size={18} aria-hidden className={`mt-px flex-none ${tone}`} />
-      {text}
-    </p>
-  );
-}
-
 // Mã voucher không hiện trên web: mã chỉ đi qua tin Zalo, học sinh lấy mã ở đó rồi bấm Nhận bảo hiểm.
+// Có mã là thẻ ghi Đã gửi và có nút Nhận bảo hiểm, không theo trạng thái tin Zalo (chốt 2026-12-15).
 function VoucherCard({
+  state,
   voucher,
   onGuide,
   onClaim,
 }: {
+  state: StudentState;
   voucher: StudentVoucher;
   onGuide: () => void;
   onClaim: () => void;
@@ -89,7 +73,7 @@ function VoucherCard({
             {voucher.bankName ? `${product} - ${voucher.bankName}` : product}
           </span>
         </h2>
-        {issued && zalo.status !== "failed" && (
+        {issued && (
           <button
             type="button"
             onClick={onGuide}
@@ -105,12 +89,17 @@ function VoucherCard({
           </StatusTag>
         )}
       </div>
-      {issued && <ZaloLine zalo={zalo} />}
-      {issued && zalo.status === "sent" && (
-        <Button large block onClick={onClaim}>
-          <ShieldPlus size={18} aria-hidden />
-          Nhận bảo hiểm
-        </Button>
+      {issued && (
+        <>
+          <p className="flex gap-2.5 text-sm leading-relaxed">
+            <CircleCheck size={18} aria-hidden className="mt-px flex-none text-ok-ink" />
+            {`Đã gửi voucher qua Zalo số ${formatPhone(zalo.phone)}`}
+          </p>
+          <Button large block onClick={onClaim}>
+            <ShieldPlus size={18} aria-hidden />
+            Nhận bảo hiểm
+          </Button>
+        </>
       )}
       {voucher.issuing && (
         <p className="flex items-center gap-2.5 rounded-xl bg-accent-soft/50 px-3.5 py-3 text-[15px] font-semibold text-accent-ink">
@@ -118,6 +107,7 @@ function VoucherCard({
           {voucher.issuing}
         </p>
       )}
+      {voucher.state !== "insured" && <InsuranceContact state={state} voucher={voucher} />}
       {certificate && (
         <>
           <div className="flex flex-col gap-0.5">
@@ -212,7 +202,8 @@ export function Result({
   const insured = new Set(state.vouchers.map((v) => v.bankId));
   // Luật 12 của plan 2026-12-09: khoá từ ngân hàng Đạt đầu như cũ, dù mã voucher cấp từ ngân hàng Đạt thứ 2.
   const canEdit = !state.banks.some((b) => b.status === "passed");
-  const [insurance, setInsurance] = useState<"guide" | "claim" | null>(null);
+  const [guiding, setGuiding] = useState(false);
+  const [claiming, setClaiming] = useState<StudentVoucher | null>(null);
   const closeDone = (primary?: DonePrimary) => {
     onDoneClose();
     if (primary?.action === "add") {
@@ -340,25 +331,27 @@ export function Result({
       {state.vouchers.map((v, i) => (
         <VoucherCard
           key={v.bankId ?? i}
+          state={state}
           voucher={v}
-          onGuide={() => setInsurance("guide")}
-          onClaim={() => setInsurance("claim")}
+          onGuide={() => setGuiding(true)}
+          onClaim={() => setClaiming(v)}
         />
       ))}
-      {insurance === "guide" && (
-        <VoucherGuideDialog zaloOaUrl={state.zaloOaUrl} onClose={() => setInsurance(null)} />
+      {guiding && (
+        <VoucherGuideDialog zaloOaUrl={state.zaloOaUrl} onClose={() => setGuiding(false)} />
       )}
       {/* Đóng hộp thì tải lại: nhân viên có thể vừa tạo đơn từ tin Zalo của phụ huynh. */}
-      {insurance === "claim" && (
+      {claiming && (
         <ClaimInsuranceDialog
           state={state}
+          voucher={claiming}
           onClose={() => {
-            setInsurance(null);
+            setClaiming(null);
             void onChange();
           }}
           onCreated={async () => {
             await onChange();
-            setInsurance(null);
+            setClaiming(null);
           }}
         />
       )}

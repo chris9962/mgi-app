@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { supportLines, supportText } from "../../src/lib/supportInfo";
+import { insuranceSupportText, supportLines, supportText } from "../../src/lib/supportInfo";
 
 const base = {
   customer: { id: "c1", fullName: "Võ Ngọc Hân", className: "11A1", status: "reviewed" as const },
@@ -9,7 +9,7 @@ const voucher = {
   bankId: "b1",
   bankName: "VPBank",
   state: "issued" as const,
-  zalo: { status: "sent" as const, phone: "0907039622", sentAt: null },
+  zalo: { phone: "0907039622" },
   issuing: null,
   certificate: null,
 };
@@ -46,5 +46,43 @@ describe("thông tin hồ sơ trong hộp Hỗ trợ qua Zalo", () => {
     expect(supportText(supportLines({ ...base, vouchers: [voucher] }))).toBe(
       "Võ Ngọc Hân - 11A1 - THPT Lê Quý Đôn",
     );
+  });
+});
+
+// 5 mục và thứ tự theo tin trả lời tự động của Zalo OA Minh Group ST, đọc 2026-12-15.
+describe("tin chép sẵn khi chưa nhận được voucher, bảo hiểm", () => {
+  const state = { ...base, phone: "0907039622", parentPhone: "0905123456" };
+
+  test("dưới 18 tuổi: đủ 5 mục, số của phụ huynh, ghi ngân hàng cấp mã", () => {
+    expect(insuranceSupportText(state, voucher)).toBe(
+      [
+        "- Họ và tên học sinh: Võ Ngọc Hân",
+        "- Lớp: 11A1",
+        "- Trường đang học: THPT Lê Quý Đôn",
+        "- Số điện thoại phụ huynh: 0905123456",
+        "- Nội dung cần hỗ trợ: Chưa nhận được voucher - VPBank",
+      ].join("\n"),
+    );
+  });
+
+  test("đơn đang được cấp: nội dung cần hỗ trợ đổi sang bảo hiểm", () => {
+    expect(insuranceSupportText(state, { ...voucher, state: "ordered" }).split("\n")[4]).toBe(
+      "- Nội dung cần hỗ trợ: Chưa nhận được bảo hiểm - VPBank",
+    );
+  });
+
+  test("đủ 18 tuổi không có số phụ huynh: ghi số của học sinh", () => {
+    const text = insuranceSupportText({ ...state, parentPhone: null }, voucher);
+    expect(text).toContain("- Số điện thoại học sinh: 0907039622");
+    expect(text).not.toContain("phụ huynh");
+  });
+
+  test("hồ sơ không có lớp giữ dòng Lớp trống, mã không còn gắn ngân hàng thì không ghi ngân hàng", () => {
+    const text = insuranceSupportText(
+      { ...state, customer: { ...base.customer, className: "" } },
+      { ...voucher, bankName: null },
+    ).split("\n");
+    expect(text[1]).toBe("- Lớp:");
+    expect(text[4]).toBe("- Nội dung cần hỗ trợ: Chưa nhận được voucher");
   });
 });

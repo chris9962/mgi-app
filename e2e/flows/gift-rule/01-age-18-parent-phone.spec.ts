@@ -97,7 +97,7 @@ test("Ngày sinh quyết định ô SĐT phụ huynh và số nhận mã voucher
     await openStudent(page, adult);
     const region = page.getByRole("region", { name: /^Bảo hiểm PVI 1 năm - / });
     await expect(region).toHaveCount(1);
-    await expect(region).toContainText(`Đã gửi mã voucher qua Zalo số ${spaced(ADULT.phone)}`);
+    await expect(region).toContainText(`Đã gửi voucher qua Zalo số ${spaced(ADULT.phone)}`);
     await show(region);
     await note(
       page,

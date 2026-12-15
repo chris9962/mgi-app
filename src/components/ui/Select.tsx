@@ -10,13 +10,15 @@ type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   options: { value: string; label: string }[];
 };
 
-export function Select({ label, hideLabel, error, options, id, ...rest }: Props) {
+// required như TextField: chỉ hiện dấu * và gắn aria-required.
+export function Select({ label, hideLabel, error, options, id, required, ...rest }: Props) {
   const auto = useId();
   const selectId = id ?? auto;
   return (
-    <Field id={selectId} label={label} hideLabel={hideLabel} error={error}>
+    <Field id={selectId} label={label} hideLabel={hideLabel} error={error} required={required}>
       <select
         id={selectId}
+        aria-required={required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${selectId}-error` : undefined}
         className={inputClass}

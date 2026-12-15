@@ -306,7 +306,7 @@ describe("Màn kết quả", () => {
       expect.objectContaining({
         bankId: (await rowOf(c, "A")).bankId,
         state: "issued",
-        zalo: expect.objectContaining({ status: "waiting" }),
+        zalo: { phone: expect.any(String) },
         certificate: null,
       }),
     ]);

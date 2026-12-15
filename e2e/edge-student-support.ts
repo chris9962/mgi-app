@@ -49,6 +49,7 @@ export type ApiStudent = {
 };
 type StudentMe = {
   customer: { status: string; fullName: string; className: string };
+  school: { name: string };
   eligibleBanks: { id: string; name: string }[];
   banks: {
     id: string;
@@ -139,11 +140,15 @@ export async function fillInfo(page: Page, who: Info) {
 }
 
 // Màn mới trượt vào từ mép (anim-step, anim-rise): đo hình học lúc đang chuyển động thì phần tử còn lệch vài px.
+// Bỏ chuyển động lặp mãi (biểu tượng xoay Đang cấp): finished của nó không bao giờ xong.
 export const settled = (page: Page) =>
   page.evaluate(() =>
-    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(
-      () => undefined,
-    ),
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ).then(() => undefined),
   );
 
 export async function expectNoSideScroll(page: Page) {

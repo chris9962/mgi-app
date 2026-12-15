@@ -76,7 +76,7 @@ test("F1, F2, F4, F5 họ tên 100 ký tự không dấu cách, tên ngân hàng
   ).toBeVisible();
 });
 
-test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối Bảo hiểm PVI không hiện mã, dòng Zalo sẽ gửi rồi đã gửi, icon sách mở hướng dẫn có nút Mở Zalo OA, nút Nhận bảo hiểm tạo đơn bằng mã voucher, không có QR, không có câu nhân viên gọi cho phụ huynh", async ({
+test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: khối Bảo hiểm PVI không hiện mã, luôn ghi Đã gửi voucher dù tin chưa gửi, bị lỗi hay đã gửi; liên hệ Zalo ở thẻ và trong form mở hộp chép đủ 5 mục; form có dấu bắt buộc, tạo đơn bằng mã voucher; không có QR, không có câu nhân viên gọi cho phụ huynh", async ({
   page,
   request,
 }) => {
@@ -89,15 +89,45 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await onDevice(page, device(SCHOOL.long, s));
   await page.goto("/");
   await expect(banks(page)).toBeVisible();
-  await expect(page.getByText(/kiểm tra xong|Đã gửi/i)).toHaveCount(0);
+  await expect(page.getByText(/kiểm tra xong|Đã gửi \d/i)).toHaveCount(0);
   await expect(banks(page).getByText(/^(✓\s*)?Đạt$/)).toHaveCount(1);
   await expect(banks(page).getByText("Không đạt", { exact: true })).toHaveCount(1);
   await expect(banks(page).getByText("Lý do: Sai mã giới thiệu")).toBeVisible();
   await expect(page.getByText(/gọi cho phụ huynh/)).toHaveCount(0);
   const insurance = page.getByRole("region", { name: "Bảo hiểm PVI" });
-  await expect(insurance.getByText(/^Mã voucher sẽ gửi qua Zalo số [\d ]+$/)).toBeVisible();
+  const sentLine = insurance.getByText(/^Đã gửi voucher qua Zalo số \d{4} \d{3} \d{3}$/);
+  await expect(sentLine).toBeVisible();
   await expect(insurance.getByText(/ZZE2E-HSB/i)).toHaveCount(0);
-  await expect(insurance.getByRole("button", { name: "Nhận bảo hiểm" })).toHaveCount(0);
+  const claim = insurance.getByRole("button", { name: "Nhận bảo hiểm" });
+  await expect(claim).toBeVisible();
+  await expect(
+    insurance.getByText("Nếu chưa nhận được voucher, vui lòng liên hệ Zalo để được hỗ trợ"),
+  ).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.context().route(oaUrl, (r) => r.fulfill({ body: "Zalo OA" }));
+  const me = await s.me();
+  const contact = page.getByRole("dialog", { name: "Liên hệ Zalo để được hỗ trợ" });
+  const copyInContact = async (missing: string) => {
+    const openOa = contact.getByRole("link", { name: "Mở Zalo OA" });
+    await expect(openOa).toHaveAttribute("href", oaUrl);
+    await expectInsideScreen(page, contact);
+    await contact.getByRole("button", { name: "Sao chép" }).click();
+    await expect(contact.getByRole("button", { name: "Đã sao chép" })).toBeVisible();
+    expect((await page.evaluate(() => navigator.clipboard.readText())).split("\n")).toEqual([
+      `- Họ và tên học sinh: ${me.customer.fullName}`,
+      `- Lớp: ${me.customer.className}`,
+      `- Trường đang học: ${me.school.name}`,
+      expect.stringMatching(/^- Số điện thoại (phụ huynh|học sinh): \d{10}$/),
+      expect.stringMatching(new RegExp(`^- Nội dung cần hỗ trợ: Chưa nhận được ${missing} - .+$`)),
+    ]);
+    const [zaloTab] = await Promise.all([page.waitForEvent("popup"), openOa.click()]);
+    await zaloTab.close();
+    await contact.getByRole("button", { name: "Đóng" }).click();
+    await expect(contact).toHaveCount(0);
+  };
+  const contactLink = { name: "liên hệ Zalo để được hỗ trợ" };
+  await insurance.getByRole("link", contactLink).click();
+  await copyInContact("voucher");
   await expect(insurance.getByRole("img")).toHaveCount(0);
   await expectInsideBox(insurance, "a, button");
   await expectNoSideScroll(page);
@@ -111,14 +141,12 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await expectInsideScreen(page, guide);
   await guide.getByRole("button", { name: "Đóng" }).click();
 
-  dbOp("zalo", s.id, "sent");
-  await page.reload();
-  await expect(
-    insurance.getByText(
-      /^Đã gửi mã voucher qua Zalo số [\d ]+ lúc \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/,
-    ),
-  ).toBeVisible();
-  const claim = insurance.getByRole("button", { name: "Nhận bảo hiểm" });
+  for (const status of ["failed", "sent"]) {
+    dbOp("zalo", s.id, status);
+    await page.reload();
+    await expect(sentLine).toBeVisible();
+    await expect(insurance.getByRole("button", { name: "Hướng dẫn lấy mã voucher" })).toBeVisible();
+  }
   await expectInsideScreen(page, claim);
   await claim.click();
   const dialog = page.getByRole("dialog", { name: "Nhận bảo hiểm" });
@@ -128,6 +156,14 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   await expect(dialog.getByLabel("Loại xe")).toHaveCount(0);
   await expect(dialog.getByLabel("Số khung (không bắt buộc)")).toBeVisible();
   await expect(dialog.getByLabel("Số máy (không bắt buộc)")).toBeVisible();
+  for (const name of ["Loại bảo hiểm", "Ngày bắt đầu", "Họ tên chủ xe", "SĐT", "Địa chỉ"])
+    await expect(dialog.getByLabel(name, { exact: true })).toHaveAttribute("aria-required", "true");
+  for (const field of [dialog.getByLabel("Biển số xe"), voucherCode])
+    await expect(field).toHaveAttribute("aria-required", "true");
+  await dialog.getByLabel("Biển số xe").fill("84B1-123.45");
+  await dialog.getByRole("link", contactLink).click();
+  await copyInContact("voucher");
+  await expect(dialog.getByLabel("Biển số xe")).toHaveValue("84B1-123.45");
   const ownerName = await dialog.getByLabel("Họ tên chủ xe").inputValue();
   expect(ownerName).not.toBe("");
   await dialog
@@ -150,6 +186,10 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
     insurance.getByText("Đang cấp bảo hiểm tai nạn học sinh", { exact: true }),
   ).toBeVisible();
   await expect(insurance.getByText(/ZZE2E-HSB/i)).toHaveCount(0);
+  await expect(sentLine).toHaveCount(0);
+  await expect(claim).toHaveCount(0);
+  await insurance.getByRole("link", contactLink).click();
+  await copyInContact("bảo hiểm");
 
   await page.reload();
   await expect(banks(page).getByText("Không đạt", { exact: true })).toHaveCount(1);

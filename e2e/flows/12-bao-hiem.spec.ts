@@ -34,12 +34,10 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
   const row = page.getByRole("row", { name: new RegExp(NAME) });
   const dialog = page.getByRole("dialog");
 
-  await test.step("Học sinh thấy mã voucher sẽ gửi qua Zalo, chưa có bảo hiểm", async () => {
+  await test.step("Học sinh thấy đã gửi voucher qua Zalo, chưa có bảo hiểm", async () => {
     await page.goto(`${STUDENT}/`);
     await expect(
-      page
-        .getByRole("region", { name: "Bảo hiểm PVI" })
-        .getByText(/^Mã voucher sẽ gửi qua Zalo số /),
+      page.getByRole("region", { name: "Bảo hiểm PVI" }).getByText(/^Đã gửi voucher qua Zalo số /),
     ).toBeVisible();
     await page.goto(`${ADMIN}/vouchers`);
   });

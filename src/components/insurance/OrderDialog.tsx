@@ -2,7 +2,7 @@
 
 import { clsx } from "clsx";
 import { ClipboardPaste } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { AddressField } from "@/components/ui/AddressField";
 import { Button } from "@/components/ui/Button";
 import { DateField } from "@/components/ui/DateField";
@@ -61,6 +61,7 @@ export function OrderDialog({
   schoolName,
   fixedProduct = false,
   forStudent = false,
+  voucherNote,
   suggestAddress,
   onSubmit,
   onClose,
@@ -70,8 +71,10 @@ export function OrderDialog({
   initial: OrderFormState;
   schoolName: string;
   fixedProduct?: boolean;
-  // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe.
+  // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe, ô bắt buộc có dấu *.
   forStudent?: boolean;
+  // Dòng nằm ngay dưới ô mã voucher.
+  voucherNote?: ReactNode;
   suggestAddress?: (q: string) => Promise<string[]>;
   // Trả kết quả gọi máy chủ; thành công thì nơi gọi tự đóng hộp.
   onSubmit: (body: unknown) => Promise<ApiResult<unknown>>;
@@ -165,6 +168,7 @@ export function OrderDialog({
       <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
         <Select
           label="Loại bảo hiểm"
+          required={forStudent}
           value={values.product}
           disabled={fixedProduct}
           onChange={(e) => {
@@ -187,6 +191,7 @@ export function OrderDialog({
           <TextField
             type="date"
             label="Ngày bắt đầu"
+            required={forStudent}
             min={vietnamDay()}
             value={values.startDate}
             onChange={(e) => set({ startDate: e.target.value })}
@@ -202,7 +207,7 @@ export function OrderDialog({
         {values.product === "student" ? (
           <>
             <div className={pair}>
-              {text("fullName", "Họ tên học sinh")}
+              {text("fullName", "Họ tên học sinh", { required: forStudent })}
               {text("className", "Lớp (không bắt buộc)")}
             </div>
             <TextField label="Trường" disabled value={schoolName} />
@@ -210,11 +215,16 @@ export function OrderDialog({
         ) : (
           <>
             <div className={pair}>
-              {text("fullName", values.product === "motorbike" ? "Họ tên chủ xe" : "Họ tên chủ hộ")}
-              {text("phone", "SĐT", { inputMode: "numeric" })}
+              {text(
+                "fullName",
+                values.product === "motorbike" ? "Họ tên chủ xe" : "Họ tên chủ hộ",
+                { required: forStudent },
+              )}
+              {text("phone", "SĐT", { inputMode: "numeric", required: forStudent })}
             </div>
             <AddressField
               label="Địa chỉ"
+              required={forStudent}
               value={values.address}
               onChange={(address) => set({ address })}
               error={errors.address}
@@ -226,7 +236,7 @@ export function OrderDialog({
         {values.product === "motorbike" && (
           <>
             {forStudent ? (
-              text("licensePlate", "Biển số xe")
+              text("licensePlate", "Biển số xe", { required: true })
             ) : (
               <div className={pair}>
                 {text("licensePlate", "Biển số xe")}
@@ -259,44 +269,52 @@ export function OrderDialog({
           <div className={pair}>
             <DateField
               label="Ngày sinh"
+              required={forStudent}
               max={vietnamDay()}
               pickerStart={dobPickerStart(vietnamDay())}
               value={values.dob}
               onChange={(v) => set({ dob: v })}
               error={errors.dob}
             />
-            {text("householdSize", "Số thành viên trong hộ", { inputMode: "numeric" })}
+            {text("householdSize", "Số thành viên trong hộ", {
+              inputMode: "numeric",
+              required: forStudent,
+            })}
           </div>
         )}
         {forStudent && (
-          <Field id={voucherId} label="Mã voucher" error={errors.voucherCode}>
-            <div className="flex gap-2">
-              <input
-                id={voucherId}
-                value={voucherCode}
-                onChange={(e) => {
-                  setVoucherCode(e.target.value);
-                  setErrors((er) => ({ ...er, voucherCode: "" }));
-                }}
-                placeholder="Mã trong tin Zalo"
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                aria-invalid={errors.voucherCode ? true : undefined}
-                aria-describedby={errors.voucherCode ? `${voucherId}-error` : undefined}
-                className={clsx(inputClass, "min-w-0 flex-1 font-mono")}
-              />
-              <Button
-                variant="secondary"
-                disabled={pending}
-                onClick={pasteVoucherCode}
-                className="flex-none"
-              >
-                <ClipboardPaste size={16} aria-hidden />
-                Dán
-              </Button>
-            </div>
-          </Field>
+          <div className="flex flex-col gap-3">
+            <Field id={voucherId} label="Mã voucher" required error={errors.voucherCode}>
+              <div className="flex gap-2">
+                <input
+                  id={voucherId}
+                  aria-required
+                  value={voucherCode}
+                  onChange={(e) => {
+                    setVoucherCode(e.target.value);
+                    setErrors((er) => ({ ...er, voucherCode: "" }));
+                  }}
+                  placeholder="Mã trong tin Zalo"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-invalid={errors.voucherCode ? true : undefined}
+                  aria-describedby={errors.voucherCode ? `${voucherId}-error` : undefined}
+                  className={clsx(inputClass, "min-w-0 flex-1 font-mono")}
+                />
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={pasteVoucherCode}
+                  className="flex-none"
+                >
+                  <ClipboardPaste size={16} aria-hidden />
+                  Dán
+                </Button>
+              </div>
+            </Field>
+            {voucherNote}
+          </div>
         )}
         {formError && (
           <p role="alert" className="text-[12.5px] text-danger">

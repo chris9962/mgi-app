@@ -838,7 +838,7 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     });
   });
 
-  test("web học sinh không nhận mã voucher, chỉ nhận trạng thái tin Zalo và dòng đang cấp của đơn", async () => {
+  test("web học sinh không nhận mã voucher, chỉ nhận số nhận tin Zalo và dòng đang cấp của đơn; tin Đang gửi, Đã gửi hay Lỗi đều như nhau", async () => {
     const c = await issued();
     const state = await studentState(await customerRow(c.customerId), "2026-11", fakeStore().store);
     expect(JSON.stringify(state)).not.toContain(c.code);
@@ -847,7 +847,7 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
         bankId: p.bank.A,
         bankName: expect.any(String),
         state: "issued",
-        zalo: { status: "waiting", phone: "0987654321", sentAt: null },
+        zalo: { phone: "0987654321" },
         issuing: null,
         certificate: null,
       },
@@ -864,13 +864,11 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
         sentAt,
       })
       .returning();
-    expect((await voucherOf(c.customerId)).zalo).toEqual({
-      status: "sent",
-      phone: "0911222333",
-      sentAt: sentAt.toISOString(),
-    });
-    await db.update(zaloMessages).set({ status: "failed" }).where(eq(zaloMessages.id, m.id));
-    expect((await voucherOf(c.customerId)).zalo.status).toBe("failed");
+    expect((await voucherOf(c.customerId)).zalo).toEqual({ phone: "0911222333" });
+    for (const status of ["failed", "queued"] as const) {
+      await db.update(zaloMessages).set({ status }).where(eq(zaloMessages.id, m.id));
+      expect((await voucherOf(c.customerId)).zalo).toEqual({ phone: "0911222333" });
+    }
     const r = await claim(c.customerId, c.code, form("electric"));
     if (!r.ok) throw new Error(r.message);
     expect(await voucherOf(c.customerId)).toMatchObject({
@@ -890,12 +888,10 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     });
     await db.insert(zaloMessages).values({ ...base, toPhone: "0911444555", status: "queued" });
     const state = await studentState(await customerRow(c.customerId), "2026-11", fakeStore().store);
-    expect(state.vouchers.map((v) => v.zalo)).toEqual([
-      { status: "waiting", phone: "0911444555", sentAt: null },
-    ]);
+    expect(state.vouchers.map((v) => v.zalo)).toEqual([{ phone: "0911444555" }]);
   });
 
-  test("2 mã: mỗi thẻ theo giờ cấp, đọc tin Zalo và đơn của chính mã đó; chưa có tin thì báo sẽ gửi tới SĐT phụ huynh", async () => {
+  test("2 mã: mỗi thẻ theo giờ cấp, đọc số nhận tin Zalo và đơn của chính mã đó; chưa có tin thì lấy SĐT phụ huynh", async () => {
     const c = await insertCustomer(p, {
       fullName: "Bhds Hai Thẻ",
       phone: "0987654321",
@@ -922,7 +918,7 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
       customerId: c.id,
       voucherId: first.id,
       kind: "voucher",
-      toPhone: "0912000111",
+      toPhone: "0933000222",
       status: "sent",
       sentAt,
     });
@@ -930,8 +926,8 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     if (!order.ok) throw new Error(order.message);
     const state = await studentState(await customerRow(c.id), "2026-11", fakeStore().store);
     expect(state.vouchers.map((v) => [v.bankId, v.state, v.zalo])).toEqual([
-      [p.bank.B, "issued", { status: "sent", phone: "0912000111", sentAt: sentAt.toISOString() }],
-      [p.bank.A, "ordered", { status: "waiting", phone: "0912000111", sentAt: null }],
+      [p.bank.B, "issued", { phone: "0933000222" }],
+      [p.bank.A, "ordered", { phone: "0912000111" }],
     ]);
   });
 });

@@ -3,7 +3,8 @@
 import { OrderDialog } from "@/components/insurance/OrderDialog";
 import { DEFAULT_VEHICLE_TYPE, defaultStartDate } from "@/lib/insurance";
 import { studentApi } from "@/lib/studentApi";
-import type { StudentState } from "@/lib/studentState";
+import type { StudentState, StudentVoucher } from "@/lib/studentState";
+import { InsuranceContact } from "./InsuranceContact";
 
 const suggestAddress = async (q: string) => {
   const r = await studentApi<string[]>("GET", `/api/addresses?q=${encodeURIComponent(q)}`);
@@ -13,10 +14,12 @@ const suggestAddress = async (q: string) => {
 // Cùng hộp với Tặng bảo hiểm của nhân viên; bỏ Loại xe, thêm ô Mã voucher nhận qua Zalo.
 export function ClaimInsuranceDialog({
   state,
+  voucher,
   onClose,
   onCreated,
 }: {
   state: StudentState;
+  voucher: StudentVoucher;
   onClose: () => void;
   onCreated: () => Promise<void>;
 }) {
@@ -26,6 +29,7 @@ export function ClaimInsuranceDialog({
       submitLabel="Nhận bảo hiểm"
       schoolName={state.school.name}
       forStudent
+      voucherNote={<InsuranceContact state={state} voucher={voucher} className="text-[13.5px]" />}
       suggestAddress={suggestAddress}
       initial={{
         product: "motorbike",

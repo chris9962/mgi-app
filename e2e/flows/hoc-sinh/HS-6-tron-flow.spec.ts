@@ -256,7 +256,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   await test.step("Mở lại web: MB Bank và ShopeePay Đạt, mã voucher đã gửi qua Zalo", async () => {
     await page.reload();
     await expect(page.getByText("Đạt", { exact: true })).toHaveCount(2);
-    await expect(region.getByText(/^Đã gửi mã voucher qua Zalo số /)).toBeVisible();
+    await expect(region.getByText(/^Đã gửi voucher qua Zalo số /)).toBeVisible();
     await look(page, 2000);
     await show(region);
     await look(page);

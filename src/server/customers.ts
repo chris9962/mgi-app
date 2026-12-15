@@ -660,19 +660,13 @@ export async function studentState(
   };
 }
 
-const ZALO_STATUS = { queued: "waiting", sent: "sent", failed: "failed" } as const;
-
 // Mã voucher chỉ đi qua tin Zalo nên không có trong dữ liệu trả về web. Giấy chứng nhận chỉ hiện khi đơn còn hiệu lực đã Hoàn thành.
 async function studentVouchers(customer: Customer, store: PhotoStore): Promise<StudentVoucher[]> {
   const rows = await db
     .select({
       bankId: customerBanks.bankId,
       bankName: banks.name,
-      zalo: {
-        status: zaloMessages.status,
-        toPhone: zaloMessages.toPhone,
-        sentAt: zaloMessages.sentAt,
-      },
+      toPhone: zaloMessages.toPhone,
       order: {
         code: insuranceOrders.code,
         status: insuranceOrders.status,
@@ -694,18 +688,14 @@ async function studentVouchers(customer: Customer, store: PhotoStore): Promise<S
     .where(eq(vouchers.customerId, customer.id))
     .orderBy(asc(vouchers.issuedAt), asc(vouchers.id));
   return Promise.all(
-    rows.map(async ({ bankId, bankName, order, zalo }) => {
+    rows.map(async ({ bankId, bankName, order, toPhone }) => {
       const state = voucherState(order?.status);
       return {
         bankId,
         bankName,
         state,
-        // Nhân viên xoá tin Đang gửi của mã chưa gửi lần nào khác thì mã không còn tin: web vẫn báo mã sẽ gửi qua Zalo.
-        zalo: {
-          status: zalo ? ZALO_STATUS[zalo.status] : "waiting",
-          phone: zalo?.toPhone ?? voucherPhone(customer),
-          sentAt: zalo?.status === "sent" ? (zalo.sentAt?.toISOString() ?? null) : null,
-        },
+        // Nhân viên xoá tin Đang gửi của mã chưa gửi lần nào khác thì mã không còn tin: lấy số sẽ nhận tin.
+        zalo: { phone: toPhone ?? voucherPhone(customer) },
         issuing: order && state === "ordered" ? PRODUCT_ISSUING[order.product] : null,
         certificate:
           order?.status === "done" && order.certificateKey
