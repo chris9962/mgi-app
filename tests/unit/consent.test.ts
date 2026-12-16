@@ -14,6 +14,6 @@ test("điều khoản ghi ảnh app ngân hàng tự xoá sau 60 ngày, dữ li�
 
 test("điều khoản nêu rõ thông tin có trong ảnh và báo đó là dữ liệu nhạy cảm", () => {
   const photo = linesOf("Dữ liệu thu thập").find((l) => l.startsWith("Ảnh chụp màn hình"));
-  for (const part of ["số tài khoản", "số CCCD", "thông tin thẻ", "lịch sử giao dịch", "nhạy cảm"])
-    expect(photo).toContain(part);
+  for (const part of ["số tài khoản", "họ tên", "nhạy cảm"]) expect(photo).toContain(part);
+  for (const part of ["CCCD", "thẻ", "lịch sử giao dịch"]) expect(photo).not.toContain(part);
 });

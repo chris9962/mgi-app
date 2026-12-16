@@ -16,7 +16,7 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
       "Họ tên, lớp, trường, ngày sinh, SĐT của học sinh.",
       "SĐT của phụ huynh khi học sinh dưới 18 tuổi.",
       "Khi nhận bảo hiểm: địa chỉ, số thành viên trong hộ, biển số, loại, số khung, số máy của xe, tin nhắn và tên Zalo xác nhận mua.",
-      "Ảnh chụp màn hình app ngân hàng. Ảnh có thể chứa số tài khoản, số CCCD, thông tin thẻ, lịch sử giao dịch, là dữ liệu cá nhân nhạy cảm.",
+      "Ảnh chụp màn hình app ngân hàng. Ảnh có thể chứa số tài khoản, họ tên, là dữ liệu cá nhân nhạy cảm.",
     ],
   },
   {
