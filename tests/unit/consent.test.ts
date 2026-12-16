@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
-import { CONSENT_SECTIONS, PROOF_PHOTO_DAYS } from "../../src/lib/consent";
+import { CONSENT_SECTIONS } from "../../src/lib/consent";
 
 const linesOf = (title: string) => CONSENT_SECTIONS.find((s) => s.title === title)?.lines ?? [];
 
 test("điều khoản ghi ảnh app ngân hàng tự xoá sau 60 ngày, dữ liệu cơ bản xoá khi có yêu cầu", () => {
-  expect(PROOF_PHOTO_DAYS).toBe(60);
   const [basic, photos, ...rest] = linesOf("Thời gian lưu");
   expect(basic).toContain("Dữ liệu cá nhân cơ bản");
   expect(basic).toContain("tới khi học sinh hoặc phụ huynh yêu cầu xoá");

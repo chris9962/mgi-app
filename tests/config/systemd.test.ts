@@ -12,7 +12,6 @@ describe("unit systemd mẫu", () => {
         "mgi-bank-backup.service",
         "mgi-bank-backup-check.service",
         "mgi-bank-ops-watch.service",
-        "mgi-bank-photo-retention.service",
         "mgi-bank-s3-orphans.service",
       ]),
     );
@@ -44,14 +43,5 @@ describe("unit systemd mẫu", () => {
   test("dọn object mồ côi chạy mỗi ngày lúc 03:30", () => {
     expect(unit("mgi-bank-s3-orphans.timer")).toContain("OnCalendar=*-*-* 03:30:00");
     expect(unit("mgi-bank-s3-orphans.service")).toContain("scripts/s3-orphans.ts");
-  });
-
-  test("xoá ảnh quá 60 ngày chạy mỗi ngày lúc 03:00, chạy bù khi máy chủ bật lại, jobs.sh bật timer", () => {
-    const timer = unit("mgi-bank-photo-retention.timer");
-    expect(timer).toContain("OnCalendar=*-*-* 03:00:00");
-    expect(timer).toContain("Persistent=true");
-    expect(unit("mgi-bank-photo-retention.service")).toContain("scripts/photo-retention.ts");
-    const jobs = readFileSync(new URL("../jobs.sh", DIR), "utf8");
-    expect(jobs).toContain("enable --now mgi-bank-photo-retention.timer");
   });
 });

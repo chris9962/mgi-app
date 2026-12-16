@@ -3,9 +3,6 @@ import { BRAND_NAME, BRAND_SHORT } from "./brand";
 // Đổi câu chữ ở CONSENT_SECTIONS thì đổi số này: hồ sơ lưu số phiên bản để biết học sinh đã đồng ý nội dung nào, khác bản này thì web hỏi lại.
 export const CONSENT_VERSION = "2026-12-16";
 
-// Job scripts/photo-retention.ts xoá ảnh theo đúng số ngày ghi trong điều khoản.
-export const PROOF_PHOTO_DAYS = 60;
-
 export const CONSENT_TITLE = "Điều khoản xử lý dữ liệu cá nhân";
 
 export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
@@ -40,7 +37,7 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
     title: "Thời gian lưu",
     lines: [
       `Dữ liệu cá nhân cơ bản: ${BRAND_SHORT} lưu tới khi học sinh hoặc phụ huynh yêu cầu xoá.`,
-      `Ảnh chụp màn hình app ngân hàng: ${BRAND_SHORT} tự xoá sau ${PROOF_PHOTO_DAYS} ngày kể từ ngày gửi ảnh.`,
+      `Ảnh chụp màn hình app ngân hàng: ${BRAND_SHORT} tự xoá sau 60 ngày kể từ ngày gửi ảnh.`,
     ],
   },
   {
