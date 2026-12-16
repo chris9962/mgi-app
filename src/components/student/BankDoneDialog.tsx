@@ -69,6 +69,8 @@ export function BankDoneDialog({
     markThanksSeen(localStorage, customerId);
     onClose(primary);
   };
+  const first = view.done < 2;
+  const thanksLine = thanks && <p className="text-[13.5px] text-text-2">{thanks}</p>;
   const pct = (n: number) => `${view.total ? Math.round((n / view.total) * 100) : 100}%`;
   return (
     <Dialog open bare title={view.title} onClose={() => close()} width={400}>
@@ -106,15 +108,17 @@ export function BankDoneDialog({
             {view.thanks}
           </p>
         )}
-        <div className="flex w-full flex-col gap-1.5">
-          <p className="text-[13px] font-semibold text-text-2">{`Đã xong ${view.done}/${view.total} ngân hàng`}</p>
-          <div aria-hidden className="h-2 overflow-hidden rounded-full bg-surface">
-            <div
-              className="anim-bar h-full rounded-full bg-accent"
-              style={{ width: pct(view.done), "--bar-from": pct(view.done - 1) } as CSSProperties}
-            />
+        {!first && (
+          <div className="flex w-full flex-col gap-1.5">
+            <p className="text-[13px] font-semibold text-text-2">{`Đã xong ${view.done}/${view.total} ngân hàng`}</p>
+            <div aria-hidden className="h-2 overflow-hidden rounded-full bg-surface">
+              <div
+                className="anim-bar h-full rounded-full bg-accent"
+                style={{ width: pct(view.done), "--bar-from": pct(view.done - 1) } as CSSProperties}
+              />
+            </div>
           </div>
-        </div>
+        )}
         {view.earned.length > 0 && (
           <div className="flex w-full flex-col items-start gap-1.5">
             {view.pendingLabel && (
@@ -127,24 +131,20 @@ export function BankDoneDialog({
             </div>
           </div>
         )}
+        {first && thanksLine}
         {view.mission && (
           <div className="flex w-full flex-col gap-2 rounded-[14px] border-[1.5px] border-dashed border-accent p-3 text-left">
-            <p className="flex items-center gap-2 text-[14.5px] font-bold">
-              {view.mission.fund && (
-                <Heart size={18} aria-hidden className="flex-none text-accent-ink" />
-              )}
-              {view.mission.heading}
-            </p>
-            <p className="text-sm">{view.mission.text}</p>
+            <p className="text-[14.5px] font-bold">{view.mission.heading}</p>
+            {view.mission.text && <p className="text-sm">{view.mission.text}</p>}
             {view.mission.lines.length > 0 && (
               <>
-                <p className="mt-0.5 text-[13px] font-semibold text-text-2">Quà tặng kèm</p>
+                <p className="mt-0.5 text-[13px] font-semibold text-text-2">Quà tặng gồm:</p>
                 <Lines lines={view.mission.lines} tone="next" />
               </>
             )}
           </div>
         )}
-        {thanks && <p className="text-[13.5px] text-text-2">{thanks}</p>}
+        {!first && thanksLine}
         <Button large block data-autofocus onClick={() => close(view.primary)}>
           {view.primary.label}
         </Button>

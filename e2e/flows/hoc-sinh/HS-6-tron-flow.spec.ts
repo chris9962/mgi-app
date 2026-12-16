@@ -198,8 +198,8 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
       ["Đủ ảnh là MB Bank tự chuyển Chờ kiểm tra.", "Lần đầu, hộp có lời cảm ơn."],
       3500,
     );
-    await expect(done.getByText("Cùng góp quỹ khuyến học")).toBeVisible();
-    await show(done.getByText("Quà tặng kèm"));
+    await expect(done.getByText(/^Mời bạn mở thêm một tài khoản ngân hàng/)).toBeVisible();
+    await show(done.getByText("Quà tặng gồm:"));
     await look(page, 2500);
     await done.getByRole("button", { name: `Làm tiếp ${SPP}` }).click();
     await expect(done).toHaveCount(0);

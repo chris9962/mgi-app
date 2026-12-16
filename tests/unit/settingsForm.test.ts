@@ -73,6 +73,7 @@ describe("cài đặt khác", () => {
 
   test("lời cảm ơn để trống thì dùng câu mặc định, tối đa 300 ký tự", () => {
     expect(parse({ thanksText: "  " }).data?.thanksText).toBe(DEFAULT_THANKS_TEXT);
+    expect(DEFAULT_THANKS_TEXT).toBe("Cám ơn bạn đã đồng hành cùng Chương trình Chuyển đổi số");
     expect(parse({ thanksText: "x".repeat(301) }).success).toBe(false);
   });
 });

@@ -31,6 +31,15 @@ const bank = (
 });
 const money = (amount: number) => ({ amount, coins: false, paid: false });
 const WALLET = { amount: 80_000, coins: true, paid: false };
+const INVITE = "Mời bạn mở thêm một tài khoản ngân hàng để đồng hành cùng Chương trình khuyến học.";
+const TWO_GIFTS = [
+  { icon: "fund" as const, text: "1. Đóng góp 25.000 đồng vào Quỹ khuyến học" },
+  { icon: "insurance" as const, text: "2. Bảo hiểm PVI (thời hạn 01 năm)" },
+];
+const BANK_RANGE = {
+  icon: "gift" as const,
+  text: "3. Từ 10.000 đến 50.000 đồng vào tài khoản mới",
+};
 const state = (banks: StudentBank[], eligible: number, bankTotal = 4): StudentState =>
   ({
     banks,
@@ -46,29 +55,26 @@ const state = (banks: StudentBank[], eligible: number, bankTotal = 4): StudentSt
 
 // Trường có 4 ngân hàng: MB Bank, TPBank tặng 30.000 đồng, VPBank 20.000 đồng, ví ShopeePay (phác thảo 2026-12-11).
 describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () => {
-  test("1. xong ngân hàng thứ 1, chưa chọn ngân hàng khác: mời góp quỹ khuyến học, quà ghi là tặng kèm", () => {
+  // Phác thảo 2026-12-16: hộp của ngân hàng thứ 1 ghi phần thưởng, rồi lời mời có 3 quà đánh số.
+  test("1. xong ngân hàng thứ 1, chưa chọn ngân hàng khác: phần thưởng đang chờ duyệt, lời mời đồng hành", () => {
     const v = bankDoneView(state([bank("mb", "MB Bank", "pending", money(30000))], 3), "mb");
     expect(v).toEqual({
       title: "Hoàn thành MB Bank!",
       thanks: null,
       done: 1,
       total: 4,
-      pendingLabel: true,
-      earned: [{ icon: "gift", text: "30.000 đồng vào tài khoản MB Bank" }],
+      pendingLabel: false,
+      earned: [{ icon: "gift", text: "Phần thưởng 30.000 đồng đang chờ duyệt" }],
       mission: {
-        fund: true,
-        heading: "Cùng góp quỹ khuyến học",
-        text: "Mở thêm 1 ngân hàng, quỹ khuyến học nhận 25.000 đồng.",
-        lines: [
-          { icon: "insurance", text: "Bảo hiểm PVI 1 năm" },
-          { icon: "gift", text: "Tiền tặng của ngân hàng mở thêm" },
-        ],
+        heading: INVITE,
+        text: null,
+        lines: [...TWO_GIFTS, BANK_RANGE],
       },
       primary: { action: "add", label: "Mở thêm ngân hàng" },
     });
   });
 
-  test("2. xong MB Bank, TPBank đã chọn chưa gửi: lời mời ghi tên TPBank và đúng số tiền của TPBank", () => {
+  test("2. xong MB Bank, TPBank đã chọn chưa gửi: lời mời giữ nguyên, nút ghi Làm tiếp TPBank", () => {
     const s = state(
       [
         bank("mb", "MB Bank", "pending", money(30000)),
@@ -79,13 +85,9 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     const v = bankDoneView(s, "mb")!;
     expect([v.title, v.done, v.total]).toEqual(["Hoàn thành MB Bank!", 1, 4]);
     expect(v.mission).toEqual({
-      fund: true,
-      heading: "Cùng góp quỹ khuyến học",
-      text: "Hoàn thành thêm TPBank, quỹ khuyến học nhận 25.000 đồng.",
-      lines: [
-        { icon: "insurance", text: "Bảo hiểm PVI 1 năm" },
-        { icon: "gift", text: "50.000 đồng vào tài khoản TPBank" },
-      ],
+      heading: INVITE,
+      text: null,
+      lines: [...TWO_GIFTS, BANK_RANGE],
     });
     expect(v.primary).toEqual({ action: "next", label: "Làm tiếp TPBank", bankId: "tp" });
   });
@@ -95,9 +97,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       [bank("mb", "MB Bank", "pending", money(30000)), bank("tp", "TPBank", "selected")],
       0,
     );
-    expect(bankDoneView(s, "mb")!.mission?.lines).toEqual([
-      { icon: "insurance", text: "Bảo hiểm PVI 1 năm" },
-    ]);
+    expect(bankDoneView(s, "mb")!.mission?.lines).toEqual(TWO_GIFTS);
   });
 
   // Quà ghi gộp từ ngân hàng thứ 1, bảo hiểm ghi số mã trên một dòng (chốt 2026-12-11).
@@ -117,7 +117,6 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     ]);
     expect(v.thanks).toBe("Cảm ơn bạn đã đồng hành cùng quỹ khuyến học");
     expect(v.mission).toEqual({
-      fund: false,
       heading: "Thêm 1 năm bảo hiểm cho gia đình",
       text: "Mở thêm 1 ngân hàng, nhận thêm 1 mã Bảo hiểm PVI 1 năm và tiền tặng của ngân hàng đó.",
       lines: [],
@@ -191,6 +190,23 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     expect(v.earned).toEqual([]);
   });
 
+  test("ví ShopeePay là ngân hàng thứ 1: phần thưởng ghi xu và voucher", () => {
+    const v = bankDoneView(state([bank("sp", "ShopeePay", "pending", WALLET)], 3), "sp")!;
+    expect(v.earned).toEqual([
+      { icon: "gift", text: "Phần thưởng 80.000 xu và voucher đang chờ duyệt" },
+    ]);
+  });
+
+  test("trường chỉ có 1 ngân hàng: title ghi tên ngân hàng, không có lời mời, nút Xem quà", () => {
+    const v = bankDoneView(state([bank("mb", "MB Bank", "pending", money(30000))], 0, 1), "mb")!;
+    expect([v.title, v.earned[0].text, v.mission, v.primary.label]).toEqual([
+      "Hoàn thành MB Bank!",
+      "Phần thưởng 30.000 đồng đang chờ duyệt",
+      null,
+      "Xem quà",
+    ]);
+  });
+
   test("ngân hàng Không đạt không tính vào Đã xong; hết ngân hàng mở được mà chưa đủ thì hộp không tổng kết", () => {
     const s = state(
       [
@@ -249,13 +265,15 @@ describe("lời mời Mở thêm khi trường chỉ còn ví", () => {
   const one = [bank("mb", "MB Bank", "pending", money(30000))];
   const two = [...one, bank("tp", "TPBank", "pending", money(20000))];
   test("còn một ví: ghi đúng quà của ví đó", () => {
-    expect(mission(one, ["ShopeePay"]).lines[1].text).toBe("ShopeePay tặng 80.000 xu và voucher");
+    expect(mission(one, ["ShopeePay"]).lines[2].text).toBe(
+      "3. ShopeePay tặng 80.000 xu và voucher",
+    );
     expect(mission(two, ["ShopeePay"]).text).toBe(
       "Mở thêm ShopeePay, nhận thêm 1 mã Bảo hiểm PVI 1 năm, 80.000 xu và voucher.",
     );
   });
   test("còn nhiều ví: ghi quà tặng của ví", () => {
-    expect(mission(one, ["ShopeePay", "MoMo"]).lines[1].text).toBe("Quà tặng của ví mở thêm");
+    expect(mission(one, ["ShopeePay", "MoMo"]).lines[2].text).toBe("3. Quà tặng của ví mở thêm");
     expect(mission(two, ["ShopeePay", "MoMo"]).text).toBe(
       "Mở thêm 1 ví, nhận thêm 1 mã Bảo hiểm PVI 1 năm và quà tặng của ví đó.",
     );
