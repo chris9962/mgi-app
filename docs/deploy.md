@@ -30,6 +30,7 @@ Người vận hành đọc hết mục 0 trước khi gõ lệnh đầu tiên.
 | Mạng Docker | `mgi-bank-net` | | `deploy/db.sh` |
 | Đo máy chủ cho Trang 18 | `mgi-bank-ops-watch.service` | | `deploy/jobs.sh` |
 | Sao lưu, kiểm sao lưu | `mgi-bank-backup.timer`, `mgi-bank-backup-check.timer` | | `deploy/jobs.sh` |
+| Xoá ảnh quá 60 ngày | `mgi-bank-photo-retention.timer` | | `deploy/jobs.sh` |
 | Dọn ảnh mồ côi | `mgi-bank-s3-orphans.timer` | | `deploy/jobs.sh` |
 | Bản test | `mgi-bank-test-app`, `mgi-bank-test-db` | `127.0.0.1:3210`, `127.0.0.1:5437` | `deploy/test-env.sh` |
 
@@ -297,7 +298,7 @@ Sau lượt deploy đầu tiên có migration `0018`, người vận hành gỡ 
 docker rm -f mgi-bank-sms
 ```
 
-`deploy/jobs.sh` chép unit trong `deploy/systemd/` vào `/etc/systemd/system/`, chạy lại `mgi-bank-ops-watch.service`, bật timer dọn ảnh mồ côi. Có `.env.backup` thì bật luôn hai timer sao lưu. Chạy lại mỗi khi `deploy/systemd/` đổi.
+`deploy/jobs.sh` chép unit trong `deploy/systemd/` vào `/etc/systemd/system/`, chạy lại `mgi-bank-ops-watch.service`, bật timer xoá ảnh quá 60 ngày và timer dọn ảnh mồ côi. Có `.env.backup` thì bật luôn hai timer sao lưu. Chạy lại mỗi khi `deploy/systemd/` đổi.
 
 Cập nhật bản mới dùng đúng ba lệnh đầu mục này. Worker và job chỉ cần chạy lại khi code của chúng đổi, nhưng chạy lại cũng vô hại.
 
@@ -381,9 +382,9 @@ cd /opt/mgi-bank
 unset DATABASE_URL
 ./deploy/maintenance-on.sh
 docker stop mgi-bank-app mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
-systemctl stop mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
+systemctl stop mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer mgi-bank-photo-retention.timer
 bun run db:restore -- <khoá hoặc đường dẫn file .dump> --that=mgibank
-systemctl start mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
+systemctl start mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer mgi-bank-photo-retention.timer
 docker start mgi-bank-app mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
 ./deploy/maintenance-off.sh
 ```
@@ -406,9 +407,9 @@ docker stop mgi-bank-app && docker rm mgi-bank-app
 docker rename "$(docker ps -a --format '{{.Names}}' --filter 'name=^mgi-bank-app-cu-')" mgi-bank-app
 # Chỉ khi lượt deploy có migration mới: dừng worker, ops-watch, timer dọn ảnh rồi khôi phục bản dump trước deploy.
 docker stop mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
-systemctl stop mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
+systemctl stop mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer mgi-bank-photo-retention.timer
 bun run db:restore -- /root/mgi-bank-truoc-deploy-<ngày giờ>.dump --that=mgibank
-systemctl start mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer
+systemctl start mgi-bank-ops-watch.service mgi-bank-s3-orphans.timer mgi-bank-photo-retention.timer
 docker start mgi-bank-zalo mgi-bank-pvi mgi-bank-photo
 # Hết phần chỉ khi có migration.
 docker start mgi-bank-app
@@ -447,6 +448,20 @@ Chạy khô trước khi tin script, lệnh chỉ liệt kê:
 ```bash
 cd /opt/mgi-bank && bun run s3:orphans -- --dry-run
 journalctl -u mgi-bank-s3-orphans.service -n 50 --no-pager
+```
+
+## 11b. Xoá ảnh quá 60 ngày
+
+Điều khoản web học sinh ghi ảnh chụp màn hình app ngân hàng tự xoá sau 60 ngày kể từ ngày gửi ảnh (chốt 2026-12-16). `mgi-bank-photo-retention.timer` chạy `scripts/photo-retention.ts` lúc 03:00 mỗi ngày. Script xoá ảnh trên S3 rồi xoá dòng `proof_photos`, ở mọi trạng thái của ngân hàng, kể cả ảnh đã bị thay. Hồ sơ, trạng thái ngân hàng, mã voucher giữ nguyên. Số ngày nằm ở `PROOF_PHOTO_DAYS` trong `src/lib/consent.ts`.
+
+S3 lỗi ở ảnh nào thì dòng của ảnh đó ở lại, lượt sau xoá lại, và script thoát mã 1 nên `mgi-bank-alert@` ghi dòng báo động vào journal.
+
+Deploy bản có điều khoản này thì phải chạy `./deploy/jobs.sh` cùng lượt: chưa bật timer thì ảnh không tự xoá.
+
+```bash
+cd /opt/mgi-bank && bun run photos:retention -- --dry-run
+systemctl list-timers mgi-bank-photo-retention.timer
+journalctl -u mgi-bank-photo-retention.service -n 50 --no-pager
 ```
 
 ## 12. Bản test

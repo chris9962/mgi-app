@@ -1,7 +1,10 @@
 import { BRAND_NAME, BRAND_SHORT } from "./brand";
 
 // Đổi câu chữ ở CONSENT_SECTIONS thì đổi số này: hồ sơ lưu số phiên bản để biết học sinh đã đồng ý nội dung nào, khác bản này thì web hỏi lại.
-export const CONSENT_VERSION = "2026-12-10";
+export const CONSENT_VERSION = "2026-12-16";
+
+// Job scripts/photo-retention.ts xoá ảnh theo đúng số ngày ghi trong điều khoản.
+export const PROOF_PHOTO_DAYS = 60;
 
 export const CONSENT_TITLE = "Điều khoản xử lý dữ liệu cá nhân";
 
@@ -13,7 +16,7 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
       "Họ tên, lớp, trường, ngày sinh, SĐT của học sinh.",
       "SĐT của phụ huynh khi học sinh dưới 18 tuổi.",
       "Khi nhận bảo hiểm: địa chỉ, số thành viên trong hộ, biển số, loại, số khung, số máy của xe, tin nhắn và tên Zalo xác nhận mua.",
-      "Ảnh chụp màn hình app ngân hàng. Ảnh có thể chứa thông tin tài khoản ngân hàng, là dữ liệu cá nhân nhạy cảm.",
+      "Ảnh chụp màn hình app ngân hàng. Ảnh có thể chứa số tài khoản, số CCCD, thông tin thẻ, lịch sử giao dịch, là dữ liệu cá nhân nhạy cảm.",
     ],
   },
   {
@@ -35,7 +38,10 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
   },
   {
     title: "Thời gian lưu",
-    lines: [`${BRAND_SHORT} lưu dữ liệu tới khi học sinh hoặc phụ huynh yêu cầu xoá.`],
+    lines: [
+      `Dữ liệu cá nhân cơ bản: ${BRAND_SHORT} lưu tới khi học sinh hoặc phụ huynh yêu cầu xoá.`,
+      `Ảnh chụp màn hình app ngân hàng: ${BRAND_SHORT} tự xoá sau ${PROOF_PHOTO_DAYS} ngày kể từ ngày gửi ảnh.`,
+    ],
   },
   {
     title: "Quyền của học sinh và phụ huynh",

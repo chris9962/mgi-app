@@ -1,0 +1,10 @@
+[Unit]
+Description=Xoá ảnh quá 60 ngày của mgi-bank lúc 03:00
+
+[Timer]
+# Trước lượt dọn ảnh mồ côi lúc 03:30.
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
