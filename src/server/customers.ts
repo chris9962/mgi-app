@@ -666,7 +666,7 @@ export async function studentState(
     needsConsent: customer.consentVersion !== CONSENT_VERSION,
     vouchers,
     eligibleBanks,
-    // Hộp chúc mừng ghi "Đã xong x/y": y là ngân hàng đã chọn cộng ngân hàng của trường còn mở thêm được.
+    // Hộp chúc mừng ghi "Hoàn thành cả y ngân hàng": y là ngân hàng đã chọn cộng ngân hàng của trường còn mở thêm được.
     bankTotal: chosen.length + openable.length,
     banks: chosen,
     zaloUrl: settings.zaloUrl,

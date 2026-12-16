@@ -25,9 +25,6 @@ export type DoneView = {
   title: string;
   thanks: string | null;
   done: number;
-  total: number;
-  // Quà của ngân hàng đã gửi chưa chắc: ngân hàng có thể Không đạt. Hộp ngân hàng thứ 1 ghi "đang chờ duyệt" ngay trong dòng quà, hộp tổng kết thì không ghi.
-  pendingLabel: boolean;
   earned: DoneLine[];
   mission: DoneMission | null;
   primary: DonePrimary;
@@ -36,40 +33,42 @@ export type DoneView = {
 const INSURANCE_NAME = "Bảo hiểm PVI 1 năm";
 // Khoảng tiền do chủ dự án chốt 2026-12-16, không tính từ tiền tặng của từng ngân hàng.
 const NEW_ACCOUNT_GIFT = "Từ 10.000 đến 50.000 đồng vào tài khoản mới";
-const FUND: DoneLine = { icon: "fund", text: `${money(STUDY_FUND)} góp vào quỹ khuyến học` };
+const INSURANCE_TERM = "Bảo hiểm PVI (thời hạn 01 năm)";
 
 const giftText = (name: string, gift: BankGift) =>
   gift.coins
     ? `${name} tặng ${bankGiftLabel(gift)}`
     : `${bankGiftLabel(gift)} vào tài khoản ${name}`;
 
-function giftLine(bank: StudentBank): DoneLine[] {
-  return bank.gift ? [{ icon: "gift", text: giftText(bank.name, bank.gift) }] : [];
-}
+const numbered = (lines: DoneLine[]): DoneLine[] =>
+  lines.map((l, i) => ({ ...l, text: `${i + 1}. ${l.text}` }));
+
+const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 const firstReward = ({ gift }: StudentBank): DoneLine[] =>
   gift ? [{ icon: "gift", text: `Phần thưởng ${bankGiftLabel(gift)} đang chờ duyệt` }] : [];
 
-// Quà gộp mọi ngân hàng đã xong, bảo hiểm ghi số mã trên một dòng (chốt 2026-12-11).
+// Quà gộp mọi ngân hàng đã xong từ ngân hàng thứ 2, bảo hiểm ghi số mã trên một dòng (phác thảo 2026-12-16).
 function earnedLines(done: StudentBank[]): DoneLine[] {
   const paid = done.filter((b) => b.gift && !b.gift.coins);
   const sum = paid.reduce((s, b) => s + (b.gift?.amount ?? 0), 0);
-  const n = done.length;
-  return [
-    ...(paid.length === 1
-      ? giftLine(paid[0])
-      : paid.length
-        ? [
-            {
-              icon: "gift" as const,
-              text: `${money(sum)} vào tài khoản của ${paid.length} ngân hàng`,
-            },
-          ]
-        : []),
-    ...done.filter((b) => b.gift?.coins).flatMap(giftLine),
-    ...(n >= 2 ? [{ icon: "insurance" as const, text: `${n - 1} mã ${INSURANCE_NAME}` }] : []),
-    ...(n >= 2 ? [FUND] : []),
-  ];
+  const codes = done.length - 1;
+  const lines: DoneLine[] = [];
+  if (paid.length)
+    lines.push({
+      icon: "gift",
+      text: `${money(sum)} vào ${twoDigits(paid.length)} tài khoản mới`,
+    });
+  for (const b of done)
+    if (b.gift?.coins) lines.push({ icon: "gift", text: `${bankGiftLabel(b.gift)} ${b.name}` });
+  lines.push(
+    {
+      icon: "insurance",
+      text: codes > 1 ? `${twoDigits(codes)} mã ${INSURANCE_TERM}` : INSURANCE_TERM,
+    },
+    { icon: "fund", text: `${money(STUDY_FUND)} được đóng góp vào Quỹ khuyến học` },
+  );
+  return numbered(lines);
 }
 
 const onlyWallets = (list: StudentBankInfo[]) => list.every((b) => b.kind === "wallet");
@@ -90,13 +89,13 @@ function fundMission(next: StudentBank | undefined, eligible: StudentBankInfo[])
         : "Quà tặng của ví mở thêm";
   const lines: DoneLine[] = [
     { icon: "fund", text: `Đóng góp ${money(STUDY_FUND)} vào Quỹ khuyến học` },
-    { icon: "insurance", text: "Bảo hiểm PVI (thời hạn 01 năm)" },
+    { icon: "insurance", text: INSURANCE_TERM },
     ...(gift ? [{ icon: "gift" as const, text: gift }] : []),
   ];
   return {
     heading: "Mời bạn mở thêm một tài khoản ngân hàng để đồng hành cùng Chương trình khuyến học.",
     text: null,
-    lines: lines.map((l, i) => ({ ...l, text: `${i + 1}. ${l.text}` })),
+    lines: numbered(lines),
   };
 }
 
@@ -112,8 +111,8 @@ function familyMission(next: StudentBank | undefined, eligible: StudentBankInfo[
     : only
       ? [`Mở thêm ${only.name}`, exact(only.name, only.gift!)]
       : wallets
-        ? ["Mở thêm 1 ví", " và quà tặng của ví đó"]
-        : ["Mở thêm 1 ngân hàng", gifted.length ? " và tiền tặng của ngân hàng đó" : ""];
+        ? ["Mở thêm 1 ví", " và quà tặng của ví"]
+        : ["Mở thêm 1 ngân hàng", gifted.length ? " và tiền tặng của ngân hàng" : ""];
   return {
     heading: "Thêm 1 năm bảo hiểm cho gia đình",
     text: `${action}, nhận thêm 1 mã ${INSURANCE_NAME}${gift}.`,
@@ -145,8 +144,6 @@ export function bankDoneView(state: StudentState, bankId: string): DoneView | nu
     title: last ? `Hoàn thành cả ${total} ngân hàng!` : `Hoàn thành ${bank.name}!`,
     thanks: n >= 2 ? FUND_THANKS : null,
     done: n,
-    total,
-    pendingLabel: !first && !last,
     earned: first ? firstReward(bank) : earnedLines(done),
     mission,
     primary,

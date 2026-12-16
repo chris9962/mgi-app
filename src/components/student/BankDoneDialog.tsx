@@ -71,7 +71,6 @@ export function BankDoneDialog({
   };
   const first = view.done < 2;
   const thanksLine = thanks && <p className="text-[13.5px] text-text-2">{thanks}</p>;
-  const pct = (n: number) => `${view.total ? Math.round((n / view.total) * 100) : 100}%`;
   return (
     <Dialog open bare title={view.title} onClose={() => close()} width={400}>
       <div
@@ -103,28 +102,17 @@ export function BankDoneDialog({
           {view.title}
         </p>
         {view.thanks && (
-          <p className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-accent-soft px-3 py-2.5 text-[14.5px] leading-snug font-semibold text-accent-ink">
-            <Heart size={18} aria-hidden className="flex-none" />
+          <p className="w-full rounded-[10px] bg-accent-soft px-3 py-2.5 text-[14.5px] leading-snug font-semibold text-accent-ink">
+            <Heart size={18} aria-hidden className="mr-1.5 inline align-[-4px]" />
             {view.thanks}
           </p>
         )}
-        {!first && (
-          <div className="flex w-full flex-col gap-1.5">
-            <p className="text-[13px] font-semibold text-text-2">{`Đã xong ${view.done}/${view.total} ngân hàng`}</p>
-            <div aria-hidden className="h-2 overflow-hidden rounded-full bg-surface">
-              <div
-                className="anim-bar h-full rounded-full bg-accent"
-                style={{ width: pct(view.done), "--bar-from": pct(view.done - 1) } as CSSProperties}
-              />
-            </div>
-          </div>
-        )}
         {view.earned.length > 0 && (
           <div className="flex w-full flex-col items-start gap-1.5">
-            {view.pendingLabel && (
-              <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[12.5px] font-semibold text-accent-ink">
-                Quà chờ kiểm tra
-              </span>
+            {!first && (
+              <p className="text-left text-[14.5px] font-bold">
+                Phần thưởng chờ duyệt của bạn hiện có:
+              </p>
             )}
             <div className="w-full">
               <Lines lines={view.earned} tone="earned" />

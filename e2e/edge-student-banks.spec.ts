@@ -715,7 +715,6 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(doneDialog(page)).toHaveCount(0);
     await finishIn(page, "Ảnh chuyển khoản");
     const first = doneDialog(page, `Hoàn thành ${NAME.p1}!`);
-    await expect(first.getByText(/Đã xong/)).toHaveCount(0);
     await expect(first.getByRole("button", { name: `Làm tiếp ${NAME.p3}` })).toBeVisible();
     await expect(tab(page, NAME.p1)).toContainText("đã gửi");
     await expect(tab(page, NAME.p3)).toHaveAttribute("aria-selected", "true");
@@ -724,8 +723,8 @@ test.describe("D. B3 mở tài khoản", () => {
     expect((await s.me()).banks.map((b) => b.status)).toEqual(["pending", "selected"]);
     await finishIn(page, "Ảnh màn hình chính");
     const last = doneDialog(page, `Hoàn thành ${NAME.p3}!`);
-    // Trường còn P4 mở thêm được: số ngân hàng tính cả ngân hàng chưa chọn.
-    await expect(last.getByText("Đã xong 2/3 ngân hàng")).toBeVisible();
+    // Trường còn P4 mở thêm được: hộp không tổng kết.
+    await expect(last.getByText("Phần thưởng chờ duyệt của bạn hiện có:")).toBeVisible();
     await expect(last.getByRole("button", { name: "Mở thêm ngân hàng" })).toBeVisible();
     await last.getByRole("button", { name: "Để sau" }).click();
     await expect(last).toHaveCount(0);

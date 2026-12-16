@@ -525,17 +525,6 @@ body {
     animation: none;
   }
 }
-@keyframes bar-grow {
-  from {
-    width: var(--bar-from);
-  }
-}
-@utility anim-bar {
-  animation: bar-grow 700ms var(--ease-out) 250ms backwards;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
 @keyframes confetti-fall {
   from {
     transform: translate3d(0, -16px, 0) rotate(0deg);

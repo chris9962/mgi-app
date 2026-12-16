@@ -62,8 +62,6 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       title: "Hoàn thành MB Bank!",
       thanks: null,
       done: 1,
-      total: 4,
-      pendingLabel: false,
       earned: [{ icon: "gift", text: "Phần thưởng 30.000 đồng đang chờ duyệt" }],
       mission: {
         heading: INVITE,
@@ -83,7 +81,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       0,
     );
     const v = bankDoneView(s, "mb")!;
-    expect([v.title, v.done, v.total]).toEqual(["Hoàn thành MB Bank!", 1, 4]);
+    expect([v.title, v.done]).toEqual(["Hoàn thành MB Bank!", 1]);
     expect(v.mission).toEqual({
       heading: INVITE,
       text: null,
@@ -100,7 +98,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     expect(bankDoneView(s, "mb")!.mission?.lines).toEqual(TWO_GIFTS);
   });
 
-  // Quà ghi gộp từ ngân hàng thứ 1, bảo hiểm ghi số mã trên một dòng (chốt 2026-12-11).
+  // Quà ghi gộp từ ngân hàng thứ 1, đánh số, bảo hiểm ghi số mã trên một dòng (phác thảo 2026-12-16).
   test("3. xong ngân hàng thứ 2: quà gộp cả ngân hàng thứ 1, có Bảo hiểm và quỹ khuyến học; có câu cảm ơn, lời mời ngân hàng thứ 3 không nhắc quỹ", () => {
     const s = state(
       [
@@ -111,14 +109,14 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     );
     const v = bankDoneView(s, "tp")!;
     expect(v.earned).toEqual([
-      { icon: "gift", text: "60.000 đồng vào tài khoản của 2 ngân hàng" },
-      { icon: "insurance", text: "1 mã Bảo hiểm PVI 1 năm" },
-      { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
+      { icon: "gift", text: "1. 60.000 đồng vào 02 tài khoản mới" },
+      { icon: "insurance", text: "2. Bảo hiểm PVI (thời hạn 01 năm)" },
+      { icon: "fund", text: "3. 25.000 đồng được đóng góp vào Quỹ khuyến học" },
     ]);
     expect(v.thanks).toBe("Cảm ơn bạn đã đồng hành cùng quỹ khuyến học");
     expect(v.mission).toEqual({
       heading: "Thêm 1 năm bảo hiểm cho gia đình",
-      text: "Mở thêm 1 ngân hàng, nhận thêm 1 mã Bảo hiểm PVI 1 năm và tiền tặng của ngân hàng đó.",
+      text: "Mở thêm 1 ngân hàng, nhận thêm 1 mã Bảo hiểm PVI 1 năm và tiền tặng của ngân hàng.",
       lines: [],
     });
     expect(v.done).toBe(2);
@@ -134,11 +132,11 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       1,
     );
     const v = bankDoneView(s, "vp")!;
-    expect([v.title, v.pendingLabel]).toEqual(["Hoàn thành VPBank!", true]);
+    expect(v.title).toBe("Hoàn thành VPBank!");
     expect(v.earned).toEqual([
-      { icon: "gift", text: "80.000 đồng vào tài khoản của 3 ngân hàng" },
-      { icon: "insurance", text: "2 mã Bảo hiểm PVI 1 năm" },
-      { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
+      { icon: "gift", text: "1. 80.000 đồng vào 03 tài khoản mới" },
+      { icon: "insurance", text: "2. 02 mã Bảo hiểm PVI (thời hạn 01 năm)" },
+      { icon: "fund", text: "3. 25.000 đồng được đóng góp vào Quỹ khuyến học" },
     ]);
   });
 
@@ -156,20 +154,18 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       title: "Hoàn thành cả 4 ngân hàng!",
       thanks: "Cảm ơn bạn đã đồng hành cùng quỹ khuyến học",
       done: 4,
-      total: 4,
-      pendingLabel: false,
       earned: [
-        { icon: "gift", text: "80.000 đồng vào tài khoản của 3 ngân hàng" },
-        { icon: "gift", text: "ShopeePay tặng 80.000 xu và voucher" },
-        { icon: "insurance", text: "3 mã Bảo hiểm PVI 1 năm" },
-        { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
+        { icon: "gift", text: "1. 80.000 đồng vào 03 tài khoản mới" },
+        { icon: "gift", text: "2. 80.000 xu và voucher ShopeePay" },
+        { icon: "insurance", text: "3. 03 mã Bảo hiểm PVI (thời hạn 01 năm)" },
+        { icon: "fund", text: "4. 25.000 đồng được đóng góp vào Quỹ khuyến học" },
       ],
       mission: null,
       primary: { action: "close", label: "Xem quà" },
     });
   });
 
-  test("ví ShopeePay vừa xong: tiền của ngân hàng thứ 1 ghi tên ngân hàng, ví ghi 80.000 xu và voucher", () => {
+  test("ví ShopeePay vừa xong: tiền của ngân hàng thứ 1 và xu của ví nằm ở hai dòng", () => {
     const s = state(
       [
         bank("mb", "MB Bank", "passed", money(30000)),
@@ -178,10 +174,10 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       2,
     );
     expect(bankDoneView(s, "sp")!.earned).toEqual([
-      { icon: "gift", text: "30.000 đồng vào tài khoản MB Bank" },
-      { icon: "gift", text: "ShopeePay tặng 80.000 xu và voucher" },
-      { icon: "insurance", text: "1 mã Bảo hiểm PVI 1 năm" },
-      { icon: "fund", text: "25.000 đồng góp vào quỹ khuyến học" },
+      { icon: "gift", text: "1. 30.000 đồng vào 01 tài khoản mới" },
+      { icon: "gift", text: "2. 80.000 xu và voucher ShopeePay" },
+      { icon: "insurance", text: "3. Bảo hiểm PVI (thời hạn 01 năm)" },
+      { icon: "fund", text: "4. 25.000 đồng được đóng góp vào Quỹ khuyến học" },
     ]);
   });
 
@@ -207,7 +203,7 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
     ]);
   });
 
-  test("ngân hàng Không đạt không tính vào Đã xong; hết ngân hàng mở được mà chưa đủ thì hộp không tổng kết", () => {
+  test("ngân hàng Không đạt không tính vào số đã xong; hết ngân hàng mở được mà chưa đủ thì hộp không tổng kết", () => {
     const s = state(
       [
         bank("mb", "MB Bank", "failed", money(30000)),
@@ -217,10 +213,9 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       2,
     );
     const v = bankDoneView(s, "tp")!;
-    expect([v.title, v.done, v.total, v.mission, v.primary.label]).toEqual([
+    expect([v.title, v.done, v.mission, v.primary.label]).toEqual([
       "Hoàn thành TPBank!",
       1,
-      2,
       null,
       "Xem quà",
     ]);
@@ -275,7 +270,7 @@ describe("lời mời Mở thêm khi trường chỉ còn ví", () => {
   test("còn nhiều ví: ghi quà tặng của ví", () => {
     expect(mission(one, ["ShopeePay", "MoMo"]).lines[2].text).toBe("3. Quà tặng của ví mở thêm");
     expect(mission(two, ["ShopeePay", "MoMo"]).text).toBe(
-      "Mở thêm 1 ví, nhận thêm 1 mã Bảo hiểm PVI 1 năm và quà tặng của ví đó.",
+      "Mở thêm 1 ví, nhận thêm 1 mã Bảo hiểm PVI 1 năm và quà tặng của ví.",
     );
   });
 });
