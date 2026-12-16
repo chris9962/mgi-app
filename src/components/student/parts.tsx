@@ -5,12 +5,16 @@ import { createPortal } from "react-dom";
 import { bankGiftLabel } from "@/lib/giftForm";
 import type { StudentBank } from "@/lib/studentState";
 
-export function BankLogo({ src }: { src: string | null }) {
+// plain: thẻ ở bước Chọn ngân hàng có nền trắng sẵn nên logo không cần khung viền.
+export function BankLogo({ src, plain }: { src: string | null; plain?: boolean }) {
   if (!src)
     return (
       <span
         aria-hidden
-        className="grid aspect-[8/3] w-full place-items-center rounded-lg bg-surface text-text-3"
+        className={clsx(
+          "grid aspect-[8/3] w-full place-items-center text-text-3",
+          !plain && "rounded-lg bg-surface",
+        )}
       >
         <Landmark size={26} />
       </span>
@@ -21,7 +25,10 @@ export function BankLogo({ src }: { src: string | null }) {
     <img
       src={src}
       alt=""
-      className="aspect-[8/3] w-full rounded-lg bg-white object-contain ring-1 ring-line"
+      className={clsx(
+        "aspect-[8/3] w-full object-contain",
+        !plain && "rounded-lg bg-white ring-1 ring-line",
+      )}
     />
   );
 }
@@ -224,10 +231,9 @@ export function BankGiftLine({
   gift: NonNullable<StudentBank["gift"]>;
   className?: string;
 }) {
-  const [Icon, title, line] =
-    gift.amount === null
-      ? [Gift, `${name} tặng ${bankGiftLabel(gift.amount)}`, "Xem trong app Shopee"]
-      : [Landmark, `Ngân hàng tặng ${bankGiftLabel(gift.amount)} vào tài khoản`, null];
+  const [Icon, title, line] = gift.coins
+    ? [Gift, `${name} tặng ${bankGiftLabel(gift)}`, "Xem trong app Shopee"]
+    : [Landmark, `Ngân hàng tặng ${bankGiftLabel(gift)} vào tài khoản`, null];
   return (
     <div
       className={clsx(

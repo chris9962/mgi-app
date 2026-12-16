@@ -57,7 +57,7 @@ test("Ngày sinh quyết định ô SĐT phụ huynh và số nhận mã voucher
     await page
       .getByLabel("Họ và tên", { exact: true })
       .pressSequentially(NEW.fullName, { delay: 40 });
-    await page.getByLabel("Lớp").pressSequentially(NEW.className, { delay: 40 });
+    await page.getByLabel("Đơn vị: Ấp | lớp").pressSequentially(NEW.className, { delay: 40 });
   });
 
   await test.step("Sinh đúng ngày này 18 năm trước: không có ô SĐT phụ huynh", async () => {

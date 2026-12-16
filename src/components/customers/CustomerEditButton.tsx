@@ -101,7 +101,7 @@ function CustomerEditDialog({
           />
           <TextField
             name="className"
-            label="Lớp (không bắt buộc)"
+            label="Đơn vị: Ấp | lớp"
             defaultValue={customer.className}
             error={errors.className}
           />

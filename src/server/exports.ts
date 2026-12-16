@@ -162,7 +162,7 @@ const bankColumns = (bank: ExportBank, index: number): Column<CustomerExportRow>
       ? b
       : undefined;
   };
-  // Ví không có số tiền: quà là 80.000 xu và voucher.
+  // Ví tặng xu và voucher, không có số tiền.
   const amount = (r: CustomerExportRow) => {
     const b = bankGift(r);
     if (b) return b.kind === "wallet" ? 0 : b.giftAmount;
@@ -218,7 +218,7 @@ const bankColumns = (bank: ExportBank, index: number): Column<CustomerExportRow>
 const customer = (key: string) => named("customers", key);
 const CUSTOMER_COLUMNS: Column<CustomerExportRow>[] = [
   { ...customer("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
-  { ...customer("className"), width: 8, value: (r) => r.className },
+  { ...customer("className"), width: 18, value: (r) => r.className },
   { ...customer("schoolName"), width: 26, value: (r) => r.schoolName },
   { ...customer("dob"), width: 12, value: (r) => (r.dob ? formatDay(r.dob) : "") },
   { ...customer("phone"), width: 14, type: "text", value: (r) => r.phone },
@@ -275,7 +275,7 @@ const customerBank = (key: string) => named("customer-banks", key);
 const CUSTOMER_BANK_COLUMNS: Column<CustomerBankRow>[] = [
   { ...customerBank("createdAt"), width: 17, value: (r) => formatDateTime(r.createdAt) },
   { ...customerBank("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
-  { ...customerBank("className"), width: 8, value: (r) => r.className },
+  { ...customerBank("className"), width: 18, value: (r) => r.className },
   { ...customerBank("schoolName"), width: 26, value: (r) => r.schoolName },
   { ...customerBank("phone"), width: 14, type: "text", value: (r) => r.phone },
   { ...customerBank("bankName"), width: 16, value: (r) => r.bankName },
@@ -404,7 +404,7 @@ const VOUCHER_COLUMNS: Column<VoucherRow>[] = [
     value: (r) => r.order?.certificateNo ?? "",
   },
   { ...voucher("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
-  { ...voucher("className"), width: 8, value: (r) => r.className },
+  { ...voucher("className"), width: 18, value: (r) => r.className },
   { ...voucher("schoolName"), width: 26, value: (r) => r.schoolName },
 ];
 
@@ -452,7 +452,7 @@ const INSURANCE_COLUMNS: Column<ExportOrderRow>[] = [
   { ...order("status"), width: 14, value: (r) => ORDER_STATUS_LABEL[r.status] },
   { ...order("certificateNo"), width: 26, type: "text", value: (r) => certificateNo(r) },
   { ...order("fullName"), width: 24, transform: "name", value: (r) => r.fullName },
-  { ...order("className"), width: 8, value: (r) => r.className },
+  { ...order("className"), width: 18, value: (r) => r.className },
   { ...order("schoolName"), width: 26, value: (r) => r.schoolName },
   // Đơn không có người tạo là đơn học sinh tự lấy, trang chi tiết đơn ghi "Học sinh".
   { ...order("createdBy"), width: 24, value: (r) => r.createdByName ?? "Học sinh" },

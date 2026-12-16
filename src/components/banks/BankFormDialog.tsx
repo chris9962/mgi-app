@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { BankForm } from "@/lib/bankForm";
+import { GIFT_AMOUNT_DEFAULT, GIFT_COINS_DEFAULT } from "@/lib/giftForm";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
 
 export type BankDefaults = {
@@ -27,6 +28,8 @@ export type BankDefaults = {
   appName: string | null;
   foundedYear: number | null;
   headquarters: string | null;
+  giftAmount: number;
+  giftCoins: number;
   managers: Option[];
 };
 
@@ -60,8 +63,13 @@ export function BankFormDialog({
     appName: null,
     foundedYear: null,
     headquarters: null,
+    giftAmount: GIFT_AMOUNT_DEFAULT,
+    giftCoins: GIFT_COINS_DEFAULT,
     managers: [],
   };
+  const [kind, setKind] = useState(start.kind);
+  // Ngân hàng tặng tiền, ví tặng xu: chỉ ô đang hiện được gửi, số của loại kia giữ nguyên ở máy chủ.
+  const giftField = kind === "wallet" ? "giftCoins" : "giftAmount";
   const [managers, setManagers] = useState<Option[]>(start.managers);
   const [logoKey, setLogoKey] = useState(start.logoKey);
   const [uploading, setUploading] = useState(false);
@@ -99,7 +107,8 @@ export function BankFormDialog({
       code: f.get("code"),
       name: f.get("name"),
       shortName: f.get("shortName"),
-      kind: f.get("kind"),
+      kind,
+      [giftField]: f.get(giftField),
       sortOrder: f.get("sortOrder"),
       hotline: f.get("hotline"),
       overview: f.get("overview"),
@@ -174,16 +183,27 @@ export function BankFormDialog({
           defaultValue={start.shortName}
           error={errors.shortName}
         />
-        <Select
-          name="kind"
-          label="Loại"
-          defaultValue={start.kind}
-          options={[
-            { value: "bank", label: "Ngân hàng" },
-            { value: "wallet", label: "Ví điện tử" },
-          ]}
-          error={errors.kind}
-        />
+        <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
+          <Select
+            name="kind"
+            label="Loại"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as BankDefaults["kind"])}
+            options={[
+              { value: "bank", label: "Ngân hàng" },
+              { value: "wallet", label: "Ví điện tử" },
+            ]}
+            error={errors.kind}
+          />
+          <TextField
+            key={giftField}
+            name={giftField}
+            label={kind === "wallet" ? "Số xu tặng" : "Số tiền quà"}
+            inputMode="numeric"
+            defaultValue={start[giftField].toLocaleString("vi-VN")}
+            error={errors[giftField]}
+          />
+        </div>
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
           <TextField
             name="hotline"

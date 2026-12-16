@@ -132,7 +132,7 @@ export const device = (schoolId: string, s?: ApiStudent, seenThanks = true) => (
 
 export async function fillInfo(page: Page, who: Info) {
   await page.getByLabel("Họ và tên", { exact: true }).fill(who.fullName);
-  await page.getByLabel("Lớp").fill(who.className);
+  await page.getByLabel("Đơn vị: Ấp | lớp").fill(who.className);
   // Info giữ ngày dạng yyyy-mm-dd như API, ô ngày sinh nhận gõ dd/mm/yyyy.
   await page.getByLabel("Ngày sinh").fill((who.dob ?? "2000-01-01").split("-").reverse().join("/"));
   await page.getByLabel("SĐT", { exact: true }).fill(who.phone);

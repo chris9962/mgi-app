@@ -80,7 +80,7 @@ function GiftCell({ row, canMark }: { row: CustomerBankRow; canMark: boolean }) 
             kind: "bank",
             customerBankId: row.id,
             bankName: row.bankName,
-            amount: gift.amount,
+            value: gift.value,
           }}
         />
       )}

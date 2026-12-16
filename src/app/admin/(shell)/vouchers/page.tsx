@@ -150,7 +150,7 @@ export default async function VouchersPage({
                 "Mã voucher",
                 "Ngân hàng",
                 "Họ tên",
-                "Lớp",
+                "Đơn vị",
                 "Trường",
                 "Tin Zalo",
                 "Trạng thái đơn bảo hiểm",

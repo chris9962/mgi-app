@@ -6,6 +6,7 @@ import {
   cleanTestUsers,
   firstGuideId,
   makeActor,
+  TEST_OPEN_URL,
   TEST_QR_KEY,
 } from "./helpers";
 import { db } from "../../src/server/db/client";
@@ -55,8 +56,7 @@ const codeForm = async (bankId: string, name: string, schoolIds: string[] = []) 
     displayName: TEST_NAME + name,
     code: "EDGE",
     qrKey: TEST_QR_KEY,
-    giftAmount: "30000",
-    openUrl: "",
+    openUrl: TEST_OPEN_URL,
     monthlyQuota: "10",
     priority: "0",
     schoolIds,
@@ -398,8 +398,7 @@ describe("ca biên cấu hình: tìm nhiều từ như mgst-app, mỗi từ mộ
         displayName: TEST_NAME + "Mã Nguyễn Thị Anh Táchds",
         code: "TACHCODE",
         qrKey: TEST_QR_KEY,
-        giftAmount: "30000",
-        openUrl: "",
+        openUrl: TEST_OPEN_URL,
         monthlyQuota: "10",
         priority: "0",
         schoolIds: [],

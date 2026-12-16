@@ -62,11 +62,11 @@ describe("ô nhập của đơn bảo hiểm", () => {
       expect([n, fieldsOf({ ...electric, householdSize: n })]).toEqual([n, ["householdSize"]]);
   });
 
-  test("tai nạn học sinh chỉ cần họ tên, lớp không bắt buộc; không nhận ô của loại khác", () => {
+  test("tai nạn học sinh chỉ cần họ tên, đơn vị được để trống; không nhận ô của loại khác", () => {
     expect(InsuranceOrderForm.parse({ ...student, address: "x", licensePlate: "y" })).toEqual({
       ...base,
       product: "student",
-      className: "11A3",
+      className: "11a3",
     });
     expect(InsuranceOrderForm.parse({ ...student, className: "" })).toMatchObject({
       className: "",

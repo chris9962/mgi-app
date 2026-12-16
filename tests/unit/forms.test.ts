@@ -22,7 +22,6 @@ const codeInput = (extra: Record<string, unknown> = {}) => ({
   monthlyQuota: "1",
   priority: "0",
   schoolIds: [],
-  giftAmount: "30.000",
   ...extra,
 });
 const code = (qrKey: unknown, codeText = "") =>
@@ -54,31 +53,49 @@ describe("ảnh QR của mã bắt buộc", () => {
   });
 });
 
-describe("số tiền quà của mã", () => {
-  const amount = (giftAmount: unknown) => CodeForm.safeParse(codeInput({ giftAmount }));
-  const messageOf = (giftAmount: unknown) =>
-    amount(giftAmount).error?.issues.find((i) => i.path[0] === "giftAmount")?.message;
+describe("số tiền quà, số xu tặng của ngân hàng", () => {
+  const bank = (extra: object) =>
+    BankForm.safeParse({
+      code: "MB",
+      name: "MB Bank",
+      shortName: "MB Bank",
+      sortOrder: "1",
+      managerIds: [],
+      ...extra,
+    });
+  const messageOf = (key: "giftAmount" | "giftCoins", value: unknown) =>
+    bank({ [key]: value }).error?.issues.find((i) => i.path[0] === key)?.message;
   test("nhận số có dấu chấm ngăn hàng nghìn, dấu cách, hoặc số thường", () => {
-    expect(amount("30.000").data?.giftAmount).toBe(30_000);
-    expect(amount("30000").data?.giftAmount).toBe(30_000);
-    expect(amount(" 45 000 ").data?.giftAmount).toBe(45_000);
-    expect(amount(25_000).data?.giftAmount).toBe(25_000);
+    for (const [raw, value] of [
+      ["30.000", 30_000],
+      ["30000", 30_000],
+      [" 45 000 ", 45_000],
+      [25_000, 25_000],
+    ])
+      expect(bank({ giftAmount: raw }).data?.giftAmount).toBe(value as number);
+    expect(bank({ giftCoins: "120.000" }).data?.giftCoins).toBe(120_000);
   });
-  test("10.000 và 50.000 nằm trong khoảng cho phép", () => {
-    expect(amount("10.000").data?.giftAmount).toBe(10_000);
-    expect(amount("50.000").data?.giftAmount).toBe(50_000);
+  test("không còn khoảng 10.000 tới 50.000 đồng", () => {
+    expect(bank({ giftAmount: "5.000" }).data?.giftAmount).toBe(5_000);
+    expect(bank({ giftAmount: "1.000.000" }).data?.giftAmount).toBe(1_000_000);
   });
-  test("ngoài khoảng 10.000 tới 50.000 thì báo lỗi ở ô Số tiền quà", () => {
-    expect(messageOf("9.999")).toBe("Số tiền quà từ 10.000 tới 50.000 đồng");
-    expect(messageOf("50.001")).toBe("Số tiền quà từ 10.000 tới 50.000 đồng");
-    expect(messageOf("0")).toBe("Số tiền quà từ 10.000 tới 50.000 đồng");
+  test("không gửi thì giữ số đang lưu", () => {
+    expect(bank({}).data?.giftAmount).toBeUndefined();
+    expect(bank({}).data?.giftCoins).toBeUndefined();
   });
-  test("bỏ trống, thiếu ô hoặc gõ chữ thì báo Số tiền quà là số", () => {
-    expect(messageOf("")).toBe("Số tiền quà là số");
-    expect(messageOf(" . ")).toBe("Số tiền quà là số");
-    expect(messageOf(undefined)).toBe("Số tiền quà là số");
-    expect(messageOf("ba mươi")).toBe("Số tiền quà là số");
-    expect(messageOf("30,5")).toBe("Số tiền quà là số");
+  test("bỏ trống, gõ chữ hay số không lớn hơn 0 thì báo lỗi ở đúng ô", () => {
+    for (const bad of ["", " . ", "ba mươi", "30,5"]) {
+      expect(messageOf("giftAmount", bad)).toBe("Số tiền quà là số");
+      expect(messageOf("giftCoins", bad)).toBe("Số xu tặng là số");
+    }
+    expect(messageOf("giftAmount", "0")).toBe("Số tiền quà lớn hơn 0");
+    expect(messageOf("giftCoins", "-5")).toBe("Số xu tặng lớn hơn 0");
+    expect(messageOf("giftAmount", "9".repeat(12))).toBe("Số tiền quà quá lớn");
+  });
+  test("form mã giới thiệu không còn số tiền quà", () => {
+    const r = CodeForm.safeParse(codeInput({ giftAmount: "30.000" }));
+    expect(r.success).toBe(true);
+    expect(r.data).not.toHaveProperty("giftAmount");
   });
 });
 

@@ -184,7 +184,7 @@ describe("sửa thông tin", () => {
     ]).toEqual([
       "Detail Lê Thị Đào",
       "detail le thi dao",
-      "12B1",
+      "12 b1",
       "0987000111",
       "2015-03-04",
       "0912345678",
@@ -211,7 +211,7 @@ describe("sửa thông tin", () => {
       ),
     ).toEqual({ ok: true });
     const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
-    expect([row.className, row.parentPhone]).toEqual(["12A2", "0912345678"]);
+    expect([row.className, row.parentPhone]).toEqual(["12a2", "0912345678"]);
   });
 
   test("sửa họ tên thì xếp lại lượt kiểm ảnh cho ngân hàng có khung kiểm họ tên", async () => {

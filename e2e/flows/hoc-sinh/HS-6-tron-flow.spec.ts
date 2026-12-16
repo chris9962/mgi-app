@@ -23,7 +23,7 @@ import { ADMIN, PHONE, STUDENT, expect, note, test, videoWorkers } from "../supp
 import { flowVideo } from "../video";
 
 const NAME = "Trần Minh Anh";
-const CLASS = "11A3";
+const UNIT = "Ấp Phú Hoà";
 const PHONE_NUMBER = "0987654321";
 const PARENT_PHONE = "0912345678";
 const DOB = `20/05/${new Date().getFullYear() - 16}`;
@@ -118,9 +118,9 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await expect(page.getByText(VIDEO_SCHOOL.name)).toBeVisible();
   });
 
-  await test.step("Khai họ tên, lớp, ngày sinh, SĐT, SĐT phụ huynh", async () => {
+  await test.step("Khai họ tên, đơn vị, ngày sinh, SĐT, SĐT phụ huynh", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).pressSequentially(NAME, { delay: 40 });
-    await page.getByLabel("Lớp").pressSequentially(CLASS, { delay: 40 });
+    await page.getByLabel("Đơn vị: Ấp | lớp").pressSequentially(UNIT, { delay: 40 });
     await page.getByLabel("Ngày sinh").fill(DOB);
     await page.getByLabel("SĐT", { exact: true }).pressSequentially(PHONE_NUMBER, { delay: 40 });
     await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT_PHONE, { delay: 40 });
@@ -150,38 +150,30 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     for (const name of [MB, SPP])
       await page.getByRole("button", { name: new RegExp(name), pressed: false }).click();
     await expect(page.getByText("Đã chọn 2.")).toBeVisible();
-    await look(page);
+    await look(page, 2500);
     await page.getByRole("button", { name: "Tiếp tục" }).click();
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
   });
 
-  await test.step("MB Bank: bước 1 tải ứng dụng, bước 2 mở app bằng nút Mở link QR", async () => {
+  await test.step("MB Bank: bước 1 mở link QR để tải app", async () => {
     await expect(tab(MB)).toHaveAttribute("aria-selected", "true");
+    await expect(panel.getByRole("button", { name: /^Bước \d+: / })).toHaveCount(2);
     await look(page, 2000);
-    await guideStep(panel, "Mở app bằng nút Mở link QR");
-    await look(page);
+    // Link mở ngay trong trang; trả 204 để trình duyệt ở lại trang và lượt quay không gọi ra ngoài.
+    await page.context().route("https://www.mbbank.com.vn/**", (r) => r.fulfill({ status: 204 }));
+    await panel.getByRole("link", { name: "Mở link QR" }).click();
+    await card(page, "Tải app và mở tài khoản", "Chụp màn hình từng bước để nộp ảnh.");
   });
 
-  await test.step("Bấm Mở link QR, mở tài khoản trong app ngân hàng", async () => {
-    // Trang ngân hàng mở ở tab mới, ngoài khung quay; chặn lại để lượt quay không gọi ra ngoài.
-    await page
-      .context()
-      .route("https://www.mbbank.com.vn/**", (r) =>
-        r.fulfill({ contentType: "text/html", body: "" }),
-      );
-    const [popup] = await Promise.all([
-      page.context().waitForEvent("page"),
-      panel.getByRole("link", { name: "Mở link QR" }).click(),
-    ]);
-    await popup.close();
-    await card(page, "Mở tài khoản trong app ngân hàng", "Chụp màn hình từng bước để nộp ảnh.");
-  });
-
-  await test.step("Bước 3 đăng ký trong app, bước 4 gửi ảnh chụp màn hình", async () => {
-    await guideStep(panel, "Đăng ký tài khoản trong app");
-    await look(page);
+  await test.step("Bước 2 gửi ảnh, xem lại video hướng dẫn", async () => {
     await guideStep(panel, "Gửi ảnh chụp màn hình");
     await look(page);
+    await panel.getByRole("button", { name: /Xem video/ }).click();
+    const video = page.getByRole("dialog", { name: /Video hướng dẫn/ });
+    await expect(video.locator("video")).toBeVisible();
+    await look(page, 2500);
+    await video.getByRole("button", { name: "Đóng" }).click();
+    await expect(video).toHaveCount(0);
   });
 
   await test.step("Xem ảnh mẫu", async () => {
@@ -206,25 +198,30 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
       ["Đủ ảnh là MB Bank tự chuyển Chờ kiểm tra.", "Lần đầu, hộp có lời cảm ơn."],
       3500,
     );
+    await expect(done.getByText("Cùng góp quỹ khuyến học")).toBeVisible();
+    await show(done.getByText("Quà tặng kèm"));
+    await look(page, 2500);
     await done.getByRole("button", { name: `Làm tiếp ${SPP}` }).click();
     await expect(done).toHaveCount(0);
     await expect(tab(MB)).toContainText("đã gửi");
   });
 
-  await test.step("ShopeePay: chọn ảnh, hộp chúc mừng mở, bấm Để sau", async () => {
+  await test.step("ShopeePay giữ 4 bước: chọn ảnh, hộp chúc mừng có câu cảm ơn, bấm Để sau", async () => {
     await expect(tab(SPP)).toHaveAttribute("aria-selected", "true");
-    await look(page);
+    await expect(panel.getByRole("button", { name: /^Bước \d+: / })).toHaveCount(4);
+    await look(page, 2000);
     await guideStep(panel, "Gửi ảnh chụp màn hình");
     await submitPhotos(VIDEO_WALLET.code);
     const done = doneDialog(page, `Hoàn thành ${SPP}!`);
     await expect(done).toBeVisible({ timeout: 30_000 });
-    await look(page, 2500);
+    await expect(done.getByText("Cảm ơn bạn đã đồng hành cùng quỹ khuyến học")).toBeVisible();
+    await look(page, 4000);
     await done.getByRole("button", { name: "Để sau" }).click();
     await expect(done).toHaveCount(0);
   });
 
   await test.step("Chờ nhân viên kiểm tra", async () => {
-    await expect(page.getByRole("heading", { name: `${NAME} - ${CLASS}` })).toBeVisible();
+    await expect(page.getByRole("heading", { name: `${NAME} - ${UNIT}` })).toBeVisible();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await look(page, 2500);
   });
@@ -257,6 +254,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await page.reload();
     await expect(page.getByText("Đạt", { exact: true })).toHaveCount(2);
     await expect(region.getByText(/^Đã gửi voucher qua Zalo số /)).toBeVisible();
+    await expect(region.getByText("(bank 2)")).toBeVisible();
     await look(page, 2000);
     await show(region);
     await look(page);
@@ -273,7 +271,10 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await show(walletGift);
     await note(
       page,
-      ["MB Bank tặng tiền theo mã giới thiệu.", "ShopeePay tặng xu và voucher trong app Shopee."],
+      [
+        "Số tiền đi theo ngân hàng, nhập ở form Ngân hàng.",
+        "ShopeePay tặng xu và voucher trong app Shopee.",
+      ],
       3500,
     );
   });
@@ -337,7 +338,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     const photo = await certificateScreen("Tai nạn học sinh", [
       ["Số giấy chứng nhận", POLICY],
       ["Họ tên học sinh", NAME],
-      ["Lớp", CLASS],
+      ["Lớp", UNIT],
       ["Trường", VIDEO_SCHOOL.name],
       ["Thời hạn", `${d}/${m}/${y} - ${d}/${m}/${Number(y) + 1}`],
     ]);

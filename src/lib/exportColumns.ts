@@ -18,7 +18,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
   customers: [
     ...group("Học sinh", [
       ["fullName", "Họ tên"],
-      ["className", "Lớp"],
+      ["className", "Đơn vị"],
       ["schoolName", "Trường"],
       ["dob", "Ngày sinh"],
       ["phone", "SĐT"],
@@ -40,7 +40,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
     ...group("Học sinh", [
       ["createdAt", "Ngày"],
       ["fullName", "Họ tên"],
-      ["className", "Lớp"],
+      ["className", "Đơn vị"],
       ["schoolName", "Trường"],
       ["phone", "SĐT"],
     ]),
@@ -79,7 +79,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
     ]),
     ...group("Học sinh", [
       ["fullName", "Họ tên"],
-      ["className", "Lớp"],
+      ["className", "Đơn vị"],
       ["schoolName", "Trường"],
     ]),
   ],
@@ -98,7 +98,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
     ]),
     ...group("Học sinh", [
       ["fullName", "Họ tên"],
-      ["className", "Lớp"],
+      ["className", "Đơn vị"],
       ["schoolName", "Trường"],
     ]),
     ...group("Nhân sự", [

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isGuideClipKey } from "./imageKey";
 
-// Hướng dẫn cố định 4 bước (chốt 2026-12-08): 1 Tải app, 2 Mã giới thiệu, 3 Clip; bước 4 Gửi ảnh chụp màn hình lấy từ khung ảnh của ngân hàng.
+// Ví giữ hướng dẫn 4 bước (chốt 2026-12-08, 2026-12-16): 1 Tải app, 2 Mã giới thiệu, 3 Clip; bước 4 Gửi ảnh chụp màn hình lấy từ khung ảnh. Ngân hàng chỉ còn 2 bước và chỉ đọc clip ở đây.
 const StoredGuide = z.object({
   download: z.object({
     title: z.string().min(1),
@@ -65,6 +65,10 @@ export const DEFAULT_CODE_STEP = {
   description: "",
   showCode: false,
 };
+
+// Bước 1 của ngân hàng: link của mã giới thiệu cũng là link tải app (chốt 2026-12-16).
+export const openAppTitle = (appName: string | null) =>
+  appName ? `Mở link QR để tải app ${appName}` : "Mở link QR để tải app";
 
 // Tiêu đề mẫu chép từ phác thảo 2026-12-07: ô Tiêu đề điền sẵn ở trang quản lý, và là tiêu đề học sinh thấy khi ngân hàng chưa nhập hướng dẫn.
 export const STEP_TITLES = {

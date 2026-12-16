@@ -193,7 +193,7 @@ test.describe("trang Ngân hàng nhóm Nghiệp vụ", () => {
     );
     expect([empty.rows.length, empty.rows[1][0]]).toEqual([3, "0"]);
     const sheet = await readExport(page, `/api/admin/customer-banks/export?${q("bien")}`);
-    const [name, cls] = ["HỌ TÊN", "LỚP"].map((h) => column(sheet, h));
+    const [name, cls] = ["HỌ TÊN", "ĐƠN VỊ"].map((h) => column(sheet, h));
     const row = sheet.rows.findIndex((r) => r[name] === "=1+2 BIEN CONG THUC");
     expect(row).toBeGreaterThan(2);
     expect([sheet.rows[row][cls], sheet.types[row][name], sheet.types[row][cls]]).toEqual([
@@ -328,7 +328,7 @@ test.describe("Trang 12 Mã voucher", () => {
     expect([empty.rows.length, empty.rows[1][0]]).toEqual([3, "0"]);
 
     const all = await readExport(page, `/api/admin/vouchers/export?${q("bien")}`);
-    const [code, name, cls] = ["MÃ VOUCHER", "HỌ TÊN", "LỚP"].map((h) => column(all, h));
+    const [code, name, cls] = ["MÃ VOUCHER", "HỌ TÊN", "ĐƠN VỊ"].map((h) => column(all, h));
     const cell = (row: number, col: number) => ({
       value: all.rows[row][col],
       type: all.types[row][col],

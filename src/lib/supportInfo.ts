@@ -1,6 +1,6 @@
 import type { StudentState, StudentVoucher } from "./studentState";
 
-// Nhân viên đọc tin Zalo tìm hồ sơ theo tên, lớp, trường; số giấy chứng nhận cho tìm thẳng. Mã voucher không có trên web học sinh.
+// Nhân viên đọc tin Zalo tìm hồ sơ theo tên, đơn vị, trường; số giấy chứng nhận cho tìm thẳng. Mã voucher không có trên web học sinh.
 export function supportLines({
   customer,
   school,
@@ -21,7 +21,7 @@ export const supportText = (lines: string[]) => lines.join(" - ");
 export const missingItem = ({ state }: Pick<StudentVoucher, "state">) =>
   state === "issued" ? "voucher" : "bảo hiểm";
 
-// Nhãn và thứ tự theo tin trả lời tự động của Zalo OA Minh Group ST: OA hỏi đúng 5 mục này, học sinh dán một lần là đủ.
+// Thứ tự theo tin trả lời tự động của Zalo OA Minh Group ST: OA hỏi đúng 5 mục này, học sinh dán một lần là đủ. Mục Lớp ghi là Đơn vị như ô ở bước Thông tin (chốt 2026-12-16).
 export const insuranceSupportText = (
   {
     customer,
@@ -33,7 +33,7 @@ export const insuranceSupportText = (
 ): string =>
   [
     `- Họ và tên học sinh: ${customer.fullName}`,
-    `- Lớp: ${customer.className}`.trimEnd(),
+    `- Đơn vị: ${customer.className}`.trimEnd(),
     `- Trường đang học: ${school.name}`,
     parentPhone
       ? `- Số điện thoại phụ huynh: ${parentPhone}`

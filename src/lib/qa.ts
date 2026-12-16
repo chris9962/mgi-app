@@ -82,8 +82,8 @@ export const QA: QaItem[] = [
     steps: [
       "Mở Ngân hàng, bấm icon sách ở ngân hàng cần sửa.",
       "Bấm Thêm hướng dẫn, đặt tên hướng dẫn.",
-      "Ở Bước 2, bật hoặc tắt Hiện mã giới thiệu.",
-      "Sửa clip và Ảnh cần nộp nếu cần, rồi bấm Lưu.",
+      "Sửa Video hướng dẫn và Ảnh cần nộp nếu cần.",
+      "Bấm Lưu.",
     ],
     clip: "HD-6-them-huong-dan",
     poster: 24,
@@ -91,12 +91,12 @@ export const QA: QaItem[] = [
   },
   {
     id: "code-guide",
-    question: "Làm sao chọn hướng dẫn và số tiền quà cho mã giới thiệu?",
+    question: "Làm sao chọn hướng dẫn cho mã giới thiệu và sửa số tiền quà của ngân hàng?",
     steps: [
       "Mở Mã giới thiệu, bấm icon bút của mã. Mã mới thì bấm Thêm mã.",
-      "Chọn Hướng dẫn.",
-      "Nhập Số tiền quà, từ 10.000 tới 50.000 đồng.",
-      "Bấm Lưu.",
+      "Chọn Hướng dẫn, bấm Lưu.",
+      "Mở Ngân hàng, bấm icon bút của ngân hàng.",
+      "Nhập Số tiền quà, bấm Lưu.",
     ],
     clip: "HD-7-ma-chon-huong-dan",
     poster: 15,

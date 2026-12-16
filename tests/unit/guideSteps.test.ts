@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { GuideForm, GuideItem, GuideSteps } from "../../src/lib/bankForm";
 import { isGuideClipKey, isImageKey } from "../../src/lib/imageKey";
-import { appLinkFor, appLinksOf, storedGuideSteps } from "../../src/lib/guideSteps";
+import { appLinkFor, appLinksOf, openAppTitle, storedGuideSteps } from "../../src/lib/guideSteps";
 import { isMp4 } from "../../src/server/storage";
 
 const DATE = "2026-12-08";
@@ -194,5 +194,26 @@ describe("các bước đang lưu trong banks.guide_steps", () => {
       expect([v, storedGuideSteps(v)]).toEqual([v, null]);
     const good = GuideSteps.parse(steps());
     expect(storedGuideSteps(good)).toEqual(good);
+  });
+});
+
+describe("form Hướng dẫn của ngân hàng chỉ có tên, video và ảnh cần nộp", () => {
+  const item = (video: unknown) =>
+    GuideItem.safeParse({
+      name: "Không nhập mã",
+      video,
+      slots: [{ name: "A", sampleKey: null, checkName: false, checkCode: false }],
+      seenSlotIds: [],
+    });
+  test("nhận video không kèm các bước; video sai thư mục thì từ chối", () => {
+    const ok = item({ clipKey: CLIP, clipName: "a.mp4" });
+    expect(ok.data?.video).toEqual({ clipKey: CLIP, clipName: "a.mp4" });
+    expect(ok.data?.steps).toBeUndefined();
+    expect(item({ clipKey: null, clipName: null }).success).toBe(true);
+    expect(item({ clipKey: "samples/a.mp4", clipName: null }).success).toBe(false);
+  });
+  test("tiêu đề bước 1 tự ghi tên app của ngân hàng", () => {
+    expect(openAppTitle("MB Bank")).toBe("Mở link QR để tải app MB Bank");
+    expect(openAppTitle(null)).toBe("Mở link QR để tải app");
   });
 });

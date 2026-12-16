@@ -110,8 +110,10 @@ export async function createBank(
   name: string,
   managerIds: string[] = [],
   sortOrder = "50",
+  kind: "bank" | "wallet" = "bank",
 ): Promise<string> {
   const r = await api(admin, "POST", "/api/admin/banks", {
+    kind,
     code,
     name,
     shortName: name,
@@ -143,9 +145,8 @@ export async function createCode(
     displayName,
     code: "ZZE2E-C",
     guideId: await guideIdOf(admin, bankId),
-    giftAmount: "30000",
     qrKey: QR_KEY,
-    openUrl: "",
+    openUrl: "https://example.com/mo",
     monthlyQuota: "10",
     priority: "0",
     schoolIds: [],

@@ -364,7 +364,7 @@ test("Trang 3 xuất Excel: đúng bộ lọc, không có dòng nào vẫn tải
   expect(empty.rows[2][0]).toBe("STT");
 
   const sheet = await readExport(page, `/api/admin/customers/export?${q("bien")}`);
-  const [name, cls, phone] = ["HỌ TÊN", "LỚP", "SĐT"].map((h) => column(sheet, h));
+  const [name, cls, phone] = ["HỌ TÊN", "ĐƠN VỊ", "SĐT"].map((h) => column(sheet, h));
   const at = (text: string) => sheet.rows.findIndex((r) => r[name] === text);
   const cell = (row: number, col: number) => ({
     value: sheet.rows[row][col],

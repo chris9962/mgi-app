@@ -1,14 +1,21 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor, TEST_QR_KEY } from "./helpers";
+import {
+  TEST_NAME,
+  cleanTestUsers,
+  firstGuideId,
+  makeActor,
+  TEST_OPEN_URL,
+  TEST_QR_KEY,
+} from "./helpers";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/server/db/client";
 import {
+  banks,
   bankGuides,
   customerBanks,
   customers,
   proofPhotos,
   referralCodeMonths,
-  referralCodes,
 } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
 import { createBank, getGuides, saveGuides } from "../../src/server/banks";
@@ -34,8 +41,7 @@ const codeInput = (bankId: string, name: string, extra: Record<string, unknown> 
   displayName: TEST_NAME + name,
   code: "ND-" + name,
   qrKey: TEST_QR_KEY,
-  giftAmount: "30000",
-  openUrl: "",
+  openUrl: TEST_OPEN_URL,
   monthlyQuota: "200",
   priority: "1",
   schoolIds: [schoolId],
@@ -120,9 +126,8 @@ describe("kho mã giới thiệu", () => {
         guideId: guideOf[bankA],
         displayName: "x",
         code: "ND",
-        giftAmount: "30000",
         qrKey: null,
-        openUrl: "",
+        openUrl: TEST_OPEN_URL,
         monthlyQuota: "1",
         priority: "0",
         schoolIds: [],
@@ -138,21 +143,28 @@ describe("kho mã giới thiệu", () => {
     expect(company.error?.issues.map((i) => i.path[0])).toEqual(["giftPayer"]);
   });
 
-  test("số tiền quà: lưu theo form, sửa thì đổi, cột ngoài 10.000 tới 50.000 bị DB chặn", async () => {
-    const r = await createCode(manager, codeForm(bankA, "Gift", { giftAmount: "45.000" }));
+  test("mã của ngân hàng phải có link trong QR, mã của ví được để trống", async () => {
+    const missing = {
+      ok: false,
+      message: "Nhập link mở tài khoản trong QR",
+      status: 400,
+      field: "openUrl",
+    } as const;
+    const empty = codeForm(bankA, "Link", { openUrl: "" });
+    expect(await createCode(manager, empty)).toEqual(missing);
+    const r = await createCode(manager, codeForm(bankA, "Link"));
     if (!r.ok) throw new Error(r.message);
-    expect((await find(manager, "Gift")).giftAmount).toBe(45_000);
-    expect(
-      (await updateCode(manager, r.id, codeForm(bankA, "Gift", { giftAmount: "10.000" }))).ok,
-    ).toBe(true);
-    expect((await find(manager, "Gift")).giftAmount).toBe(10_000);
-    await expect(
-      db
-        .update(referralCodes)
-        .set({ giftAmount: 9_000 })
-        .where(eq(referralCodes.id, r.id))
-        .execute(),
-    ).rejects.toThrow();
+    expect(await updateCode(manager, r.id, empty)).toEqual(missing);
+    expect((await find(manager, "Link")).openUrl).toBe(TEST_OPEN_URL);
+    await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, bankA));
+    try {
+      expect(await updateCode(manager, r.id, empty)).toEqual({ ok: true });
+      expect((await createCode(manager, codeForm(bankA, "Link ví", { openUrl: "" }))).ok).toBe(
+        true,
+      );
+    } finally {
+      await db.update(banks).set({ kind: "bank" }).where(eq(banks.id, bankA));
+    }
   });
 
   test("sửa số lượt đổi tháng đang chạy, tháng đã qua giữ nguyên", async () => {

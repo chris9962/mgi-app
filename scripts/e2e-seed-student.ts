@@ -152,6 +152,8 @@ export async function seedStudentEdge() {
       school(SCHOOL.mixed, NAME.schoolMixed),
     ]);
   const plainGuide = ["Tải app.", "Mở tài khoản.", "Nhập mã giới thiệu."];
+  // Ví giữ hướng dẫn có mã giới thiệu và nút Sao chép; ngân hàng chỉ còn 2 bước (chốt 2026-12-16).
+  const wallets: string[] = [BANK.longSpace, BANK.longWord, BANK.p1, BANK.p2];
   const banks = [
     { id: BANK.longSpace, name: NAME.bankLongSpace, guide: GUIDE_LONG },
     { id: BANK.longWord, name: NAME.bankLongWord, guide: GUIDE_HTML },
@@ -167,6 +169,7 @@ export async function seedStudentEdge() {
     banks.map((b, i) => ({
       ...b,
       shortName: b.name,
+      kind: wallets.includes(b.id) ? ("wallet" as const) : ("bank" as const),
       code: `ZZE2EHB${i + 1}`,
       sortOrder: 80 + i,
     })),

@@ -34,6 +34,8 @@ export type BankRow = {
   appName: string | null;
   foundedYear: number | null;
   headquarters: string | null;
+  giftAmount: number;
+  giftCoins: number;
   sortOrder: number;
   active: boolean;
   openCodeCount: number;
@@ -106,6 +108,8 @@ export async function listBanks(actor: SessionUser): Promise<BankRow[]> {
       appName: banks.appName,
       foundedYear: banks.foundedYear,
       headquarters: banks.headquarters,
+      giftAmount: banks.giftAmount,
+      giftCoins: banks.giftCoins,
       sortOrder: banks.sortOrder,
       active: banks.active,
       openCodeCount: openCodes(currentYearMonth()),
@@ -161,6 +165,8 @@ const profileOf = (v: BankFormValues) => ({
   appName: v.appName,
   foundedYear: v.foundedYear,
   headquarters: v.headquarters,
+  giftAmount: v.giftAmount,
+  giftCoins: v.giftCoins,
 });
 
 export async function createBank(
@@ -411,6 +417,22 @@ export async function saveGuides(
   });
 }
 
+// Form của ngân hàng chỉ có video: giữ các bước đang lưu để đổi Loại sang Ví điện tử thì không phải nhập lại.
+async function stepsWithVideo(
+  tx: Tx,
+  bankId: string,
+  video: GuideItemValues["video"],
+  saved: StoredGuideSteps | null | undefined,
+): Promise<StoredGuideSteps | null> {
+  if (!video) return null;
+  const [bank] = await tx
+    .select({ appName: banks.appName })
+    .from(banks)
+    .where(eq(banks.id, bankId));
+  const base = saved ?? newBankGuide(bank.appName).steps;
+  return { ...base, clip: { ...base.clip, ...video } };
+}
+
 async function writeGuide(
   tx: Tx,
   bankId: string,
@@ -418,7 +440,8 @@ async function writeGuide(
   sortOrder: number,
   before: GuideRow | undefined,
 ) {
-  const fields = { name: g.name, sortOrder, ...(g.steps ? { steps: g.steps } : {}) };
+  const steps = g.steps ?? (await stepsWithVideo(tx, bankId, g.video, before?.steps));
+  const fields = { name: g.name, sortOrder, ...(steps ? { steps } : {}) };
   const guideId = before
     ? before.id
     : (

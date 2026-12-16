@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { TEST_NAME, firstGuideId, makeActor, TEST_QR_KEY } from "./helpers";
+import { TEST_NAME, firstGuideId, makeActor, TEST_OPEN_URL, TEST_QR_KEY } from "./helpers";
 import { db } from "../../src/server/db/client";
 import {
   bankPhotoSlots,
@@ -76,8 +76,7 @@ export async function setupProgram(
         displayName: `${TEST_NAME}${tag} ${k}`,
         code: `${tag.toUpperCase()}-${k}`,
         qrKey: TEST_QR_KEY,
-        giftAmount: "30000",
-        openUrl: "",
+        openUrl: TEST_OPEN_URL,
         monthlyQuota: "1000",
         priority: "0",
         schoolIds: [s.id],

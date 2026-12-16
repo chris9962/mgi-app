@@ -275,8 +275,9 @@ describe("chuyển quà", () => {
     ]);
     expect(await lines(p.manager, { q: "nhds", gift: "paid" })).toEqual(["Nhds Võ Thị Kim Ngân A"]);
     const gift = await giftOf("nhds");
-    expect(gift["Nhds Võ Thị Kim Ngân A"]).toEqual({ payer: "bank", amount: 30000, paidAt });
-    expect(gift["Nhds Võ Thị Kim Ngân B"]).toEqual({ payer: "bank", amount: 30000, paidAt: null });
+    const value = { amount: 30_000, coins: false };
+    expect(gift["Nhds Võ Thị Kim Ngân A"]).toEqual({ payer: "bank", value, paidAt });
+    expect(gift["Nhds Võ Thị Kim Ngân B"]).toEqual({ payer: "bank", value, paidAt: null });
     expect([gift["Nhds Nguyễn Gia Bảo C"], gift["Nhds Phạm Thu Hà A"]]).toEqual([null, null]);
   });
 
@@ -292,8 +293,8 @@ describe("chuyển quà", () => {
       ],
     });
     expect(await giftOf("nhqds")).toEqual({
-      "Nhqds Hai Loại A": { payer: "company", amount: null, paidAt: null },
-      "Nhqds Hai Loại W": { payer: "company", amount: null, paidAt: null },
+      "Nhqds Hai Loại A": { payer: "company" },
+      "Nhqds Hai Loại W": { payer: "company" },
     });
     expect((await list(p.manager, { q: "nhqds", gift: "waiting" })).total).toBe(0);
   });

@@ -5,7 +5,7 @@ import { banks, customerBanks, customers, giftClaims, referralCodes, users } fro
 import { writeAudit } from "./audit";
 import { isUniqueViolation } from "./db/errors";
 import type { Customer } from "./customers";
-import type { GiftFormValues } from "@/lib/giftForm";
+import { bankGiftOf, type GiftFormValues } from "@/lib/giftForm";
 import { giftSlots, type GiftSlot } from "@/lib/giftSlots";
 import { can } from "@/lib/permissions";
 import type { StudentGift } from "@/lib/studentState";
@@ -101,17 +101,17 @@ export async function giftState(customerId: string): Promise<StudentGift[]> {
 
 const giftPaidUsers = alias(users, "gift_paid_users");
 
-// Plan 2026-12-09: tab Quà tặng bỏ dòng Không đạt; amount null là ví.
-const bankGiftsOf = (customerId: string) =>
-  db
+// Plan 2026-12-09: tab Quà tặng bỏ dòng Không đạt.
+async function bankGiftsOf(customerId: string) {
+  const rows = await db
     .select({
       customerBankId: customerBanks.id,
       bankId: customerBanks.bankId,
       bankName: banks.name,
       status: customerBanks.status,
-      amount: sql<
-        number | null
-      >`case when ${banks.kind} = 'wallet' then null else ${referralCodes.giftAmount} end`,
+      kind: banks.kind,
+      giftAmount: banks.giftAmount,
+      giftCoins: banks.giftCoins,
       paidAt: customerBanks.giftPaidAt,
       paidById: customerBanks.giftPaidBy,
       paidBy: giftPaidUsers.fullName,
@@ -128,6 +128,11 @@ const bankGiftsOf = (customerId: string) =>
       ),
     )
     .orderBy(asc(customerBanks.slot));
+  return rows.map(({ kind, giftAmount, giftCoins, ...r }) => ({
+    ...r,
+    value: bankGiftOf({ kind, giftAmount, giftCoins }),
+  }));
+}
 
 // banks: quà của mã Ngân hàng tự chuyển. slots, waiting: quà khai tài khoản của mã Công ty chuyển.
 // waiting: dòng đã khai mà chưa thành quà, như dòng khai trước 2026-12-04 của ngân hàng chưa Đạt; chưa đánh dấu chuyển được.

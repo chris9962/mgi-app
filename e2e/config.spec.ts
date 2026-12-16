@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import QRCode from "qrcode";
-import { fillAppLink, typeSteps } from "./guide-support";
 import { openSidebarGroups } from "./sidebar-groups";
 
 const PASSWORD = "e2e23test";
@@ -47,13 +46,12 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
   await bank.getByLabel("Độ ưu tiên").fill("1");
   await bank.getByLabel("Tên ngân hàng").fill("ZZE2E VPBank");
   await bank.getByLabel("Tên gọn").fill("ZZE2E gọn");
+  await expect(bank.getByLabel("Số tiền quà")).toHaveValue("30.000");
   await bank.getByRole("button", { name: "Tạo ngân hàng" }).click();
   await expect(page.getByRole("cell", { name: "ZZE2E VPBank", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E VPBank" }).click();
   const guide = page.getByRole("dialog", { name: /Hướng dẫn mở tài khoản/ });
-  await typeSteps(guide, ["Tải app", "Mở tài khoản"]);
-  await fillAppLink(guide);
   await guide.getByLabel("Tên ảnh 1").fill("Ảnh màn hình chính");
   await guide.getByRole("button", { name: "Thêm ảnh" }).click();
   await guide.getByLabel("Tên ảnh 2").fill("Ảnh chuyển khoản");
@@ -73,7 +71,7 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
   await expect(code.getByLabel("Người chuyển quà").locator("option")).toHaveText([
     "Ngân hàng tự chuyển",
   ]);
-  await expect(code.getByLabel("Số tiền quà")).toHaveValue("30.000");
+  await expect(code.getByLabel("Số tiền quà")).toHaveCount(0);
   await code.getByLabel("Mã text (Mã giới thiệu)").fill("ND-E2E-01");
   await code.getByRole("combobox", { name: "Trường dùng mã này" }).fill("ZZE2E THPT Nguyễn");
   await page.getByRole("option", { name: /ZZE2E THPT Nguyễn Du - Châu Thành/ }).click();

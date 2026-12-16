@@ -114,7 +114,7 @@ export async function banksOf(actor: SessionUser, customerIds: string[]) {
       status: customerBanks.status,
       referralCode: customerBanks.referralCode,
       giftPayer: referralCodes.giftPayer,
-      giftAmount: referralCodes.giftAmount,
+      giftAmount: banks.giftAmount,
       kind: banks.kind,
       giftPaidAt: customerBanks.giftPaidAt,
       reviewedAt: customerBanks.reviewedAt,

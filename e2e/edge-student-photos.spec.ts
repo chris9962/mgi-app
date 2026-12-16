@@ -278,7 +278,7 @@ test("E13 bước 3: ngân hàng đã gửi có nút Đổi ảnh, mở hộp �
   await expect(tabPanel(page).getByRole("button", { name: "Đổi ảnh" })).toHaveCount(0);
 });
 
-test("E12 hộp Sửa thông tin ở màn Kết quả: ô bắt buộc có dấu * và aria-required, ô Lớp ghi (không bắt buộc); dưới 18 tuổi thì SĐT phụ huynh có dấu *", async ({
+test("E12 hộp Sửa thông tin ở màn Kết quả: ô bắt buộc có dấu * và aria-required, ô Đơn vị không bắt buộc; dưới 18 tuổi thì SĐT phụ huynh có dấu *", async ({
   page,
   request,
 }) => {
@@ -291,7 +291,7 @@ test("E12 hộp Sửa thông tin ở màn Kết quả: ô bắt buộc có dấu
       "aria-required",
       "true",
     );
-  const cls = dialog.getByLabel("Lớp (không bắt buộc)", { exact: true });
+  const cls = dialog.getByLabel("Đơn vị: Ấp | lớp", { exact: true });
   await expect(cls).toHaveValue("10A1");
   await expect(cls).not.toHaveAttribute("aria-required", "true");
   await expect(stars).toHaveCount(3);

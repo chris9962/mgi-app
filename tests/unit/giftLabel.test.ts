@@ -1,11 +1,21 @@
 import { describe, expect, test } from "bun:test";
-import { GiftPaidForm, bankGiftLabel } from "../../src/lib/giftForm";
+import { GiftPaidForm, bankGiftLabel, bankGiftOf, giftRibbon } from "../../src/lib/giftForm";
 
 describe("nhãn quà của mã Ngân hàng tự chuyển", () => {
-  test("ngân hàng ghi số tiền của mã, ví ghi 80.000 xu và voucher", () => {
-    expect(bankGiftLabel(30_000)).toBe("30.000 đồng");
-    expect(bankGiftLabel(50_000)).toBe("50.000 đồng");
-    expect(bankGiftLabel(null)).toBe("80.000 xu và voucher");
+  const bank = { kind: "bank" as const, giftAmount: 30_000, giftCoins: 80_000 };
+  const wallet = { ...bank, kind: "wallet" as const };
+  test("quà đi theo ngân hàng: ngân hàng lấy số tiền, ví lấy số xu", () => {
+    expect(bankGiftOf(bank)).toEqual({ amount: 30_000, coins: false });
+    expect(bankGiftOf(wallet)).toEqual({ amount: 80_000, coins: true });
+  });
+  test("ngân hàng ghi số tiền, ví ghi số xu và voucher", () => {
+    expect(bankGiftLabel(bankGiftOf(bank))).toBe("30.000 đồng");
+    expect(bankGiftLabel(bankGiftOf(wallet))).toBe("80.000 xu và voucher");
+    expect(bankGiftLabel({ amount: 120_000, coins: true })).toBe("120.000 xu và voucher");
+  });
+  test("dải băng ở bước Chọn ngân hàng ghi ngắn: 30.000đ, 80.000 xu", () => {
+    expect(giftRibbon(bankGiftOf(bank))).toBe("30.000đ");
+    expect(giftRibbon(bankGiftOf(wallet))).toBe("80.000 xu");
   });
 });
 

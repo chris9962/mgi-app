@@ -20,7 +20,7 @@ import { dayRange } from "@/lib/urlParams";
 import { parseCustomerBankFilters, type CustomerBankFilters } from "@/lib/customerBankFilters";
 import type { Params } from "@/lib/urlParams";
 import type { CustomerBankStatus } from "@/lib/studentState";
-import type { GiftPayer } from "@/lib/codeForm";
+import { bankGiftOf, type BankGift } from "@/lib/giftForm";
 import type { SessionUser } from "@/lib/types";
 
 export const PAGE_SIZE = 15;
@@ -43,8 +43,8 @@ export type CustomerBankRow = {
   reviewer: string | null;
   reviewedAt: Date | null;
   check: BankCheck | null;
-  // null: dòng Đang tạo hoặc Không đạt. amount chỉ có ở mã Ngân hàng tự chuyển, null với ví.
-  gift: { payer: GiftPayer; amount: number | null; paidAt: Date | null } | null;
+  // null: dòng Đang tạo hoặc Không đạt. Quà và giờ chuyển chỉ có ở mã Ngân hàng tự chuyển.
+  gift: { payer: "bank"; value: BankGift; paidAt: Date | null } | { payer: "company" } | null;
 };
 
 // Câu con ghi rõ "customer_banks"."id": Drizzle in cột trần, "id" trong câu con sẽ trỏ nhầm sang bảng con.
@@ -100,7 +100,8 @@ const rowColumns = {
   reviewer: users.fullName,
   reviewedAt: customerBanks.reviewedAt,
   giftPayer: referralCodes.giftPayer,
-  giftAmount: referralCodes.giftAmount,
+  giftAmount: banks.giftAmount,
+  giftCoins: banks.giftCoins,
   bankKind: banks.kind,
   giftPaidAt: customerBanks.giftPaidAt,
   check: sql<BankCheck | null>`(select json_build_object('status', lc.status, 'passed', lc.passed, 'total', lc.total) from ${latestCheck(CUSTOMER_BANK_ID)} lc)`,
@@ -121,6 +122,7 @@ type BaseRow = Awaited<ReturnType<ReturnType<typeof base>["execute"]>>[number];
 const withGift = ({
   giftPayer,
   giftAmount,
+  giftCoins,
   bankKind,
   giftPaidAt,
   ...r
@@ -128,8 +130,12 @@ const withGift = ({
   ...r,
   gift: GIFT_STATUSES.includes(r.status)
     ? giftPayer === "bank"
-      ? { payer: "bank", amount: bankKind === "wallet" ? null : giftAmount, paidAt: giftPaidAt }
-      : { payer: giftPayer, amount: null, paidAt: null }
+      ? {
+          payer: "bank",
+          value: bankGiftOf({ kind: bankKind, giftAmount, giftCoins }),
+          paidAt: giftPaidAt,
+        }
+      : { payer: "company" }
     : null,
 });
 

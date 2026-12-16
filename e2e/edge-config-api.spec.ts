@@ -211,7 +211,6 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     displayName: "ZZE2E Ký tự lạ mới",
     code: "ZZC-NUL",
     guideId: current.id,
-    giftAmount: "30000",
     qrKey: QR_KEY,
     openUrl: "https://example.com/mo",
     monthlyQuota: "5",

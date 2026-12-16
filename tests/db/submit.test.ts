@@ -8,6 +8,7 @@ import {
   firstGuideId,
   fakeStore,
   makeActor,
+  TEST_OPEN_URL,
   TEST_QR_KEY,
 } from "./helpers";
 import { db } from "../../src/server/db/client";
@@ -119,8 +120,7 @@ beforeAll(async () => {
         displayName: TEST_NAME + "Gửi " + k,
         code: "SU-" + k,
         qrKey: TEST_QR_KEY,
-        giftAmount: "30000",
-        openUrl: "",
+        openUrl: TEST_OPEN_URL,
         monthlyQuota: "100",
         priority: "0",
         schoolIds: [schoolId],
@@ -339,8 +339,7 @@ describe("Nhân viên bỏ khung ảnh học sinh còn thiếu (chốt 2026-12-1
         displayName: TEST_NAME + "Gửi C",
         code: "SU-C",
         qrKey: TEST_QR_KEY,
-        giftAmount: "30000",
-        openUrl: "",
+        openUrl: TEST_OPEN_URL,
         monthlyQuota: "100",
         priority: "0",
         schoolIds: [schoolId],

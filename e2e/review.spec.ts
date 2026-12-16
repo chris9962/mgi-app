@@ -31,7 +31,7 @@ async function submittedStudent(browser: Browser): Promise<Page> {
   ).newPage();
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
   await page.getByLabel("Họ và tên", { exact: true }).fill(STUDENT);
-  await page.getByLabel("Lớp").fill("12c2");
+  await page.getByLabel("Đơn vị: Ấp | lớp").fill("12C2");
   await page.getByLabel("Ngày sinh").fill("01/01/2000");
   await page.getByLabel("SĐT", { exact: true }).fill("0977123456");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
@@ -139,10 +139,10 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
   const details = student.getByRole("dialog", { name: "Sửa thông tin" });
   await expect(details).toContainText("Hồ sơ đã duyệt, không thể thay đổi.");
   await expect(details.getByLabel("Họ và tên")).toHaveValue(STUDENT);
-  await expect(details.getByLabel("Lớp")).toHaveValue("12C2");
+  await expect(details.getByLabel("Đơn vị: Ấp | lớp")).toHaveValue("12C2");
   await expect(details.getByLabel("Ngày sinh")).toHaveValue("01/01/2000");
   await expect(details.getByLabel("SĐT", { exact: true })).toHaveValue("0977123456");
-  for (const label of ["Họ và tên", "Lớp (không bắt buộc)", "Ngày sinh", "SĐT"])
+  for (const label of ["Họ và tên", "Đơn vị: Ấp | lớp", "Ngày sinh", "SĐT"])
     await expect(details.getByLabel(label, { exact: true })).toBeDisabled();
   await expect(details.locator('[aria-required="true"]')).toHaveCount(0);
   await expect(details.locator('[aria-hidden="true"]', { hasText: "*" })).toHaveCount(0);

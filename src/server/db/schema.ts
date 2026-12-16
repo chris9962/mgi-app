@@ -166,6 +166,9 @@ export const banks = pgTable("banks", {
   shortName: text("short_name").notNull(),
   // Ví điện tử (ShopeePay) không nhận chuyển khoản: quà 20.000 đồng của ví chuyển vào một ngân hàng Đạt khác (chốt 2026-12-04).
   kind: bankKind("kind").notNull().default("bank"),
+  // Quà đi theo ngân hàng (chốt 2026-12-16): ngân hàng dùng gift_amount, ví dùng gift_coins.
+  giftAmount: integer("gift_amount").notNull().default(30000),
+  giftCoins: integer("gift_coins").notNull().default(80000),
   // Hướng dẫn CKEditor cũ: từ 2026-12-08 không màn nào đọc hay ghi, giữ cột để không mất dữ liệu.
   guide: jsonb("guide").notNull().default([]),
   // Từ 2026-12-08 chép sang bank_guides, không màn nào đọc; giữ cột để bản lùi vẫn chạy.
@@ -268,7 +271,7 @@ export const referralCodes = pgTable(
     priority: smallint("priority").notNull().default(0),
     // bank: ngân hàng tự chuyển quà vào tài khoản vừa mở, học sinh không khai số tài khoản (chốt 2026-12-08).
     giftPayer: giftPayer("gift_payer").notNull().default("company"),
-    // Mã của ví không dùng cột này: quà của ví là xu và voucher trong app của ví (chốt 2026-12-10).
+    // Từ 2026-12-16 số tiền đi theo ngân hàng, không màn nào đọc; giữ cột để bản lùi vẫn chạy.
     giftAmount: integer("gift_amount").notNull().default(30000),
     active: boolean("active").notNull().default(true),
     createdBy: uuid("created_by").references(() => users.id),

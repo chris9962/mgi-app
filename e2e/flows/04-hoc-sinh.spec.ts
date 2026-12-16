@@ -1,4 +1,4 @@
-import { doneDialog } from "../edge-student-support";
+import { doneDialog, guideStep } from "../edge-student-support";
 import { E2E_STUDENT_SCHOOL_ID } from "../../scripts/e2e-data";
 import { flowVideo } from "./video";
 import { PHONE, PHOTO, STUDENT, expect, note, test } from "./support";
@@ -47,7 +47,7 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp đủ ảnh t
 
   await test.step("Khai thông tin học sinh và phụ huynh", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).fill(NAME);
-    await page.getByLabel("Lớp").fill("11a3");
+    await page.getByLabel("Đơn vị: Ấp | lớp").fill("11A3");
     await page.getByLabel("Ngày sinh").fill(`20/05/${new Date().getFullYear() - 16}`);
     await page.getByLabel("SĐT", { exact: true }).fill("0987 654 321");
     await page.getByLabel("SĐT phụ huynh").fill("0912 345 678");
@@ -60,30 +60,20 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp đủ ảnh t
     await expect(tab("ZZE2E HS VPBank")).toHaveAttribute("aria-selected", "true");
   });
 
-  await test.step("Xem hướng dẫn, mã giới thiệu, bấm ảnh mẫu để xem phóng to", async () => {
-    await expect(panel.getByRole("listitem").filter({ hasText: "Tải app VPBank." })).toBeVisible();
-    await expect(panel.getByText("HS-VPBANK-01")).toBeVisible();
+  await test.step("Bước 1: nút Mở link QR mở link của mã giới thiệu ngay trong trang", async () => {
+    await expect(panel.getByRole("button", { name: /^Bước \d+: / })).toHaveCount(2);
+    const link = panel.getByRole("link", { name: "Mở link QR" });
+    await expect(link).toHaveAttribute("href", "https://example.com/mo-tai-khoan");
+    await expect(link).not.toHaveAttribute("target");
+  });
+
+  await test.step("Bước 2: bấm ảnh mẫu để xem phóng to", async () => {
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     await panel.getByRole("button", { name: "Xem ảnh mẫu Ảnh màn hình chính" }).click();
     const viewer = page.getByRole("dialog", { name: /Ảnh mẫu/ });
     await expect(viewer.getByRole("img")).toBeVisible();
     await viewer.getByRole("button", { name: "Đóng" }).click();
     await expect(viewer).toHaveCount(0);
-  });
-
-  await test.step("Bấm Mở link QR mở trang mở tài khoản của ngân hàng", async () => {
-    await page.context().route("https://example.com/**", (route) =>
-      route.fulfill({
-        contentType: "text/html",
-        body: "<h1>Trang mở tài khoản của ngân hàng</h1>",
-      }),
-    );
-    const [popup] = await Promise.all([
-      page.context().waitForEvent("page"),
-      panel.getByRole("link", { name: "Mở link QR" }).click(),
-    ]);
-    await popup.waitForLoadState();
-    expect(popup.url()).toBe("https://example.com/mo-tai-khoan");
-    await popup.close();
   });
 
   await test.step("Nộp một ảnh rồi Quay lại chọn ngân hàng", async () => {
@@ -102,6 +92,7 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp đủ ảnh t
 
   await test.step("Nộp đủ ảnh TPBank: hộp chúc mừng mở, bấm Làm tiếp VPBank", async () => {
     await tab("ZZE2E HS TPBank").click();
+    await guideStep(panel, "Gửi ảnh chụp màn hình");
     await panel.getByLabel("Ảnh màn hình chính: chọn ảnh").setInputFiles(PHOTO);
     const done = doneDialog(page, "Hoàn thành ZZE2E HS TPBank!");
     await expect(done).toBeVisible({ timeout: 30_000 });

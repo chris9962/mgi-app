@@ -115,7 +115,7 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
     await expect(contact.getByRole("button", { name: "Đã sao chép" })).toBeVisible();
     expect((await page.evaluate(() => navigator.clipboard.readText())).split("\n")).toEqual([
       `- Họ và tên học sinh: ${me.customer.fullName}`,
-      `- Lớp: ${me.customer.className}`,
+      `- Đơn vị: ${me.customer.className}`,
       `- Trường đang học: ${me.school.name}`,
       expect.stringMatching(/^- Số điện thoại (phụ huynh|học sinh): \d{10}$/),
       expect.stringMatching(new RegExp(`^- Nội dung cần hỗ trợ: Chưa nhận được ${missing} - .+$`)),
@@ -154,8 +154,8 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   const submit = dialog.getByRole("button", { name: "Nhận bảo hiểm" });
   await expect(dialog.getByLabel("Biển số xe")).toBeVisible();
   await expect(dialog.getByLabel("Loại xe")).toHaveCount(0);
-  await expect(dialog.getByLabel("Số khung (không bắt buộc)")).toBeVisible();
-  await expect(dialog.getByLabel("Số máy (không bắt buộc)")).toBeVisible();
+  await expect(dialog.getByLabel("Số khung")).toBeVisible();
+  await expect(dialog.getByLabel("Số máy")).toBeVisible();
   for (const name of ["Loại bảo hiểm", "Ngày bắt đầu", "Họ tên chủ xe", "SĐT", "Địa chỉ"])
     await expect(dialog.getByLabel(name, { exact: true })).toHaveAttribute("aria-required", "true");
   for (const field of [dialog.getByLabel("Biển số xe"), voucherCode])

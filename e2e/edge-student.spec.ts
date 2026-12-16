@@ -425,7 +425,7 @@ test.describe("B. B1 khai thông tin", () => {
       /Chưa đồng ý điều khoản xử lý dữ liệu cá nhân\.$/,
     );
     await expect(consent).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByLabel("Lớp (không bắt buộc)", { exact: true })).not.toHaveAttribute(
+    await expect(page.getByLabel("Đơn vị: Ấp | lớp", { exact: true })).not.toHaveAttribute(
       "aria-invalid",
       "true",
     );
@@ -436,7 +436,7 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(consent).not.toHaveAccessibleDescription(/Chưa đồng ý/);
   });
 
-  test("B15 ô bắt buộc có dấu * và aria-required, ô Lớp ghi (không bắt buộc), không có dòng chú thích dấu *; dưới 18 tuổi thì SĐT phụ huynh có dấu *", async ({
+  test("B15 ô bắt buộc có dấu * và aria-required, ô Đơn vị không bắt buộc, không có dòng chú thích dấu *; dưới 18 tuổi thì SĐT phụ huynh có dấu *", async ({
     page,
   }) => {
     const stars = page.getByRole("main").locator('[aria-hidden="true"]', { hasText: "*" });
@@ -449,7 +449,7 @@ test.describe("B. B1 khai thông tin", () => {
       "aria-required",
       "true",
     );
-    const cls = page.getByLabel("Lớp (không bắt buộc)", { exact: true });
+    const cls = page.getByLabel("Đơn vị: Ấp | lớp", { exact: true });
     await expect(cls).toBeVisible();
     await expect(cls).not.toHaveAttribute("aria-required", "true");
     await expect(stars).toHaveCount(4);
@@ -480,11 +480,11 @@ test.describe("B. B1 khai thông tin", () => {
     await expect(page.getByRole("heading", { name: "Thông tin" })).toBeVisible();
   });
 
-  test("B16 bỏ trống Lớp hoặc chỉ gõ khoảng trắng: ô Lớp không báo lỗi, tạo được hồ sơ không có lớp, đầu màn không có dấu gạch thừa", async ({
+  test("B16 bỏ trống Đơn vị hoặc chỉ gõ khoảng trắng: ô Đơn vị không báo lỗi, tạo được hồ sơ không có đơn vị, đầu màn không có dấu gạch thừa", async ({
     page,
   }) => {
     await fillInfo(page, info("Lý Không Ghi Lớp", { className: "" }));
-    const cls = page.getByLabel("Lớp");
+    const cls = page.getByLabel("Đơn vị: Ấp | lớp");
     await cls.fill("   ");
     await cls.blur();
     await expect(cls).not.toHaveAttribute("aria-invalid", "true");
@@ -497,12 +497,12 @@ test.describe("B. B1 khai thông tin", () => {
     expect((await (await fromDevice(page)).me()).customer.className).toBe("");
   });
 
-  test("B6 tới B8 lớp quá dài, SĐT sai dạng, SĐT có dấu chấm", async ({ page }) => {
+  test("B6 tới B8 đơn vị quá dài, SĐT sai dạng, SĐT có dấu chấm", async ({ page }) => {
     await fillInfo(page, info("Võ Thị Số Điện Thoại"));
-    const cls = page.getByLabel("Lớp");
-    await cls.fill("A".repeat(21));
+    const cls = page.getByLabel("Đơn vị: Ấp | lớp");
+    await cls.fill("A".repeat(31));
     await cls.blur();
-    await expect(cls).toHaveAccessibleDescription("Tối đa 20 ký tự");
+    await expect(cls).toHaveAccessibleDescription("Tối đa 30 ký tự");
     await cls.fill("11 a3");
 
     const phone = page.getByLabel("SĐT", { exact: true });
@@ -585,7 +585,7 @@ test.describe("B. B1 khai thông tin", () => {
     const dialogs = watchDialogs(page);
     const raw = `  <img src=x onerror=alert(1)>   '"\\%_  😀 '; DROP TABLE customers;--  `;
     const name = raw.trim().replace(/\s+/g, " ");
-    await fillInfo(page, info(raw, { className: " 12 a1 " }));
+    await fillInfo(page, info(raw, { className: "  12A1  " }));
     await next(page).click();
     await page.getByRole("button", { name: NAME.p1 }).click();
     await page.getByRole("button", { name: NAME.p3 }).click();

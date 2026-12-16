@@ -33,7 +33,7 @@ describe("câu báo lỗi của form học sinh", () => {
     ["id trường sai", CustomerForm, { ...VALID, schoolId: "abc" }],
     ["họ tên là số", CustomerForm, { ...VALID, fullName: 123 }],
     ["SĐT phụ huynh là số", CustomerForm, { ...VALID, phone: 987654321 }],
-    ["lớp quá dài", CustomerForm, { ...VALID, className: "A".repeat(30) }],
+    ["đơn vị quá dài", CustomerForm, { ...VALID, className: "A".repeat(31) }],
     ["thiếu đồng ý", CustomerForm, { ...VALID, consent: undefined }],
     ["đồng ý là false", CustomerForm, { ...VALID, consent: false }],
     ["chọn ngân hàng: body rỗng", BankChoiceForm, null],
@@ -52,8 +52,8 @@ describe("câu báo lỗi của form học sinh", () => {
   }
 });
 
-describe("ô Lớp không bắt buộc", () => {
-  test("lớp bỏ trống hoặc chỉ có khoảng trắng: 3 form đều qua, lưu chuỗi rỗng", () => {
+describe("ô Đơn vị: Ấp | lớp", () => {
+  test("bỏ trống hoặc chỉ có khoảng trắng: 3 form đều qua, lưu chuỗi rỗng", () => {
     for (const className of ["", "   "]) {
       expect(CustomerForm.parse({ ...VALID, className }).className).toBe("");
       expect(CustomerEditForm.parse({ ...VALID, className }).className).toBe("");
@@ -61,10 +61,13 @@ describe("ô Lớp không bắt buộc", () => {
     }
   });
 
-  test("lớp có chữ vẫn viết hoa, bỏ khoảng trắng, tối đa 20 ký tự", () => {
-    expect(CustomerForm.parse({ ...VALID, className: " 11 a3 " }).className).toBe("11A3");
-    expect(messages(CustomerForm, { ...VALID, className: "1".repeat(21) })).toEqual([
-      "Tối đa 20 ký tự",
+  test("giữ đúng chữ đã gõ, chỉ gộp dấu cách thừa, tối đa 30 ký tự", () => {
+    const unit = (className: string) => CustomerForm.parse({ ...VALID, className }).className;
+    expect(unit("  Ấp  Phú Hoà ")).toBe("Ấp Phú Hoà");
+    expect(unit("11a3")).toBe("11a3");
+    expect(unit("1".repeat(30))).toBe("1".repeat(30));
+    expect(messages(CustomerForm, { ...VALID, className: "1".repeat(31) })).toEqual([
+      "Tối đa 30 ký tự",
     ]);
   });
 });

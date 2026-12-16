@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
+import { TEST_CLIP_KEY, TEST_NAME, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
 import { bankPhotoSlots } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
@@ -110,6 +110,37 @@ describe("ngân hàng", () => {
     expect(BankForm.safeParse({ ...form("ZZKIND", "Ví"), kind: "card" }).success).toBe(false);
   });
 
+  test("số tiền quà và số xu tặng: mặc định 30.000 và 80.000, lưu số đã nhập, không gửi thì giữ", async () => {
+    const r = await createBank(manager, form("ZZGIFT", "Quà"));
+    if (!r.ok) throw new Error(r.message);
+    const giftOf = async () => {
+      const b = (await listBanks(manager)).find((x) => x.id === r.id)!;
+      return [b.giftAmount, b.giftCoins];
+    };
+    expect(await giftOf()).toEqual([30_000, 80_000]);
+    const set = async (extra: object) =>
+      (
+        await updateBank(
+          manager,
+          r.id,
+          BankForm.parse({
+            code: "ZZGIFT",
+            name: TEST_NAME + "Quà",
+            shortName: "ZZ gọn",
+            sortOrder: "1",
+            managerIds: [],
+            ...extra,
+          }),
+        )
+      ).ok;
+    expect(await set({ giftAmount: "120.000" })).toBe(true);
+    expect(await giftOf()).toEqual([120_000, 80_000]);
+    expect(await set({ giftCoins: "5000" })).toBe(true);
+    expect(await giftOf()).toEqual([120_000, 5_000]);
+    expect(await set({})).toBe(true);
+    expect(await giftOf()).toEqual([120_000, 5_000]);
+  });
+
   test("số tổng đài và thông tin tổng quan: lưu, không gửi thì giữ, gửi trống thì bỏ; danh sách trả về", async () => {
     const withInfo = (extra: object) =>
       BankForm.parse({
@@ -172,6 +203,7 @@ describe("ngân hàng", () => {
     slots: object[];
     seenSlotIds: string[];
     steps?: object;
+    video?: object;
   };
   const save = async (bankId: string, guides: Draft[]) =>
     saveGuides(
@@ -283,6 +315,35 @@ describe("ngân hàng", () => {
     ]);
     expect(kept.ok).toBe(true);
     expect((await getGuides(bank.id))!.guides[0].steps).toEqual(steps);
+  });
+
+  test("form của ngân hàng chỉ gửi video: lưu video, giữ tiêu đề và link các bước đang có", async () => {
+    const bank = await newBank("ZZTGV", "Video");
+    const video = { clipKey: TEST_CLIP_KEY, clipName: "mb.mp4" };
+    const guidesOf = async () => (await getGuides(bank.id))!.guides;
+    // Lưu lại đúng bản đang có, chỉ thêm phần video.
+    const resave = async (videos: (object | undefined)[], added: Draft[] = []) =>
+      (
+        await save(bank.id, [
+          ...(await guidesOf()).map((g, i) => ({
+            id: g.id,
+            name: g.name,
+            slots: g.slots.length ? g.slots : [slot("Ảnh")],
+            seenSlotIds: g.slots.map((s) => s.id),
+            ...(videos[i] ? { video: videos[i] } : {}),
+          })),
+          ...added,
+        ])
+      ).ok;
+    const clips = async () => (await guidesOf()).map((g) => g.steps?.clip.clipKey ?? null);
+    const before = (await guidesOf())[0].steps!;
+    expect(await resave([video])).toBe(true);
+    expect((await guidesOf())[0].steps).toEqual({ ...before, clip: { ...before.clip, ...video } });
+    const added = { name: "Hai", slots: [slot("Ảnh")], seenSlotIds: [], video };
+    expect(await resave([], [added])).toBe(true);
+    expect(await clips()).toEqual([TEST_CLIP_KEY, TEST_CLIP_KEY]);
+    expect(await resave([{ clipKey: null, clipName: null }])).toBe(true);
+    expect(await clips()).toEqual([null, TEST_CLIP_KEY]);
   });
 
   test("thêm hướng dẫn thứ 2: ảnh cần nộp riêng từng hướng dẫn, thứ tự theo form", async () => {

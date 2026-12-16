@@ -4,14 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import {
-  auditLog,
-  banks,
-  customerBanks,
-  giftClaims,
-  referralCodes,
-  vouchers,
-} from "../../src/server/db/schema";
+import { auditLog, banks, customerBanks, giftClaims, vouchers } from "../../src/server/db/schema";
 import {
   exportCustomerBanks,
   exportCustomers,
@@ -321,12 +314,9 @@ describe("xuất Excel hồ sơ: nhóm cột chuyển khoản theo ngân hàng",
     expect(ws.getColumn(groupColumn(ws, CODE_B, "SỐ TÀI KHOẢN").idx).numFmt).toBe("@");
   });
 
-  test("mã Ngân hàng tự chuyển: số tiền của mã ở ngân hàng Chờ kiểm tra, Đạt; cột Chuyển quà ghi giờ đánh dấu hoặc Chờ ngân hàng chuyển; không có tài khoản nhận", async () => {
+  test("mã Ngân hàng tự chuyển: số tiền của ngân hàng ở dòng Chờ kiểm tra, Đạt; cột Chuyển quà ghi giờ đánh dấu hoặc Chờ ngân hàng chuyển; không có tài khoản nhận", async () => {
     const q = await setupProgram("xbank", ["A", "B", "W"]);
-    await db
-      .update(referralCodes)
-      .set({ giftAmount: 50_000 })
-      .where(eq(referralCodes.id, q.code.B));
+    await db.update(banks).set({ giftAmount: 50_000 }).where(eq(banks.id, q.bank.B));
     await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, q.bank.W));
     const one = await insertCustomer(q, {
       fullName: "Xuatnh Một",

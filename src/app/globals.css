@@ -35,6 +35,12 @@
   --warn: #d97706;
   --warn-ink: #b45309;
   --link: #1d5bd8;
+  /* Dải băng số tiền tặng trên thẻ ngân hàng; không đổi theo màu chủ đạo. */
+  --gift: #15803d;
+  --gift-end: #126b34;
+  --gift-fold: #0b4a24;
+  --gift-ink: #15803d;
+  --on-gift: #ffffff;
   color-scheme: light;
 }
 
@@ -69,6 +75,7 @@
   --warn: #f59e0b;
   --warn-ink: #fbbf24;
   --link: #7aa7ff;
+  --gift-ink: #6ee7b7;
   color-scheme: dark;
 }
 
@@ -211,6 +218,7 @@
   --color-warn: var(--warn);
   --color-warn-ink: var(--warn-ink);
   --color-link: var(--link);
+  --color-gift-ink: var(--gift-ink);
   --font-sans: "Google Sans", system-ui, sans-serif;
 }
 
@@ -250,6 +258,54 @@
   body:has(#main-nav[data-open]),
   body:has(dialog[open]) {
     overflow: hidden;
+  }
+}
+
+/* Dải băng chéo góc trái của thẻ ngân hàng (phác thảo 2026-12-16): vùng cắt nhô 5 px ra ngoài thẻ, hai tam giác tối là mép gấp ra sau thẻ. */
+@utility gift-ribbon {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 86px;
+  height: 86px;
+  overflow: hidden;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    background: var(--gift-fold);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+  &::before {
+    top: 0;
+    right: 0;
+  }
+  &::after {
+    bottom: 0;
+    left: 0;
+  }
+}
+@utility gift-ribbon-band {
+  position: absolute;
+  top: 11.4px;
+  left: -40px;
+  display: grid;
+  width: 140px;
+  height: 37px;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  color: var(--on-gift);
+  background: linear-gradient(180deg, var(--gift), var(--gift-end));
+  transform: rotate(-45deg);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 2px 0;
+    border: dashed color-mix(in srgb, var(--on-gift) 45%, transparent);
+    border-width: 1px 0;
   }
 }
 

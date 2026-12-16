@@ -6,6 +6,7 @@ import {
   firstGuideId,
   fakeStore,
   makeActor,
+  TEST_OPEN_URL,
   TEST_QR_KEY,
 } from "./helpers";
 import { db } from "../../src/server/db/client";
@@ -75,8 +76,7 @@ const addCode = async (
       displayName: TEST_NAME + "B2 " + key,
       code: key,
       qrKey: TEST_QR_KEY,
-      giftAmount: "30000",
-      openUrl: "",
+      openUrl: TEST_OPEN_URL,
       monthlyQuota: String(quota),
       priority: String(priority),
       schoolIds: [school[schoolKey]],
@@ -149,8 +149,7 @@ beforeAll(async () => {
         displayName: TEST_NAME + "B2 " + k + "-SHARED",
         code: k + "-SHARED",
         qrKey: TEST_QR_KEY,
-        giftAmount: "30000",
-        openUrl: "",
+        openUrl: TEST_OPEN_URL,
         monthlyQuota: "3",
         priority: "0",
         schoolIds: [school.R1, school.R2, school.R3],

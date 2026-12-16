@@ -98,6 +98,8 @@ export default async function BanksPage() {
                         appName: b.appName,
                         foundedYear: b.foundedYear,
                         headquarters: b.headquarters,
+                        giftAmount: b.giftAmount,
+                        giftCoins: b.giftCoins,
                         managers: b.managers.map((m) => ({ id: m.id, label: m.fullName })),
                       }}
                     />

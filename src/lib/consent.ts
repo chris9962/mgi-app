@@ -16,11 +16,11 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
   {
     title: "Dữ liệu thu thập",
     lines: [
-      "Họ tên, ngày sinh, lớp, trường, số điện thoại (SĐT) của học sinh.",
+      "Họ tên, ngày sinh, đơn vị (ấp hoặc lớp), trường, số điện thoại (SĐT) của học sinh.",
       "SĐT của phụ huynh khi học sinh dưới 18 tuổi.",
       "Bảo hiểm xe máy: họ tên, SĐT, địa chỉ của chủ xe, biển số, loại xe, số khung, số máy.",
       "Bảo hiểm tai nạn hộ sử dụng điện: họ tên, ngày sinh, SĐT, địa chỉ của chủ hộ, số thành viên trong hộ.",
-      "Bảo hiểm tai nạn học sinh: họ tên, lớp, trường của học sinh.",
+      "Bảo hiểm tai nạn học sinh: họ tên, đơn vị (ấp hoặc lớp), trường của học sinh.",
       "Ảnh chụp màn hình app ngân hàng, trong ảnh có họ tên và số tài khoản.",
       "Số tài khoản là dữ liệu cá nhân nhạy cảm.",
     ],
@@ -38,7 +38,7 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
   {
     title: "Bên nhận dữ liệu",
     lines: [
-      "Zalo nhận SĐT nhận tin, họ tên, lớp của học sinh, ngày nộp hồ sơ, mã voucher, ngày cấp và hạn dùng của mã.",
+      "Zalo nhận SĐT nhận tin, họ tên, đơn vị (ấp hoặc lớp) của học sinh, ngày nộp hồ sơ, mã voucher, ngày cấp và hạn dùng của mã.",
       "PVI nhận thông tin khai khi nhận bảo hiểm.",
       "Cơ quan nhà nước nhận dữ liệu khi luật yêu cầu.",
       `${BRAND_NAME} không bán dữ liệu.`,

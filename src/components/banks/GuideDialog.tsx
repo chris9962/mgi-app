@@ -86,17 +86,21 @@ const defaultSteps = (appName: string | null): StepsDraft => ({
   clip: { title: STEP_TITLES.clip, description: "", clipKey: null, clipName: null },
 });
 
+// Ngân hàng có 2 bước cố định nên chỉ nhập tên, video, ảnh cần nộp; ví giữ form 3 bước và cột Xem trước (chốt 2026-12-16).
 export function GuideDialog({
   bankId,
   bankName,
+  kind,
   appName,
   onClose,
 }: {
   bankId: string;
   bankName: string;
+  kind: "bank" | "wallet";
   appName: string | null;
   onClose: () => void;
 }) {
+  const isWallet = kind === "wallet";
   const [guides, setGuides] = useState<Draft[] | null>(null);
   const [currentKey, setCurrentKey] = useState("");
   const [previewHtml, setPreviewHtml] = useState<Partial<Record<StepKey, string>>>({});
@@ -253,9 +257,11 @@ export function GuideDialog({
       guides: guides.map((g) => ({
         ...(g.id ? { id: g.id } : {}),
         name: g.name,
-        ...(g.savedSteps || JSON.stringify(g.steps) !== JSON.stringify(defaultSteps(appName))
-          ? { steps: g.steps }
-          : {}),
+        ...(!isWallet
+          ? { video: { clipKey: g.steps.clip.clipKey, clipName: g.steps.clip.clipName } }
+          : g.savedSteps || JSON.stringify(g.steps) !== JSON.stringify(defaultSteps(appName))
+            ? { steps: g.steps }
+            : {}),
         slots: g.slots.map(({ id, name, sampleKey, checkName, checkCode }) => ({
           ...(id ? { id } : {}),
           name,
@@ -305,11 +311,36 @@ export function GuideDialog({
       : [],
   );
 
+  const clipField = current && (
+    <>
+      <input
+        ref={clipInput}
+        type="file"
+        accept="video/mp4"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void uploadClip(file);
+        }}
+      />
+      <ClipField
+        label={isWallet ? "Clip" : "Video hướng dẫn"}
+        clipKey={current.steps.clip.clipKey}
+        clipName={current.steps.clip.clipName}
+        uploading={clipUploading}
+        error={clipError}
+        onPick={() => clipInput.current?.click()}
+        onRemove={() => setStep("clip", { clipKey: null, clipName: null })}
+      />
+    </>
+  );
+
   return (
     <>
       <Dialog
         open
-        width={1200}
+        width={isWallet ? 1200 : 640}
         title={`Hướng dẫn mở tài khoản - ${bankName}`}
         onClose={onClose}
         dismissible={!pending}
@@ -388,7 +419,7 @@ export function GuideDialog({
             id="guide-panel"
             role="tabpanel"
             aria-labelledby={`guide-tab-${current.key}`}
-            className="grid grid-cols-[minmax(0,1fr)_392px] items-start gap-5"
+            className={clsx(isWallet && "grid grid-cols-[minmax(0,1fr)_392px] items-start gap-5")}
           >
             {/* key theo hướng dẫn: đổi hướng dẫn thì ô Mô tả CKEditor dựng lại với chữ của hướng dẫn mới. */}
             <div key={current.key} className="flex min-w-0 flex-col gap-3.5">
@@ -414,116 +445,104 @@ export function GuideDialog({
                   <Trash2 size={16} aria-hidden />
                 </button>
               </div>
-              <GuideStepCard
-                n={1}
-                name="Tải app"
-                title={current.steps.download.title}
-                description={current.steps.download.description}
-                active={activeStep === "download"}
-                onActive={() => setActiveStep("download")}
-                onTitle={(title) => setStep("download", { title })}
-                onDescription={(html) => describeStep("download", html)}
-              >
-                <fieldset className="flex flex-col gap-1.5">
-                  <legend className="sr-only">Số link tải app</legend>
-                  <div className="flex gap-2">
-                    {LINK_KINDS.map((k) => (
-                      <label key={k.value} className={LINK_KIND}>
+              {isWallet ? (
+                <>
+                  <GuideStepCard
+                    n={1}
+                    name="Tải app"
+                    title={current.steps.download.title}
+                    description={current.steps.download.description}
+                    active={activeStep === "download"}
+                    onActive={() => setActiveStep("download")}
+                    onTitle={(title) => setStep("download", { title })}
+                    onDescription={(html) => describeStep("download", html)}
+                  >
+                    <fieldset className="flex flex-col gap-1.5">
+                      <legend className="sr-only">Số link tải app</legend>
+                      <div className="flex gap-2">
+                        {LINK_KINDS.map((k) => (
+                          <label key={k.value} className={LINK_KIND}>
+                            <input
+                              type="radio"
+                              name="guide-link-kind"
+                              checked={current.steps.download.linkKind === k.value}
+                              onChange={() => setStep("download", { linkKind: k.value })}
+                              className="accent-accent"
+                            />
+                            {k.label}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    {current.steps.download.linkKind === "one" ? (
+                      <Field id="guide-app-link" label="Link tải app">
                         <input
-                          type="radio"
-                          name="guide-link-kind"
-                          checked={current.steps.download.linkKind === k.value}
-                          onChange={() => setStep("download", { linkKind: k.value })}
-                          className="accent-accent"
+                          id="guide-app-link"
+                          value={current.steps.download.url}
+                          inputMode="url"
+                          onChange={(e) => setStep("download", { url: e.target.value })}
+                          className={inputClass}
                         />
-                        {k.label}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                {current.steps.download.linkKind === "one" ? (
-                  <Field id="guide-app-link" label="Link tải app">
-                    <input
-                      id="guide-app-link"
-                      value={current.steps.download.url}
-                      inputMode="url"
-                      onChange={(e) => setStep("download", { url: e.target.value })}
-                      className={inputClass}
+                      </Field>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-3">
+                        <Field id="guide-app-store" label="Link App Store">
+                          <input
+                            id="guide-app-store"
+                            value={current.steps.download.appStoreUrl}
+                            inputMode="url"
+                            onChange={(e) => setStep("download", { appStoreUrl: e.target.value })}
+                            className={inputClass}
+                          />
+                        </Field>
+                        <Field id="guide-google-play" label="Link Google Play">
+                          <input
+                            id="guide-google-play"
+                            value={current.steps.download.googlePlayUrl}
+                            inputMode="url"
+                            onChange={(e) => setStep("download", { googlePlayUrl: e.target.value })}
+                            className={inputClass}
+                          />
+                        </Field>
+                      </div>
+                    )}
+                  </GuideStepCard>
+                  <GuideStepCard
+                    n={2}
+                    name="Mã giới thiệu"
+                    title={current.steps.code.title}
+                    description={current.steps.code.description}
+                    active={activeStep === "code"}
+                    onActive={() => setActiveStep("code")}
+                    onTitle={(title) => setStep("code", { title })}
+                    onDescription={(html) => describeStep("code", html)}
+                  >
+                    <Checkbox
+                      label="Hiện mã giới thiệu"
+                      checked={current.steps.code.showCode}
+                      onChange={(e) => setStep("code", { showCode: e.target.checked })}
                     />
-                  </Field>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field id="guide-app-store" label="Link App Store">
-                      <input
-                        id="guide-app-store"
-                        value={current.steps.download.appStoreUrl}
-                        inputMode="url"
-                        onChange={(e) => setStep("download", { appStoreUrl: e.target.value })}
-                        className={inputClass}
-                      />
-                    </Field>
-                    <Field id="guide-google-play" label="Link Google Play">
-                      <input
-                        id="guide-google-play"
-                        value={current.steps.download.googlePlayUrl}
-                        inputMode="url"
-                        onChange={(e) => setStep("download", { googlePlayUrl: e.target.value })}
-                        className={inputClass}
-                      />
-                    </Field>
+                  </GuideStepCard>
+                  <GuideStepCard
+                    n={3}
+                    name="Clip"
+                    title={current.steps.clip.title}
+                    description={current.steps.clip.description}
+                    active={activeStep === "clip"}
+                    onActive={() => setActiveStep("clip")}
+                    onTitle={(title) => setStep("clip", { title })}
+                    onDescription={(html) => describeStep("clip", html)}
+                  >
+                    {clipField}
+                  </GuideStepCard>
+                  <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-field-border px-3.5 py-3 text-sm text-text-2">
+                    <StepNumberBadge n={4} muted />
+                    Gửi ảnh chụp màn hình: lấy từ mục Ảnh cần nộp bên dưới
                   </div>
-                )}
-              </GuideStepCard>
-              <GuideStepCard
-                n={2}
-                name="Mã giới thiệu"
-                title={current.steps.code.title}
-                description={current.steps.code.description}
-                active={activeStep === "code"}
-                onActive={() => setActiveStep("code")}
-                onTitle={(title) => setStep("code", { title })}
-                onDescription={(html) => describeStep("code", html)}
-              >
-                <Checkbox
-                  label="Hiện mã giới thiệu"
-                  checked={current.steps.code.showCode}
-                  onChange={(e) => setStep("code", { showCode: e.target.checked })}
-                />
-              </GuideStepCard>
-              <GuideStepCard
-                n={3}
-                name="Clip"
-                title={current.steps.clip.title}
-                description={current.steps.clip.description}
-                active={activeStep === "clip"}
-                onActive={() => setActiveStep("clip")}
-                onTitle={(title) => setStep("clip", { title })}
-                onDescription={(html) => describeStep("clip", html)}
-              >
-                <input
-                  ref={clipInput}
-                  type="file"
-                  accept="video/mp4"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) void uploadClip(file);
-                  }}
-                />
-                <ClipField
-                  clipKey={current.steps.clip.clipKey}
-                  clipName={current.steps.clip.clipName}
-                  uploading={clipUploading}
-                  error={clipError}
-                  onPick={() => clipInput.current?.click()}
-                  onRemove={() => setStep("clip", { clipKey: null, clipName: null })}
-                />
-              </GuideStepCard>
-              <div className="flex items-center gap-2.5 rounded-2xl border border-dashed border-field-border px-3.5 py-3 text-sm text-text-2">
-                <StepNumberBadge n={4} muted />
-                Gửi ảnh chụp màn hình: lấy từ mục Ảnh cần nộp bên dưới
-              </div>
+                </>
+              ) : (
+                clipField
+              )}
               <fieldset className="flex flex-col gap-3">
                 <legend className="mb-1.5 text-[13px] text-text-2">Ảnh cần nộp</legend>
                 <input
@@ -649,15 +668,17 @@ export function GuideDialog({
                 </Button>
               </fieldset>
             </div>
-            <div className="sticky top-0">
-              <GuidePreview
-                steps={current.steps}
-                previewHtml={previewHtml}
-                activeKey={activeStep}
-                slotCount={slots.length}
-                appName={appName}
-              />
-            </div>
+            {isWallet && (
+              <div className="sticky top-0">
+                <GuidePreview
+                  steps={current.steps}
+                  previewHtml={previewHtml}
+                  activeKey={activeStep}
+                  slotCount={slots.length}
+                  appName={appName}
+                />
+              </div>
+            )}
           </div>
         )}
       </Dialog>

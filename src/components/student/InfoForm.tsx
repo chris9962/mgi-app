@@ -128,13 +128,7 @@ export function InfoForm({
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
       <TextField label="Họ và tên" autoComplete="name" required {...field("fullName")} />
-      <TextField
-        label="Lớp (không bắt buộc)"
-        placeholder="11A3"
-        autoComplete="off"
-        autoCapitalize="characters"
-        {...field("className")}
-      />
+      <TextField label="Đơn vị: Ấp | lớp" autoComplete="off" {...field("className")} />
       <DateField
         label="Ngày sinh"
         max={vietnamDay()}

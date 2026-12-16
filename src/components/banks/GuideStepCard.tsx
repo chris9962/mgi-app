@@ -100,7 +100,9 @@ export function GuideStepCard({
   );
 }
 
+// label: form của ngân hàng gọi là Video hướng dẫn, bước 3 của ví gọi là Clip.
 export function ClipField({
+  label = "Clip",
   clipKey,
   clipName,
   uploading,
@@ -108,6 +110,7 @@ export function ClipField({
   onPick,
   onRemove,
 }: {
+  label?: string;
   clipKey: string | null;
   clipName: string | null;
   uploading: boolean;
@@ -120,7 +123,7 @@ export function ClipField({
   return (
     <div className="flex flex-col gap-1.5">
       <span id={`${id}-label`} className="text-[13px] text-text-2">
-        Clip
+        {label}
       </span>
       {clipKey ? (
         <div className="flex items-center gap-2.5">

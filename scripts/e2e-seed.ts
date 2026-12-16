@@ -42,14 +42,24 @@ async function seedStudentWeb(adminId: string): Promise<Record<string, string>> 
     createdBy: adminId,
   });
   const list = [
-    { key: "MB", slots: ["Ảnh màn hình chính"], openUrl: null, logo: "mb.webp" },
+    {
+      key: "MB",
+      slots: ["Ảnh màn hình chính"],
+      openUrl: "https://example.com/mo-tai-khoan",
+      logo: "mb.webp",
+    },
     {
       key: "VPBank",
       slots: ["Ảnh màn hình chính", "Ảnh chuyển khoản"],
       openUrl: "https://example.com/mo-tai-khoan",
       logo: "vpb.webp",
     },
-    { key: "TPBank", slots: ["Ảnh màn hình chính"], openUrl: null, logo: "tpb.webp" },
+    {
+      key: "TPBank",
+      slots: ["Ảnh màn hình chính"],
+      openUrl: "https://example.com/mo-tai-khoan",
+      logo: "tpb.webp",
+    },
   ];
   const ids: Record<string, string> = {};
   for (const [i, b] of list.entries()) {

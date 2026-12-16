@@ -160,7 +160,7 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
   await test.step("Bấm Tặng bảo hiểm: họ tên, lớp, trường có sẵn", async () => {
     await page.getByRole("button", { name: `Tặng bảo hiểm cho ${ACCIDENT.fullName}` }).click();
     await product.selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
-    await expect(dialog.getByLabel("Lớp (không bắt buộc)", { exact: true })).toHaveValue(
+    await expect(dialog.getByLabel("Đơn vị: Ấp | lớp", { exact: true })).toHaveValue(
       ACCIDENT.className,
     );
     await expect(dialog.getByLabel("Trường")).toHaveValue(VIDEO_SCHOOL.name);

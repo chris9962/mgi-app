@@ -18,6 +18,24 @@ const shortText = (label: string) =>
     .transform((v) => v || null)
     .optional();
 
+// Người nhập hay gõ 30.000 theo cách đọc số; z.coerce.number đọc "30.000" thành 30.
+const withoutThousandDots = (v: unknown) => (typeof v === "string" ? v.replace(/[\s.]/g, "") : v);
+
+// Không giới hạn số tiền (chốt 2026-12-16); trần là số lớn nhất của cột integer.
+const giftNumber = (label: string) =>
+  z
+    .preprocess(
+      withoutThousandDots,
+      blankAsNaN(
+        z.coerce
+          .number({ error: `${label} là số` })
+          .int(`${label} là số nguyên`)
+          .min(1, `${label} lớn hơn 0`)
+          .max(2_147_483_647, `${label} quá lớn`),
+      ),
+    )
+    .optional();
+
 export const BankForm = z.object({
   code: z
     .string()
@@ -28,6 +46,9 @@ export const BankForm = z.object({
   shortName: z.string().trim().min(1, "Nhập tên gọn").refine(noControlChar, CONTROL_CHAR_MESSAGE),
   // Không gửi thì giữ loại đang có; ngân hàng mới mặc định là Ngân hàng.
   kind: z.enum(["bank", "wallet"], { error: "Chọn loại" }).optional(),
+  // Không gửi thì giữ số đang lưu.
+  giftAmount: giftNumber("Số tiền quà"),
+  giftCoins: giftNumber("Số xu tặng"),
   sortOrder: blankAsNaN(
     z.coerce
       .number({ error: "Độ ưu tiên là số" })
@@ -110,7 +131,16 @@ const stepTitle = z
   .refine(noControlChar, CONTROL_CHAR_MESSAGE);
 const stepDescription = richText(5000, "Mô tả tối đa 5.000 ký tự");
 
-// Bước 1 luôn có nút Tải app: Một link thì phải có link tải app, Hai link thì phải đủ link App Store và Google Play (chốt 2026-12-08).
+const clipFields = {
+  clipKey: z.string().refine(isGuideClipKey, "Clip không hợp lệ").nullable(),
+  // Tên file gốc chỉ để người sửa nhận ra clip: ký tự điều khiển trong tên file thì bỏ, không báo lỗi.
+  clipName: z
+    .string()
+    .transform((v) => v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 200))
+    .nullable(),
+};
+
+// Các bước của ví. Bước 1 luôn có nút Tải app: Một link thì phải có link tải app, Hai link thì phải đủ link App Store và Google Play (chốt 2026-12-08).
 export const GuideSteps = z.object({
   download: z
     .object({
@@ -139,16 +169,7 @@ export const GuideSteps = z.object({
       d.linkKind === "one" ? { ...d, appStoreUrl: "", googlePlayUrl: "" } : { ...d, url: "" },
     ),
   code: z.object({ title: stepTitle, description: stepDescription, showCode: z.boolean() }),
-  clip: z.object({
-    title: stepTitle,
-    description: stepDescription,
-    clipKey: z.string().refine(isGuideClipKey, "Clip không hợp lệ").nullable(),
-    // Tên file gốc chỉ để người sửa nhận ra clip: ký tự điều khiển trong tên file thì bỏ, không báo lỗi.
-    clipName: z
-      .string()
-      .transform((v) => v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 200))
-      .nullable(),
-  }),
+  clip: z.object({ title: stepTitle, description: stepDescription, ...clipFields }),
 });
 export type GuideStepsValues = z.output<typeof GuideSteps>;
 
@@ -160,8 +181,9 @@ export const GuideItem = z.object({
     .min(1, "Nhập tên hướng dẫn")
     .max(100, "Tên hướng dẫn tối đa 100 ký tự")
     .refine(noControlChar, CONTROL_CHAR_MESSAGE),
-  // Không gửi thì giữ các bước đang lưu.
+  // Ví gửi steps, ngân hàng chỉ gửi video (chốt 2026-12-16). Không gửi thì giữ bản đang lưu.
   steps: GuideSteps.optional(),
+  video: z.object(clipFields).optional(),
   slots: z.array(GuideSlot).min(1, "Cần ít nhất 1 ảnh cần nộp").max(10, "Tối đa 10 ảnh"),
   // Khung ảnh người sửa thấy lúc mở hộp: máy chủ chỉ lưu khi bộ khung vẫn như vậy.
   seenSlotIds: z.array(z.uuid()).max(10),

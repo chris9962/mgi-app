@@ -18,11 +18,11 @@ const phone = z
 
 export const customerInfo = {
   fullName: requiredLine("Nhập họ và tên", 100),
-  // Lớp không bắt buộc (chốt 2026-12-11): bỏ trống thì lưu chuỗi rỗng, cột class_name giữ not null.
+  // Ô Đơn vị: Ấp | lớp (chốt 2026-12-16): giữ đúng chữ đã gõ, bỏ trống thì lưu chuỗi rỗng. Mẫu tin Zalo 674969 nhận class_name tối đa 30 ký tự.
   className: z
     .string({ error: BAD })
-    .transform((v) => v.replace(/\s+/g, "").toUpperCase())
-    .pipe(z.string().max(20, "Tối đa 20 ký tự").refine(noControlChar, CONTROL_CHAR_MESSAGE)),
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(z.string().max(30, "Tối đa 30 ký tự").refine(noControlChar, CONTROL_CHAR_MESSAGE)),
   phone,
 };
 

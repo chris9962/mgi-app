@@ -28,7 +28,7 @@ describe("trang Hỏi đáp", () => {
       "Học sinh nhắn Zalo OA xin vào lại hồ sơ thì làm sao?",
       "Làm sao xuất Excel chỉ một số cột?",
       "Làm sao thêm hướng dẫn mở tài khoản cho ngân hàng?",
-      "Làm sao chọn hướng dẫn và số tiền quà cho mã giới thiệu?",
+      "Làm sao chọn hướng dẫn cho mã giới thiệu và sửa số tiền quà của ngân hàng?",
     ]);
     expect(new Set(QA.map((q) => q.id)).size).toBe(QA.length);
     for (const q of QA) {

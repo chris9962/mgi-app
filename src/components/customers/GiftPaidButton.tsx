@@ -6,11 +6,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { apiSend } from "@/lib/api";
-import { bankGiftLabel, giftAmountLabel } from "@/lib/giftForm";
+import { bankGiftLabel, giftAmountLabel, type BankGift } from "@/lib/giftForm";
 
 // bank: quà của mã Ngân hàng tự chuyển. company: quà khai tài khoản của mã Công ty chuyển, giữ câu hỏi cũ.
 export type PaidGift =
-  | { kind: "bank"; customerBankId: string; bankName: string; amount: number | null }
+  | { kind: "bank"; customerBankId: string; bankName: string; value: BankGift }
   | { kind: "company"; claimId: string; receiveBankName: string };
 
 export function GiftPaidButton({
@@ -32,7 +32,7 @@ export function GiftPaidButton({
       ? [
           "Xác nhận đã chuyển",
           gift.bankName,
-          `${gift.bankName} đã chuyển ${bankGiftLabel(gift.amount)} cho ${fullName}?`,
+          `${gift.bankName} đã chuyển ${bankGiftLabel(gift.value)} cho ${fullName}?`,
           { customerBankId: gift.customerBankId },
         ]
       : [

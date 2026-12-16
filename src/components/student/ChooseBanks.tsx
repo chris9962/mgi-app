@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { Check, Info } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { giftRibbon } from "@/lib/giftForm";
 import { studentApi } from "@/lib/studentApi";
 import type { StudentBankInfo, StudentState } from "@/lib/studentState";
 import { BankInfoDialog } from "./BankInfoDialog";
@@ -15,6 +16,43 @@ const pickedMark = (
     <Check size={15} strokeWidth={3} aria-hidden />
   </span>
 );
+
+// Thẻ theo phác thảo 2026-12-16: logo lệch phải để không chạm dải băng; tên đứng trước số tiền cho trình đọc màn hình.
+function BankCard({ bank, nameId }: { bank: StudentBankInfo; nameId: string }) {
+  const { gift } = bank;
+  const amount = gift && giftRibbon(gift);
+  return (
+    <>
+      <span
+        className={clsx(
+          "flex w-full rounded-t-[15px] bg-white",
+          gift ? "justify-end pt-[42px] pr-[3px] pl-5" : "justify-center px-3.5 pt-3.5",
+        )}
+      >
+        <span className="w-full max-w-[124px]">
+          <BankLogo src={bank.logoUrl} plain />
+        </span>
+      </span>
+      <span className="grid flex-1 content-start gap-px px-2.5 pt-1 pb-3.5 text-[15px] leading-tight font-semibold">
+        <span id={nameId}>{bank.name}</span>
+        {gift?.coins && <span className="text-[13px] text-gift-ink">và voucher</span>}
+      </span>
+      {amount && (
+        <span className="gift-ribbon">
+          <span
+            className={clsx(
+              "gift-ribbon-band leading-none font-bold tracking-[-0.01em]",
+              amount.length > 9 ? "text-[13px]" : "text-[15.5px]",
+            )}
+          >
+            <span className="text-[11px] font-semibold tracking-normal">Tặng</span>
+            {amount}
+          </span>
+        </span>
+      )}
+    </>
+  );
+}
 
 type Edit = () => Promise<string | null>;
 
@@ -89,22 +127,19 @@ export function ChooseBanks({
           ? "Chỉ còn 1 ngân hàng chưa có tài khoản."
           : `Chọn một hay nhiều ngân hàng. Đã chọn ${chosen.length}.`}
       </p>
-      <ul className="anim-stagger mt-3 grid grid-cols-2 gap-3">
+      <ul className="anim-stagger mt-4 grid grid-cols-2 gap-4">
         {banks.map((b) => {
           const slot = chosen.indexOf(b.id) + 1;
           const box = clsx(
-            "relative flex h-full w-full flex-col items-center gap-2 rounded-2xl border p-2.5 pb-4 text-center text-[15px] leading-tight font-semibold",
-            slot
-              ? "border-accent bg-accent-soft/40 shadow-md ring-1 ring-accent"
-              : "border-field-border bg-card shadow-sm",
+            "relative flex h-full w-full flex-col rounded-2xl border bg-card text-center",
+            slot ? "border-accent shadow-md ring-1 ring-accent" : "border-field-border shadow-sm",
           );
           const nameId = `bank-name-${b.id}`;
           return (
             <li key={b.id} className="relative">
               {single ? (
                 <div className={box}>
-                  <BankLogo src={b.logoUrl} />
-                  <span id={nameId}>{b.name}</span>
+                  <BankCard bank={b} nameId={nameId} />
                   {pickedMark}
                 </div>
               ) : (
@@ -114,8 +149,7 @@ export function ChooseBanks({
                   onClick={() => toggle(b.id)}
                   className={clsx(box, "text-text")}
                 >
-                  <BankLogo src={b.logoUrl} />
-                  <span id={nameId}>{b.name}</span>
+                  <BankCard bank={b} nameId={nameId} />
                   {slot > 0 && pickedMark}
                 </button>
               )}

@@ -57,7 +57,7 @@ describe("tin chép sẵn khi chưa nhận được voucher, bảo hiểm", () =
     expect(insuranceSupportText(state, voucher)).toBe(
       [
         "- Họ và tên học sinh: Võ Ngọc Hân",
-        "- Lớp: 11A1",
+        "- Đơn vị: 11A1",
         "- Trường đang học: THPT Lê Quý Đôn",
         "- Số điện thoại phụ huynh: 0905123456",
         "- Nội dung cần hỗ trợ: Chưa nhận được voucher - VPBank",
@@ -77,12 +77,12 @@ describe("tin chép sẵn khi chưa nhận được voucher, bảo hiểm", () =
     expect(text).not.toContain("phụ huynh");
   });
 
-  test("hồ sơ không có lớp giữ dòng Lớp trống, mã không còn gắn ngân hàng thì không ghi ngân hàng", () => {
+  test("hồ sơ không có lớp giữ dòng Đơn vị trống, mã không còn gắn ngân hàng thì không ghi ngân hàng", () => {
     const text = insuranceSupportText(
       { ...state, customer: { ...base.customer, className: "" } },
       { ...voucher, bankName: null },
     ).split("\n");
-    expect(text[1]).toBe("- Lớp:");
+    expect(text[1]).toBe("- Đơn vị:");
     expect(text[4]).toBe("- Nội dung cần hỗ trợ: Chưa nhận được voucher");
   });
 });

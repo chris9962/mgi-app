@@ -100,6 +100,12 @@ export function BankDoneDialog({
         <p aria-hidden className="text-xl leading-tight font-bold">
           {view.title}
         </p>
+        {view.thanks && (
+          <p className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-accent-soft px-3 py-2.5 text-[14.5px] leading-snug font-semibold text-accent-ink">
+            <Heart size={18} aria-hidden className="flex-none" />
+            {view.thanks}
+          </p>
+        )}
         <div className="flex w-full flex-col gap-1.5">
           <p className="text-[13px] font-semibold text-text-2">{`Đã xong ${view.done}/${view.total} ngân hàng`}</p>
           <div aria-hidden className="h-2 overflow-hidden rounded-full bg-surface">
@@ -123,8 +129,19 @@ export function BankDoneDialog({
         )}
         {view.mission && (
           <div className="flex w-full flex-col gap-2 rounded-[14px] border-[1.5px] border-dashed border-accent p-3 text-left">
-            <p className="text-[14.5px] font-bold">{view.mission.heading}</p>
-            <Lines lines={view.mission.lines} tone="next" />
+            <p className="flex items-center gap-2 text-[14.5px] font-bold">
+              {view.mission.fund && (
+                <Heart size={18} aria-hidden className="flex-none text-accent-ink" />
+              )}
+              {view.mission.heading}
+            </p>
+            <p className="text-sm">{view.mission.text}</p>
+            {view.mission.lines.length > 0 && (
+              <>
+                <p className="mt-0.5 text-[13px] font-semibold text-text-2">Quà tặng kèm</p>
+                <Lines lines={view.mission.lines} tone="next" />
+              </>
+            )}
           </div>
         )}
         {thanks && <p className="text-[13.5px] text-text-2">{thanks}</p>}

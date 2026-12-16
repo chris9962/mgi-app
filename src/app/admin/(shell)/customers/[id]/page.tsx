@@ -238,7 +238,7 @@ function GiftCard({
             {banks.map((g) => (
               <tr key={g.customerBankId}>
                 <td className="font-semibold">{g.bankName}</td>
-                <td>{bankGiftLabel(g.amount)}</td>
+                <td>{bankGiftLabel(g.value)}</td>
                 <td>{bankTag(g.status, true)}</td>
                 <td>
                   <div className="flex flex-wrap items-center gap-2">
@@ -256,7 +256,7 @@ function GiftCard({
                           kind: "bank",
                           customerBankId: g.customerBankId,
                           bankName: g.bankName,
-                          amount: g.amount,
+                          value: g.value,
                         }}
                       />
                     )}
@@ -495,7 +495,7 @@ export default async function CustomerPage({
   );
   const info: InfoItem[] = [
     ["Họ tên", c.fullName],
-    ...(c.className ? ([["Lớp", c.className]] as InfoItem[]) : []),
+    ...(c.className ? ([["Đơn vị", c.className]] as InfoItem[]) : []),
     ["Trường", c.schoolName],
     ["SĐT", tel(c.phone)],
     ...(c.parentPhone ? ([["SĐT phụ huynh", tel(c.parentPhone)]] as InfoItem[]) : []),

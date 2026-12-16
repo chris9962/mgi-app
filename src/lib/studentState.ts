@@ -1,3 +1,4 @@
+import type { BankGift } from "./giftForm";
 import type { StudentGuideSteps } from "./guideSteps";
 import type { VoucherState } from "./voucherState";
 
@@ -24,6 +25,8 @@ export type StudentBankInfo = {
   appName: string | null;
   foundedYear: number | null;
   headquarters: string | null;
+  // Số tiền ghi trên thẻ ở bước Chọn ngân hàng; null khi mã sẽ chia là mã Công ty chuyển.
+  gift: BankGift | null;
 };
 
 export type CustomerBankStatus = "selected" | "pending" | "passed" | "failed";
@@ -43,6 +46,8 @@ export type StudentBank = {
   id: string;
   bankId: string;
   name: string;
+  // Ví giữ hướng dẫn 4 bước có mã giới thiệu, ngân hàng 2 bước (chốt 2026-12-16).
+  kind: "bank" | "wallet";
   appName: string | null;
   logoUrl: string | null;
   slot: number;
@@ -56,10 +61,10 @@ export type StudentBank = {
   openUrl: string | null;
   steps: StudentGuideSteps | null;
   slots: StudentPhotoSlot[];
-  // Quà của mã Ngân hàng tự chuyển, có từ lúc gửi kiểm tra. amount null là ví: quà cố định 80.000 xu và voucher.
-  gift: { amount: number | null; paid: boolean } | null;
+  // Quà của mã Ngân hàng tự chuyển, có từ lúc gửi kiểm tra.
+  gift: (BankGift & { paid: boolean }) | null;
   // Quà của mã Ngân hàng tự chuyển khi ngân hàng còn đang làm: hộp chúc mừng ghi đúng quà của ngân hàng kế (chốt 2026-12-11).
-  giftOffer: { amount: number | null } | null;
+  giftOffer: BankGift | null;
 };
 
 export type StudentState = {

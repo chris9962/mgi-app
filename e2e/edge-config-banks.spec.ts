@@ -51,6 +51,10 @@ async function putGuide(admin: Page, bankId: string, names: string[]) {
     seenGuideIds: [g.id],
   });
 }
+// Chỉ hướng dẫn của ví còn các bước có ô Mô tả (chốt 2026-12-16).
+const createWallet = (admin: Page, code: string, name: string) =>
+  createBank(admin, code, name, [], "50", "wallet");
+
 const guideDialog = (page: Page) => page.getByRole("dialog", { name: /Hướng dẫn mở tài khoản/ });
 const MISSING = "00000000-0000-4000-8000-00000000c0de";
 const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
@@ -80,7 +84,7 @@ test("Ngân hàng: tên liền 120 ký tự và tên có thẻ HTML: trang khôn
 }) => {
   test.setTimeout(90_000);
   await apiLogin(page, "zz_e2e_admin");
-  await createBank(page, "ZZCLONG", LONG_WORD);
+  await createWallet(page, "ZZCLONG", LONG_WORD);
   const html = `ZZE2E <b>đậm</b> & "nháy"`;
   await createBank(page, "ZZCHTML", html);
   for (const viewport of [{ width: 1366, height: 768 }, PHONE.viewport]) {
@@ -399,7 +403,7 @@ test("Hướng dẫn: ngân hàng mới ghi Chưa giao; thiếu link tải app, 
 }) => {
   test.setTimeout(90_000);
   await apiLogin(page, "zz_e2e_admin");
-  await createBank(page, "ZZCMOI", "ZZE2E Hướng dẫn mới");
+  await createWallet(page, "ZZCMOI", "ZZE2E Hướng dẫn mới");
   await open(page, "/banks");
   await expect(rowOf(page, "ZZE2E Hướng dẫn mới")).toContainText("Chưa giao");
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E Hướng dẫn mới" }).click();
@@ -450,7 +454,7 @@ test("Hướng dẫn: chữ đậm, màu chữ lưu được và mở lại còn
   page,
 }) => {
   await apiLogin(page, "zz_e2e_admin");
-  await createBank(page, "ZZCMAU", "ZZE2E Hướng dẫn có màu");
+  await createWallet(page, "ZZCMAU", "ZZE2E Hướng dẫn có màu");
   await open(page, "/banks");
   const trigger = page.getByRole("button", {
     name: "Hướng dẫn mở tài khoản ZZE2E Hướng dẫn có màu",
@@ -579,7 +583,7 @@ test("Hướng dẫn: bấm ảnh mẫu thì mở toàn màn hình, chuyển đ�
   page,
 }) => {
   await apiLogin(page, "zz_e2e_admin");
-  await createBank(page, "ZZCXEMMAU", "ZZE2E Xem ảnh mẫu");
+  await createWallet(page, "ZZCXEMMAU", "ZZE2E Xem ảnh mẫu");
   await open(page, "/banks");
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E Xem ảnh mẫu" }).click();
   const g = guideDialog(page);
@@ -634,7 +638,7 @@ test("Hướng dẫn: huỷ hộp chọn ảnh mẫu thì hộp Hướng dẫn v
   page,
 }) => {
   await apiLogin(page, "zz_e2e_admin");
-  await createBank(page, "ZZCHUYFILE", "ZZE2E Huỷ chọn ảnh");
+  await createWallet(page, "ZZCHUYFILE", "ZZE2E Huỷ chọn ảnh");
   await open(page, "/banks");
   await page.getByRole("button", { name: "Hướng dẫn mở tài khoản ZZE2E Huỷ chọn ảnh" }).click();
   const g = guideDialog(page);

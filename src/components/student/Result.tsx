@@ -49,11 +49,13 @@ const STATUS: Record<CustomerBankStatus, { label: string; tone: Tone }> = {
 function VoucherCard({
   state,
   voucher,
+  bankNumber,
   onGuide,
   onClaim,
 }: {
   state: StudentState;
   voucher: StudentVoucher;
+  bankNumber: number;
   onGuide: () => void;
   onClaim: () => void;
 }) {
@@ -69,9 +71,7 @@ function VoucherCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={titleId} className="flex items-center gap-2 text-[15px] font-semibold">
           <ShieldCheck size={18} aria-hidden className="flex-none text-accent-ink" />
-          <span className="wrap-anywhere">
-            {voucher.bankName ? `${product} - ${voucher.bankName}` : product}
-          </span>
+          <span className="wrap-anywhere">{`${product} (bank ${bankNumber})`}</span>
         </h2>
         {issued && (
           <button
@@ -333,6 +333,8 @@ export function Result({
           key={v.bankId ?? i}
           state={state}
           voucher={v}
+          // Voucher có từ ngân hàng Đạt thứ 2, xếp theo thứ tự cấp: voucher đầu là bank 2 (chốt 2026-12-16).
+          bankNumber={i + 2}
           onGuide={() => setGuiding(true)}
           onClaim={() => setClaiming(v)}
         />

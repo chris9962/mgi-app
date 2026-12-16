@@ -38,10 +38,17 @@ for (const scope of [":root {", ':root[data-theme="dark"] {']) {
       expect(ratio(t("warn-ink"), t("card"))).toBeGreaterThanOrEqual(4.5);
       expect(ratio(t("warn"), t("card"))).toBeGreaterThanOrEqual(3);
     });
+    test("chữ và voucher dưới tên ví trên nền thẻ ≥ 4.5", () =>
+      expect(ratio(t("gift-ink"), t("card"))).toBeGreaterThanOrEqual(4.5));
     test("chữ và viền nhãn viền xanh trên nền thẻ ≥ 4.5", () =>
       expect(ratio(t("ok-ink"), t("card"))).toBeGreaterThanOrEqual(4.5));
   });
 }
+
+test("chữ trắng trên dải băng tiền tặng ≥ 4.5 ở cả hai đầu của nền", () => {
+  for (const name of ["gift", "gift-end"])
+    expect(ratio(token(":root {", "on-gift"), token(":root {", name))).toBeGreaterThanOrEqual(4.5);
+});
 
 describe("tương phản WCAG AA trong hướng dẫn mở tài khoản", () => {
   const guideCss = readFileSync(new URL("../../src/lib/guideEditor.css", import.meta.url), "utf8");

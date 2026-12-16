@@ -112,9 +112,8 @@ export function EditDetailsDialog({
         />
         <TextField
           name="className"
-          label="Lớp (không bắt buộc)"
+          label="Đơn vị: Ấp | lớp"
           autoComplete="off"
-          autoCapitalize="characters"
           defaultValue={state.customer.className}
           error={errors.className}
           disabled={locked}

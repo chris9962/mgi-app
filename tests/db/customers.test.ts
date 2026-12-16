@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { TEST_NAME, cleanTestUsers, firstGuideId, makeActor, TEST_QR_KEY } from "./helpers";
+import {
+  TEST_NAME,
+  cleanTestUsers,
+  firstGuideId,
+  makeActor,
+  TEST_OPEN_URL,
+  TEST_QR_KEY,
+} from "./helpers";
 import { db } from "../../src/server/db/client";
 import { customerBanks, customers } from "../../src/server/db/schema";
 import { createBank, setBankActive } from "../../src/server/banks";
@@ -58,8 +65,7 @@ const addCode = async (bankKey: string, name: string, schoolIds: string[], quota
       displayName: TEST_NAME + name,
       code: name,
       qrKey: TEST_QR_KEY,
-      giftAmount: "30000",
-      openUrl: "",
+      openUrl: TEST_OPEN_URL,
       monthlyQuota: String(quota),
       priority: "0",
       schoolIds,
@@ -72,7 +78,7 @@ const addCode = async (bankKey: string, name: string, schoolIds: string[], quota
 const form = (extra: Record<string, unknown> = {}) => ({
   schoolId,
   fullName: "  Trần   Minh Anh ",
-  className: "11 a3",
+  className: " Ấp  Phú Hoà ",
   phone: "0987654321",
   dob: "2000-01-01",
   consent: true,
@@ -135,7 +141,7 @@ describe("B1 khai thông tin", () => {
     const fails = (extra: Record<string, unknown>) =>
       CustomerForm.safeParse(form(extra)).success === false;
     expect(fails({ fullName: " " })).toBe(true);
-    expect(fails({ className: "A".repeat(21) })).toBe(true);
+    expect(fails({ className: "A".repeat(31) })).toBe(true);
     expect(fails({ phone: "09876543210" })).toBe(true);
     expect(fails({ schoolId: "abc" })).toBe(true);
   });
@@ -177,13 +183,13 @@ describe("B1 khai thông tin", () => {
     });
   });
 
-  test("lưu hồ sơ: lớp viết hoa bỏ khoảng trắng, họ tên gọn khoảng trắng, name_search bỏ dấu, IP", async () => {
+  test("lưu hồ sơ: đơn vị giữ đúng chữ, họ tên và đơn vị gọn khoảng trắng, name_search bỏ dấu, IP", async () => {
     const r = await createCustomer(CustomerForm.parse(form()), "203.0.113.7");
     if (!r.ok) throw new Error(r.message);
     const [row] = await db.select().from(customers).where(eq(customers.id, r.id));
     expect(row).toMatchObject({
       fullName: "Trần Minh Anh",
-      className: "11A3",
+      className: "Ấp Phú Hoà",
       nameSearch: "tran minh anh",
       phone: "0987654321",
       status: "new",

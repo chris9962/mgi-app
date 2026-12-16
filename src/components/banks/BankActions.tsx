@@ -66,6 +66,7 @@ export function BankActions({
         <GuideDialog
           bankId={bank.id}
           bankName={bank.name}
+          kind={bank.kind}
           appName={bank.appName}
           onClose={() => {
             close();

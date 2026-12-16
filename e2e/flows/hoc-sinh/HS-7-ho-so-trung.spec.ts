@@ -62,7 +62,7 @@ test("Học sinh khai trùng hồ sơ, mở link đăng nhập nhân viên gửi
 
   await test.step("Khai lại họ tên, lớp, SĐT như hồ sơ cũ", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).pressSequentially(NAME, { delay: 40 });
-    await page.getByLabel("Lớp").pressSequentially(CLASS, { delay: 40 });
+    await page.getByLabel("Đơn vị: Ấp | lớp").pressSequentially(CLASS, { delay: 40 });
     await page.getByLabel("Ngày sinh").fill(DOB);
     await page.getByLabel("SĐT", { exact: true }).pressSequentially(PHONE_NUMBER, { delay: 40 });
     await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT_PHONE, { delay: 40 });

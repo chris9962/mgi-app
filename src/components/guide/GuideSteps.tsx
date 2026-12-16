@@ -11,10 +11,32 @@ import { GuideView } from "./GuideView";
 // label: chữ thường của tiêu đề cho nút số.
 export type GuideItem = { key: string; title: ReactNode; label: string; body: ReactNode };
 
+// Hướng dẫn 2 bước của ngân hàng: hàng số bước kèm nút video dính ở trên khi cuộn (phác thảo 2026-12-16).
+// top: mép dưới của thanh bước và thanh tab. below: chiều cao các thanh dính che tiêu đề, không tính thanh bước vì trang đã có scroll-padding-top.
+export type PinnedTrack = { top: string; below: string; video: ReactNode };
+
+type PagerProps = { items: GuideItem[]; storageKey?: string; pinned?: PinnedTrack };
+
 // Chỉ còn cách xem từng bước, bỏ cách xếp dọc và nút đổi cách xem (chốt 2026-12-08).
-export function GuideSteps({ items, storageKey }: { items: GuideItem[]; storageKey?: string }) {
-  if (!items.length) return null;
-  return <GuidePager items={items} storageKey={storageKey} />;
+export function GuideSteps(props: PagerProps) {
+  if (!props.items.length) return null;
+  return <GuidePager {...props} />;
+}
+
+// Đường kẻ dưới hàng số bước chỉ hiện lúc hàng đang dính. Trong hộp Mở thêm ngân hàng thì phần cuộn là thân hộp.
+function watchPinned(el: HTMLElement | null) {
+  if (!el) return;
+  const observer = new IntersectionObserver(
+    ([entry]) =>
+      el.toggleAttribute("data-stuck", entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+    {
+      root: el.closest("[data-sheet-body]"),
+      rootMargin: `-${(parseFloat(getComputedStyle(el).top) || 0) + 1}px 0px 0px 0px`,
+      threshold: 1,
+    },
+  );
+  observer.observe(el);
+  return () => observer.disconnect();
 }
 
 const stepStorage = (key: string) => `guide-step:${key}`;
@@ -31,7 +53,7 @@ function savedIndex(storageKey?: string): number {
 // Vuốt ngang trên vùng nội dung đổi bước.
 const SWIPE_PX = 60;
 
-function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: string }) {
+function GuidePager({ items, storageKey, pinned }: PagerProps) {
   const [index, setIndex] = useState(() => savedIndex(storageKey));
   const [back, setBack] = useState(false);
   const track = useRef<HTMLOListElement>(null);
@@ -49,8 +71,12 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
         sessionStorage.setItem(stepStorage(storageKey), String(to));
       } catch {}
     // Bấm Tiếp tục ở cuối bước dài: kéo hàng số về trong màn hình, tiêu điểm sang tiêu đề bước mới.
-    track.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    if (!pinned) track.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      // Hàng số bước luôn trong màn hình: chỉ cần tiêu đề bước mới không nằm dưới các thanh dính.
+      if (pinned) heading.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
   }
 
   function onTouchStart(e: TouchEvent) {
@@ -70,38 +96,57 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
     go(dx < 0 ? at + 1 : at - 1);
   }
 
+  const numbers = (
+    <ol
+      ref={track}
+      aria-label="Các bước"
+      className={clsx(
+        "flex items-center",
+        pinned ? "flex-1" : "scroll-mt-[calc(var(--steps-h)+4.5rem)]",
+      )}
+    >
+      {items.map((it, i) => (
+        <li key={it.key} className={clsx("flex items-center", i > 0 && "flex-1")}>
+          {i > 0 && <span aria-hidden className="-mx-1.5 h-0.5 flex-1 bg-line" />}
+          <button
+            type="button"
+            aria-label={`Bước ${i + 1}: ${it.label}`}
+            aria-current={i === at ? "step" : undefined}
+            onClick={() => go(i)}
+            className="grid size-11 flex-none place-items-center rounded-full"
+          >
+            <span
+              aria-hidden
+              className={clsx(
+                "grid size-8 place-items-center rounded-full border-[1.5px] text-sm font-bold transition-colors duration-200",
+                i === at
+                  ? "border-accent bg-accent text-on-accent ring-3 ring-accent-soft"
+                  : "border-field-border bg-card text-text-2",
+              )}
+            >
+              {i + 1}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <ol
-        ref={track}
-        aria-label="Các bước"
-        className="flex scroll-mt-[calc(var(--steps-h)+4.5rem)] items-center"
-      >
-        {items.map((it, i) => (
-          <li key={it.key} className={clsx("flex items-center", i > 0 && "flex-1")}>
-            {i > 0 && <span aria-hidden className="-mx-1.5 h-0.5 flex-1 bg-line" />}
-            <button
-              type="button"
-              aria-label={`Bước ${i + 1}: ${it.label}`}
-              aria-current={i === at ? "step" : undefined}
-              onClick={() => go(i)}
-              className="grid size-11 flex-none place-items-center rounded-full"
-            >
-              <span
-                aria-hidden
-                className={clsx(
-                  "grid size-8 place-items-center rounded-full border-[1.5px] text-sm font-bold transition-colors duration-200",
-                  i === at
-                    ? "border-accent bg-accent text-on-accent ring-3 ring-accent-soft"
-                    : "border-field-border bg-card text-text-2",
-                )}
-              >
-                {i + 1}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
+      {pinned ? (
+        <div
+          ref={watchPinned}
+          style={{ top: pinned.top }}
+          // pt-1: thanh tab cao 62 tới 64 px tuỳ logo, phần lệch so với top che khoảng đệm này chứ không che nút video.
+          className="sticky z-[9] -mx-4 -mt-1 -mb-2 flex items-center gap-3 border-b border-transparent bg-bg px-4 pt-1 pb-2 transition-colors data-stuck:border-line"
+        >
+          {numbers}
+          {pinned.video}
+        </div>
+      ) : (
+        numbers
+      )}
       <div
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
@@ -115,6 +160,7 @@ function GuidePager({ items, storageKey }: { items: GuideItem[]; storageKey?: st
           <h3
             ref={heading}
             tabIndex={-1}
+            style={pinned && { scrollMarginTop: pinned.below }}
             className="text-[15.5px] leading-snug font-bold outline-none"
           >
             {item.title}
@@ -228,6 +274,43 @@ export function StepClip({ url, alt, width }: { url: string; alt: string; width?
     <>
       {width ? cover : <div className="relative min-h-[267px] flex-1">{cover}</div>}
       {open && <VideoLightbox src={url} title={alt} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+// Nút xem video của ngân hàng, có ở mọi bước (chốt 2026-12-16). Ảnh bìa là khung đầu của video.
+export function GuideVideoButton({ url, title }: { url: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="flex min-h-12 flex-none items-center gap-2 rounded-xl border border-accent bg-card py-1 pr-2.5 pl-1 text-left text-[13px] leading-tight font-semibold text-accent-ink"
+      >
+        <span
+          aria-hidden
+          className="relative grid h-10 w-[30px] flex-none place-items-center overflow-hidden rounded-lg bg-black"
+        >
+          {/* #t=0.1: Safari trên iPhone chỉ vẽ khung đầu làm ảnh bìa khi có mốc thời gian. */}
+          <video
+            src={`${url}#t=0.1`}
+            preload="metadata"
+            muted
+            playsInline
+            tabIndex={-1}
+            className="pointer-events-none size-full object-cover opacity-75"
+          />
+          <Play size={15} className="absolute fill-current text-white" />
+        </span>
+        <span>
+          Xem video
+          <br />
+          hướng dẫn
+        </span>
+      </button>
+      {open && <VideoLightbox src={url} title={title} onClose={() => setOpen(false)} />}
     </>
   );
 }

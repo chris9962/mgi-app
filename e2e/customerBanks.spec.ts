@@ -34,7 +34,7 @@ async function studentWithTwoBanks(browser: Browser) {
   ).newPage();
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
   await page.getByLabel("Họ và tên", { exact: true }).fill(STUDENT);
-  await page.getByLabel("Lớp").fill("10a1");
+  await page.getByLabel("Đơn vị: Ấp | lớp").fill("10A1");
   await page.getByLabel("Ngày sinh").fill("01/01/2000");
   await page.getByLabel("SĐT", { exact: true }).fill("0977555777");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();

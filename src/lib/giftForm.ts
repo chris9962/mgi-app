@@ -7,9 +7,27 @@ export const GIFT_AMOUNT = 20_000;
 export const giftAmountLabel = (count = 1) =>
   `${(GIFT_AMOUNT * count).toLocaleString("vi-VN")} đồng`;
 
-// Mã Ngân hàng tự chuyển: số tiền của mã; ví không có số tiền, quà cố định 80.000 xu và voucher (chốt 2026-12-10, số xu chốt 2026-12-14).
-export const bankGiftLabel = (amount: number | null) =>
-  amount === null ? "80.000 xu và voucher" : `${amount.toLocaleString("vi-VN")} đồng`;
+// Quà ngân hàng tự chuyển đi theo ngân hàng, không theo mã giới thiệu (chốt 2026-12-16): ngân hàng tặng tiền, ví tặng xu kèm voucher trong app của ví.
+export type BankGift = { amount: number; coins: boolean };
+
+export const GIFT_AMOUNT_DEFAULT = 30_000;
+export const GIFT_COINS_DEFAULT = 80_000;
+
+export const bankGiftOf = (bank: {
+  kind: "bank" | "wallet";
+  giftAmount: number;
+  giftCoins: number;
+}): BankGift =>
+  bank.kind === "wallet"
+    ? { amount: bank.giftCoins, coins: true }
+    : { amount: bank.giftAmount, coins: false };
+
+export const bankGiftLabel = ({ amount, coins }: BankGift) =>
+  `${amount.toLocaleString("vi-VN")} ${coins ? "xu và voucher" : "đồng"}`;
+
+// Dải băng trên thẻ ngân hàng chỉ đủ chỗ cho số; chữ "và voucher" của ví nằm dưới tên.
+export const giftRibbon = ({ amount, coins }: BankGift) =>
+  `${amount.toLocaleString("vi-VN")}${coins ? " xu" : "đ"}`;
 
 const BAD = "Dữ liệu không hợp lệ.";
 

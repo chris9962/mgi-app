@@ -22,3 +22,11 @@ test("điều khoản ghi tên pháp nhân và địa chỉ của bên kiểm so
   expect(company).toContain("Công ty TNHH Minh Group ST");
   expect(address).toContain("Số 240, ấp Long Thành, Xã Tân Long, Thành phố Cần Thơ");
 });
+
+test("điều khoản gọi ô Đơn vị là đơn vị (ấp hoặc lớp), không còn ghi riêng lớp", () => {
+  const unit = "đơn vị (ấp hoặc lớp)";
+  expect(linesOf("Dữ liệu thu thập")[0]).toContain(unit);
+  const lines = CONSENT_SECTIONS.flatMap((s) => s.lines);
+  expect(lines.filter((l) => l.includes(unit))).toHaveLength(3);
+  expect(lines.filter((l) => l.replaceAll(unit, "").includes("lớp"))).toEqual([]);
+});

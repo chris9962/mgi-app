@@ -45,6 +45,8 @@ import type {
   CustomerSelfEditValues,
 } from "@/lib/customerForm";
 import { voucherPhone } from "@/lib/customerForm";
+import type { GiftPayer } from "@/lib/codeForm";
+import { bankGiftOf } from "@/lib/giftForm";
 import {
   photosEditable,
   type StudentBank,
@@ -84,6 +86,9 @@ type Candidate = {
   bankAppName: string | null;
   bankFoundedYear: number | null;
   bankHeadquarters: string | null;
+  bankGiftAmount: number;
+  bankGiftCoins: number;
+  giftPayer: GiftPayer;
   bankSort: number;
   code: string | null;
   guideId: string;
@@ -113,6 +118,9 @@ async function loadCandidates(
       bankAppName: banks.appName,
       bankFoundedYear: banks.foundedYear,
       bankHeadquarters: banks.headquarters,
+      bankGiftAmount: banks.giftAmount,
+      bankGiftCoins: banks.giftCoins,
+      giftPayer: referralCodes.giftPayer,
       bankSort: banks.sortOrder,
       code: referralCodes.code,
       guideId: referralCodes.guideId,
@@ -178,6 +186,15 @@ function banksOf(candidates: Candidate[]): ProgramBank[] {
       appName: c.bankAppName,
       foundedYear: c.bankFoundedYear,
       headquarters: c.bankHeadquarters,
+      // Mã Công ty chuyển không có tiền của ngân hàng: xem đúng mã sẽ chia cho học sinh.
+      gift:
+        pickCode(candidates, c.bankId).giftPayer === "bank"
+          ? bankGiftOf({
+              kind: c.bankKind,
+              giftAmount: c.bankGiftAmount,
+              giftCoins: c.bankGiftCoins,
+            })
+          : null,
     }));
 }
 
@@ -519,7 +536,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       openUrl: referralCodes.openUrl,
       kind: banks.kind,
       giftPayer: referralCodes.giftPayer,
-      giftAmount: referralCodes.giftAmount,
+      giftAmount: banks.giftAmount,
+      giftCoins: banks.giftCoins,
       giftPaidAt: customerBanks.giftPaidAt,
     })
     .from(customerBanks)
@@ -566,6 +584,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       id: r.id,
       bankId: r.bankId,
       name: r.name,
+      kind: r.kind,
       appName: r.appName,
       logoUrl: await sign(r.logoKey),
       slot: r.slot,
@@ -594,12 +613,9 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       ),
       gift:
         r.status !== "selected" && r.giftPayer === "bank"
-          ? { amount: r.kind === "wallet" ? null : r.giftAmount, paid: r.giftPaidAt !== null }
+          ? { ...bankGiftOf(r), paid: r.giftPaidAt !== null }
           : null,
-      giftOffer:
-        r.status === "selected" && r.giftPayer === "bank"
-          ? { amount: r.kind === "wallet" ? null : r.giftAmount }
-          : null,
+      giftOffer: r.status === "selected" && r.giftPayer === "bank" ? bankGiftOf(r) : null,
     })),
   );
 }

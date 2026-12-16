@@ -7,6 +7,7 @@ import {
   firstGuideId,
   fakeStore,
   makeActor,
+  TEST_OPEN_URL,
   TEST_QR_KEY,
 } from "./helpers";
 import { db } from "../../src/server/db/client";
@@ -161,8 +162,7 @@ beforeAll(async () => {
         displayName: TEST_NAME + "Ảnh " + k,
         code: "PH-" + k,
         qrKey: TEST_QR_KEY,
-        giftAmount: "30000",
-        openUrl: "",
+        openUrl: TEST_OPEN_URL,
         monthlyQuota: "100",
         priority: "0",
         schoolIds: [schoolId],
@@ -596,8 +596,7 @@ describe("các bước hướng dẫn trên web học sinh", () => {
           displayName: TEST_NAME + "Ảnh A",
           code: "PH-A",
           qrKey: TEST_QR_KEY,
-          giftAmount: "30000",
-          openUrl: "",
+          openUrl: TEST_OPEN_URL,
           monthlyQuota: "100",
           priority: "0",
           schoolIds: [schoolId],

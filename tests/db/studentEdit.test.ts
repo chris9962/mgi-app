@@ -73,7 +73,7 @@ describe("học sinh sửa thông tin trước khi gửi kiểm tra", () => {
     expect(after).toMatchObject({
       fullName: "Tên Mới",
       nameSearch: "ten moi",
-      className: "11B2",
+      className: "11 b2",
       phone: "0910000799",
       status: "new",
     });
@@ -138,7 +138,7 @@ describe("học sinh sửa họ tên, lớp, SĐT phụ huynh tới khi có ngâ
     expect(await fresh(c)).toMatchObject({
       fullName: "Tên Đã Gửi",
       nameSearch: "ten da gui",
-      className: "12C1",
+      className: "12 c1",
       phone: "0910000900",
       status: "pending_review",
     });
@@ -159,7 +159,7 @@ describe("học sinh sửa họ tên, lớp, SĐT phụ huynh tới khi có ngâ
         before: { fullName: "Học Sinh Sửa", className: "10A1", phone: c.phone },
         after: {
           fullName: "Tên Đã Gửi",
-          className: "12C1",
+          className: "12 c1",
           dob: "2000-01-01",
           phone: "0910000900",
           parentPhone: null,
