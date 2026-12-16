@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { PVI_PREFIX, readPviConfig, type PviConfig } from "./config";
+import { pviBase, readPviConfig, TEST_PROXY_HEADER, type PviConfig } from "./config";
 
 // Bảng mã lỗi của tài liệu PVI, từ -555 trở xuống là mã mgst-app đo được 2026-09-03 và 2026-09-07.
 const MESSAGES: Record<string, string> = {
@@ -76,9 +76,12 @@ export async function pviRequest(config: PviConfig, endpoint: string, body: Raw)
   let response: Response;
   let text: string;
   try {
-    response = await fetch(`${PVI_PREFIX[config.env]}/${endpoint}`, {
+    response = await fetch(`${pviBase(config)}/${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(config.testProxy && { [TEST_PROXY_HEADER]: config.testProxy.token }),
+      },
       body: JSON.stringify(body),
       cache: "no-store",
       signal: AbortSignal.timeout(config.timeoutMs),

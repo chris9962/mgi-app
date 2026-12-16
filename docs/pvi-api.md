@@ -26,6 +26,21 @@ PVI chặn theo IP. IP của máy chạy worker phải nằm trong danh sách ch
 | `bun run pvi:worker` | Chạy thường trực |
 | `bash deploy/worker-pvi.sh` | Dựng image, chạy kiểm, thay container |
 
+## 1b. Proxy gọi bản test từ máy cá nhân
+
+PVI chỉ nhận IP của máy chủ. Máy cá nhân gọi `POST https://admin.mgst.com.vn/api/admin/pvi-test/<API>`, máy chủ chuyển nguyên văn body tới `piastest.pvi.com.vn`.
+
+- Proxy luôn gọi bản test, không đọc `PVI_API_ENV`. CpId và Key của bản test và bản thật là cùng một bộ (đối chiếu 2026-12-16), nên chỉ địa chỉ quyết định đơn là thử hay thật.
+- API được phép: `TaoDon_TNCN_HSGV`, `TaoDon_XeMay`, `TaoDon_HSDD_CP`, `GetPolicyNumber`, `Get_DanhMuc`.
+- Máy gọi gửi token ở header `x-pvi-proxy-token`. Token sai, API lạ hoặc máy chủ chưa đặt token thì proxy trả 404.
+
+| Máy | Biến trong `.env.local` |
+|---|---|
+| Máy chủ | `PVI_TEST_PROXY_TOKEN` |
+| Máy cá nhân | `PVI_API_ENV=test`, `PVI_TEST_PROXY_URL=https://admin.mgst.com.vn/api/admin/pvi-test`, `PVI_TEST_PROXY_TOKEN` giống máy chủ, cùng `PVI_API_CPID`, `PVI_API_KEY`, `PVI_API_CERTIFICATE_EMAIL` |
+
+Kiểm từ máy cá nhân: `bun run pvi:check`. Tắt proxy: xoá `PVI_TEST_PROXY_TOKEN` trên máy chủ rồi dựng lại container app.
+
 ## 2. Loại bảo hiểm
 
 | Loại | Cách tạo | Số in trên giấy |

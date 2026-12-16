@@ -512,6 +512,7 @@ Script dừng khi chạy ngoài `/opt/mgi-bank-test` hoặc khi `DATABASE_URL` k
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | thông báo đẩy | cặp khoá Web Push cho app, worker PVI, worker Zalo, ops-watch. Thiếu thì thông báo vẫn ghi vào chuông, không đẩy về điện thoại, và khối Thông báo ở trang Cá nhân ẩn. Sinh một lần bằng `bunx web-push generate-vapid-keys`; đổi khoá thì mọi máy phải bật lại thông báo |
 | `VAPID_SUBJECT` | không | địa chỉ liên hệ gửi kèm khoá, mặc định `mailto:admin@mgst.com.vn` |
 | `PVI_API_TIMEOUT_MS`, `PVI_API_SIGN_UPPERCASE` | không | hạn một lời gọi PVI, mặc định 30000; chữ ký viết hoa khi đặt `1` |
+| `PVI_TEST_PROXY_TOKEN` | không | mở proxy gọi bản test của PVI (`docs/pvi-api.md` mục 1b). Trống thì proxy trả 404 |
 | `S3_QUOTA_GB` | không | hạn mức bucket ảnh, ô S3 của Trang 18 hiện phần trăm |
 | `S3_TIMEOUT_MS` | không | hạn giờ mỗi lệnh S3, mặc định 60000 |
 | `OCR_TIMEOUT_MS` | không | hạn đọc một ảnh của worker kiểm ảnh, mặc định 120000 |

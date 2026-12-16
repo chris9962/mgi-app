@@ -1,7 +1,7 @@
 import { Client } from "pg";
 import { pool } from "../src/server/db/client";
 import { PVI_CHANNEL } from "../src/server/insuranceOrders";
-import { PVI_PREFIX, readPviConfig } from "../src/server/pvi/config";
+import { pviBase, readPviConfig } from "../src/server/pvi/config";
 import { realDeps, runPviRound } from "../src/server/pvi/worker";
 import { schoolsFlag } from "../src/server/workerFlags";
 import { notifyPviRound } from "../src/server/workerNotices";
@@ -40,7 +40,7 @@ async function main() {
   const checkOnly = process.argv.includes("--check");
   const schoolIds = schoolsFlag(process.argv);
   const config = readPviConfig();
-  log(config ? `PVI ${config.env}, ${PVI_PREFIX[config.env]}` : "chưa cấu hình PVI_API_*");
+  log(config ? `PVI ${config.env}, ${pviBase(config)}` : "chưa cấu hình PVI_API_*");
 
   // Sai cấu hình mà chạy tiếp thì từng đơn một bị đẩy sang làm tay. Lỗi mạng thì vẫn chạy, đơn tự thử lại.
   const access = await checkPviAccess();

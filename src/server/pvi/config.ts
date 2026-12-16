@@ -15,7 +15,13 @@ export type PviConfig = {
   certificateEmail: string;
   timeoutMs: number;
   signUppercase: boolean;
+  testProxy?: { url: string; token: string };
 };
+
+export const TEST_PROXY_HEADER = "x-pvi-proxy-token";
+
+export const pviBase = (config: PviConfig): string =>
+  config.testProxy?.url ?? PVI_PREFIX[config.env];
 
 const read = (name: string) => (process.env[name] ?? "").trim();
 
@@ -26,13 +32,20 @@ export function readPviConfig(): PviConfig | null {
   const certificateEmail = read("PVI_API_CERTIFICATE_EMAIL");
   if (!cpId || !key || !certificateEmail) return null;
   const timeout = Number(read("PVI_API_TIMEOUT_MS"));
+  // Quên đặt biến thì là test: máy thử không được tạo hợp đồng thật.
+  const env = read("PVI_API_ENV") === "prod" ? "prod" : "test";
+  const proxyUrl = read("PVI_TEST_PROXY_URL").replace(/\/+$/, "");
   return {
-    // Quên đặt biến thì là test: máy thử không được tạo hợp đồng thật.
-    env: read("PVI_API_ENV") === "prod" ? "prod" : "test",
+    env,
     cpId,
     key,
     certificateEmail,
     timeoutMs: timeout > 0 ? timeout : 30_000,
     signUppercase: read("PVI_API_SIGN_UPPERCASE") === "1",
+    // Proxy chỉ tới piastest: bản thật mà đi qua đây thì đơn nằm ở bản test, khách không có hợp đồng.
+    testProxy:
+      env === "test" && proxyUrl
+        ? { url: proxyUrl, token: read("PVI_TEST_PROXY_TOKEN") }
+        : undefined,
   };
 }
