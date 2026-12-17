@@ -26,6 +26,7 @@ import { orderTag } from "@/components/insurance/orderView";
 import { TopBar } from "@/components/shell/TopBar";
 import { BackLink } from "@/components/ui/BackLink";
 import { Card } from "@/components/ui/Card";
+import { CopyIconButton } from "@/components/ui/CopyIconButton";
 import { DataTable, TableHead } from "@/components/ui/DataTable";
 import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { StatusTag } from "@/components/ui/StatusTag";
@@ -434,8 +435,9 @@ function InsuranceCard({ c, v, user }: { c: CustomerDetail; v: DetailVoucher; us
         items={[
           [
             "Mã voucher",
-            <span key="v" className="font-mono">
+            <span key="v" className="inline-flex items-center font-mono">
               {v.code}
+              <CopyIconButton value={v.code} label="Mã voucher" />
             </span>,
           ],
           ...(order

@@ -2,9 +2,10 @@
 
 import { clsx } from "clsx";
 import { ClipboardPaste } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { AddressField } from "@/components/ui/AddressField";
 import { Button } from "@/components/ui/Button";
+import { CharCount } from "@/components/ui/CharCount";
 import { DateField } from "@/components/ui/DateField";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, inputClass } from "@/components/ui/Field";
@@ -133,7 +134,7 @@ export function OrderDialog({
   const text = (
     key: Exclude<keyof OrderFormState, "product">,
     label: string,
-    rest: React.InputHTMLAttributes<HTMLInputElement> = {},
+    rest: Partial<ComponentProps<typeof TextField>> = {},
   ) => (
     <TextField
       label={label}
@@ -259,6 +260,8 @@ export function OrderDialog({
                 required: forStudent,
                 inputMode: "numeric",
                 autoComplete: "off",
+                maxLength: 12,
+                labelAppend: <CharCount value={values.idNumber} max={12} />,
               })}
             {isDay(values.dob) &&
               isUnder18(values.dob, vietnamDay()) &&

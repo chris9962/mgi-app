@@ -11,6 +11,7 @@ export function Field({
   hint,
   hideLabel = false,
   required = false,
+  labelAppend,
   children,
 }: {
   id: string;
@@ -19,6 +20,7 @@ export function Field({
   hint?: string;
   hideLabel?: boolean;
   required?: boolean;
+  labelAppend?: ReactNode;
   children: ReactNode;
 }) {
   const labelEl = (
@@ -29,12 +31,15 @@ export function Field({
   return (
     <div className="flex flex-col gap-1.5">
       {/* Dấu * nằm ngoài label: tên ô vẫn đúng chữ của nhãn, ô báo bắt buộc bằng aria-required. */}
-      {required && !hideLabel ? (
+      {(required || labelAppend) && !hideLabel ? (
         <div className="text-[13px]">
           {labelEl}
-          <span aria-hidden="true" className="text-danger">
-            {" *"}
-          </span>
+          {required && (
+            <span aria-hidden="true" className="text-danger">
+              {" *"}
+            </span>
+          )}
+          {labelAppend}
         </div>
       ) : (
         labelEl
