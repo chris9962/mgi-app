@@ -12,7 +12,31 @@ if (new URL(process.env.DATABASE_URL!).pathname !== `/${VIDEO_DB}`)
   throw new Error(`Worker giả của video chỉ chạy trên DB ${VIDEO_DB}.`);
 
 const sent = new Map<string, PviOrder>();
-const serial = (o: PviOrder) => `26/11/XM/${o.code.slice(-3).padStart(6, "0")}`;
+const serial = (o: PviOrder) =>
+  o.product === "student"
+    ? `26/21/03/HSGV/${o.code.slice(-3).padStart(7, "0")}`
+    : `26/11/XM/${o.code.slice(-3).padStart(6, "0")}`;
+const period = (o: PviOrder): [string, string] => [
+  "Thời hạn",
+  `${formatDay(o.startDate)} - ${formatDay(o.endDate)}`,
+];
+const screenOf = (o: PviOrder) =>
+  o.product === "student"
+    ? certificateScreen("Tai nạn học sinh, sinh viên 24/24", [
+        ["Số", serial(o)],
+        ["Bên mua bảo hiểm", o.parentName || o.fullName],
+        ["Người được bảo hiểm", o.fullName],
+        ["Ngày sinh", formatDay(o.dob!)],
+        ["Số tiền bảo hiểm", `${o.sumInsured.toLocaleString("vi-VN")} đồng`],
+        period(o),
+      ])
+    : certificateScreen("Xe máy", [
+        ["Số giấy chứng nhận", serial(o)],
+        ["Chủ xe", o.fullName],
+        ["Địa chỉ", o.address],
+        ["Biển số xe", o.licensePlate],
+        period(o),
+      ]);
 
 await runZaloQueue(async () => ({ ok: true, providerMessageId: null }), [VIDEO_SCHOOL.id]);
 await runPviRound(
@@ -30,17 +54,7 @@ await runPviRound(
         : null;
     },
     saveCertificate: async (id) => {
-      const o = sent.get(id)!;
-      const put = await putImage(
-        await certificateScreen("Xe máy", [
-          ["Số giấy chứng nhận", serial(o)],
-          ["Chủ xe", o.fullName],
-          ["Địa chỉ", o.address],
-          ["Biển số xe", o.licensePlate],
-          ["Thời hạn", `${formatDay(o.startDate)} - ${formatDay(o.endDate)}`],
-        ]),
-        "certificates",
-      );
+      const put = await putImage(await screenOf(sent.get(id)!), "certificates");
       return put.ok
         ? { ok: true, key: put.key }
         : { ok: false, pviFault: false, reason: put.message };
