@@ -40,10 +40,10 @@ describe("QR của trường có logo công ty", () => {
     ];
     expect([info.width, info.height]).toEqual([2352, 2352]);
     for (const [x, y] of [
-      [918, 918],
-      [1433, 918],
-      [918, 1433],
-      [1433, 1433],
+      [1176, 918],
+      [1433, 1176],
+      [1176, 1433],
+      [918, 1176],
       [960, 960],
     ])
       expect([x, y, ...pixel(x, y)]).toEqual([x, y, 255, 255, 255]);
