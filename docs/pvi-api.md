@@ -48,7 +48,7 @@ Kiểm từ máy cá nhân: `bun run pvi:check`. Tắt proxy: xoá `PVI_TEST_PRO
 |---|---|---|
 | Xe máy | `TaoDon_XeMay` | Số seri |
 | Tai nạn hộ sử dụng điện | `TaoDon_HSDD_CP` | Số GCN |
-| Tai nạn học sinh | `TaoDon_TNCN_HSGV`, sản phẩm HSSV 24/24 `010301` | Chưa xem được giấy của PVI, app hiện số hợp đồng |
+| Tai nạn học sinh | `TaoDon_TNCN_HSGV`, sản phẩm HSSV 24/24 `010301` | Số hợp đồng `PolicyNumber`, đúng số in trên giấy (bản test, 2026-12-17) |
 
 Có ba sản phẩm, đều 1 năm, không có gói. Phí và số tiền bảo hiểm nằm ở `PRODUCT_PRICE` trong `src/lib/insurance.ts`.
 
