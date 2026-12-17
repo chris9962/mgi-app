@@ -1,7 +1,8 @@
 import { BRAND_NAME } from "./brand";
 
 // Đổi câu chữ ở CONSENT_SECTIONS thì đổi số này: hồ sơ lưu số phiên bản để biết học sinh đã đồng ý nội dung nào, khác bản này thì web hỏi lại.
-export const CONSENT_VERSION = "2026-12-17";
+// Riêng lần thêm CCCD ngày 2026-12-17 giữ số cũ: production chỉ có hồ sơ thử, chủ dự án chốt không hỏi lại.
+export const CONSENT_VERSION = "2026-12-16";
 
 export const CONSENT_TITLE = "Điều khoản xử lý dữ liệu cá nhân";
 
