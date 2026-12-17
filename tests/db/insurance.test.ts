@@ -124,107 +124,76 @@ afterAll(cleanTestUsers);
 
 describe("CCCD của học sinh", () => {
   const OTHER = "079210009999";
-  const savedNumbers = async (o: { id: string; customerId: string }) => [
-    (await orderRow(o.id)).idNumber,
-    (await customerRow(o.customerId)).idNumber,
-  ];
-  const create = async (
-    c: { customerId: string; voucherId: string },
-    actor: SessionUser,
-    patch: Record<string, unknown>,
-  ) => {
-    const r = await createOrder(actor, c.voucherId, form("student", patch), null, now);
-    if (!r.ok) throw new Error(r.message);
-    return { ...c, id: r.id };
-  };
+  const savedNumber = async (id: string) => (await orderRow(id)).idNumber;
 
-  test("nhập ở đơn thì lưu ở đơn và ở hồ sơ; chưa có số nào thì không tạo được đơn", async () => {
+  test("chỉ lưu ở đơn, hồ sơ học sinh không có số; nhân viên tạo đơn phải nhập", async () => {
     const c = await issued();
     expect(
       await createOrder(seller, c.voucherId, form("student", { idNumber: undefined }), null, now),
     ).toMatchObject({ ok: false, status: 400, field: "idNumber" });
-    const o = await create(c, seller, {});
-    expect(await savedNumbers(o)).toEqual([ID_NUMBER, ID_NUMBER]);
-  });
-
-  test("học sinh tự nhận bảo hiểm thì số mới ghi đè số ở hồ sơ", async () => {
-    const c = await issued();
-    await db.update(customers).set({ idNumber: OTHER }).where(eq(customers.id, c.customerId));
-    const r = await claimInsurance({ id: c.customerId }, c.code, form("student"), null, now);
+    const r = await createOrder(seller, c.voucherId, form("student"), null, now);
     if (!r.ok) throw new Error(r.message);
-    expect(await savedNumbers({ ...c, id: r.id })).toEqual([ID_NUMBER, ID_NUMBER]);
+    expect(await savedNumber(r.id)).toBe(ID_NUMBER);
+    expect(JSON.stringify(await customerRow(c.customerId))).not.toContain(ID_NUMBER);
   });
 
-  test("người không có quyền Xem CCCD: đơn dùng số đã lưu, số gửi kèm bị bỏ qua", async () => {
-    const c = await issued();
-    await db.update(customers).set({ idNumber: ID_NUMBER }).where(eq(customers.id, c.customerId));
-    const o = await create(c, seller, { idNumber: OTHER });
-    expect(await savedNumbers(o)).toEqual([ID_NUMBER, ID_NUMBER]);
-    for (const idNumber of [undefined, OTHER])
-      expect(await updateOrder(seller, o.id, form("student", { idNumber }), null, now)).toEqual({
-        ok: true,
-      });
-    expect(await savedNumbers(o)).toEqual([ID_NUMBER, ID_NUMBER]);
-  });
-
-  test("người có quyền sửa số ở đơn thì hồ sơ theo số mới; sửa ô khác thì hồ sơ giữ nguyên", async () => {
+  test("mỗi đơn một số: đơn sau của cùng học sinh không đổi số của đơn trước", async () => {
     const o = await ordered("student");
-    const edit = (idNumber: string) =>
-      updateOrder(viewer, o.id, form("student", { idNumber }), null, now);
-    expect(await edit(OTHER)).toEqual({ ok: true });
-    expect(await savedNumbers(o)).toEqual([OTHER, OTHER]);
-    await db.update(customers).set({ idNumber: ID_NUMBER }).where(eq(customers.id, o.customerId));
-    expect(await edit(OTHER)).toEqual({ ok: true });
-    expect(await savedNumbers(o)).toEqual([OTHER, ID_NUMBER]);
+    const v = await insertVoucher(o.customerId);
+    const values = form("student", { idNumber: OTHER });
+    const r = await claimInsurance({ id: o.customerId }, v.code, values, null, now);
+    if (!r.ok) throw new Error(r.message);
+    expect([await savedNumber(o.id), await savedNumber(r.id)]).toEqual([ID_NUMBER, OTHER]);
   });
 
-  test("cấp lại đơn huỷ: người không có quyền không phải nhập, đơn mới lấy số ở hồ sơ", async () => {
+  test("sửa đơn: người có quyền Xem CCCD đổi được số, người không có quyền thì đơn giữ số cũ", async () => {
+    const o = await ordered("student");
+    const edit = (actor: SessionUser, idNumber?: string) =>
+      updateOrder(actor, o.id, form("student", { idNumber }), null, now);
+    for (const idNumber of [undefined, OTHER])
+      expect(await edit(seller, idNumber)).toEqual({ ok: true });
+    expect(await savedNumber(o.id)).toBe(ID_NUMBER);
+    expect(await edit(viewer, OTHER)).toEqual({ ok: true });
+    expect(await savedNumber(o.id)).toBe(OTHER);
+  });
+
+  test("cấp lại đơn huỷ: người không có quyền không phải nhập, đơn mới lấy số của đơn huỷ", async () => {
     const o = await ordered("student");
     expect(await cancelOrder(seller, o.id, "Nhầm", null)).toEqual({ ok: true });
-    await db.update(customers).set({ idNumber: OTHER }).where(eq(customers.id, o.customerId));
-    expect((await getOrder(viewer, o.id))?.formIdNumber).toEqual({
-      idNumber: OTHER,
+    expect(await getOrder(seller, o.id)).toMatchObject({ idNumber: "", idNumberHidden: true });
+    expect(await getOrder(viewer, o.id)).toMatchObject({
+      idNumber: ID_NUMBER,
       idNumberHidden: false,
     });
-    const r = await recreateOrder(
-      seller,
-      o.id,
-      form("student", { idNumber: undefined }),
-      null,
-      now,
-    );
+    const values = form("student", { idNumber: undefined });
+    const r = await recreateOrder(seller, o.id, values, null, now);
     if (!r.ok) throw new Error(r.message);
-    expect(await savedNumbers({ ...o, id: r.id })).toEqual([OTHER, OTHER]);
+    expect(await savedNumber(r.id)).toBe(ID_NUMBER);
   });
 
-  test("chỉ người có quyền nhận được số; nhật ký, Excel, danh sách không có số với mọi người", async () => {
+  test("chỉ chi tiết đơn trả số, và chỉ cho người có quyền; nhật ký, danh sách, hồ sơ không có số", async () => {
     const o = await ordered("student");
     expect(
       await updateOrder(viewer, o.id, form("student", { idNumber: OTHER }), null, now),
     ).toEqual({ ok: true });
-    const q = parseVoucherFilters({ q: o.code });
-    const views = async (actor: SessionUser) => ({
-      order: JSON.stringify(await getOrder(actor, o.id)),
-      voucher: JSON.stringify(await listVouchers(actor, q, 1)),
-    });
-    const [hidden, shown] = [await views(seller), await views(viewer)];
-    expect([hidden.order.includes(OTHER), hidden.voucher.includes(OTHER)]).toEqual([false, false]);
-    expect([shown.order.includes(OTHER), shown.voucher.includes(OTHER)]).toEqual([true, true]);
-    const profile = async (actor: SessionUser) =>
-      JSON.stringify(await getCustomerDetail(actor, o.customerId));
-    expect((await profile(noRight)).includes(OTHER)).toBe(false);
-    expect((await profile(viewer)).includes(OTHER)).toBe(true);
-    expect((await profile(p.manager)).includes(OTHER)).toBe(true);
+    const sees = async (actor: SessionUser) =>
+      JSON.stringify(await getOrder(actor, o.id)).includes(OTHER);
+    expect([await sees(seller), await sees(viewer), await sees(p.manager)]).toEqual([
+      false,
+      true,
+      true,
+    ]);
 
-    const list = await listOrders(viewer, parseInsuranceFilters({ q: "Bhds Trần Minh Anh" }), 1);
-    expect(JSON.stringify(list)).not.toContain(OTHER);
     const logs = await db.select().from(auditLog).where(eq(auditLog.targetId, o.id));
     expect(logs.length).toBe(2);
-    for (const n of [ID_NUMBER, OTHER]) expect(JSON.stringify(logs)).not.toContain(n);
-    const student = await customerRow(o.customerId);
-    expect(JSON.stringify(await studentState(student, "2026-11", fakeStore().store))).not.toContain(
-      OTHER,
-    );
+    const others = JSON.stringify([
+      logs,
+      await listVouchers(p.manager, parseVoucherFilters({ q: o.code }), 1),
+      await listOrders(p.manager, parseInsuranceFilters({ q: "Bhds Trần Minh Anh" }), 1),
+      await getCustomerDetail(p.manager, o.customerId),
+      await studentState(await customerRow(o.customerId), "2026-11", fakeStore().store),
+    ]);
+    for (const n of [ID_NUMBER, OTHER]) expect(others).not.toContain(n);
   });
 });
 

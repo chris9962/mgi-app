@@ -44,7 +44,7 @@ const studentOrder = z
     schoolName: requiredLine("Nhập tên trường", 200),
     dob,
     gender: z.enum(GENDERS, { error: "Chọn giới tính" }),
-    // Hộp đơn ẩn ô này khi hồ sơ đã có CCCD mà người nhập không có quyền xem; máy chủ dùng số đã lưu.
+    // Hộp Sửa đơn, Cấp lại ẩn ô này khi người nhập không có quyền xem CCCD; máy chủ dùng số của đơn.
     idNumber: idNumber.optional(),
     parentName: z.string({ error: "Nhập họ tên phụ huynh" }).default(""),
   })

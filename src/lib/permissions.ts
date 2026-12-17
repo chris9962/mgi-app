@@ -37,9 +37,9 @@ export function can(user: SessionUser, action: Action): boolean {
 export type IdNumberView = { idNumber: string; idNumberHidden: boolean };
 
 // Dữ liệu trả về trình duyệt phải lấy CCCD qua hàm này. idNumberHidden: đã có số nhưng người xem không có quyền.
-export const idNumberFor = (user: SessionUser, saved: string | null): IdNumberView =>
+export const idNumberFor = (user: SessionUser, saved: string): IdNumberView =>
   can(user, "view_id_number")
-    ? { idNumber: saved ?? "", idNumberHidden: false }
+    ? { idNumber: saved, idNumberHidden: false }
     : { idNumber: "", idNumberHidden: Boolean(saved) };
 
 export type CustomerScope = { all: true } | { all: false; bankIds: string[] };

@@ -178,13 +178,11 @@ export async function getOrder(actor: SessionUser, id: string) {
     .select({
       order: insuranceOrders,
       voucherCode: vouchers.code,
-      profileIdNumber: customers.idNumber,
       createdByName: creator.fullName,
       handledByName: handler.fullName,
     })
     .from(insuranceOrders)
     .innerJoin(vouchers, eq(vouchers.id, insuranceOrders.voucherId))
-    .innerJoin(customers, eq(customers.id, insuranceOrders.customerId))
     .leftJoin(creator, eq(creator.id, insuranceOrders.createdBy))
     .leftJoin(handler, eq(handler.id, insuranceOrders.handledBy))
     .where(eq(insuranceOrders.id, id));
@@ -217,12 +215,7 @@ export async function getOrder(actor: SessionUser, id: string) {
   const at = chain.findIndex((o) => o.id === id);
   return {
     ...row.order,
-    idNumber: idNumberFor(actor, row.order.idNumber).idNumber,
-    // Điền sẵn hộp Sửa đơn, Cấp lại. Đơn huỷ lấy số ở hồ sơ vì số đó mới nhất.
-    formIdNumber: idNumberFor(
-      actor,
-      (row.order.status !== "cancelled" && row.order.idNumber) || row.profileIdNumber,
-    ),
+    ...idNumberFor(actor, row.order.idNumber),
     voucherCode: row.voucherCode,
     createdByName: row.createdByName,
     handledByName: row.handledByName,

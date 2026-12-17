@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { VIDEO_PASSWORD, VIDEO_USERS } from "../../../scripts/video-data";
-import { adminRequest, look, openCustomer, show, vietnamDayShift } from "../gift-rule/support";
+import { adminRequest, look, show, vietnamDayShift } from "../gift-rule/support";
 import { expect, loginAs, logout, note, openMenu, test, videoWorkers } from "../support";
 import { PRODUCT, insuredStudent } from "./support";
 
@@ -87,15 +87,15 @@ test("Nhân viên tạo đơn bảo hiểm tai nạn học sinh, app gửi PVI, 
     await look(page, 3000);
   });
 
-  await test.step("Quản trị xem CCCD ở hồ sơ, cấp quyền Xem CCCD cho nhân viên", async () => {
+  await test.step("Quản trị xem CCCD ở đơn, cấp quyền Xem CCCD cho nhân viên", async () => {
     await logout(page);
     await loginAs(page, VIDEO_USERS.admin.username, VIDEO_PASSWORD);
     await page.screencast.showChapter("Cấp quyền Xem CCCD", {
       description: "Quản trị và Quản lý xem được sẵn. Nhân viên phải được tick.",
       duration: 3500,
     });
-    await openMenu(page, "Hồ sơ học sinh");
-    await openCustomer(page, INFO.phone, INFO.fullName);
+    await page.goto(orderUrl);
+    await page.waitForLoadState("networkidle");
     await expect(idNumber).toBeVisible();
     await show(idNumber);
     await look(page, 2000);

@@ -212,7 +212,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
             <OrderActions
               order={{ id: o.id, code: o.code, pviSent }}
               actions={actions}
-              idNumberHidden={o.formIdNumber.idNumberHidden}
+              idNumberHidden={o.idNumberHidden}
               initial={{
                 product: o.product,
                 startDate: o.startDate,
@@ -223,7 +223,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
                 address: o.address,
                 dob: o.dob ?? "",
                 gender: o.gender ?? "",
-                idNumber: o.formIdNumber.idNumber,
+                idNumber: o.idNumber,
                 parentName: o.parentName,
                 licensePlate: o.licensePlate,
                 vehicleType: o.vehicleType,

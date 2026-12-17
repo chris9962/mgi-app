@@ -337,8 +337,6 @@ export const customers = pgTable(
     // Học sinh không khai địa chỉ ở B1; nhân viên nhập lúc tặng bảo hiểm.
     address: text("address").notNull().default(""),
     dob: date("dob"),
-    // CCCD nhập lần gần nhất lúc lấy bảo hiểm tai nạn học sinh.
-    idNumber: text("id_number"),
     status: customerStatus("status").notNull().default("new"),
     // Cột cũ, phiên đăng nhập nằm ở customer_sessions từ migration 0024; giữ để container cũ lùi được, lượt deploy sau mới xoá.
     tokenHash: text("token_hash").unique(),
@@ -358,10 +356,6 @@ export const customers = pgTable(
     check(
       "customers_parent_phone_format",
       sql`${t.parentPhone} is null or ${t.parentPhone} ~ '^0[0-9]{9}$'`,
-    ),
-    check(
-      "customers_id_number_format",
-      sql`${t.idNumber} is null or ${t.idNumber} ~ '^[0-9]{12}$'`,
     ),
   ],
 );

@@ -65,19 +65,16 @@ const lockOrder = async (tx: Tx, id: string): Promise<Order | null> => {
 
 const NO_ID_NUMBER = fail("Nhập CCCD của học sinh", 400, "idNumber");
 
-// actor null: học sinh tự nhập ở web học sinh. Người không xem được CCCD thì không ghi đè được số đã lưu.
+// saved: số của đơn đang sửa hoặc đơn được cấp lại. Người không xem được CCCD thì không ghi đè được số đó.
 const studentIdNumber = (
   actor: SessionUser | null,
   v: InsuranceOrderValues,
-  saved: string | null,
+  saved: string,
 ): string | null => {
   if (v.product !== "student") return "";
   const locked = saved && actor && !can(actor, "view_id_number");
   return (locked ? saved : (v.idNumber ?? saved)) || null;
 };
-
-const saveIdNumber = (tx: Tx, customerId: string, idNumber: string) =>
-  tx.update(customers).set({ idNumber }).where(eq(customers.id, customerId));
 
 // Nhật ký không ghi CCCD: người đọc được nhật ký chưa chắc có quyền Xem CCCD.
 const withoutIdNumber = (row: object) =>
@@ -150,6 +147,8 @@ async function plateOverlap(
     : null;
 }
 
+type Replaced = Pick<Order, "code" | "idNumber">;
+
 const notifyPvi = (tx: Tx, id: string) => tx.execute(sql`select pg_notify(${PVI_CHANNEL}, ${id})`);
 
 export async function createOrder(
@@ -158,7 +157,7 @@ export async function createOrder(
   values: InsuranceOrderValues,
   ip: string | null,
   now = new Date(),
-  replaces?: string,
+  replaces?: Replaced,
 ): Promise<{ ok: true; id: string } | Fail> {
   // Người trực Zalo OA chỉ có quyền Quản lý voucher: đọc tin nhắn mua xong tạo đơn luôn.
   if (!can(actor, "insurance") && !can(actor, "vouchers")) return FORBIDDEN;
@@ -201,7 +200,7 @@ async function insertOrder(
   values: InsuranceOrderValues,
   ip: string | null,
   now: Date,
-  replaces?: string,
+  replaces?: Replaced,
 ): Promise<{ ok: true; id: string } | Fail> {
   const by = actor?.id ?? null;
   return db.transaction(async (tx) => {
@@ -222,7 +221,7 @@ async function insertOrder(
       return fail("Ngày bắt đầu không được ở quá khứ.", 400, "startDate");
     const endDate = policyEndDate(values.startDate);
     if (endDate > PVI_MAX_DATE) return TOO_FAR;
-    const idNumber = studentIdNumber(actor, values, profile.idNumber);
+    const idNumber = studentIdNumber(actor, values, replaces?.idNumber ?? "");
     if (idNumber === null) return NO_ID_NUMBER;
     const overlap = await plateOverlap(tx, values, endDate);
     if (overlap) return overlap;
@@ -239,12 +238,11 @@ async function insertOrder(
         createdBy: by,
       })
       .returning({ id: insuranceOrders.id });
-    if (idNumber && idNumber !== profile.idNumber) await saveIdNumber(tx, profile.id, idNumber);
     await tx.insert(insuranceOrderEvents).values({
       orderId: order.id,
       toStatus: "queued",
       userId: by,
-      note: replaces ? `Cấp lại cho đơn ${replaces}` : by ? "Tạo đơn" : "Học sinh tạo đơn",
+      note: replaces ? `Cấp lại cho đơn ${replaces.code}` : by ? "Tạo đơn" : "Học sinh tạo đơn",
     });
     await notifyPvi(tx, order.id);
     await writeAudit(tx, {
@@ -257,7 +255,7 @@ async function insertOrder(
         voucherId,
         customerId: profile.id,
         values: withoutIdNumber(values),
-        replaces,
+        replaces: replaces?.code,
         ...(by ? {} : { by: "student" }),
       },
       ip,
@@ -281,13 +279,14 @@ export async function recreateOrder(
       code: insuranceOrders.code,
       status: insuranceOrders.status,
       product: insuranceOrders.product,
+      idNumber: insuranceOrders.idNumber,
     })
     .from(insuranceOrders)
     .where(eq(insuranceOrders.id, id));
   if (!order) return NO_ORDER;
   if (order.status !== "cancelled") return fail("Chỉ cấp lại được đơn đã huỷ.", 409);
   if (values.product !== order.product) return fail("Cấp lại không đổi được loại bảo hiểm.", 409);
-  return createOrder(actor, order.voucherId, values, ip, now, order.code);
+  return createOrder(actor, order.voucherId, values, ip, now, order);
 }
 
 const blocked = (order: Order, action: OrderAction) =>
@@ -330,7 +329,7 @@ export async function updateOrder(
       return fail("Không đổi được loại bảo hiểm của đơn. Huỷ đơn rồi tạo đơn khác.", 409);
     if (values.startDate !== order.startDate && values.startDate < vietnamDay(now))
       return fail("Ngày bắt đầu không được ở quá khứ.", 400, "startDate");
-    const idNumber = studentIdNumber(actor, values, order.idNumber || profile.idNumber);
+    const idNumber = studentIdNumber(actor, values, order.idNumber);
     if (idNumber === null) return NO_ID_NUMBER;
     const columns = orderColumns(values, profile, idNumber);
     if (columns.endDate > PVI_MAX_DATE) return TOO_FAR;
@@ -344,8 +343,6 @@ export async function updateOrder(
       .update(insuranceOrders)
       .set({ ...columns, updatedAt: now })
       .where(eq(insuranceOrders.id, id));
-    // Chỉ ghi khi số của đơn đổi: lưu lại đơn cũ không được ghi đè số mới hơn ở hồ sơ.
-    if (idNumber && idNumber !== order.idNumber) await saveIdNumber(tx, profile.id, idNumber);
     await tx.insert(insuranceOrderEvents).values({
       orderId: id,
       fromStatus: order.status,

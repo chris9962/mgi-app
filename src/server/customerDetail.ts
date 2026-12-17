@@ -20,7 +20,7 @@ import { writeAudit } from "./audit";
 import { customerWhere } from "./customerList";
 import { giftDetail, type GiftDetail } from "./gift";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
-import { customerScope, idNumberFor, reviewsBank, type IdNumberView } from "@/lib/permissions";
+import { customerScope, reviewsBank } from "@/lib/permissions";
 import { parseCustomerFilters } from "@/lib/customerFilters";
 import type { InsuranceProduct, OrderStatus } from "@/lib/insurance";
 import { checkItems, type PhotoCheckView } from "@/lib/photoCheck";
@@ -95,7 +95,6 @@ export type CustomerDetail = {
   parentPhone: string | null;
   address: string;
   dob: string | null;
-  idNumber: IdNumberView;
   status: CustomerStatus;
   schoolName: string;
   submittedAt: Date | null;
@@ -126,7 +125,6 @@ export async function getCustomerDetail(
       parentPhone: customers.parentPhone,
       address: customers.address,
       dob: customers.dob,
-      idNumber: customers.idNumber,
       status: customers.status,
       schoolName: schools.name,
       submittedAt: customers.submittedAt,
@@ -273,7 +271,6 @@ export async function getCustomerDetail(
     parentPhone: c.parentPhone,
     address: c.address,
     dob: c.dob,
-    idNumber: idNumberFor(actor, c.idNumber),
     status: c.status,
     schoolName: c.schoolName,
     submittedAt: c.submittedAt,

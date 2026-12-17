@@ -416,7 +416,7 @@ export async function exportVouchers(
 ): Promise<ExportResult> {
   if (!can(actor, "export_excel") || !can(actor, "vouchers")) return DENIED;
   if (keys?.length === 0) return NO_COLUMN;
-  const rows = await voucherRows(actor, voucherWhere(f), { limit: EXPORT_LIMIT + 1, offset: 0 });
+  const rows = await voucherRows(voucherWhere(f), { limit: EXPORT_LIMIT + 1, offset: 0 });
   if (rows.length > EXPORT_LIMIT) return tooMany(rows.length);
   const bytes = await buildExcel({
     sheetName: "Mã voucher",

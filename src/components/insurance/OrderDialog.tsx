@@ -79,7 +79,7 @@ export function OrderDialog({
   fixedProduct?: boolean;
   // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe, ô bắt buộc có dấu *.
   forStudent?: boolean;
-  // Hồ sơ đã có CCCD mà người nhập không có quyền xem: máy chủ dùng số đã lưu.
+  // Đơn đã có CCCD mà người sửa không có quyền xem: máy chủ dùng số của đơn.
   idNumberHidden?: boolean;
   // Dòng nằm ngay dưới ô mã voucher.
   voucherNote?: ReactNode;

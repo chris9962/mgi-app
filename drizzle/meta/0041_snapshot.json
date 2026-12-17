@@ -1,5 +1,5 @@
 {
-  "id": "32212d1b-8be2-44f6-8bcd-6cad5d3edf43",
+  "id": "41505f60-e63a-4060-a0db-a616577da0ee",
   "prevId": "8138264c-1ce2-4c1c-82ac-159917269368",
   "version": "7",
   "dialect": "postgresql",
@@ -1057,12 +1057,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "id_number": {
-          "name": "id_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "status": {
           "name": "status",
           "type": "customer_status",
@@ -1209,10 +1203,6 @@
         "customers_parent_phone_format": {
           "name": "customers_parent_phone_format",
           "value": "\"customers\".\"parent_phone\" is null or \"customers\".\"parent_phone\" ~ '^0[0-9]{9}$'"
-        },
-        "customers_id_number_format": {
-          "name": "customers_id_number_format",
-          "value": "\"customers\".\"id_number\" is null or \"customers\".\"id_number\" ~ '^[0-9]{12}$'"
         }
       },
       "isRLSEnabled": false

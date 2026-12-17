@@ -38,7 +38,7 @@ describe("can", () => {
     const seller = { ...base, permissions: ["insurance" as const, "vouchers" as const] };
     const viewer = { ...base, permissions: ["view_id_number" as const] };
     expect(idNumberFor(seller, "079210001234")).toEqual({ idNumber: "", idNumberHidden: true });
-    expect(idNumberFor(seller, null)).toEqual({ idNumber: "", idNumberHidden: false });
+    expect(idNumberFor(seller, "")).toEqual({ idNumber: "", idNumberHidden: false });
     for (const user of [viewer, manager, admin])
       expect(idNumberFor(user, "079210001234")).toEqual({
         idNumber: "079210001234",
