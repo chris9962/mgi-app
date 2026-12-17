@@ -23,20 +23,11 @@ export const GENDERS = ["male", "female"] as const;
 export type Gender = (typeof GENDERS)[number];
 export const GENDER_LABEL: Record<Gender, string> = { male: "Nam", female: "Nữ" };
 
-export type StudentPolicy = {
-  sumInsured: number;
-  // Phí cả đơn, gồm VAT; phí của từng điều khoản chưa gồm VAT.
-  fee: number;
-  terms: { code: string; sumInsured: number; fee: number; vatRate: number; vat: number }[];
-};
-// PVI chưa gửi mã điều khoản và phí của HSSV 24/24 (2026-12-17). Để null thì đơn làm tay, điền đủ thì worker tự gửi.
-export const STUDENT_POLICY = null as StudentPolicy | null;
-
-// Phí và số tiền bảo hiểm nằm trong dữ liệu gửi PVI. Tai nạn học sinh chưa có phí thì ghi 0.
+// Phí và số tiền bảo hiểm nằm trong dữ liệu gửi PVI.
 export const PRODUCT_PRICE: Record<InsuranceProduct, { fee: number; sumInsured: number }> = {
   motorbike: { fee: 100_000, sumInsured: 0 },
   electric: { fee: 100_000, sumInsured: 40_000_000 },
-  student: { fee: STUDENT_POLICY?.fee ?? 0, sumInsured: STUDENT_POLICY?.sumInsured ?? 0 },
+  student: { fee: 100_000, sumInsured: 50_000_000 },
 };
 
 // Học sinh không là chủ hộ: hộ sử dụng điện để trống họ tên, ngày sinh; rời loại đó thì điền lại của học sinh.
@@ -49,9 +40,6 @@ export function valueOnProductChange(
   if (to === "electric") return "";
   return from === "electric" ? studentValue : current;
 }
-
-export const hasPviApi = (product: InsuranceProduct, policy = STUDENT_POLICY): boolean =>
-  product !== "student" || policy !== null;
 
 export const ORDER_STATUSES = [
   "queued",
@@ -92,25 +80,19 @@ const ACTIONS: Record<OrderStatus, OrderAction[]> = {
 // Đơn đang làm tay chỉ người giữ đơn được gửi lại: người khác gửi lại trong lúc họ lập đơn trên cổng PVI thì ra hai hợp đồng.
 export const orderActions = (order: {
   status: OrderStatus;
-  product: InsuranceProduct;
   pviSent: boolean;
   isHandler: boolean;
 }): OrderAction[] =>
   ACTIONS[order.status].filter((a) =>
     a === "resend"
-      ? hasPviApi(order.product) && (order.status !== "manual_progress" || order.isHandler)
+      ? order.status !== "manual_progress" || order.isHandler
       : a === "edit"
         ? !order.pviSent
         : true,
   );
 
 // Như mgst-app: PVI đã có hoặc có thể đã có hợp đồng, đặt tay sang trạng thái khác là app lệch với PVI. Sai thì huỷ rồi cấp lại.
-export const statusLockedByPvi = (order: {
-  status: OrderStatus;
-  product: InsuranceProduct;
-  pviSent: boolean;
-}): boolean =>
-  hasPviApi(order.product) &&
+export const statusLockedByPvi = (order: { status: OrderStatus; pviSent: boolean }): boolean =>
   order.pviSent &&
   (order.status === "creating" ||
     order.status === "awaiting_certificate" ||

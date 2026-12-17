@@ -99,13 +99,11 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
   const pviSent = o.pviSentAt !== null;
   const actions = orderActions({
     status: o.status,
-    product: o.product,
     pviSent,
     isHandler: o.handledBy === user.id,
   }).filter((a) => a !== "recreate" || !o.replacedBy);
   const canSetStatus =
-    can(user, "insurance_status") &&
-    !statusLockedByPvi({ status: o.status, product: o.product, pviSent });
+    can(user, "insurance_status") && !statusLockedByPvi({ status: o.status, pviSent });
   // Hồ sơ chỉ mở được khi người xem thấy mọi hồ sơ, như trang Mã voucher.
   const linkName = can(user, "customers") && customerScope(user).all;
   const linkUsers = can(user, "users");

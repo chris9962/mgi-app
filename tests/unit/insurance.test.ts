@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   certificateNo,
-  hasPviApi,
   valueOnProductChange,
   orderActions,
   ORDER_STATUSES,
@@ -120,12 +119,8 @@ describe("ô nhập của đơn bảo hiểm", () => {
 });
 
 describe("thao tác theo trạng thái đơn", () => {
-  const actions = (
-    status: (typeof ORDER_STATUSES)[number],
-    product: "motorbike" | "student" = "motorbike",
-    pviSent = false,
-    isHandler = true,
-  ) => orderActions({ status, product, pviSent, isHandler });
+  const actions = (status: (typeof ORDER_STATUSES)[number], pviSent = false, isHandler = true) =>
+    orderActions({ status, pviSent, isHandler });
 
   test("đơn đang gửi PVI không có thao tác; đơn đã huỷ chỉ có Cấp lại", () => {
     expect(actions("creating")).toEqual([]);
@@ -134,42 +129,19 @@ describe("thao tác theo trạng thái đơn", () => {
 
   test("PVI đã nhận hoặc có thể đã nhận thì không sửa được", () => {
     for (const status of ORDER_STATUSES)
-      expect([status, actions(status, "motorbike", true).includes("edit")]).toEqual([
-        status,
-        false,
-      ]);
+      expect([status, actions(status, true).includes("edit")]).toEqual([status, false]);
     expect(actions("queued")).toContain("edit");
     expect(actions("manual_progress")).toContain("edit");
   });
 
   test("PVI đã nhận đơn thì chỉ huỷ được, không chuyển làm tay", () => {
-    expect(actions("awaiting_certificate", "motorbike", true)).toEqual(["cancel"]);
+    expect(actions("awaiting_certificate", true)).toEqual(["cancel"]);
   });
 
   test("đơn đang làm tay chỉ người giữ đơn gửi lại PVI được", () => {
     expect(actions("manual_progress")).toContain("resend");
-    expect(actions("manual_progress", "motorbike", false, false)).toEqual([
-      "edit",
-      "finish",
-      "cancel",
-    ]);
-    expect(actions("manual_queued", "motorbike", false, false)).toContain("resend");
-  });
-
-  test("tai nạn học sinh chỉ gửi PVI khi đã có mã điều khoản và phí", () => {
-    const policy = {
-      sumInsured: 10_000_000,
-      fee: 100_000,
-      terms: [{ code: "DK1", sumInsured: 10_000_000, fee: 100_000, vatRate: 0, vat: 0 }],
-    };
-    expect([hasPviApi("student", null), hasPviApi("student", policy)]).toEqual([false, true]);
-    expect([hasPviApi("motorbike", null), hasPviApi("electric", null)]).toEqual([true, true]);
-  });
-
-  test("tai nạn học sinh chưa có mã điều khoản thì không có Gửi lại PVI", () => {
-    expect(actions("manual_queued", "student")).toEqual(["edit", "take", "cancel"]);
-    expect(actions("manual_progress", "student")).toEqual(["edit", "finish", "cancel"]);
-    expect(actions("manual_queued")).toContain("resend");
+    expect(actions("manual_progress", false, false)).toEqual(["edit", "finish", "cancel"]);
+    expect(actions("manual_queued", false, false)).toContain("resend");
   });
 
   test("chỉ đơn đang làm tay mới hoàn thành bằng tay được", () => {

@@ -91,6 +91,11 @@ async function ordered(product: InsuranceProduct = "motorbike") {
   if (!r.ok) throw new Error(r.message);
   return { ...c, id: r.id };
 }
+async function orderedManual(product?: InsuranceProduct) {
+  const o = await ordered(product);
+  await set(o.id, { status: "manual_queued" });
+  return o;
+}
 const orderRow = async (id: string) =>
   (await db.select().from(insuranceOrders).where(eq(insuranceOrders.id, id)))[0];
 const customerRow = async (id: string) =>
@@ -117,7 +122,7 @@ describe("Tặng bảo hiểm", () => {
     expect(rows).toEqual([
       ["motorbike", "2026-11-26", "2027-11-26", 100_000, 0],
       ["electric", "2026-11-26", "2027-11-26", 100_000, 40_000_000],
-      ["student", "2026-11-26", "2027-11-26", 0, 0],
+      ["student", "2026-11-26", "2027-11-26", 100_000, 50_000_000],
     ]);
   });
 
@@ -141,11 +146,11 @@ describe("Tặng bảo hiểm", () => {
     expect(await fields()).toEqual(["2001-01-02", "male", ""]);
   });
 
-  test("xe máy vào hàng chờ PVI, tai nạn học sinh vào thẳng Chờ làm tay; mã đơn DH-2611-NNN không trùng", async () => {
+  test("xe máy và tai nạn học sinh vào hàng chờ PVI; mã đơn DH-2611-NNN không trùng", async () => {
     const a = await ordered("motorbike");
     const b = await ordered("student");
     const [x, y] = [await orderRow(a.id), await orderRow(b.id)];
-    expect([x.status, y.status]).toEqual(["queued", "manual_queued"]);
+    expect([x.status, y.status]).toEqual(["queued", "queued"]);
     expect(x.code).toMatch(/^DH-2611-\d{3,}$/);
     expect(x.code).not.toBe(y.code);
     expect([x.fullName, x.className, x.schoolName, x.endDate, x.fee]).toEqual([
@@ -428,14 +433,14 @@ describe("thao tác trên đơn", () => {
     expect(await orderCertificate(noRight, o.id)).toBeNull();
   });
 
-  test("Gửi lại PVI đặt lại số lượt thử; đơn tai nạn học sinh không gửi PVI được", async () => {
+  test("Gửi lại PVI đặt lại số lượt thử; đơn tai nạn học sinh cũng gửi lại được", async () => {
     const o = await ordered();
     await set(o.id, { status: "manual_queued", pviAttempts: 5, pviSentAt: now });
     expect(await resendOrder(seller, o.id, null)).toEqual({ ok: true });
     const row = await orderRow(o.id);
     expect([row.status, row.pviAttempts, row.pviSentAt !== null]).toEqual(["queued", 0, true]);
-    const s = await ordered("student");
-    expect(await resendOrder(seller, s.id, null)).toMatchObject({ status: 409 });
+    const s = await orderedManual("student");
+    expect(await resendOrder(seller, s.id, null)).toEqual({ ok: true });
   });
 
   test("đơn người khác đang làm tay thì không gửi lại PVI được", async () => {
@@ -692,7 +697,7 @@ describe("Đặt trạng thái đơn bằng tay", () => {
   });
 
   test("chỉ người có quyền Sửa trạng thái đơn bảo hiểm đặt được", async () => {
-    const o = await ordered("student");
+    const o = await orderedManual();
     expect(await move(o.id, "manual_queued", "manual_progress", seller)).toMatchObject({
       status: 403,
     });
@@ -700,7 +705,7 @@ describe("Đặt trạng thái đơn bằng tay", () => {
   });
 
   test("không đặt sang Huỷ đơn; đơn đã huỷ đặt về trạng thái khác được", async () => {
-    const o = await ordered("student");
+    const o = await orderedManual();
     expect(await move(o.id, "manual_queued", "cancelled")).toMatchObject({
       status: 409,
       message: "Huỷ đơn phải bấm nút Huỷ đơn để ghi lý do.",
@@ -728,16 +733,8 @@ describe("Đặt trạng thái đơn bằng tay", () => {
     expect(await move(manual.id, "done", "manual_progress")).toEqual({ ok: true });
   });
 
-  test("bảo hiểm học sinh không đặt về Chờ tạo vì không có worker PVI lấy đơn", async () => {
-    const o = await ordered("student");
-    expect(await move(o.id, "manual_queued", "queued")).toMatchObject({
-      status: 409,
-      message: "Đơn này không gửi PVI, đặt về Chờ tạo thì không worker nào lấy đơn.",
-    });
-  });
-
   test("trang đang xem trạng thái cũ hoặc chọn đúng trạng thái hiện tại thì từ chối", async () => {
-    const o = await ordered("student");
+    const o = await orderedManual();
     expect(await move(o.id, "manual_progress", "done")).toMatchObject({
       status: 409,
       message: "Đơn này vừa đổi trạng thái. Tải lại trang rồi thử lại.",

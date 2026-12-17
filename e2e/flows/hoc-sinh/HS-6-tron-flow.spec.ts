@@ -26,6 +26,7 @@ const NAME = "Trần Minh Anh";
 const UNIT = "Ấp Phú Hoà";
 const PHONE_NUMBER = "0987654321";
 const PARENT_PHONE = "0912345678";
+const PARENT = "Nguyễn Văn Hùng";
 const DOB = `20/05/${new Date().getFullYear() - 16}`;
 const POLICY = "26/11/HS/000123";
 const MB = "MB Bank";
@@ -313,6 +314,8 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await dialog
       .getByLabel("Loại bảo hiểm")
       .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
+    await dialog.getByLabel("Giới tính").selectOption({ label: "Nam" });
+    await dialog.getByLabel("Họ tên phụ huynh").fill(PARENT);
     await look(page);
     // Học sinh chép mã trong tin Zalo; lượt quay ghi mã vào bộ nhớ tạm thay bước đó.
     await page.evaluate((c) => navigator.clipboard.writeText(c), code);
@@ -333,6 +336,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   });
 
   await test.step("Nhân viên tải giấy chứng nhận lên", async () => {
+    await ok(await staff.post(`/api/admin/insurance/${orderId}/manual`));
     await ok(await staff.post(`/api/admin/insurance/${orderId}/take`));
     const [y, m, d] = start.split("-");
     const photo = await certificateScreen("Tai nạn học sinh", [

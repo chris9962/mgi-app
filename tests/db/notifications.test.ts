@@ -199,69 +199,6 @@ describe("cảnh báo của ops-watch", () => {
   });
 });
 
-describe("đơn cần làm tay lúc tạo", () => {
-  test("đơn bảo hiểm học sinh vào thẳng Chờ làm tay: báo người có quyền Bảo hiểm; đơn xe máy thì không", async () => {
-    const seller = await makeActor("ntf_creator", "staff", ["vouchers"]);
-    const create = async (product: "student" | "motorbike", fullName: string) => {
-      const c = await insertCustomer(p, {
-        fullName,
-        phone: "0987654321",
-        status: "reviewed",
-        banks: [{ key: "A", status: "passed" }],
-      });
-      const v = await insertVoucher(c.id);
-      const r = await createOrder(
-        seller,
-        v.id,
-        InsuranceOrderForm.parse(
-          product === "student"
-            ? {
-                product,
-                startDate: "2026-11-26",
-                fullName,
-                className: "11A3",
-                dob: "2000-05-15",
-                gender: "female",
-              }
-            : {
-                product,
-                startDate: "2026-11-26",
-                fullName,
-                phone: "0987654321",
-                address: "12 Lê Lợi",
-                licensePlate: "84B1-54321",
-                vehicleType: "1002",
-                chassisNumber: "",
-                engineNumber: "",
-                acceptOverlap: true,
-              },
-        ),
-        null,
-        new Date("2026-11-25T03:00:00Z"),
-      );
-      if (!r.ok) throw new Error(r.message);
-      return (await db.select().from(insuranceOrders).where(eq(insuranceOrders.id, r.id)))[0];
-    };
-    const student = await create("student", "Ntf Phạm Gia Huy");
-    const motorbike = await create("motorbike", "Ntf Đỗ Minh Khang");
-    const got = async (u: SessionUser, id: string) =>
-      (
-        await db
-          .select()
-          .from(notifications)
-          .where(and(eq(notifications.userId, u.id), eq(notifications.url, `/insurance/${id}`)))
-      ).map((r) => [r.kind, r.title, r.body]);
-    expect(student.status).toBe("manual_queued");
-    expect(await got(insuranceStaff, student.id)).toEqual([
-      ["order_manual", "Đơn cần làm tay", `${student.code} - Bảo hiểm tai nạn học sinh 1 năm`],
-    ]);
-    expect(
-      [await got(admin, student.id), await got(seller, student.id)].map((r) => r.length),
-    ).toEqual([1, 0]);
-    expect(await got(admin, motorbike.id)).toEqual([]);
-  });
-});
-
 describe("thông báo của worker", () => {
   test("worker PVI: Đơn cần làm tay tới người có quyền Bảo hiểm, Gọi PVI không được tới Quản trị", async () => {
     const lines = await notifyPviRound({

@@ -54,8 +54,8 @@ Có ba sản phẩm, đều 1 năm, không có gói. Phí và số tiền bảo 
 
 Đơn tai nạn học sinh:
 
-- `STUDENT_POLICY` trong `src/lib/insurance.ts` giữ mã điều khoản `ma_dk`, số tiền bảo hiểm, phí và VAT. PVI chưa gửi các số này (2026-12-17) nên giá trị là `null`. Giá trị `null` thì đơn vào thẳng Chờ làm tay và không có nút Gửi lại PVI. Điền đủ rồi deploy app và worker PVI thì worker tự gửi đơn.
-- Cảnh báo: bản test nhận cả `ma_dk` là `xxxx` (2026-12-17). PVI không báo lỗi khi mã sai, nên phải đối chiếu mã với danh sách của PVI trước khi điền.
+- `ma_dk` là `030308`, số tiền bảo hiểm 50.000.000 đồng, phí 100.000 đồng (chủ dự án chốt 2026-12-17). `ma_dk` nằm ở `src/server/pvi/orders.ts`. VAT gửi 0.
+- Cảnh báo: bản test nhận cả `ma_dk` là `xxxx` (2026-12-17). PVI không báo lỗi khi mã sai.
 - Chữ ký là HMAC_SHA256 của ngày bắt đầu, ngày kết thúc, mã giao dịch. Hai loại kia ký MD5.
 - Học sinh dưới 18 tuổi thì phụ huynh đứng tên mua. Học sinh đủ 18 tuổi thì tự đứng tên mua.
 - Gửi trùng mã giao dịch thì PVI trả `-503` "ma giao dich da ton tai". Tài liệu của PVI không ghi mã này. Worker coi `-503` như `-555` của hai loại kia.
@@ -96,4 +96,4 @@ Giấy chứng nhận lưu dạng ảnh WebP ở S3, thư mục `certificates/`.
 2. Đơn xe máy: worker gửi tên học sinh vào ô chủ xe, trong khi xe thường đứng tên phụ huynh.
 3. Đơn điện: worker ghi học sinh là Chủ hộ, theo mgst-app.
 4. Mã đối tác, khoá, hòm thư dùng chung với mgst-app hay cấp riêng.
-5. Tai nạn học sinh `010301`: danh sách `ma_dk`, số tiền bảo hiểm, phí, VAT.
+5. Tai nạn học sinh `010301`: giấy bản test ghi đơn "thông qua ứng dụng qua" FE Credit và để trống "tại phần … của Chương trình bảo hiểm". Bản thật có in như vậy không.

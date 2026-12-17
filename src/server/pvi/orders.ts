@@ -3,7 +3,7 @@ import { pviHmac, pviRequest, pviSign, PviError, requirePviConfig } from "./clie
 import type { PviConfig } from "./config";
 import { pviPeriod } from "./period";
 import { formatDay, vietnamDay } from "@/lib/dates";
-import { GENDER_LABEL, STUDENT_POLICY, VEHICLE_TYPES } from "@/lib/insurance";
+import { GENDER_LABEL, VEHICLE_TYPES } from "@/lib/insurance";
 
 export type PviOrder = typeof insuranceOrders.$inferSelect;
 
@@ -15,6 +15,7 @@ const ELECTRIC_TRADE = "TỰ DO";
 const ELECTRIC_FEE_RATE = 0.25;
 // Bảo hiểm HSSV 24/24.
 const STUDENT_PRODUCT = "010301";
+const STUDENT_TERM = "030308";
 const MOTORBIKE_MINUTES_AHEAD = 20;
 const ACCIDENT_MINUTES_AHEAD = 10;
 
@@ -112,12 +113,13 @@ export function electricPayload(config: PviConfig, o: PviOrder, now: Date) {
   };
 }
 
-export function studentPayload(config: PviConfig, o: PviOrder, now: Date, policy = STUDENT_POLICY) {
-  if (!policy) throw new Error("chưa có mã điều khoản của bảo hiểm tai nạn học sinh");
+export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
   if (!o.gender) throw new Error("thiếu giới tính");
   const period = pviPeriod({ ...o, minutesAhead: ACCIDENT_MINUTES_AHEAD, now });
   const fullName = required(o.fullName, "họ tên");
   const buyer = o.parentName || fullName;
+  const sumInsured = whole(o.sumInsured, "số tiền bảo hiểm");
+  const fee = whole(o.fee, "phí");
   return {
     CpId: config.cpId,
     Sign: pviHmac(config, [period.startDate, period.endDate, o.id]),
@@ -138,9 +140,9 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date, policy
     nnghe_kd: "",
     select_nhomkenh: "",
     select_kenhbh: "",
-    sotien_bh: whole(o.sumInsured, "số tiền bảo hiểm"),
+    sotien_bh: sumInsured,
     phi_tyle_phi: 0,
-    tong_phi: whole(o.fee, "phí"),
+    tong_phi: fee,
     so_nguoi_tg: 1,
     NguoiDinhKem: [
       {
@@ -153,15 +155,17 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date, policy
         quan_he: o.parentName ? "Con" : "",
       },
     ],
-    HangMuc_BH: policy.terms.map((t) => ({
-      ma_sp: STUDENT_PRODUCT,
-      ma_dk: t.code,
-      sotien_bh: t.sumInsured,
-      tyle_phi: 0,
-      phi_bh: t.fee,
-      tyle_vat: t.vatRate,
-      phi_vat: t.vat,
-    })),
+    HangMuc_BH: [
+      {
+        ma_sp: STUDENT_PRODUCT,
+        ma_dk: STUDENT_TERM,
+        sotien_bh: sumInsured,
+        tyle_phi: 0,
+        phi_bh: fee,
+        tyle_vat: 0,
+        phi_vat: 0,
+      },
+    ],
   };
 }
 

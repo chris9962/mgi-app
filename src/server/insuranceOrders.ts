@@ -12,14 +12,11 @@ import { writeAudit } from "./audit";
 import { removeQuietly, type PhotoStore } from "./customerPhotos";
 import type { Tx } from "./photoChecks";
 import { deleteImage, putImage } from "./storage";
-import { notifyManualOrders } from "./workerNotices";
 import { formatDay, vietnamDay } from "@/lib/dates";
 import {
-  hasPviApi,
   orderActions,
   ORDER_STATUS_LABEL,
   policyEndDate,
-  PRODUCT_LABEL,
   PRODUCT_PRICE,
   PVI_MAX_DATE,
   statusLockedByPvi,
@@ -185,7 +182,7 @@ async function insertOrder(
   now: Date,
   replaces?: string,
 ): Promise<{ ok: true; id: string } | Fail> {
-  const r = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const [target] = await tx
       .select({ customerId: vouchers.customerId })
       .from(vouchers)
@@ -207,7 +204,6 @@ async function insertOrder(
     if (overlap) return overlap;
 
     const code = await nextCode(tx, now);
-    const status: OrderStatus = hasPviApi(values.product) ? "queued" : "manual_queued";
     const [order] = await tx
       .insert(insuranceOrders)
       .values({
@@ -215,17 +211,17 @@ async function insertOrder(
         code,
         voucherId,
         customerId: profile.id,
-        status,
+        status: "queued",
         createdBy: by,
       })
       .returning({ id: insuranceOrders.id });
     await tx.insert(insuranceOrderEvents).values({
       orderId: order.id,
-      toStatus: status,
+      toStatus: "queued",
       userId: by,
       note: replaces ? `Cấp lại cho đơn ${replaces}` : by ? "Tạo đơn" : "Học sinh tạo đơn",
     });
-    if (status === "queued") await notifyPvi(tx, order.id);
+    await notifyPvi(tx, order.id);
     await writeAudit(tx, {
       userId: by,
       action: replaces ? "recreate_insurance_order" : "create_insurance_order",
@@ -241,15 +237,8 @@ async function insertOrder(
       },
       ip,
     });
-    return { ok: true as const, id: order.id, code, status };
+    return { ok: true, id: order.id };
   });
-  if (!r.ok) return r;
-  // Đơn không có API PVI vào thẳng Chờ làm tay, không qua worker PVI nên báo ở đây. Lỗi gửi không được làm hỏng đơn đã tạo.
-  if (r.status === "manual_queued")
-    await notifyManualOrders([
-      { id: r.id, code: r.code, note: PRODUCT_LABEL[values.product] },
-    ]).catch((e) => console.error("[insurance] không gửi được thông báo đơn cần làm tay:", e));
-  return { ok: true, id: r.id };
 }
 
 // Đơn mới cùng mã voucher nên chỉ cấp lại được khi mã chưa có đơn khác: createOrder kiểm trong transaction.
@@ -413,8 +402,6 @@ export async function setOrderStatus(
     if (change.to === "cancelled") return fail("Huỷ đơn phải bấm nút Huỷ đơn để ghi lý do.", 409);
     if (statusLockedByPvi({ ...order, pviSent: order.pviSentAt !== null }))
       return fail("Đơn đã gửi PVI, không đổi bằng tay được. Huỷ rồi cấp lại.", 409);
-    if (change.to === "queued" && !hasPviApi(order.product))
-      return fail("Đơn này không gửi PVI, đặt về Chờ tạo thì không worker nào lấy đơn.", 409);
     await tx
       .update(insuranceOrders)
       .set({ status: change.to, updatedAt: new Date() })

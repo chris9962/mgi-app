@@ -112,22 +112,17 @@ describe("dữ liệu gửi PVI", () => {
     expect(() => electricPayload(config, { ...order, fee: 0 }, now)).toThrow("phí");
   });
 
-  const policy = {
-    sumInsured: 10_000_000,
-    fee: 110_000,
-    terms: [{ code: "DK1", sumInsured: 10_000_000, fee: 100_000, vatRate: 10, vat: 10_000 }],
-  };
   const student = {
     ...order,
     product: "student",
     gender: "female",
     parentName: "Trần Văn Hùng",
-    fee: 110_000,
-    sumInsured: 10_000_000,
+    fee: 100_000,
+    sumInsured: 50_000_000,
   } as PviOrder;
 
   test("tai nạn học sinh: đủ trường bắt buộc của tài liệu, phụ huynh đứng tên mua", () => {
-    const p = studentPayload(config, student, now, policy);
+    const p = studentPayload(config, student, now);
     expect(p).toMatchObject({
       CpId: "CP",
       ma_gdich_doitac: order.id,
@@ -139,17 +134,17 @@ describe("dữ liệu gửi PVI", () => {
       khach_hang: "Trần Văn Hùng",
       NguoiMua_BH: "Trần Văn Hùng",
       Email: "gcn@example.com",
-      sotien_bh: 10_000_000,
-      tong_phi: 110_000,
+      sotien_bh: 50_000_000,
+      tong_phi: 100_000,
       so_nguoi_tg: 1,
       HangMuc_BH: [
         {
           ma_sp: "010301",
-          ma_dk: "DK1",
-          sotien_bh: 10_000_000,
+          ma_dk: "030308",
+          sotien_bh: 50_000_000,
           phi_bh: 100_000,
-          tyle_vat: 10,
-          phi_vat: 10_000,
+          tyle_vat: 0,
+          phi_vat: 0,
         },
       ],
     });
@@ -167,7 +162,7 @@ describe("dữ liệu gửi PVI", () => {
   });
 
   test("tai nạn học sinh: đủ 18 tuổi thì học sinh đứng tên mua", () => {
-    const p = studentPayload(config, { ...student, parentName: "" }, now, policy);
+    const p = studentPayload(config, { ...student, parentName: "" }, now);
     expect([p.khach_hang, p.NguoiMua_BH, p.NguoiDinhKem[0].quan_he]).toEqual([
       "Trần Minh Anh",
       "Trần Minh Anh",
@@ -175,13 +170,12 @@ describe("dữ liệu gửi PVI", () => {
     ]);
   });
 
-  test("tai nạn học sinh: thiếu ngày sinh, giới tính, phí hoặc mã điều khoản thì không gửi", () => {
+  test("tai nạn học sinh: thiếu ngày sinh, giới tính hoặc phí thì không gửi", () => {
     const build = (patch: Partial<PviOrder>) => () =>
-      studentPayload(config, { ...student, ...patch }, now, policy);
+      studentPayload(config, { ...student, ...patch }, now);
     expect(build({ dob: null })).toThrow("ngày sinh");
     expect(build({ gender: null })).toThrow("giới tính");
     expect(build({ fee: 0 })).toThrow("phí");
-    expect(() => studentPayload(config, student, now, null)).toThrow("mã điều khoản");
   });
 
   test("chữ ký HMAC_SHA256 khớp ví dụ trong tài liệu PVI, luôn là chữ thường", () => {
