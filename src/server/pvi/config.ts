@@ -2,8 +2,9 @@
 export type PviEnv = "test" | "prod";
 
 // Hai môi trường khác nhau cả đường dẫn, không ghép được từ một gốc chung. test là piastest, prod tạo hợp đồng thật.
+// Tài liệu PVI ghi http cho bản test, nhưng http trả -404 cho mọi lệnh (đo 2026-12-17).
 export const PVI_PREFIX: Record<PviEnv, string> = {
-  test: "http://piastest.pvi.com.vn/API_CP/ManagerApplication",
+  test: "https://piastest.pvi.com.vn/API_CP/ManagerApplication",
   prod: "https://apiwebview.pvi.com.vn/ManagerApplication",
 };
 

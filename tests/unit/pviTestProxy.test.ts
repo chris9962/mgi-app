@@ -60,7 +60,7 @@ describe("proxy gọi bản test của PVI", () => {
     answer('{"Status":"00"}');
     await call("TaoDon_TNCN_HSGV");
     expect(spy.mock.calls.map(([url]) => String(url))).toEqual([
-      "http://piastest.pvi.com.vn/API_CP/ManagerApplication/TaoDon_TNCN_HSGV",
+      "https://piastest.pvi.com.vn/API_CP/ManagerApplication/TaoDon_TNCN_HSGV",
     ]);
   });
 
@@ -139,6 +139,6 @@ describe("máy cá nhân gọi qua proxy", () => {
   test("máy chủ chỉ đặt token, không đặt địa chỉ, thì gọi thẳng PVI", () => {
     setEnv("test");
     delete process.env.PVI_TEST_PROXY_URL;
-    expect(pviBase(readPviConfig()!)).toBe("http://piastest.pvi.com.vn/API_CP/ManagerApplication");
+    expect(pviBase(readPviConfig()!)).toBe("https://piastest.pvi.com.vn/API_CP/ManagerApplication");
   });
 });

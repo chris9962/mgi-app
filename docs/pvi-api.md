@@ -31,6 +31,7 @@ PVI chặn theo IP. IP của máy chạy worker phải nằm trong danh sách ch
 PVI chỉ nhận IP của máy chủ. Máy cá nhân gọi `POST https://admin.mgst.com.vn/api/admin/pvi-test/<API>`, máy chủ chuyển nguyên văn body tới `piastest.pvi.com.vn`.
 
 - Proxy luôn gọi bản test, không đọc `PVI_API_ENV`. CpId và Key của bản test và bản thật là cùng một bộ (đối chiếu 2026-12-16), nên chỉ địa chỉ quyết định đơn là thử hay thật.
+- Bản test phải gọi bằng `https`. Tài liệu PVI ghi `http`, nhưng `http` trả `-404` "Khong ton tai du lieu" cho mọi lệnh (đo 2026-12-17).
 - API được phép: `TaoDon_TNCN_HSGV`, `TaoDon_XeMay`, `TaoDon_HSDD_CP`, `GetPolicyNumber`, `Get_DanhMuc`.
 - Máy gọi gửi token ở header `x-pvi-proxy-token`. Token sai, API lạ hoặc máy chủ chưa đặt token thì proxy trả 404.
 
