@@ -123,6 +123,7 @@ describe("trạng thái mã", () => {
         className: "11A3",
         dob: "2000-05-15",
         gender: "female",
+        idNumber: "079210001234",
       }),
       null,
       now,

@@ -180,6 +180,9 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
   const gender = dialog.getByLabel("Giới tính");
   await expect(gender).toHaveAccessibleDescription("Chọn giới tính");
   await gender.selectOption({ label: "Nữ" });
+  const idNumber = dialog.getByLabel("CCCD của học sinh");
+  await expect(idNumber).toHaveAccessibleDescription("Nhập CCCD của học sinh");
+  await idNumber.fill("079200001234");
   const dob = dialog.getByLabel("Ngày sinh", { exact: true });
   await expect(dob).toHaveValue("01/01/2000");
   const parentName = dialog.getByLabel("Họ tên phụ huynh");

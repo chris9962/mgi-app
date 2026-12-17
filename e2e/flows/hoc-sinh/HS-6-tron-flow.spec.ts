@@ -315,6 +315,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
       .getByLabel("Loại bảo hiểm")
       .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
     await dialog.getByLabel("Giới tính").selectOption({ label: "Nam" });
+    await dialog.getByLabel("CCCD của học sinh").fill("079210001234");
     await dialog.getByLabel("Họ tên phụ huynh").fill(PARENT);
     await look(page);
     // Học sinh chép mã trong tin Zalo; lượt quay ghi mã vào bộ nhớ tạm thay bước đó.

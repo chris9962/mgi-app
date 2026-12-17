@@ -35,12 +35,15 @@ test.afterAll(() => staff.dispose());
 const card = (page: Page, title: string, description: string) =>
   page.screencast.showChapter(title, { description, duration: 3000 });
 
+const ID_NUMBER = "079210001234";
+
 test("Học sinh tự nhận bảo hiểm tai nạn học sinh", async ({ page }) => {
   const region = page.getByRole("region", { name: /^Bảo hiểm PVI/ });
   const dialog = page.getByRole("dialog", { name: "Nhận bảo hiểm" });
   const submit = dialog.getByRole("button", { name: "Nhận bảo hiểm" });
   const dob = dialog.getByLabel("Ngày sinh", { exact: true });
   const gender = dialog.getByLabel("Giới tính");
+  const idNumber = dialog.getByLabel("CCCD của học sinh");
   const parent = dialog.getByLabel("Họ tên phụ huynh");
   const voucher = dialog.getByLabel("Mã voucher");
 
@@ -64,6 +67,7 @@ test("Học sinh tự nhận bảo hiểm tai nạn học sinh", async ({ page }
   await test.step("Bỏ trống ô bắt buộc thì báo lỗi dưới ô", async () => {
     await submit.click();
     await expect(gender).toHaveAccessibleDescription("Chọn giới tính");
+    await expect(idNumber).toHaveAccessibleDescription("Nhập CCCD của học sinh");
     await expect(parent).toHaveAccessibleDescription("Nhập họ tên phụ huynh");
     await expect(voucher).toHaveAccessibleDescription("Nhập mã voucher");
     await show(gender);
@@ -72,10 +76,17 @@ test("Học sinh tự nhận bảo hiểm tai nạn học sinh", async ({ page }
 
   await test.step("Nhập đủ, gửi đơn", async () => {
     await gender.selectOption({ label: "Nữ" });
+    await idNumber.pressSequentially(ID_NUMBER.slice(0, 10), { delay: 60 });
     await parent.pressSequentially(PARENT, { delay: 60 });
     await look(page);
     await show(voucher);
     await voucher.pressSequentially(young.code, { delay: 40 });
+    await look(page);
+    await submit.click();
+    await expect(idNumber).toHaveAccessibleDescription("CCCD phải đủ 12 số");
+    await show(idNumber);
+    await look(page, 2000);
+    await idNumber.fill(ID_NUMBER);
     await look(page);
     await submit.click();
     await expect(dialog).toHaveCount(0);
@@ -104,6 +115,7 @@ test("Học sinh tự nhận bảo hiểm tai nạn học sinh", async ({ page }
     await show(gender);
     await note(page, ["Không có ô Họ tên phụ huynh."], 3500);
     await gender.selectOption({ label: "Nữ" });
+    await idNumber.pressSequentially(ID_NUMBER, { delay: 40 });
     await show(voucher);
     await voucher.pressSequentially(adult.code, { delay: 40 });
     await look(page);

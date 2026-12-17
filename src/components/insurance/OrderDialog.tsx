@@ -37,6 +37,7 @@ export type OrderFormState = {
   address: string;
   dob: string;
   gender: string;
+  idNumber: string;
   parentName: string;
   licensePlate: string;
   vehicleType: string;
@@ -56,7 +57,7 @@ const FIELDS: Record<InsuranceProduct, (keyof OrderFormState)[]> = {
     "engineNumber",
   ],
   electric: ["fullName", "phone", "address", "dob", "householdSize"],
-  student: ["fullName", "className", "dob", "gender", "parentName"],
+  student: ["fullName", "className", "dob", "gender", "idNumber", "parentName"],
 };
 
 export function OrderDialog({
@@ -66,6 +67,7 @@ export function OrderDialog({
   schoolName,
   fixedProduct = false,
   forStudent = false,
+  idNumberHidden = false,
   voucherNote,
   suggestAddress,
   onSubmit,
@@ -78,6 +80,8 @@ export function OrderDialog({
   fixedProduct?: boolean;
   // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe, ô bắt buộc có dấu *.
   forStudent?: boolean;
+  // Hồ sơ đã có CCCD mà người nhập không có quyền xem: máy chủ dùng số đã lưu.
+  idNumberHidden?: boolean;
   // Dòng nằm ngay dưới ô mã voucher.
   voucherNote?: ReactNode;
   suggestAddress?: (q: string) => Promise<string[]>;
@@ -101,7 +105,9 @@ export function OrderDialog({
     event.preventDefault();
     const body = {
       ...Object.fromEntries(
-        (["product", "startDate", ...FIELDS[values.product]] as const).map((k) => [k, values[k]]),
+        (["product", "startDate", ...FIELDS[values.product]] as const)
+          .filter((k) => !(idNumberHidden && k === "idNumber"))
+          .map((k) => [k, values[k]]),
       ),
       ...(overlap ? { acceptOverlap: true } : {}),
       ...(forStudent ? { voucherCode } : {}),
@@ -249,6 +255,12 @@ export function OrderDialog({
                 className={clsx(inputClass, !values.gender && "text-text-3!")}
               />
             </div>
+            {!idNumberHidden &&
+              text("idNumber", "CCCD của học sinh", {
+                required: forStudent,
+                inputMode: "numeric",
+                autoComplete: "off",
+              })}
             {isDay(values.dob) &&
               isUnder18(values.dob, vietnamDay()) &&
               text("parentName", "Họ tên phụ huynh", { required: forStudent, autoComplete: "off" })}

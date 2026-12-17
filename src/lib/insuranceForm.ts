@@ -21,6 +21,17 @@ const startDate = day("Chọn ngày bắt đầu");
 
 const dob = day("Nhập ngày sinh").refine((v) => v < vietnamDay(), "Ngày sinh phải trước ngày nhập");
 
+const ID_NUMBER = "Nhập CCCD của học sinh";
+const idNumber = z
+  .string({ error: ID_NUMBER })
+  .transform((v) => v.replace(/\s+/g, ""))
+  .pipe(
+    // Không tách thành min + abort: abort làm zod bỏ qua bước kiểm họ tên phụ huynh.
+    z.string().regex(/^[0-9]{12}$/, {
+      error: (issue) => (issue.input ? "CCCD phải đủ 12 số" : ID_NUMBER),
+    }),
+  );
+
 const parentName = requiredLine("Nhập họ tên phụ huynh", 100);
 
 // Người chưa thành niên đứng tên mua thì hợp đồng vô hiệu: dưới 18 tuổi ghi phụ huynh, đủ 18 tuổi ghi học sinh.
@@ -32,6 +43,8 @@ const studentOrder = z
     className: customerInfo.className,
     dob,
     gender: z.enum(GENDERS, { error: "Chọn giới tính" }),
+    // Hộp đơn ẩn ô này khi hồ sơ đã có CCCD mà người nhập không có quyền xem; máy chủ dùng số đã lưu.
+    idNumber: idNumber.optional(),
     parentName: z.string({ error: "Nhập họ tên phụ huynh" }).default(""),
   })
   .superRefine(

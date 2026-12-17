@@ -58,6 +58,9 @@ Có ba sản phẩm, đều 1 năm, không có gói. Phí và số tiền bảo 
 - Cảnh báo: bản test nhận cả `ma_dk` là `xxxx` (2026-12-17). PVI không báo lỗi khi mã sai.
 - Chữ ký là HMAC_SHA256 của ngày bắt đầu, ngày kết thúc, mã giao dịch. Hai loại kia ký MD5.
 - Học sinh dưới 18 tuổi thì phụ huynh đứng tên mua. Học sinh đủ 18 tuổi thì tự đứng tên mua.
+- App bắt buộc nhập CCCD của học sinh, đủ 12 số. Worker gửi số vào `cmt_hc`, PVI in ở trang 2 của giấy. PVI không bắt buộc trường này.
+- Ô CCCD người mua `CMT_HC_NguoiMua_BH` luôn để trống. PVI in ô này ở trang 1, app lưu ảnh trang 1 và cho mọi người có quyền Bảo hiểm xem.
+- App lưu CCCD ở đơn và ở hồ sơ học sinh. Nhân viên phải có quyền Xem CCCD mới xem được (chủ dự án chốt 2026-12-17). Nhật ký, Excel, danh sách đơn không có CCCD.
 - Gửi trùng mã giao dịch thì PVI trả `-503` "ma giao dich da ton tai". Tài liệu của PVI không ghi mã này. Worker coi `-503` như `-555` của hai loại kia.
 - Đo ở bản test 2026-12-17: `GetPolicyNumber` trả số và link giấy sau khi gửi đơn khoảng 3 phút. Trước đó PVI trả `-500` "Khong ton tai requestId".
 - File giấy của bản test chỉ tải được từ IP của máy chủ.

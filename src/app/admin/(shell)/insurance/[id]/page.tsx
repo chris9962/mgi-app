@@ -73,6 +73,7 @@ const productItems = (o: OrderDetail): InfoItem[] =>
     ? [
         dobItem(o),
         o.gender ? copyable("Giới tính", GENDER_LABEL[o.gender]) : ["Giới tính", muted("Không có")],
+        ...(o.idNumber ? [copyable("CCCD của học sinh", o.idNumber)] : []),
         ...(o.parentName ? [copyable("Họ tên phụ huynh", o.parentName)] : []),
       ]
     : [
@@ -212,6 +213,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
               order={{ id: o.id, code: o.code, pviSent }}
               actions={actions}
               schoolName={o.schoolName}
+              idNumberHidden={o.formIdNumber.idNumberHidden}
               initial={{
                 product: o.product,
                 startDate: o.startDate,
@@ -221,6 +223,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
                 address: o.address,
                 dob: o.dob ?? "",
                 gender: o.gender ?? "",
+                idNumber: o.formIdNumber.idNumber,
                 parentName: o.parentName,
                 licensePlate: o.licensePlate,
                 vehicleType: o.vehicleType,

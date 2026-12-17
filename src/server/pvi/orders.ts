@@ -134,6 +134,7 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
     dien_thoai: "",
     Email: config.certificateEmail,
     NguoiMua_BH: buyer,
+    // PVI in ô này ở trang 1 của giấy, app cho mọi người có quyền Bảo hiểm xem ảnh trang 1: không điền CCCD.
     CMT_HC_NguoiMua_BH: "",
     ng_gdich_th: "",
     dia_chi_th: "",
@@ -149,7 +150,7 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
         ho_ten: fullName,
         gioi_tinh: GENDER_LABEL[o.gender],
         ngay_sinh: formatDay(required(o.dob, "ngày sinh")),
-        cmt_hc: "",
+        cmt_hc: o.idNumber,
         dia_chi: "",
         dien_thoai: "",
         quan_he: o.parentName ? "Con" : "",

@@ -38,6 +38,7 @@ const order = {
   householdSize: 4,
   gender: null,
   parentName: "",
+  idNumber: "",
   fee: 100_000,
   sumInsured: 40_000_000,
 } as PviOrder;
@@ -117,6 +118,7 @@ describe("dữ liệu gửi PVI", () => {
     product: "student",
     gender: "female",
     parentName: "Trần Văn Hùng",
+    idNumber: "079210001234",
     fee: 100_000,
     sumInsured: 50_000_000,
   } as PviOrder;
@@ -153,6 +155,7 @@ describe("dữ liệu gửi PVI", () => {
         ho_ten: "Trần Minh Anh",
         gioi_tinh: "Nữ",
         ngay_sinh: "01/05/2009",
+        cmt_hc: "079210001234",
         quan_he: "Con",
       }),
     ]);
@@ -161,8 +164,10 @@ describe("dữ liệu gửi PVI", () => {
     );
   });
 
-  test("tai nạn học sinh: đủ 18 tuổi thì học sinh đứng tên mua", () => {
+  test("tai nạn học sinh: đủ 18 tuổi thì học sinh đứng tên mua, ô CCCD người mua vẫn trống", () => {
     const p = studentPayload(config, { ...student, parentName: "" }, now);
+    // Ô này in ở trang 1 của giấy, app cho mọi người có quyền Bảo hiểm xem ảnh trang 1.
+    expect(p.CMT_HC_NguoiMua_BH).toBe("");
     expect([p.khach_hang, p.NguoiMua_BH, p.NguoiDinhKem[0].quan_he]).toEqual([
       "Trần Minh Anh",
       "Trần Minh Anh",

@@ -12,6 +12,7 @@ export const ACTIONS = [
   "vouchers",
   "insurance",
   "insurance_status",
+  "view_id_number",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -22,6 +23,7 @@ const GRANTABLE: readonly string[] = [
   "vouchers",
   "insurance",
   "insurance_status",
+  "view_id_number",
 ] satisfies Permission[];
 
 export function can(user: SessionUser, action: Action): boolean {
@@ -31,6 +33,14 @@ export function can(user: SessionUser, action: Action): boolean {
   if (action === "customers") return user.managedBankIds.length > 0;
   return GRANTABLE.includes(action) && user.permissions.includes(action as Permission);
 }
+
+export type IdNumberView = { idNumber: string; idNumberHidden: boolean };
+
+// Dữ liệu trả về trình duyệt phải lấy CCCD qua hàm này. idNumberHidden: đã có số nhưng người xem không có quyền.
+export const idNumberFor = (user: SessionUser, saved: string | null): IdNumberView =>
+  can(user, "view_id_number")
+    ? { idNumber: saved ?? "", idNumberHidden: false }
+    : { idNumber: "", idNumberHidden: Boolean(saved) };
 
 export type CustomerScope = { all: true } | { all: false; bankIds: string[] };
 

@@ -26,6 +26,7 @@ import { orderTag } from "@/components/insurance/orderView";
 import { TopBar } from "@/components/shell/TopBar";
 import { BackLink } from "@/components/ui/BackLink";
 import { Card } from "@/components/ui/Card";
+import { CopyIconButton } from "@/components/ui/CopyIconButton";
 import { DataTable, TableHead } from "@/components/ui/DataTable";
 import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { StatusTag } from "@/components/ui/StatusTag";
@@ -419,6 +420,7 @@ function InsuranceCard({ c, v, user }: { c: CustomerDetail; v: DetailVoucher; us
         phone: c.phone,
         address: c.address,
         dob: c.dob,
+        ...c.idNumber,
       }}
     />
   ) : (
@@ -501,6 +503,17 @@ export default async function CustomerPage({
     ...(c.parentPhone ? ([["SĐT phụ huynh", tel(c.parentPhone)]] as InfoItem[]) : []),
     ...(c.address ? ([["Địa chỉ", c.address]] as InfoItem[]) : []),
     ...(c.dob ? ([["Ngày sinh", formatDay(c.dob)]] as InfoItem[]) : []),
+    ...(c.idNumber.idNumber
+      ? ([
+          [
+            "CCCD",
+            <span key="id" className="inline-flex items-center">
+              {c.idNumber.idNumber}
+              <CopyIconButton value={c.idNumber.idNumber} label="CCCD" />
+            </span>,
+          ],
+        ] as InfoItem[])
+      : []),
     [
       "Hồ sơ trùng",
       c.duplicates.length ? (

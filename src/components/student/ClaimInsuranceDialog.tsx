@@ -40,6 +40,7 @@ export function ClaimInsuranceDialog({
         address: "",
         dob: state.dob ?? "",
         gender: "",
+        idNumber: "",
         parentName: "",
         licensePlate: "",
         vehicleType: DEFAULT_VEHICLE_TYPE,

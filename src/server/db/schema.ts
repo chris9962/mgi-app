@@ -48,6 +48,7 @@ export const permission = pgEnum("permission", [
   "vouchers",
   "insurance",
   "insurance_status",
+  "view_id_number",
 ]);
 export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
 export const gender = pgEnum("gender", ["male", "female"]);
@@ -336,6 +337,8 @@ export const customers = pgTable(
     // Học sinh không khai địa chỉ ở B1; nhân viên nhập lúc tặng bảo hiểm.
     address: text("address").notNull().default(""),
     dob: date("dob"),
+    // CCCD nhập lần gần nhất lúc lấy bảo hiểm tai nạn học sinh.
+    idNumber: text("id_number"),
     status: customerStatus("status").notNull().default("new"),
     // Cột cũ, phiên đăng nhập nằm ở customer_sessions từ migration 0024; giữ để container cũ lùi được, lượt deploy sau mới xoá.
     tokenHash: text("token_hash").unique(),
@@ -355,6 +358,10 @@ export const customers = pgTable(
     check(
       "customers_parent_phone_format",
       sql`${t.parentPhone} is null or ${t.parentPhone} ~ '^0[0-9]{9}$'`,
+    ),
+    check(
+      "customers_id_number_format",
+      sql`${t.idNumber} is null or ${t.idNumber} ~ '^[0-9]{12}$'`,
     ),
   ],
 );
@@ -638,6 +645,8 @@ export const insuranceOrders = pgTable(
     gender: gender("gender"),
     // Trống: học sinh đủ 18 tuổi tự đứng tên mua bảo hiểm.
     parentName: text("parent_name").notNull().default(""),
+    // CCCD của học sinh.
+    idNumber: text("id_number").notNull().default(""),
     licensePlate: text("license_plate").notNull().default(""),
     vehicleType: text("vehicle_type").notNull().default(""),
     chassisNumber: text("chassis_number").notNull().default(""),

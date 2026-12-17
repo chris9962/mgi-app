@@ -305,12 +305,14 @@ export function OrderActions({
   actions,
   initial,
   schoolName,
+  idNumberHidden,
   statusOverride,
 }: {
   order: { id: string; code: string; pviSent: boolean };
   actions: OrderAction[];
   initial: OrderFormState;
   schoolName: string;
+  idNumberHidden: boolean;
   statusOverride?: ReactNode;
 }) {
   const router = useRouter();
@@ -387,6 +389,7 @@ export function OrderActions({
               initial.startDate < defaultStartDate() ? defaultStartDate() : initial.startDate,
           }}
           schoolName={schoolName}
+          idNumberHidden={idNumberHidden}
           fixedProduct
           onSubmit={async (body) => {
             const r = await apiSend("POST", `/api/admin/insurance/${order.id}/recreate`, body);
@@ -405,6 +408,7 @@ export function OrderActions({
           submitLabel="Lưu"
           initial={initial}
           schoolName={schoolName}
+          idNumberHidden={idNumberHidden}
           fixedProduct
           onSubmit={async (body) => {
             const r = await apiSend("PATCH", `/api/admin/insurance/${order.id}`, body);

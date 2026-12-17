@@ -20,7 +20,7 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
       "SĐT của phụ huynh khi học sinh dưới 18 tuổi.",
       "Bảo hiểm xe máy: họ tên, SĐT, địa chỉ của chủ xe, biển số, loại xe, số khung, số máy.",
       "Bảo hiểm tai nạn hộ sử dụng điện: họ tên, ngày sinh, SĐT, địa chỉ của chủ hộ, số thành viên trong hộ.",
-      "Bảo hiểm tai nạn học sinh: họ tên, ngày sinh, giới tính, đơn vị (ấp hoặc lớp), trường của học sinh; họ tên phụ huynh khi học sinh dưới 18 tuổi.",
+      "Bảo hiểm tai nạn học sinh: họ tên, ngày sinh, giới tính, số căn cước công dân (CCCD), đơn vị (ấp hoặc lớp), trường của học sinh; họ tên phụ huynh khi học sinh dưới 18 tuổi.",
       "Ảnh chụp màn hình app ngân hàng, trong ảnh có họ tên và số tài khoản.",
       "Số tài khoản là dữ liệu cá nhân nhạy cảm.",
     ],

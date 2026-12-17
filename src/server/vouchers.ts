@@ -26,7 +26,7 @@ import {
 import { schoolLabels } from "./schools";
 import { containsPattern, searchTerms } from "./search";
 import { latestZaloSend } from "./zalo/latest";
-import { can } from "@/lib/permissions";
+import { can, idNumberFor, type IdNumberView } from "@/lib/permissions";
 import { dayRange } from "@/lib/urlParams";
 import type { Params } from "@/lib/urlParams";
 import { parseVoucherFilters, type VoucherFilters } from "@/lib/voucherFilters";
@@ -50,7 +50,7 @@ export type VoucherRow = {
   state: VoucherState;
   order: VoucherOrder | null;
   // Điền sẵn hộp Tặng bảo hiểm.
-  info: { phone: string; address: string; dob: string | null };
+  info: { phone: string; address: string; dob: string | null } & IdNumberView;
 };
 
 export type VoucherOrder = {
@@ -116,6 +116,7 @@ const voucherColumns = {
   phone: customers.phone,
   address: customers.address,
   dob: customers.dob,
+  idNumber: customers.idNumber,
   order: {
     id: insuranceOrders.id,
     status: insuranceOrders.status,
@@ -128,6 +129,7 @@ const voucherColumns = {
 
 // Một mã tối đa một đơn chưa huỷ (insurance_orders_one_per_voucher) và chỉ join lần gửi Zalo mới nhất nên join không nhân dòng.
 export const voucherRows = async (
+  actor: SessionUser,
   where: SQL | undefined,
   page: { limit: number; offset: number },
 ): Promise<VoucherRow[]> => {
@@ -147,7 +149,7 @@ export const voucherRows = async (
     .orderBy(desc(vouchers.issuedAt), desc(vouchers.id))
     .limit(page.limit)
     .offset(page.offset);
-  return rows.map(({ order, phone, address, dob, ...r }) => ({
+  return rows.map(({ order, phone, address, dob, idNumber, ...r }) => ({
     ...r,
     state: voucherState(order?.status),
     order: order && {
@@ -156,7 +158,7 @@ export const voucherRows = async (
       product: order.product,
       certificateNo: certificateNo(order),
     },
-    info: { phone, address, dob },
+    info: { phone, address, dob, ...idNumberFor(actor, idNumber) },
   }));
 };
 
@@ -177,7 +179,10 @@ export async function listVouchers(
     Math.max(1, Math.trunc(page) || 1),
     Math.max(1, Math.ceil(total / PAGE_SIZE)),
   );
-  const rows = await voucherRows(where, { limit: PAGE_SIZE, offset: (safePage - 1) * PAGE_SIZE });
+  const rows = await voucherRows(actor, where, {
+    limit: PAGE_SIZE,
+    offset: (safePage - 1) * PAGE_SIZE,
+  });
   return { rows, total, page: safePage };
 }
 

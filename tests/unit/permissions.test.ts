@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { can, customerScope, ACTIONS } from "../../src/lib/permissions";
+import { can, customerScope, idNumberFor, ACTIONS } from "../../src/lib/permissions";
 import type { SessionUser } from "../../src/lib/types";
 
 const base: SessionUser = {
@@ -32,6 +32,18 @@ describe("can", () => {
     expect(can(staff, "users")).toBe(false);
     expect(can(staff, "system")).toBe(false);
     expect(can(staff, "delete_customers")).toBe(false);
+  });
+
+  test("Xem CCCD cấp riêng: quyền Bảo hiểm và Quản lý voucher không kèm theo", () => {
+    const seller = { ...base, permissions: ["insurance" as const, "vouchers" as const] };
+    const viewer = { ...base, permissions: ["view_id_number" as const] };
+    expect(idNumberFor(seller, "079210001234")).toEqual({ idNumber: "", idNumberHidden: true });
+    expect(idNumberFor(seller, null)).toEqual({ idNumber: "", idNumberHidden: false });
+    for (const user of [viewer, manager, admin])
+      expect(idNumberFor(user, "079210001234")).toEqual({
+        idNumber: "079210001234",
+        idNumberHidden: false,
+      });
   });
 
   test("Sửa trạng thái đơn bảo hiểm cấp riêng, không đi kèm quyền Bảo hiểm", () => {

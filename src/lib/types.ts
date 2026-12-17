@@ -8,6 +8,7 @@ export const PERMISSIONS = [
   "vouchers",
   "insurance",
   "insurance_status",
+  "view_id_number",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -24,6 +25,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   vouchers: "Quản lý voucher",
   insurance: "Bảo hiểm",
   insurance_status: "Sửa trạng thái đơn bảo hiểm",
+  view_id_number: "Xem CCCD",
 };
 
 export type SessionUser = {

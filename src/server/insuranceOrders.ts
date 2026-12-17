@@ -63,8 +63,28 @@ const lockOrder = async (tx: Tx, id: string): Promise<Order | null> => {
   return row ?? null;
 };
 
+const NO_ID_NUMBER = fail("Nhập CCCD của học sinh", 400, "idNumber");
+
+// actor null: học sinh tự nhập ở web học sinh. Người không xem được CCCD thì không ghi đè được số đã lưu.
+const studentIdNumber = (
+  actor: SessionUser | null,
+  v: InsuranceOrderValues,
+  saved: string | null,
+): string | null => {
+  if (v.product !== "student") return "";
+  const locked = saved && actor && !can(actor, "view_id_number");
+  return (locked ? saved : (v.idNumber ?? saved)) || null;
+};
+
+const saveIdNumber = (tx: Tx, customerId: string, idNumber: string) =>
+  tx.update(customers).set({ idNumber }).where(eq(customers.id, customerId));
+
+// Nhật ký không ghi CCCD: người đọc được nhật ký chưa chắc có quyền Xem CCCD.
+const withoutIdNumber = (row: object) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key !== "idNumber"));
+
 // Học sinh là người thụ hưởng nên đơn đứng tên học sinh. Ô mà loại bảo hiểm không hỏi thì để trống.
-const orderColumns = (v: InsuranceOrderValues, profile: Profile) => ({
+const orderColumns = (v: InsuranceOrderValues, profile: Profile, idNumber: string) => ({
   product: v.product,
   ...PRODUCT_PRICE[v.product],
   startDate: v.startDate,
@@ -77,6 +97,7 @@ const orderColumns = (v: InsuranceOrderValues, profile: Profile) => ({
   dob: v.product === "motorbike" ? null : v.dob,
   gender: v.product === "student" ? v.gender : null,
   parentName: v.product === "student" ? v.parentName : "",
+  idNumber,
   householdSize: v.product === "electric" ? v.householdSize : 0,
   licensePlate: v.product === "motorbike" ? v.licensePlate : "",
   vehicleType: v.product === "motorbike" ? v.vehicleType : "",
@@ -141,7 +162,7 @@ export async function createOrder(
 ): Promise<{ ok: true; id: string } | Fail> {
   // Người trực Zalo OA chỉ có quyền Quản lý voucher: đọc tin nhắn mua xong tạo đơn luôn.
   if (!can(actor, "insurance") && !can(actor, "vouchers")) return FORBIDDEN;
-  return insertOrder(actor.id, voucherId, values, ip, now, replaces);
+  return insertOrder(actor, voucherId, values, ip, now, replaces);
 }
 
 const PLATE_TAKEN = fail("Biển số này đã có bảo hiểm còn hiệu lực.", 400, "licensePlate");
@@ -173,15 +194,16 @@ export async function claimInsurance(
   return !r.ok && r.field === "acceptOverlap" ? PLATE_TAKEN : r;
 }
 
-// by null: học sinh tự lấy bảo hiểm ở web học sinh, đơn không có tài khoản người tạo.
+// actor null: học sinh tự lấy bảo hiểm ở web học sinh, đơn không có tài khoản người tạo.
 async function insertOrder(
-  by: string | null,
+  actor: SessionUser | null,
   voucherId: string,
   values: InsuranceOrderValues,
   ip: string | null,
   now: Date,
   replaces?: string,
 ): Promise<{ ok: true; id: string } | Fail> {
+  const by = actor?.id ?? null;
   return db.transaction(async (tx) => {
     const [target] = await tx
       .select({ customerId: vouchers.customerId })
@@ -200,6 +222,8 @@ async function insertOrder(
       return fail("Ngày bắt đầu không được ở quá khứ.", 400, "startDate");
     const endDate = policyEndDate(values.startDate);
     if (endDate > PVI_MAX_DATE) return TOO_FAR;
+    const idNumber = studentIdNumber(actor, values, profile.idNumber);
+    if (idNumber === null) return NO_ID_NUMBER;
     const overlap = await plateOverlap(tx, values, endDate);
     if (overlap) return overlap;
 
@@ -207,7 +231,7 @@ async function insertOrder(
     const [order] = await tx
       .insert(insuranceOrders)
       .values({
-        ...orderColumns(values, profile),
+        ...orderColumns(values, profile, idNumber),
         code,
         voucherId,
         customerId: profile.id,
@@ -215,6 +239,7 @@ async function insertOrder(
         createdBy: by,
       })
       .returning({ id: insuranceOrders.id });
+    if (idNumber && idNumber !== profile.idNumber) await saveIdNumber(tx, profile.id, idNumber);
     await tx.insert(insuranceOrderEvents).values({
       orderId: order.id,
       toStatus: "queued",
@@ -231,7 +256,7 @@ async function insertOrder(
         code,
         voucherId,
         customerId: profile.id,
-        values,
+        values: withoutIdNumber(values),
         replaces,
         ...(by ? {} : { by: "student" }),
       },
@@ -305,7 +330,9 @@ export async function updateOrder(
       return fail("Không đổi được loại bảo hiểm của đơn. Huỷ đơn rồi tạo đơn khác.", 409);
     if (values.startDate !== order.startDate && values.startDate < vietnamDay(now))
       return fail("Ngày bắt đầu không được ở quá khứ.", 400, "startDate");
-    const columns = orderColumns(values, profile);
+    const idNumber = studentIdNumber(actor, values, order.idNumber || profile.idNumber);
+    if (idNumber === null) return NO_ID_NUMBER;
+    const columns = orderColumns(values, profile, idNumber);
     if (columns.endDate > PVI_MAX_DATE) return TOO_FAR;
     const moved = (["licensePlate", "startDate", "endDate"] as const).some(
       (k) => columns[k] !== order[k],
@@ -317,6 +344,8 @@ export async function updateOrder(
       .update(insuranceOrders)
       .set({ ...columns, updatedAt: now })
       .where(eq(insuranceOrders.id, id));
+    // Chỉ ghi khi số của đơn đổi: lưu lại đơn cũ không được ghi đè số mới hơn ở hồ sơ.
+    if (idNumber && idNumber !== order.idNumber) await saveIdNumber(tx, profile.id, idNumber);
     await tx.insert(insuranceOrderEvents).values({
       orderId: id,
       fromStatus: order.status,
@@ -330,10 +359,12 @@ export async function updateOrder(
       targetType: "insurance_orders",
       targetId: id,
       detail: {
-        before: Object.fromEntries(
-          Object.keys(columns).map((k) => [k, order[k as keyof typeof columns]]),
+        before: withoutIdNumber(
+          Object.fromEntries(
+            Object.keys(columns).map((k) => [k, order[k as keyof typeof columns]]),
+          ),
         ),
-        after: columns,
+        after: withoutIdNumber(columns),
       },
       ip,
     });

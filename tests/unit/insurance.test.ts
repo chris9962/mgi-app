@@ -97,12 +97,26 @@ describe("ô nhập của đơn bảo hiểm", () => {
       "gender",
       "parentName",
     ]);
+    expect(fieldsOf({ ...young, idNumber: "" })?.sort()).toEqual(["idNumber", "parentName"]);
     expect(InsuranceOrderForm.parse({ ...young, parentName: " Trần  Văn Hùng " })).toMatchObject({
       parentName: "Trần Văn Hùng",
     });
     expect(
       InsuranceOrderForm.parse({ ...student, dob: birthday(18), parentName: "Trần Văn Hùng" }),
     ).toMatchObject({ parentName: "" });
+  });
+
+  test("CCCD của học sinh đủ 12 số, bỏ dấu cách; không gửi ô CCCD thì để máy chủ xét", () => {
+    const messages = (idNumber: unknown) =>
+      InsuranceOrderForm.safeParse({ ...student, idNumber }).error?.issues.map((i) => i.message);
+    expect(InsuranceOrderForm.parse({ ...student, idNumber: " 079 210 001 234 " })).toMatchObject({
+      idNumber: "079210001234",
+    });
+    expect(messages("  ")).toEqual(["Nhập CCCD của học sinh"]);
+    expect(messages(null)).toEqual(["Nhập CCCD của học sinh"]);
+    for (const bad of ["07921000123", "0792100012345", "07921000123a"])
+      expect([bad, messages(bad)]).toEqual([bad, ["CCCD phải đủ 12 số"]]);
+    expect(messages(undefined)).toBeUndefined();
   });
 
   test("loại lạ, ngày sai dạng bị từ chối", () => {

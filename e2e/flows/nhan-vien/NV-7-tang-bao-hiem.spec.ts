@@ -165,6 +165,7 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
     );
     await expect(dialog.getByLabel("Trường")).toHaveValue(VIDEO_SCHOOL.name);
     await dialog.getByLabel("Giới tính").selectOption({ label: "Nữ" });
+    await dialog.getByLabel("CCCD của học sinh").fill("079210001234");
     await look(page, 2000);
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog).toHaveCount(0);

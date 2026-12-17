@@ -42,9 +42,11 @@ import type { SessionUser } from "../../src/lib/types";
 let p: Program;
 let seller: SessionUser;
 let noRight: SessionUser;
+let viewer: SessionUser;
 
 // 10:00 ngày 2026-11-25 giờ Việt Nam.
 const now = new Date("2026-11-25T03:00:00Z");
+const ID_NUMBER = "079210001234";
 const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) => {
   const base = { product, startDate: "2026-11-26" };
   const own = {
@@ -70,6 +72,7 @@ const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) =>
       className: "11A3",
       dob: "2000-05-15",
       gender: "female",
+      idNumber: ID_NUMBER,
     },
   }[product];
   return InsuranceOrderForm.parse({ ...base, ...own, ...patch });
@@ -109,8 +112,120 @@ beforeAll(async () => {
   p = await setupProgram("baohiem", ["A", "B"]);
   seller = await makeActor("baohiem_seller", "staff", ["vouchers", "insurance"]);
   noRight = await makeActor("baohiem_none", "staff", ["vouchers"], [p.bank.A]);
+  viewer = await makeActor(
+    "baohiem_viewer",
+    "staff",
+    ["vouchers", "insurance", "view_id_number"],
+    [p.bank.A],
+  );
 });
 afterAll(cleanTestUsers);
+
+describe("CCCD của học sinh", () => {
+  const OTHER = "079210009999";
+  const savedNumbers = async (o: { id: string; customerId: string }) => [
+    (await orderRow(o.id)).idNumber,
+    (await customerRow(o.customerId)).idNumber,
+  ];
+  const create = async (
+    c: { customerId: string; voucherId: string },
+    actor: SessionUser,
+    patch: Record<string, unknown>,
+  ) => {
+    const r = await createOrder(actor, c.voucherId, form("student", patch), null, now);
+    if (!r.ok) throw new Error(r.message);
+    return { ...c, id: r.id };
+  };
+
+  test("nhập ở đơn thì lưu ở đơn và ở hồ sơ; chưa có số nào thì không tạo được đơn", async () => {
+    const c = await issued();
+    expect(
+      await createOrder(seller, c.voucherId, form("student", { idNumber: undefined }), null, now),
+    ).toMatchObject({ ok: false, status: 400, field: "idNumber" });
+    const o = await create(c, seller, {});
+    expect(await savedNumbers(o)).toEqual([ID_NUMBER, ID_NUMBER]);
+  });
+
+  test("học sinh tự nhận bảo hiểm thì số mới ghi đè số ở hồ sơ", async () => {
+    const c = await issued();
+    await db.update(customers).set({ idNumber: OTHER }).where(eq(customers.id, c.customerId));
+    const r = await claimInsurance({ id: c.customerId }, c.code, form("student"), null, now);
+    if (!r.ok) throw new Error(r.message);
+    expect(await savedNumbers({ ...c, id: r.id })).toEqual([ID_NUMBER, ID_NUMBER]);
+  });
+
+  test("người không có quyền Xem CCCD: đơn dùng số đã lưu, số gửi kèm bị bỏ qua", async () => {
+    const c = await issued();
+    await db.update(customers).set({ idNumber: ID_NUMBER }).where(eq(customers.id, c.customerId));
+    const o = await create(c, seller, { idNumber: OTHER });
+    expect(await savedNumbers(o)).toEqual([ID_NUMBER, ID_NUMBER]);
+    for (const idNumber of [undefined, OTHER])
+      expect(await updateOrder(seller, o.id, form("student", { idNumber }), null, now)).toEqual({
+        ok: true,
+      });
+    expect(await savedNumbers(o)).toEqual([ID_NUMBER, ID_NUMBER]);
+  });
+
+  test("người có quyền sửa số ở đơn thì hồ sơ theo số mới; sửa ô khác thì hồ sơ giữ nguyên", async () => {
+    const o = await ordered("student");
+    const edit = (idNumber: string) =>
+      updateOrder(viewer, o.id, form("student", { idNumber }), null, now);
+    expect(await edit(OTHER)).toEqual({ ok: true });
+    expect(await savedNumbers(o)).toEqual([OTHER, OTHER]);
+    await db.update(customers).set({ idNumber: ID_NUMBER }).where(eq(customers.id, o.customerId));
+    expect(await edit(OTHER)).toEqual({ ok: true });
+    expect(await savedNumbers(o)).toEqual([OTHER, ID_NUMBER]);
+  });
+
+  test("cấp lại đơn huỷ: người không có quyền không phải nhập, đơn mới lấy số ở hồ sơ", async () => {
+    const o = await ordered("student");
+    expect(await cancelOrder(seller, o.id, "Nhầm", null)).toEqual({ ok: true });
+    await db.update(customers).set({ idNumber: OTHER }).where(eq(customers.id, o.customerId));
+    expect((await getOrder(viewer, o.id))?.formIdNumber).toEqual({
+      idNumber: OTHER,
+      idNumberHidden: false,
+    });
+    const r = await recreateOrder(
+      seller,
+      o.id,
+      form("student", { idNumber: undefined }),
+      null,
+      now,
+    );
+    if (!r.ok) throw new Error(r.message);
+    expect(await savedNumbers({ ...o, id: r.id })).toEqual([OTHER, OTHER]);
+  });
+
+  test("chỉ người có quyền nhận được số; nhật ký, Excel, danh sách không có số với mọi người", async () => {
+    const o = await ordered("student");
+    expect(
+      await updateOrder(viewer, o.id, form("student", { idNumber: OTHER }), null, now),
+    ).toEqual({ ok: true });
+    const q = parseVoucherFilters({ q: o.code });
+    const views = async (actor: SessionUser) => ({
+      order: JSON.stringify(await getOrder(actor, o.id)),
+      voucher: JSON.stringify(await listVouchers(actor, q, 1)),
+    });
+    const [hidden, shown] = [await views(seller), await views(viewer)];
+    expect([hidden.order.includes(OTHER), hidden.voucher.includes(OTHER)]).toEqual([false, false]);
+    expect([shown.order.includes(OTHER), shown.voucher.includes(OTHER)]).toEqual([true, true]);
+    const profile = async (actor: SessionUser) =>
+      JSON.stringify(await getCustomerDetail(actor, o.customerId));
+    expect((await profile(noRight)).includes(OTHER)).toBe(false);
+    expect((await profile(viewer)).includes(OTHER)).toBe(true);
+    expect((await profile(p.manager)).includes(OTHER)).toBe(true);
+
+    const list = await listOrders(viewer, parseInsuranceFilters({ q: "Bhds Trần Minh Anh" }), 1);
+    expect(JSON.stringify(list)).not.toContain(OTHER);
+    const logs = await db.select().from(auditLog).where(eq(auditLog.targetId, o.id));
+    expect(logs.length).toBe(2);
+    for (const n of [ID_NUMBER, OTHER]) expect(JSON.stringify(logs)).not.toContain(n);
+    const student = await customerRow(o.customerId);
+    expect(JSON.stringify(await studentState(student, "2026-11", fakeStore().store))).not.toContain(
+      OTHER,
+    );
+  });
+});
 
 describe("Tặng bảo hiểm", () => {
   test("ba sản phẩm đều 1 năm; đơn giữ phí và số tiền bảo hiểm của sản phẩm", async () => {

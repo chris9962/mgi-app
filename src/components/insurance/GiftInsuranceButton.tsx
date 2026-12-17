@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { apiSend } from "@/lib/api";
 import { DEFAULT_VEHICLE_TYPE, defaultStartDate } from "@/lib/insurance";
+import type { IdNumberView } from "@/lib/permissions";
 import { OrderDialog } from "./OrderDialog";
 
 export type GiftStudent = {
@@ -15,7 +16,7 @@ export type GiftStudent = {
   phone: string;
   address: string;
   dob: string | null;
-};
+} & IdNumberView;
 
 export function GiftInsuranceButton({
   voucherId,
@@ -37,6 +38,7 @@ export function GiftInsuranceButton({
           title="Tặng bảo hiểm"
           submitLabel="Tạo đơn"
           schoolName={student.schoolName}
+          idNumberHidden={student.idNumberHidden}
           initial={{
             product: "motorbike",
             startDate: defaultStartDate(),
@@ -46,6 +48,7 @@ export function GiftInsuranceButton({
             address: student.address,
             dob: student.dob ?? "",
             gender: "",
+            idNumber: student.idNumber,
             parentName: "",
             licensePlate: "",
             vehicleType: DEFAULT_VEHICLE_TYPE,
