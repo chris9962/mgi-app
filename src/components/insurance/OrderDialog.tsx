@@ -11,13 +11,16 @@ import { Field, inputClass } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import type { ApiResult } from "@/lib/api";
+import { isUnder18 } from "@/lib/customerForm";
 import { formatDay, vietnamDay } from "@/lib/dates";
 import {
   DEFAULT_VEHICLE_TYPE,
+  GENDER_LABEL,
+  GENDERS,
   INSURANCE_PRODUCTS,
-  nameOnProductChange,
   policyEndDate,
   PRODUCT_LABEL,
+  valueOnProductChange,
   vehicleTypeLabel,
   type InsuranceProduct,
 } from "@/lib/insurance";
@@ -33,6 +36,8 @@ export type OrderFormState = {
   phone: string;
   address: string;
   dob: string;
+  gender: string;
+  parentName: string;
   licensePlate: string;
   vehicleType: string;
   chassisNumber: string;
@@ -51,7 +56,7 @@ const FIELDS: Record<InsuranceProduct, (keyof OrderFormState)[]> = {
     "engineNumber",
   ],
   electric: ["fullName", "phone", "address", "dob", "householdSize"],
-  student: ["fullName", "className"],
+  student: ["fullName", "className", "dob", "gender", "parentName"],
 };
 
 export function OrderDialog({
@@ -134,6 +139,20 @@ export function OrderDialog({
     />
   );
   const pair = "grid grid-cols-2 items-start gap-3 narrow:grid-cols-1";
+  const dobField = (
+    <DateField
+      label="Ngày sinh"
+      required={forStudent}
+      max={vietnamDay()}
+      pickerStart={dobPickerStart(vietnamDay())}
+      value={values.dob}
+      onChange={(v) => set({ dob: v })}
+      error={errors.dob}
+    />
+  );
+  const fullNameField = text("fullName", "Họ tên học sinh", { required: forStudent });
+  const classField = text("className", "Đơn vị: Ấp | lớp");
+  const schoolField = <TextField label="Trường" disabled value={schoolName} />;
   const voucherId = `${formId}-voucher`;
 
   // Trình duyệt trong app Zalo hay chặn đọc bộ nhớ tạm: học sinh vẫn gõ hoặc giữ ô để dán tay.
@@ -176,12 +195,13 @@ export function OrderDialog({
             setErrors({});
             set({
               product,
-              fullName: nameOnProductChange(
+              fullName: valueOnProductChange(
                 values.product,
                 product,
                 values.fullName,
                 initial.fullName,
               ),
+              dob: valueOnProductChange(values.product, product, values.dob, initial.dob),
             });
           }}
           options={INSURANCE_PRODUCTS.map((p) => ({ value: p, label: PRODUCT_LABEL[p] }))}
@@ -206,11 +226,40 @@ export function OrderDialog({
         </div>
         {values.product === "student" ? (
           <>
+            {forStudent ? (
+              fullNameField
+            ) : (
+              <div className={pair}>
+                {fullNameField}
+                {classField}
+              </div>
+            )}
             <div className={pair}>
-              {text("fullName", "Họ tên học sinh", { required: forStudent })}
-              {text("className", "Đơn vị: Ấp | lớp")}
+              {dobField}
+              <Select
+                label="Giới tính"
+                required={forStudent}
+                value={values.gender}
+                onChange={(e) => set({ gender: e.target.value })}
+                error={errors.gender}
+                options={[
+                  { value: "", label: "Chọn giới tính" },
+                  ...GENDERS.map((g) => ({ value: g, label: GENDER_LABEL[g] })),
+                ]}
+                className={clsx(inputClass, !values.gender && "text-text-3!")}
+              />
             </div>
-            <TextField label="Trường" disabled value={schoolName} />
+            {isDay(values.dob) &&
+              isUnder18(values.dob, vietnamDay()) &&
+              text("parentName", "Họ tên phụ huynh", { required: forStudent, autoComplete: "off" })}
+            {forStudent ? (
+              <div className={pair}>
+                {classField}
+                {schoolField}
+              </div>
+            ) : (
+              schoolField
+            )}
           </>
         ) : (
           <>
@@ -267,15 +316,7 @@ export function OrderDialog({
         )}
         {values.product === "electric" && (
           <div className={pair}>
-            <DateField
-              label="Ngày sinh"
-              required={forStudent}
-              max={vietnamDay()}
-              pickerStart={dobPickerStart(vietnamDay())}
-              value={values.dob}
-              onChange={(v) => set({ dob: v })}
-              error={errors.dob}
-            />
+            {dobField}
             {text("householdSize", "Số thành viên trong hộ", {
               inputMode: "numeric",
               required: forStudent,

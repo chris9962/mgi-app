@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import type { PviConfig } from "../../src/server/pvi/config";
-import { pviSign } from "../../src/server/pvi/client";
+import { pviHmac, pviSign } from "../../src/server/pvi/client";
 import {
   electricPayload,
   motorbikePayload,
   startDateFor,
+  studentPayload,
   type PviOrder,
 } from "../../src/server/pvi/orders";
 import { pviPeriod } from "../../src/server/pvi/period";
@@ -35,6 +36,8 @@ const order = {
   chassisNumber: "",
   engineNumber: "",
   householdSize: 4,
+  gender: null,
+  parentName: "",
   fee: 100_000,
   sumInsured: 40_000_000,
 } as PviOrder;
@@ -107,6 +110,85 @@ describe("dữ liệu gửi PVI", () => {
       "số thành viên",
     );
     expect(() => electricPayload(config, { ...order, fee: 0 }, now)).toThrow("phí");
+  });
+
+  const policy = {
+    sumInsured: 10_000_000,
+    fee: 110_000,
+    terms: [{ code: "DK1", sumInsured: 10_000_000, fee: 100_000, vatRate: 10, vat: 10_000 }],
+  };
+  const student = {
+    ...order,
+    product: "student",
+    gender: "female",
+    parentName: "Trần Văn Hùng",
+    fee: 110_000,
+    sumInsured: 10_000_000,
+  } as PviOrder;
+
+  test("tai nạn học sinh: đủ trường bắt buộc của tài liệu, phụ huynh đứng tên mua", () => {
+    const p = studentPayload(config, student, now, policy);
+    expect(p).toMatchObject({
+      CpId: "CP",
+      ma_gdich_doitac: order.id,
+      ma_sanpham: "010301",
+      ngay_batdau: "26/11/2026",
+      thoihan_bh: "26/11/2027",
+      StartTime: "10:10",
+      EndTime: "10:09",
+      khach_hang: "Trần Văn Hùng",
+      NguoiMua_BH: "Trần Văn Hùng",
+      Email: "gcn@example.com",
+      sotien_bh: 10_000_000,
+      tong_phi: 110_000,
+      so_nguoi_tg: 1,
+      HangMuc_BH: [
+        {
+          ma_sp: "010301",
+          ma_dk: "DK1",
+          sotien_bh: 10_000_000,
+          phi_bh: 100_000,
+          tyle_vat: 10,
+          phi_vat: 10_000,
+        },
+      ],
+    });
+    expect(p.NguoiDinhKem).toEqual([
+      expect.objectContaining({
+        ho_ten: "Trần Minh Anh",
+        gioi_tinh: "Nữ",
+        ngay_sinh: "01/05/2009",
+        quan_he: "Con",
+      }),
+    ]);
+    expect(p.Sign).toBe(
+      createHmac("sha256", "KEY").update(`26/11/202626/11/2027${order.id}`, "utf8").digest("hex"),
+    );
+  });
+
+  test("tai nạn học sinh: đủ 18 tuổi thì học sinh đứng tên mua", () => {
+    const p = studentPayload(config, { ...student, parentName: "" }, now, policy);
+    expect([p.khach_hang, p.NguoiMua_BH, p.NguoiDinhKem[0].quan_he]).toEqual([
+      "Trần Minh Anh",
+      "Trần Minh Anh",
+      "",
+    ]);
+  });
+
+  test("tai nạn học sinh: thiếu ngày sinh, giới tính, phí hoặc mã điều khoản thì không gửi", () => {
+    const build = (patch: Partial<PviOrder>) => () =>
+      studentPayload(config, { ...student, ...patch }, now, policy);
+    expect(build({ dob: null })).toThrow("ngày sinh");
+    expect(build({ gender: null })).toThrow("giới tính");
+    expect(build({ fee: 0 })).toThrow("phí");
+    expect(() => studentPayload(config, student, now, null)).toThrow("mã điều khoản");
+  });
+
+  test("chữ ký HMAC_SHA256 khớp ví dụ trong tài liệu PVI, luôn là chữ thường", () => {
+    const parts = ["01/01/2027", "31/12/2027", "HSSV202701010001"];
+    const expected = "8bd068c655c7a046e29a93a7321d10294084c24465812733413bfaa622654aa5";
+    expect(pviHmac({ ...config, key: "aaaaaa" }, parts)).toBe(expected);
+    expect(pviHmac({ ...config, key: "aaaaaa", signUppercase: true }, parts)).toBe(expected);
   });
 
   test("chữ ký viết hoa khi cấu hình bật", () => {

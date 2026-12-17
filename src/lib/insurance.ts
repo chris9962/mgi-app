@@ -19,26 +19,39 @@ export const PRODUCT_SHORT: Record<InsuranceProduct, string> = {
   student: "Tai nạn học sinh",
 };
 
-// Phí và số tiền bảo hiểm nằm trong chữ ký gửi PVI. Tai nạn học sinh chưa có phí nên ghi 0.
+export const GENDERS = ["male", "female"] as const;
+export type Gender = (typeof GENDERS)[number];
+export const GENDER_LABEL: Record<Gender, string> = { male: "Nam", female: "Nữ" };
+
+export type StudentPolicy = {
+  sumInsured: number;
+  // Phí cả đơn, gồm VAT; phí của từng điều khoản chưa gồm VAT.
+  fee: number;
+  terms: { code: string; sumInsured: number; fee: number; vatRate: number; vat: number }[];
+};
+// PVI chưa gửi mã điều khoản và phí của HSSV 24/24 (2026-12-17). Để null thì đơn làm tay, điền đủ thì worker tự gửi.
+export const STUDENT_POLICY = null as StudentPolicy | null;
+
+// Phí và số tiền bảo hiểm nằm trong dữ liệu gửi PVI. Tai nạn học sinh chưa có phí thì ghi 0.
 export const PRODUCT_PRICE: Record<InsuranceProduct, { fee: number; sumInsured: number }> = {
   motorbike: { fee: 100_000, sumInsured: 0 },
   electric: { fee: 100_000, sumInsured: 40_000_000 },
-  student: { fee: 0, sumInsured: 0 },
+  student: { fee: STUDENT_POLICY?.fee ?? 0, sumInsured: STUDENT_POLICY?.sumInsured ?? 0 },
 };
 
-// Học sinh không là chủ hộ: hộ sử dụng điện để trống họ tên, rời loại đó thì điền lại họ tên học sinh.
-export function nameOnProductChange(
+// Học sinh không là chủ hộ: hộ sử dụng điện để trống họ tên, ngày sinh; rời loại đó thì điền lại của học sinh.
+export function valueOnProductChange(
   from: InsuranceProduct,
   to: InsuranceProduct,
   current: string,
-  studentName: string,
+  studentValue: string,
 ): string {
   if (to === "electric") return "";
-  return from === "electric" ? studentName : current;
+  return from === "electric" ? studentValue : current;
 }
 
-// API đối tác của PVI chỉ nhận xe máy và tai nạn hộ sử dụng điện; đơn tai nạn học sinh làm tay.
-export const hasPviApi = (product: InsuranceProduct): boolean => product !== "student";
+export const hasPviApi = (product: InsuranceProduct, policy = STUDENT_POLICY): boolean =>
+  product !== "student" || policy !== null;
 
 export const ORDER_STATUSES = [
   "queued",

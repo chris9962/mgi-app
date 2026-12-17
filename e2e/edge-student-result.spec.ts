@@ -170,12 +170,22 @@ test("F3, F6, F7 có voucher, một ngân hàng Đạt một Không đạt: kh�
     .getByLabel("Loại bảo hiểm")
     .selectOption({ label: "Bảo hiểm tai nạn hộ sử dụng điện 1 năm" });
   await expect(dialog.getByLabel("Họ tên chủ hộ")).toHaveValue("");
+  await expect(dialog.getByLabel("Ngày sinh", { exact: true })).toHaveValue("");
   await dialog
     .getByLabel("Loại bảo hiểm")
     .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
   await expect(dialog.getByLabel("Họ tên học sinh")).toHaveValue(ownerName);
   await submit.click();
   await expect(voucherCode).toHaveAccessibleDescription("Nhập mã voucher");
+  const gender = dialog.getByLabel("Giới tính");
+  await expect(gender).toHaveAccessibleDescription("Chọn giới tính");
+  await gender.selectOption({ label: "Nữ" });
+  const dob = dialog.getByLabel("Ngày sinh", { exact: true });
+  await expect(dob).toHaveValue("01/01/2000");
+  const parentName = dialog.getByLabel("Họ tên phụ huynh");
+  await expect(parentName).toHaveCount(0);
+  await dob.fill("01/01/2015");
+  await parentName.fill("ZZE2E Phụ Huynh");
   await voucherCode.fill("ZZE2E-SAI");
   await submit.click();
   await expect(voucherCode).toHaveAccessibleDescription("Mã voucher không đúng.");

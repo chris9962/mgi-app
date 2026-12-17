@@ -17,6 +17,7 @@ import { InfoList, type InfoItem } from "@/components/ui/InfoList";
 import { UserLink } from "@/components/users/UserLink";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import {
+  GENDER_LABEL,
   orderActions,
   ORDER_STATUS_LABEL,
   PRODUCT_LABEL,
@@ -64,9 +65,16 @@ const orderLink = (o: { id: string; code: string }) => (
   </Link>
 );
 
+const dobItem = (o: OrderDetail): InfoItem =>
+  o.dob ? copyable("Ngày sinh", formatDay(o.dob)) : ["Ngày sinh", muted("Không có")];
+
 const productItems = (o: OrderDetail): InfoItem[] =>
   o.product === "student"
-    ? []
+    ? [
+        dobItem(o),
+        o.gender ? copyable("Giới tính", GENDER_LABEL[o.gender]) : ["Giới tính", muted("Không có")],
+        ...(o.parentName ? [copyable("Họ tên phụ huynh", o.parentName)] : []),
+      ]
     : [
         copyable("Địa chỉ", o.address),
         ...(o.product === "motorbike"
@@ -80,12 +88,7 @@ const productItems = (o: OrderDetail): InfoItem[] =>
                 ? copyable("Số máy", o.engineNumber)
                 : (["Số máy", muted("Không có")] as InfoItem),
             ]
-          : [
-              o.dob
-                ? copyable("Ngày sinh", formatDay(o.dob))
-                : (["Ngày sinh", muted("Không có")] as InfoItem),
-              copyable("Số thành viên trong hộ", String(o.householdSize)),
-            ]),
+          : [dobItem(o), copyable("Số thành viên trong hộ", String(o.householdSize))]),
       ];
 
 export default async function InsuranceOrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -219,6 +222,8 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
                 phone: o.phone,
                 address: o.address,
                 dob: o.dob ?? "",
+                gender: o.gender ?? "",
+                parentName: o.parentName,
                 licensePlate: o.licensePlate,
                 vehicleType: o.vehicleType,
                 chassisNumber: o.chassisNumber,

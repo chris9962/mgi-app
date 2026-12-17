@@ -1,7 +1,7 @@
 import { BRAND_NAME } from "./brand";
 
 // Đổi câu chữ ở CONSENT_SECTIONS thì đổi số này: hồ sơ lưu số phiên bản để biết học sinh đã đồng ý nội dung nào, khác bản này thì web hỏi lại.
-export const CONSENT_VERSION = "2026-12-16";
+export const CONSENT_VERSION = "2026-12-17";
 
 export const CONSENT_TITLE = "Điều khoản xử lý dữ liệu cá nhân";
 
@@ -20,7 +20,7 @@ export const CONSENT_SECTIONS: { title: string; lines: string[] }[] = [
       "SĐT của phụ huynh khi học sinh dưới 18 tuổi.",
       "Bảo hiểm xe máy: họ tên, SĐT, địa chỉ của chủ xe, biển số, loại xe, số khung, số máy.",
       "Bảo hiểm tai nạn hộ sử dụng điện: họ tên, ngày sinh, SĐT, địa chỉ của chủ hộ, số thành viên trong hộ.",
-      "Bảo hiểm tai nạn học sinh: họ tên, đơn vị (ấp hoặc lớp), trường của học sinh.",
+      "Bảo hiểm tai nạn học sinh: họ tên, ngày sinh, giới tính, đơn vị (ấp hoặc lớp), trường của học sinh; họ tên phụ huynh khi học sinh dưới 18 tuổi.",
       "Ảnh chụp màn hình app ngân hàng, trong ảnh có họ tên và số tài khoản.",
       "Số tài khoản là dữ liệu cá nhân nhạy cảm.",
     ],

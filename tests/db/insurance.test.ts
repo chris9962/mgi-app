@@ -65,7 +65,12 @@ const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) =>
       dob: "2009-05-01",
       householdSize: "4",
     },
-    student: { fullName: "Bhds Trần Minh Anh", className: "11A3" },
+    student: {
+      fullName: "Bhds Trần Minh Anh",
+      className: "11A3",
+      dob: "2000-05-15",
+      gender: "female",
+    },
   }[product];
   return InsuranceOrderForm.parse({ ...base, ...own, ...patch });
 };
@@ -116,6 +121,26 @@ describe("Tặng bảo hiểm", () => {
     ]);
   });
 
+  test("tai nạn học sinh giữ ngày sinh, giới tính, họ tên phụ huynh; sửa đơn ghi lại đủ ba ô", async () => {
+    const c = await issued();
+    const r = await createOrder(
+      seller,
+      c.voucherId,
+      form("student", { dob: "2015-05-15", parentName: "Trần Văn Hùng" }),
+      null,
+      now,
+    );
+    if (!r.ok) throw new Error(r.message);
+    const fields = async () => {
+      const o = await orderRow(r.id);
+      return [o.dob, o.gender, o.parentName];
+    };
+    expect(await fields()).toEqual(["2015-05-15", "female", "Trần Văn Hùng"]);
+    const edited = form("student", { dob: "2001-01-02", gender: "male" });
+    expect(await updateOrder(seller, r.id, edited, null, now)).toEqual({ ok: true });
+    expect(await fields()).toEqual(["2001-01-02", "male", ""]);
+  });
+
   test("xe máy vào hàng chờ PVI, tai nạn học sinh vào thẳng Chờ làm tay; mã đơn DH-2611-NNN không trùng", async () => {
     const a = await ordered("motorbike");
     const b = await ordered("student");
@@ -130,7 +155,7 @@ describe("Tặng bảo hiểm", () => {
       "2027-11-26",
       100_000,
     ]);
-    expect([y.address, y.licensePlate, y.dob]).toEqual(["", "", null]);
+    expect([y.address, y.licensePlate, y.dob]).toEqual(["", "", "2000-05-15"]);
     const events = await db
       .select()
       .from(insuranceOrderEvents)

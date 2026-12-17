@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
-import { customerInfo } from "./customerForm";
+import { customerInfo, isUnder18 } from "./customerForm";
 import { vietnamDay } from "./dates";
 import { requiredLine } from "./formText";
-import { DEFAULT_VEHICLE_TYPE, ORDER_STATUSES } from "./insurance";
+import { DEFAULT_VEHICLE_TYPE, GENDERS, ORDER_STATUSES } from "./insurance";
 import { isDay } from "./urlParams";
 
 const optionalLine = (max: number) =>
@@ -18,6 +18,35 @@ const day = (message: string) => z.string({ error: message }).refine(isDay, mess
 const address = requiredLine("Nhập địa chỉ", 200);
 
 const startDate = day("Chọn ngày bắt đầu");
+
+const dob = day("Nhập ngày sinh").refine((v) => v < vietnamDay(), "Ngày sinh phải trước ngày nhập");
+
+const parentName = requiredLine("Nhập họ tên phụ huynh", 100);
+
+// Người chưa thành niên đứng tên mua thì hợp đồng vô hiệu: dưới 18 tuổi ghi phụ huynh, đủ 18 tuổi ghi học sinh.
+const studentOrder = z
+  .object({
+    product: z.literal("student"),
+    startDate,
+    fullName: customerInfo.fullName,
+    className: customerInfo.className,
+    dob,
+    gender: z.enum(GENDERS, { error: "Chọn giới tính" }),
+    parentName: z.string({ error: "Nhập họ tên phụ huynh" }).default(""),
+  })
+  .superRefine(
+    (v, ctx) => {
+      if (!isUnder18(v.dob, vietnamDay())) return;
+      const message = parentName.safeParse(v.parentName).error?.issues[0].message;
+      if (message) ctx.addIssue({ code: "custom", path: ["parentName"], message });
+    },
+    // Báo cùng lượt với lỗi ô khác, như ô SĐT phụ huynh của hồ sơ.
+    { when: (payload) => dob.safeParse((payload.value as { dob?: unknown })?.dob).success },
+  )
+  .transform((v) => ({
+    ...v,
+    parentName: isUnder18(v.dob, vietnamDay()) ? parentName.parse(v.parentName) : "",
+  }));
 
 const PLATE = "Nhập biển số xe";
 
@@ -52,19 +81,14 @@ export const InsuranceOrderForm = z.discriminatedUnion(
       fullName: customerInfo.fullName,
       phone: customerInfo.phone,
       address,
-      dob: day("Nhập ngày sinh").refine((v) => v < vietnamDay(), "Ngày sinh phải trước ngày nhập"),
+      dob,
       householdSize: z.coerce
         .number({ error: "Nhập số thành viên" })
         .int("Nhập số thành viên")
         .min(1, "Nhập số thành viên")
         .max(50, "Tối đa 50 thành viên"),
     }),
-    z.object({
-      product: z.literal("student"),
-      startDate,
-      fullName: customerInfo.fullName,
-      className: customerInfo.className,
-    }),
+    studentOrder,
   ],
   { error: "Chọn loại bảo hiểm" },
 );

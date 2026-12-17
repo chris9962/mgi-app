@@ -15,7 +15,7 @@ import {
   type PviOrder,
 } from "./orders";
 import { formatDay } from "@/lib/dates";
-import type { OrderStatus } from "@/lib/insurance";
+import type { InsuranceProduct, OrderStatus } from "@/lib/insurance";
 import type { OrderNotice } from "@/lib/notifications";
 
 export const CREATE_BATCH = 10;
@@ -77,7 +77,7 @@ async function setStatus(
 const ofSchools = (schoolIds?: string[]) =>
   customersOfSchools(insuranceOrders.customerId, schoolIds);
 
-// Trả về hàng chờ là an toàn: lượt sau gửi đúng mã giao dịch cũ, PVI đã có đơn thì trả -555.
+// Trả về hàng chờ là an toàn: lượt sau gửi đúng mã giao dịch cũ, PVI đã có đơn thì báo trùng mã.
 async function reclaimStale(deps: PviDeps, schoolIds?: string[]) {
   const now = deps.now();
   const stale = await db
@@ -139,6 +139,13 @@ async function claim(id: string, now: Date): Promise<Claimed | null> {
   });
 }
 
+// Mã PVI trả khi mã giao dịch đã có. Tài liệu API tai nạn học sinh không ghi mã này, đo ở bản test 2026-12-17; ở hai API kia -503 là mã giao dịch rỗng.
+const DUPLICATE: Record<InsuranceProduct, string> = {
+  motorbike: "-555",
+  electric: "-555",
+  student: "-503",
+};
+
 const outcomeUnknown = (e: PviError) =>
   e.kind === "network" || e.kind === "http" || e.kind === "malformed" || e.status === "-1";
 
@@ -147,10 +154,10 @@ type Outcome = { to: OrderStatus; note: string; columns: Columns; firstFailure?:
 
 function failure({ order, sentBefore }: Claimed, e: unknown): Outcome {
   const err = e instanceof PviError ? e : new PviError("network", describeError(e));
-  if (err.status === "-555")
+  if (err.status === DUPLICATE[order.product])
     return {
       to: "awaiting_certificate",
-      note: "PVI trả -555: đơn đã có từ lượt gửi trước",
+      note: `PVI trả ${err.status}: đơn đã có từ lượt gửi trước`,
       columns: { certificateCheckedAt: null },
     };
   if (!outcomeUnknown(err))

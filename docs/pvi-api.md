@@ -48,9 +48,19 @@ Kiểm từ máy cá nhân: `bun run pvi:check`. Tắt proxy: xoá `PVI_TEST_PRO
 |---|---|---|
 | Xe máy | `TaoDon_XeMay` | Số seri |
 | Tai nạn hộ sử dụng điện | `TaoDon_HSDD_CP` | Số GCN |
-| Tai nạn học sinh | Nhân viên làm tay, PVI không có API | Số nhân viên nhập |
+| Tai nạn học sinh | `TaoDon_TNCN_HSGV`, sản phẩm HSSV 24/24 `010301` | Chưa xem được giấy của PVI, app hiện số hợp đồng |
 
 Có ba sản phẩm, đều 1 năm, không có gói. Phí và số tiền bảo hiểm nằm ở `PRODUCT_PRICE` trong `src/lib/insurance.ts`.
+
+Đơn tai nạn học sinh:
+
+- `STUDENT_POLICY` trong `src/lib/insurance.ts` giữ mã điều khoản `ma_dk`, số tiền bảo hiểm, phí và VAT. PVI chưa gửi các số này (2026-12-17) nên giá trị là `null`. Giá trị `null` thì đơn vào thẳng Chờ làm tay và không có nút Gửi lại PVI. Điền đủ rồi deploy app và worker PVI thì worker tự gửi đơn.
+- Cảnh báo: bản test nhận cả `ma_dk` là `xxxx` (2026-12-17). PVI không báo lỗi khi mã sai, nên phải đối chiếu mã với danh sách của PVI trước khi điền.
+- Chữ ký là HMAC_SHA256 của ngày bắt đầu, ngày kết thúc, mã giao dịch. Hai loại kia ký MD5.
+- Học sinh dưới 18 tuổi thì phụ huynh đứng tên mua. Học sinh đủ 18 tuổi thì tự đứng tên mua.
+- Gửi trùng mã giao dịch thì PVI trả `-503` "ma giao dich da ton tai". Tài liệu của PVI không ghi mã này. Worker coi `-503` như `-555` của hai loại kia.
+- Đo ở bản test 2026-12-17: `GetPolicyNumber` trả số và link giấy sau khi gửi đơn khoảng 3 phút. Trước đó PVI trả `-500` "Khong ton tai requestId".
+- File giấy của bản test chỉ tải được từ IP của máy chủ.
 
 Hộp Tặng bảo hiểm chỉ có loại xe 1002 (từ 50 cc trở lên), như mgst-app.
 
@@ -68,7 +78,7 @@ Hộp Tặng bảo hiểm chỉ có loại xe 1002 (từ 50 cc trở lên), như
 
 - Lỗi mạng: thử tối đa 5 lượt, rồi sang Chờ làm tay. Đơn CÓ THỂ đã có trên PVI, nhân viên phải tra PVI trước khi làm tay.
 - PVI từ chối rõ: sang Chờ làm tay ngay.
-- PVI trả -555: PVI đã có đơn từ lượt trước, sang Đợi GCN.
+- PVI trả -555, hoặc -503 với đơn tai nạn học sinh: PVI đã có đơn từ lượt trước, sang Đợi GCN.
 - Hỏi giấy chứng nhận 30 giây một lần trong 60 lần đầu, sau đó 5 phút một lần.
 - Đơn Đợi GCN không chuyển sang làm tay được: PVI đã có hợp đồng, làm tay nữa là hai hợp đồng.
 - Đơn Đang làm tay chỉ người giữ đơn gửi lại PVI được.
@@ -86,4 +96,4 @@ Giấy chứng nhận lưu dạng ảnh WebP ở S3, thư mục `certificates/`.
 2. Đơn xe máy: worker gửi tên học sinh vào ô chủ xe, trong khi xe thường đứng tên phụ huynh.
 3. Đơn điện: worker ghi học sinh là Chủ hộ, theo mgst-app.
 4. Mã đối tác, khoá, hòm thư dùng chung với mgst-app hay cấp riêng.
-5. Tai nạn học sinh: phí bao nhiêu. `PRODUCT_PRICE` đang ghi 0.
+5. Tai nạn học sinh `010301`: danh sách `ma_dk`, số tiền bảo hiểm, phí, VAT.

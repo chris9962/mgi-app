@@ -30,3 +30,9 @@ test("điều khoản gọi ô Đơn vị là đơn vị (ấp hoặc lớp), kh
   expect(lines.filter((l) => l.includes(unit))).toHaveLength(3);
   expect(lines.filter((l) => l.replaceAll(unit, "").includes("lớp"))).toEqual([]);
 });
+
+test("điều khoản nêu dữ liệu PVI nhận ở đơn tai nạn học sinh", () => {
+  const line = linesOf("Dữ liệu thu thập").find((l) => l.startsWith("Bảo hiểm tai nạn học sinh"));
+  for (const part of ["ngày sinh", "giới tính", "họ tên phụ huynh khi học sinh dưới 18 tuổi"])
+    expect(line).toContain(part);
+});

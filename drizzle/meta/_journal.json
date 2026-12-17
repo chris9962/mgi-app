@@ -281,6 +281,13 @@
       "when": 1797404040995,
       "tag": "0039_bank_gift",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797475763029,
+      "tag": "0040_insurance_gender_parent_name",
+      "breakpoints": true
     }
   ]
 }

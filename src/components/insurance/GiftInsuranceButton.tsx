@@ -45,6 +45,8 @@ export function GiftInsuranceButton({
             phone: student.phone,
             address: student.address,
             dob: student.dob ?? "",
+            gender: "",
+            parentName: "",
             licensePlate: "",
             vehicleType: DEFAULT_VEHICLE_TYPE,
             chassisNumber: "",

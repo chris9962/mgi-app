@@ -64,6 +64,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
       .getByLabel("Loại bảo hiểm")
       .selectOption({ label: "Bảo hiểm tai nạn học sinh 1 năm" });
     await dialog.getByLabel("Họ tên học sinh").fill(FIXED);
+    await dialog.getByLabel("Giới tính").selectOption({ label: "Nữ" });
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(row).toContainText("Chờ làm tay");

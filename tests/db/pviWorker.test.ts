@@ -251,6 +251,18 @@ describe("gửi đơn", () => {
     expect(await lastNote(id)).toContain("CÓ THỂ đã có trên PVI");
   });
 
+  test("tai nạn học sinh: PVI báo trùng mã bằng -503 thì sang Đợi GCN; xe máy nhận -503 thì làm tay", async () => {
+    const duplicate = failing(new PviError("business", "ma giao dich da ton tai", "-503"));
+    const id = await queuedOrder();
+    await set(id, { product: "student" });
+    await round(fakePvi({ prepare: duplicate }).deps);
+    expect((await row(id)).status).toBe("awaiting_certificate");
+    expect(await lastNote(id)).toBe("PVI trả -503: đơn đã có từ lượt gửi trước");
+    const motorbike = await queuedOrder();
+    await round(fakePvi({ prepare: duplicate }).deps);
+    expect((await row(motorbike)).status).toBe("manual_queued");
+  });
+
   test("dữ liệu đơn sai: sang làm tay, không gọi PVI; thiếu cấu hình: đơn về hàng chờ, worker dừng", async () => {
     const id = await queuedOrder();
     await round(

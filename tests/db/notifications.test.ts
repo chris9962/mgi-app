@@ -215,7 +215,14 @@ describe("đơn cần làm tay lúc tạo", () => {
         v.id,
         InsuranceOrderForm.parse(
           product === "student"
-            ? { product, startDate: "2026-11-26", fullName, className: "11A3" }
+            ? {
+                product,
+                startDate: "2026-11-26",
+                fullName,
+                className: "11A3",
+                dob: "2000-05-15",
+                gender: "female",
+              }
             : {
                 product,
                 startDate: "2026-11-26",

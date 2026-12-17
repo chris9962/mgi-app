@@ -50,6 +50,7 @@ export const permission = pgEnum("permission", [
   "insurance_status",
 ]);
 export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
+export const gender = pgEnum("gender", ["male", "female"]);
 export const bankKind = pgEnum("bank_kind", ["bank", "wallet"]);
 export const giftPayer = pgEnum("gift_payer", ["company", "bank"]);
 export const insuranceOrderStatus = pgEnum("insurance_order_status", [
@@ -634,6 +635,9 @@ export const insuranceOrders = pgTable(
     phone: text("phone").notNull(),
     address: text("address").notNull().default(""),
     dob: date("dob"),
+    gender: gender("gender"),
+    // Trống: học sinh đủ 18 tuổi tự đứng tên mua bảo hiểm.
+    parentName: text("parent_name").notNull().default(""),
     licensePlate: text("license_plate").notNull().default(""),
     vehicleType: text("vehicle_type").notNull().default(""),
     chassisNumber: text("chassis_number").notNull().default(""),

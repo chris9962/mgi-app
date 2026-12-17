@@ -1,9 +1,9 @@
 import type { insuranceOrders } from "../db/schema";
-import { pviRequest, pviSign, PviError, requirePviConfig } from "./client";
+import { pviHmac, pviRequest, pviSign, PviError, requirePviConfig } from "./client";
 import type { PviConfig } from "./config";
 import { pviPeriod } from "./period";
 import { formatDay, vietnamDay } from "@/lib/dates";
-import { hasPviApi, VEHICLE_TYPES } from "@/lib/insurance";
+import { GENDER_LABEL, STUDENT_POLICY, VEHICLE_TYPES } from "@/lib/insurance";
 
 export type PviOrder = typeof insuranceOrders.$inferSelect;
 
@@ -13,8 +13,10 @@ const LIABILITY_PER_PERSON = 5_000_000;
 const PASSENGERS = 2;
 const ELECTRIC_TRADE = "TỰ DO";
 const ELECTRIC_FEE_RATE = 0.25;
+// Bảo hiểm HSSV 24/24.
+const STUDENT_PRODUCT = "010301";
 const MOTORBIKE_MINUTES_AHEAD = 20;
-const ELECTRIC_MINUTES_AHEAD = 10;
+const ACCIDENT_MINUTES_AHEAD = 10;
 
 // Chữ ký nối chuỗi rồi băm: một dấu cách thừa ở cuối là PVI trả -105.
 const required = (value: string | null, label: string): string => {
@@ -69,7 +71,7 @@ export function motorbikePayload(config: PviConfig, o: PviOrder, now: Date) {
 }
 
 export function electricPayload(config: PviConfig, o: PviOrder, now: Date) {
-  const period = pviPeriod({ ...o, minutesAhead: ELECTRIC_MINUTES_AHEAD, now });
+  const period = pviPeriod({ ...o, minutesAhead: ACCIDENT_MINUTES_AHEAD, now });
   const email = config.certificateEmail;
   const fullName = required(o.fullName, "họ tên");
   const address = required(o.address, "địa chỉ");
@@ -110,16 +112,72 @@ export function electricPayload(config: PviConfig, o: PviOrder, now: Date) {
   };
 }
 
+export function studentPayload(config: PviConfig, o: PviOrder, now: Date, policy = STUDENT_POLICY) {
+  if (!policy) throw new Error("chưa có mã điều khoản của bảo hiểm tai nạn học sinh");
+  if (!o.gender) throw new Error("thiếu giới tính");
+  const period = pviPeriod({ ...o, minutesAhead: ACCIDENT_MINUTES_AHEAD, now });
+  const fullName = required(o.fullName, "họ tên");
+  const buyer = o.parentName || fullName;
+  return {
+    CpId: config.cpId,
+    Sign: pviHmac(config, [period.startDate, period.endDate, o.id]),
+    ma_gdich_doitac: o.id,
+    ma_sanpham: STUDENT_PRODUCT,
+    ngay_batdau: period.startDate,
+    thoihan_bh: period.endDate,
+    StartTime: period.startTime,
+    EndTime: period.endTime,
+    khach_hang: buyer,
+    dia_chi: "",
+    dien_thoai: "",
+    Email: config.certificateEmail,
+    NguoiMua_BH: buyer,
+    CMT_HC_NguoiMua_BH: "",
+    ng_gdich_th: "",
+    dia_chi_th: "",
+    nnghe_kd: "",
+    select_nhomkenh: "",
+    select_kenhbh: "",
+    sotien_bh: whole(o.sumInsured, "số tiền bảo hiểm"),
+    phi_tyle_phi: 0,
+    tong_phi: whole(o.fee, "phí"),
+    so_nguoi_tg: 1,
+    NguoiDinhKem: [
+      {
+        ho_ten: fullName,
+        gioi_tinh: GENDER_LABEL[o.gender],
+        ngay_sinh: formatDay(required(o.dob, "ngày sinh")),
+        cmt_hc: "",
+        dia_chi: "",
+        dien_thoai: "",
+        quan_he: o.parentName ? "Con" : "",
+      },
+    ],
+    HangMuc_BH: policy.terms.map((t) => ({
+      ma_sp: STUDENT_PRODUCT,
+      ma_dk: t.code,
+      sotien_bh: t.sumInsured,
+      tyle_phi: 0,
+      phi_bh: t.fee,
+      tyle_vat: t.vatRate,
+      phi_vat: t.vat,
+    })),
+  };
+}
+
+const REQUESTS = {
+  motorbike: ["TaoDon_XeMay", motorbikePayload],
+  electric: ["TaoDon_HSDD_CP", electricPayload],
+  student: ["TaoDon_TNCN_HSGV", studentPayload],
+} as const;
+
 export type PreparedOrder = { send: () => Promise<{ prKey: number | null }> };
 
 // Tách dựng và gửi: lỗi lúc dựng thì chắc chắn PVI chưa có đơn, lỗi lúc gửi thì không chắc.
 export function prepareOrder(order: PviOrder, now: Date): PreparedOrder {
   const config = requirePviConfig();
-  if (!hasPviApi(order.product)) throw new Error("PVI không có API cho loại bảo hiểm này");
-  const [endpoint, payload] =
-    order.product === "motorbike"
-      ? (["TaoDon_XeMay", motorbikePayload(config, order, now)] as const)
-      : (["TaoDon_HSDD_CP", electricPayload(config, order, now)] as const);
+  const [endpoint, build] = REQUESTS[order.product];
+  const payload = build(config, order, now);
   return {
     send: async () => {
       const raw = await pviRequest(config, endpoint, payload);

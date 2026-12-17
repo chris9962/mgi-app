@@ -326,6 +326,8 @@ describe("route Nhận bảo hiểm và gợi ý địa chỉ của học sinh",
     startDate: "2099-01-01",
     fullName: "Học Sinh Route",
     className: "10A1",
+    dob: "2000-05-15",
+    gender: "female",
   };
 
   test("thiếu token thì 401; trang khác thì 403; thiếu mã voucher thì 400 đúng ô", async () => {

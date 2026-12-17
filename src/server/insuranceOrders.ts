@@ -77,7 +77,9 @@ const orderColumns = (v: InsuranceOrderValues, profile: Profile) => ({
   schoolName: profile.schoolName,
   phone: v.product === "student" ? profile.phone : v.phone,
   address: v.product === "student" ? "" : v.address,
-  dob: v.product === "electric" ? v.dob : null,
+  dob: v.product === "motorbike" ? null : v.dob,
+  gender: v.product === "student" ? v.gender : null,
+  parentName: v.product === "student" ? v.parentName : "",
   householdSize: v.product === "electric" ? v.householdSize : 0,
   licensePlate: v.product === "motorbike" ? v.licensePlate : "",
   vehicleType: v.product === "motorbike" ? v.vehicleType : "",
@@ -463,7 +465,7 @@ export const toManual = (actor: SessionUser, id: string, ip: string | null) =>
     ip,
   );
 
-// Gửi lại dùng đúng mã giao dịch cũ: PVI đã có đơn thì trả -555, không tạo hợp đồng thứ hai.
+// Gửi lại dùng đúng mã giao dịch cũ: PVI đã có đơn thì báo trùng mã, không tạo hợp đồng thứ hai.
 export const resendOrder = (actor: SessionUser, id: string, ip: string | null) =>
   move(
     actor,

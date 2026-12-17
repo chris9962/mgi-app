@@ -121,6 +121,8 @@ describe("trạng thái mã", () => {
         startDate: "2026-11-26",
         fullName,
         className: "11A3",
+        dob: "2000-05-15",
+        gender: "female",
       }),
       null,
       now,

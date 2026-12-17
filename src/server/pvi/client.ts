@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { pviBase, readPviConfig, TEST_PROXY_HEADER, type PviConfig } from "./config";
 
 // Bảng mã lỗi của tài liệu PVI, từ -555 trở xuống là mã mgst-app đo được 2026-09-03 và 2026-09-07.
@@ -48,6 +48,10 @@ export function pviSign(config: PviConfig, parts: readonly string[]): string {
     .digest("hex");
   return config.signUppercase ? digest.toUpperCase() : digest;
 }
+
+// API tai nạn học sinh ký HMAC_SHA256, tài liệu quy định chữ thường nên không theo PVI_API_SIGN_UPPERCASE.
+export const pviHmac = (config: PviConfig, parts: readonly string[]): string =>
+  createHmac("sha256", config.key).update(parts.join(""), "utf8").digest("hex");
 
 type Raw = Record<string, unknown>;
 

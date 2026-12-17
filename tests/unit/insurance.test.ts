@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   certificateNo,
-  nameOnProductChange,
+  hasPviApi,
+  valueOnProductChange,
   orderActions,
   ORDER_STATUSES,
   policyEndDate,
@@ -28,7 +29,13 @@ const electric = {
   dob: "2009-05-01",
   householdSize: "4",
 };
-const student = { ...base, product: "student", className: "11a3" };
+const student = {
+  ...base,
+  product: "student",
+  className: "11a3",
+  dob: "2000-05-15",
+  gender: "female",
+};
 const fieldsOf = (raw: unknown) =>
   InsuranceOrderForm.safeParse(raw).error?.issues.map((i) => String(i.path[0]));
 
@@ -62,15 +69,41 @@ describe("ô nhập của đơn bảo hiểm", () => {
       expect([n, fieldsOf({ ...electric, householdSize: n })]).toEqual([n, ["householdSize"]]);
   });
 
-  test("tai nạn học sinh chỉ cần họ tên, đơn vị được để trống; không nhận ô của loại khác", () => {
+  test("tai nạn học sinh: đơn vị được để trống; không nhận ô của loại khác", () => {
     expect(InsuranceOrderForm.parse({ ...student, address: "x", licensePlate: "y" })).toEqual({
       ...base,
       product: "student",
       className: "11a3",
+      dob: "2000-05-15",
+      gender: "female",
+      parentName: "",
     });
     expect(InsuranceOrderForm.parse({ ...student, className: "" })).toMatchObject({
       className: "",
     });
+  });
+
+  test("tai nạn học sinh bắt buộc ngày sinh và giới tính, báo đúng ô", () => {
+    expect(fieldsOf({ ...student, dob: "", gender: "" })).toEqual(["dob", "gender"]);
+    expect(fieldsOf({ ...student, dob: vietnamDay() })).toContain("dob");
+    expect(fieldsOf({ ...student, gender: "Nam" })).toEqual(["gender"]);
+  });
+
+  test("dưới 18 tuổi phải có họ tên phụ huynh; đủ 18 tuổi thì bỏ họ tên phụ huynh gửi kèm", () => {
+    const today = vietnamDay();
+    const birthday = (age: number) => `${Number(today.slice(0, 4)) - age}${today.slice(4)}`;
+    const young = { ...student, dob: birthday(17) };
+    expect(fieldsOf(young)).toEqual(["parentName"]);
+    expect(fieldsOf({ ...young, parentName: "  ", gender: "" })?.sort()).toEqual([
+      "gender",
+      "parentName",
+    ]);
+    expect(InsuranceOrderForm.parse({ ...young, parentName: " Trần  Văn Hùng " })).toMatchObject({
+      parentName: "Trần Văn Hùng",
+    });
+    expect(
+      InsuranceOrderForm.parse({ ...student, dob: birthday(18), parentName: "Trần Văn Hùng" }),
+    ).toMatchObject({ parentName: "" });
   });
 
   test("loại lạ, ngày sai dạng bị từ chối", () => {
@@ -123,7 +156,17 @@ describe("thao tác theo trạng thái đơn", () => {
     expect(actions("manual_queued", "motorbike", false, false)).toContain("resend");
   });
 
-  test("tai nạn học sinh không có Gửi lại PVI", () => {
+  test("tai nạn học sinh chỉ gửi PVI khi đã có mã điều khoản và phí", () => {
+    const policy = {
+      sumInsured: 10_000_000,
+      fee: 100_000,
+      terms: [{ code: "DK1", sumInsured: 10_000_000, fee: 100_000, vatRate: 0, vat: 0 }],
+    };
+    expect([hasPviApi("student", null), hasPviApi("student", policy)]).toEqual([false, true]);
+    expect([hasPviApi("motorbike", null), hasPviApi("electric", null)]).toEqual([true, true]);
+  });
+
+  test("tai nạn học sinh chưa có mã điều khoản thì không có Gửi lại PVI", () => {
     expect(actions("manual_queued", "student")).toEqual(["edit", "take", "cancel"]);
     expect(actions("manual_progress", "student")).toEqual(["edit", "finish", "cancel"]);
     expect(actions("manual_queued")).toContain("resend");
@@ -153,23 +196,32 @@ describe("số giấy chứng nhận và ngày kết thúc", () => {
   });
 });
 
-describe("họ tên khi đổi loại bảo hiểm", () => {
+describe("họ tên và ngày sinh khi đổi loại bảo hiểm", () => {
   test("hộ sử dụng điện để trống Họ tên chủ hộ: học sinh không là chủ hộ", () => {
-    expect(nameOnProductChange("motorbike", "electric", "Trần Minh Anh", "Trần Minh Anh")).toBe("");
-    expect(nameOnProductChange("student", "electric", "Lê Văn Bình", "Trần Minh Anh")).toBe("");
+    expect(valueOnProductChange("motorbike", "electric", "Trần Minh Anh", "Trần Minh Anh")).toBe(
+      "",
+    );
+    expect(valueOnProductChange("student", "electric", "Lê Văn Bình", "Trần Minh Anh")).toBe("");
   });
 
   test("rời hộ sử dụng điện thì điền lại họ tên học sinh", () => {
-    expect(nameOnProductChange("electric", "motorbike", "Nguyễn Văn Chủ Hộ", "Trần Minh Anh")).toBe(
-      "Trần Minh Anh",
-    );
-    expect(nameOnProductChange("electric", "student", "", "Trần Minh Anh")).toBe("Trần Minh Anh");
+    expect(
+      valueOnProductChange("electric", "motorbike", "Nguyễn Văn Chủ Hộ", "Trần Minh Anh"),
+    ).toBe("Trần Minh Anh");
+    expect(valueOnProductChange("electric", "student", "", "Trần Minh Anh")).toBe("Trần Minh Anh");
   });
 
   test("đổi giữa xe máy và tai nạn học sinh giữ họ tên đang nhập", () => {
-    expect(nameOnProductChange("motorbike", "student", "Lê Văn Bình", "Trần Minh Anh")).toBe(
+    expect(valueOnProductChange("motorbike", "student", "Lê Văn Bình", "Trần Minh Anh")).toBe(
       "Lê Văn Bình",
     );
-    expect(nameOnProductChange("student", "motorbike", "", "Trần Minh Anh")).toBe("");
+    expect(valueOnProductChange("student", "motorbike", "", "Trần Minh Anh")).toBe("");
+  });
+
+  test("ngày sinh của học sinh không điền vào ô Ngày sinh của chủ hộ", () => {
+    expect(valueOnProductChange("student", "electric", "2010-05-15", "2010-05-15")).toBe("");
+    expect(valueOnProductChange("electric", "student", "1980-01-01", "2010-05-15")).toBe(
+      "2010-05-15",
+    );
   });
 });
