@@ -112,8 +112,8 @@ export function SchoolActions({
           <img
             src={qrUrl}
             alt={`QR của ${school.name}`}
-            width={784}
-            height={784}
+            width={2352}
+            height={2352}
             className="h-auto w-full rounded-[10px] bg-white"
           />
         </Dialog>

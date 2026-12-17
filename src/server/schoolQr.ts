@@ -2,7 +2,7 @@ import path from "node:path";
 import QRCode from "qrcode";
 import sharp from "sharp";
 
-const CELL = 16;
+const CELL = 48;
 const MARGIN = 2;
 // qr-logo.png rộng đúng 11 ô, gồm cả nền trắng: khớp lưới thì không cắt ngang ô đen nào.
 const LOGO_CELLS = 11;

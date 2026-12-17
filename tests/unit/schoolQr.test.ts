@@ -38,16 +38,16 @@ describe("QR của trường có logo công ty", () => {
     const pixel = (x: number, y: number) => [
       ...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3),
     ];
-    expect([info.width, info.height]).toEqual([784, 784]);
+    expect([info.width, info.height]).toEqual([2352, 2352]);
     for (const [x, y] of [
-      [306, 306],
-      [477, 306],
-      [306, 477],
-      [477, 477],
-      [320, 320],
+      [918, 918],
+      [1433, 918],
+      [918, 1433],
+      [1433, 1433],
+      [960, 960],
     ])
       expect([x, y, ...pixel(x, y)]).toEqual([x, y, 255, 255, 255]);
-    const [r, , b] = pixel(392, 320);
+    const [r, , b] = pixel(1176, 975);
     expect(r - b).toBeGreaterThan(80);
   });
 
