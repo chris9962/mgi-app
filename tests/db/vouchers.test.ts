@@ -124,6 +124,7 @@ describe("trạng thái mã", () => {
         dob: "2000-05-15",
         gender: "female",
         idNumber: "079210001234",
+        schoolName: "THPT Vchstate",
       }),
       null,
       now,

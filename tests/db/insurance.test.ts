@@ -73,6 +73,7 @@ const form = (product: InsuranceProduct, patch: Record<string, unknown> = {}) =>
       dob: "2000-05-15",
       gender: "female",
       idNumber: ID_NUMBER,
+      schoolName: "THPT Bhds",
     },
   }[product];
   return InsuranceOrderForm.parse({ ...base, ...own, ...patch });
@@ -259,6 +260,16 @@ describe("Tặng bảo hiểm", () => {
     const edited = form("student", { dob: "2001-01-02", gender: "male" });
     expect(await updateOrder(seller, r.id, edited, null, now)).toEqual({ ok: true });
     expect(await fields()).toEqual(["2001-01-02", "male", ""]);
+  });
+
+  test("tai nạn học sinh giữ tên trường nhập ở đơn, hồ sơ không đổi trường; loại khác lấy trường của hồ sơ", async () => {
+    const o = await ordered("student");
+    expect((await orderRow(o.id)).schoolName).toBe("THPT Bhds");
+    const edited = form("student", { schoolName: "THPT Khác" });
+    expect(await updateOrder(seller, o.id, edited, null, now)).toEqual({ ok: true });
+    expect((await orderRow(o.id)).schoolName).toBe("THPT Khác");
+    expect((await customerRow(o.customerId)).schoolId).toBe(p.schoolId);
+    expect((await orderRow((await ordered("motorbike")).id)).schoolName).toBe(p.schoolName);
   });
 
   test("xe máy và tai nạn học sinh vào hàng chờ PVI; mã đơn DH-2611-NNN không trùng", async () => {

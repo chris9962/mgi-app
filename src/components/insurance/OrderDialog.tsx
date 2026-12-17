@@ -33,6 +33,7 @@ export type OrderFormState = {
   startDate: string;
   fullName: string;
   className: string;
+  schoolName: string;
   phone: string;
   address: string;
   dob: string;
@@ -57,14 +58,13 @@ const FIELDS: Record<InsuranceProduct, (keyof OrderFormState)[]> = {
     "engineNumber",
   ],
   electric: ["fullName", "phone", "address", "dob", "householdSize"],
-  student: ["fullName", "className", "dob", "gender", "idNumber", "parentName"],
+  student: ["fullName", "className", "schoolName", "dob", "gender", "idNumber", "parentName"],
 };
 
 export function OrderDialog({
   title,
   submitLabel,
   initial,
-  schoolName,
   fixedProduct = false,
   forStudent = false,
   idNumberHidden = false,
@@ -76,7 +76,6 @@ export function OrderDialog({
   title: string;
   submitLabel: string;
   initial: OrderFormState;
-  schoolName: string;
   fixedProduct?: boolean;
   // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe, ô bắt buộc có dấu *.
   forStudent?: boolean;
@@ -158,7 +157,7 @@ export function OrderDialog({
   );
   const fullNameField = text("fullName", "Họ tên học sinh", { required: forStudent });
   const classField = text("className", "Đơn vị: Ấp | lớp");
-  const schoolField = <TextField label="Trường" disabled value={schoolName} />;
+  const schoolField = text("schoolName", "Trường", { required: forStudent });
   const voucherId = `${formId}-voucher`;
 
   // Trình duyệt trong app Zalo hay chặn đọc bộ nhớ tạm: học sinh vẫn gõ hoặc giữ ô để dán tay.

@@ -41,6 +41,7 @@ const studentOrder = z
     startDate,
     fullName: customerInfo.fullName,
     className: customerInfo.className,
+    schoolName: requiredLine("Nhập tên trường", 200),
     dob,
     gender: z.enum(GENDERS, { error: "Chọn giới tính" }),
     // Hộp đơn ẩn ô này khi hồ sơ đã có CCCD mà người nhập không có quyền xem; máy chủ dùng số đã lưu.

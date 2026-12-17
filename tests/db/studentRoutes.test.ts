@@ -329,6 +329,7 @@ describe("route Nhận bảo hiểm và gợi ý địa chỉ của học sinh",
     dob: "2000-05-15",
     gender: "female",
     idNumber: "079210001234",
+    schoolName: "THPT Route",
   };
 
   test("thiếu token thì 401; trang khác thì 403; thiếu mã voucher thì 400 đúng ô", async () => {

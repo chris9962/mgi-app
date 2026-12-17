@@ -37,13 +37,13 @@ export function GiftInsuranceButton({
         <OrderDialog
           title="Tặng bảo hiểm"
           submitLabel="Tạo đơn"
-          schoolName={student.schoolName}
           idNumberHidden={student.idNumberHidden}
           initial={{
             product: "motorbike",
             startDate: defaultStartDate(),
             fullName: student.fullName,
             className: student.className,
+            schoolName: student.schoolName,
             phone: student.phone,
             address: student.address,
             dob: student.dob ?? "",

@@ -27,7 +27,6 @@ export function ClaimInsuranceDialog({
     <OrderDialog
       title="Nhận bảo hiểm"
       submitLabel="Nhận bảo hiểm"
-      schoolName={state.school.name}
       forStudent
       voucherNote={<InsuranceContact state={state} voucher={voucher} className="text-[13.5px]" />}
       suggestAddress={suggestAddress}
@@ -36,6 +35,7 @@ export function ClaimInsuranceDialog({
         startDate: defaultStartDate(),
         fullName: state.customer.fullName,
         className: state.customer.className,
+        schoolName: state.school.name,
         phone: state.phone,
         address: "",
         dob: state.dob ?? "",

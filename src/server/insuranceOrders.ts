@@ -91,7 +91,7 @@ const orderColumns = (v: InsuranceOrderValues, profile: Profile, idNumber: strin
   endDate: policyEndDate(v.startDate),
   fullName: v.fullName,
   className: v.product === "student" ? v.className : profile.className,
-  schoolName: profile.schoolName,
+  schoolName: v.product === "student" ? v.schoolName : profile.schoolName,
   phone: v.product === "student" ? profile.phone : v.phone,
   address: v.product === "student" ? "" : v.address,
   dob: v.product === "motorbike" ? null : v.dob,

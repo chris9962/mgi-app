@@ -32,6 +32,7 @@ const student = {
   ...base,
   product: "student",
   className: "11a3",
+  schoolName: "THPT Trần Văn Quan",
   dob: "2000-05-15",
   gender: "female",
 };
@@ -73,6 +74,7 @@ describe("ô nhập của đơn bảo hiểm", () => {
       ...base,
       product: "student",
       className: "11a3",
+      schoolName: "THPT Trần Văn Quan",
       dob: "2000-05-15",
       gender: "female",
       parentName: "",
@@ -80,6 +82,13 @@ describe("ô nhập của đơn bảo hiểm", () => {
     expect(InsuranceOrderForm.parse({ ...student, className: "" })).toMatchObject({
       className: "",
     });
+  });
+
+  test("tai nạn học sinh: trường sửa được nhưng không để trống", () => {
+    expect(InsuranceOrderForm.parse({ ...student, schoolName: " THPT  Lê Lợi " })).toMatchObject({
+      schoolName: "THPT Lê Lợi",
+    });
+    expect(fieldsOf({ ...student, schoolName: " " })).toEqual(["schoolName"]);
   });
 
   test("tai nạn học sinh bắt buộc ngày sinh và giới tính, báo đúng ô", () => {

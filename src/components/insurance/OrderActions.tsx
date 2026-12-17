@@ -304,14 +304,12 @@ export function OrderActions({
   order,
   actions,
   initial,
-  schoolName,
   idNumberHidden,
   statusOverride,
 }: {
   order: { id: string; code: string; pviSent: boolean };
   actions: OrderAction[];
   initial: OrderFormState;
-  schoolName: string;
   idNumberHidden: boolean;
   statusOverride?: ReactNode;
 }) {
@@ -388,7 +386,6 @@ export function OrderActions({
             startDate:
               initial.startDate < defaultStartDate() ? defaultStartDate() : initial.startDate,
           }}
-          schoolName={schoolName}
           idNumberHidden={idNumberHidden}
           fixedProduct
           onSubmit={async (body) => {
@@ -407,7 +404,6 @@ export function OrderActions({
           title="Sửa đơn"
           submitLabel="Lưu"
           initial={initial}
-          schoolName={schoolName}
           idNumberHidden={idNumberHidden}
           fixedProduct
           onSubmit={async (body) => {
