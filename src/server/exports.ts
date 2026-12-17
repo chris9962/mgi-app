@@ -280,6 +280,7 @@ const CUSTOMER_BANK_COLUMNS: Column<CustomerBankRow>[] = [
   { ...customerBank("phone"), width: 14, type: "text", value: (r) => r.phone },
   { ...customerBank("bankName"), width: 16, value: (r) => r.bankName },
   { ...customerBank("referralCode"), width: 16, type: "text", value: (r) => r.referralCode },
+  { ...customerBank("daoSale"), width: 14, type: "text", value: (r) => r.daoSale },
   {
     ...customerBank("status"),
     width: 14,

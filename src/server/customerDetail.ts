@@ -57,6 +57,7 @@ export type DetailBank = {
   logoKey: string | null;
   status: CustomerBankStatus;
   referralCode: string;
+  daoSale: string;
   managers: { id: string; fullName: string }[];
   reviewerId: string | null;
   reviewer: string | null;
@@ -144,6 +145,7 @@ export async function getCustomerDetail(
       logoKey: banks.logoKey,
       status: customerBanks.status,
       referralCode: customerBanks.referralCode,
+      daoSale: customerBanks.daoSale,
       reviewerId: customerBanks.reviewedBy,
       reviewer: users.fullName,
       reviewedAt: customerBanks.reviewedAt,

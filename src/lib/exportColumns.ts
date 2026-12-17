@@ -47,6 +47,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
     ...group("Ngân hàng", [
       ["bankName", "Ngân hàng"],
       ["referralCode", "Mã giới thiệu"],
+      ["daoSale", "Mã DAO SALE"],
       ["status", "Trạng thái"],
       ["photoCheck", "Xác thực ảnh"],
       ["reviewer", "Người kiểm"],

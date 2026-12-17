@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
 import { CodeForm, GIFT_PAYER_CHOICES, GIFT_PAYER_LABEL, type GiftPayer } from "@/lib/codeForm";
+import { hasDaoSale } from "@/lib/daoSale";
 import { httpLinkIn, readQrImage } from "@/lib/readQrImage";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
 
@@ -18,6 +19,7 @@ const TOO_LARGE = "Ảnh lớn hơn 20 MB.";
 
 export type CodeBank = {
   id: string;
+  code: string;
   name: string;
   kind: "bank" | "wallet";
   guides: { id: string; name: string }[];
@@ -30,6 +32,7 @@ export type CodeDefaults = {
   giftPayer: GiftPayer;
   displayName: string;
   code: string;
+  daoSale: string;
   qrKey: string | null;
   openUrl: string;
   monthlyQuota: number;
@@ -62,6 +65,7 @@ export function CodeFormDialog({
     giftPayer: "bank",
     displayName: "",
     code: "",
+    daoSale: "",
     qrKey: null,
     openUrl: "",
     monthlyQuota: 200,
@@ -122,6 +126,7 @@ export function CodeFormDialog({
       giftPayer: f.get("giftPayer"),
       displayName: f.get("displayName"),
       code: f.get("code"),
+      daoSale: f.get("daoSale") ?? "",
       qrKey,
       openUrl,
       monthlyQuota: f.get("monthlyQuota"),
@@ -270,12 +275,22 @@ export function CodeFormDialog({
                 </span>
               )}
             </div>
-            <TextField
-              name="code"
-              label="Mã text (Mã giới thiệu)"
-              defaultValue={start.code}
-              error={errors.code}
-            />
+            <div className="flex flex-col gap-3.5">
+              <TextField
+                name="code"
+                label="Mã text (Mã giới thiệu)"
+                defaultValue={start.code}
+                error={errors.code}
+              />
+              {bank && hasDaoSale(bank.code) && (
+                <TextField
+                  name="daoSale"
+                  label="Mã DAO SALE"
+                  defaultValue={start.daoSale}
+                  error={errors.daoSale}
+                />
+              )}
+            </div>
           </div>
           <TextField
             name="openUrl"

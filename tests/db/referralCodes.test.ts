@@ -404,3 +404,57 @@ describe("hướng dẫn của mã", () => {
     expect((await getGuides(bankA))!.guides.map((g) => g.id)).toEqual([guideOf[bankA]]);
   });
 });
+
+describe("Mã DAO SALE của VPBank", () => {
+  let vpa: string;
+  beforeAll(async () => {
+    const [seeded] = await db.select({ id: banks.id }).from(banks).where(eq(banks.code, "VPA"));
+    if (seeded) vpa = seeded.id;
+    else {
+      const r = await createBank(
+        manager,
+        BankForm.parse({
+          code: "VPA",
+          name: TEST_NAME + "VPBank",
+          shortName: "ZZ gọn",
+          sortOrder: "1",
+          managerIds: [],
+        }),
+      );
+      if (!r.ok) throw new Error(r.message);
+      vpa = r.id;
+    }
+    guideOf[vpa] = await firstGuideId(vpa);
+  });
+
+  test("lưu, sửa, bỏ trống; kho mã trả về số đang lưu", async () => {
+    const r = await createCode(manager, codeForm(vpa, "DAO", { code: "MINHAP", daoSale: "12345" }));
+    if (!r.ok) throw new Error(r.message);
+    expect(await find(manager, "DAO")).toMatchObject({ code: "MINHAP", daoSale: "12345" });
+    await updateCode(manager, r.id, codeForm(vpa, "DAO", { code: "MINHAP", daoSale: "12346" }));
+    expect((await find(manager, "DAO")).daoSale).toBe("12346");
+    await updateCode(manager, r.id, codeForm(vpa, "DAO", { code: "MINHAP", daoSale: "" }));
+    expect((await find(manager, "DAO")).daoSale).toBeNull();
+  });
+
+  test("ô tìm của kho mã nhận Mã DAO SALE", async () => {
+    const r = await createCode(manager, codeForm(vpa, "DAOTIM", { daoSale: "9977551" }));
+    if (!r.ok) throw new Error(r.message);
+    const { rows } = await listCodes(manager, {
+      month: MONTH,
+      q: "9977551",
+      bankId: "",
+      hideStopped: false,
+      page: 1,
+    });
+    expect(rows.map((x) => x.id)).toEqual([r.id]);
+  });
+
+  test("ngân hàng khác gửi kèm Mã DAO SALE thì không lưu", async () => {
+    const r = await createCode(manager, codeForm(bankA, "KHONGDAO", { daoSale: "12345" }));
+    if (!r.ok) throw new Error(r.message);
+    expect((await find(manager, "KHONGDAO")).daoSale).toBeNull();
+    await updateCode(manager, r.id, codeForm(bankA, "KHONGDAO", { daoSale: "12345" }));
+    expect((await find(manager, "KHONGDAO")).daoSale).toBeNull();
+  });
+});

@@ -121,7 +121,11 @@ function BankCard({
   };
   const meta = (
     <>
-      {[`Ngân hàng ${bank.slot}`, bank.referralCode && `Mã giới thiệu ${bank.referralCode}`]
+      {[
+        `Ngân hàng ${bank.slot}`,
+        bank.referralCode && `Mã giới thiệu ${bank.referralCode}`,
+        bank.daoSale && `Mã DAO SALE ${bank.daoSale}`,
+      ]
         .filter(Boolean)
         .join(" - ")}
       {bank.managers.length > 0 && (

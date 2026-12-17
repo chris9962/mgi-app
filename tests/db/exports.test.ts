@@ -65,6 +65,7 @@ beforeAll(async () => {
     ],
   });
   await addPhotoCheck(anh.rows.A, 1, 2);
+  await db.update(customerBanks).set({ daoSale: "01234" }).where(eq(customerBanks.id, anh.rows.A));
   await db.insert(vouchers).values({
     customerId: anh.id,
     customerBankId: anh.rows.A,
@@ -185,6 +186,9 @@ describe("xuất Excel trang Ngân hàng", () => {
     expect(column(ws, "HỌ TÊN")).toEqual(["XUATDS PHAM THU HA", "XUATDS TRAN MINH ANH"]);
     expect(column(ws, "NGÂN HÀNG")).toEqual([`ZZTEST export A`, `ZZTEST export A`]);
     expect(column(ws, "MÃ GIỚI THIỆU")).toEqual(["CODE-A", "CODE-A"]);
+    expect(column(ws, "MÃ DAO SALE")).toEqual(["", "01234"]);
+    const headers = ws.getRow(3).values as unknown[];
+    expect(headers.indexOf("MÃ DAO SALE")).toBe(headers.indexOf("MÃ GIỚI THIỆU") + 1);
     expect(column(ws, "TRẠNG THÁI")).toEqual(["Chờ kiểm tra", "Đạt"]);
     expect(column(ws, "XÁC THỰC ẢNH")).toEqual(["", "1/2"]);
     expect(column(ws, "SĐT")[1]).toBe("0987654321");

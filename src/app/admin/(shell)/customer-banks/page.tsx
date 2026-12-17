@@ -282,7 +282,12 @@ export default async function CustomerBanksPage({
                     </Link>
                     <span className="block text-xs text-text-3">{r.className}</span>
                   </td>
-                  <td className="font-mono">{r.referralCode}</td>
+                  <td>
+                    <span className="font-mono">{r.referralCode}</span>
+                    {r.daoSale && (
+                      <span className="block text-xs text-text-3">DAO SALE {r.daoSale}</span>
+                    )}
+                  </td>
                   <td>{r.schoolName}</td>
                   <td>{bankTag(r.status, true)}</td>
                   <td>

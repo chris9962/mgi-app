@@ -139,6 +139,7 @@ export async function deleteCustomerBank(
         slot: customerBanks.slot,
         status: customerBanks.status,
         referralCode: customerBanks.referralCode,
+        daoSale: customerBanks.daoSale,
       })
       .from(customerBanks)
       .innerJoin(banks, eq(banks.id, customerBanks.bankId))

@@ -20,6 +20,7 @@ import { can, canManageBank } from "@/lib/permissions";
 import { currentYearMonth } from "@/lib/month";
 import type { SessionUser } from "@/lib/types";
 import type { CodeFormValues, GiftPayer } from "@/lib/codeForm";
+import { hasDaoSale } from "@/lib/daoSale";
 
 export const PAGE_SIZE = 15;
 
@@ -33,6 +34,7 @@ export type CodeRow = {
   bankName: string;
   displayName: string;
   code: string | null;
+  daoSale: string | null;
   qrKey: string | null;
   openUrl: string | null;
   priority: number;
@@ -106,7 +108,7 @@ export async function listCodes(
     scopeOf(actor),
     bankId ? eq(referralCodes.bankId, bankId) : undefined,
     hideStopped ? eq(referralCodes.active, true) : undefined,
-    matchesEachTerm([referralCodes.displayName, referralCodes.code], q),
+    matchesEachTerm([referralCodes.displayName, referralCodes.code, referralCodes.daoSale], q),
   );
   const [{ total }] = await db.select({ total: count() }).from(referralCodes).where(where);
   const safePage = Math.min(
@@ -122,6 +124,7 @@ export async function listCodes(
       bankName: banks.name,
       displayName: referralCodes.displayName,
       code: referralCodes.code,
+      daoSale: referralCodes.daoSale,
       qrKey: referralCodes.qrKey,
       openUrl: referralCodes.openUrl,
       priority: referralCodes.priority,
@@ -195,11 +198,12 @@ async function nameTaken(bankId: string, displayName: string, exceptId?: string)
   return Boolean(row);
 }
 
-const record = (v: CodeFormValues) => ({
+const record = (v: CodeFormValues, bankCode: string) => ({
   guideId: v.guideId,
   giftPayer: v.giftPayer,
   displayName: v.displayName,
   code: v.code,
+  daoSale: hasDaoSale(bankCode) ? v.daoSale : null,
   qrKey: v.qrKey,
   openUrl: v.openUrl,
   monthlyQuota: v.monthlyQuota,
@@ -244,7 +248,7 @@ export async function createCode(
   ip?: string | null,
 ): Promise<{ ok: true; id: string } | Fail> {
   const [bank] = await db
-    .select({ id: banks.id, active: banks.active, kind: banks.kind })
+    .select({ id: banks.id, code: banks.code, active: banks.active, kind: banks.kind })
     .from(banks)
     .where(eq(banks.id, values.bankId));
   if (!bank || !canManageBank(actor, values.bankId))
@@ -259,7 +263,7 @@ export async function createCode(
       if (!(await guideUsable(tx, values.bankId, values.guideId))) return GUIDE_BAD;
       const [row] = await tx
         .insert(referralCodes)
-        .values({ ...record(values), bankId: values.bankId, createdBy: actor.id })
+        .values({ ...record(values, bank.code), bankId: values.bankId, createdBy: actor.id })
         .returning({ id: referralCodes.id });
       const schoolIds = [...new Set(values.schoolIds)];
       if (schoolIds.length)
@@ -290,7 +294,7 @@ export async function updateCode(
   const [before] = await db.select().from(referralCodes).where(eq(referralCodes.id, id));
   if (!before || !canManageBank(actor, before.bankId)) return fail("Không tìm thấy mã.", 404);
   const [bank] = await db
-    .select({ kind: banks.kind })
+    .select({ code: banks.code, kind: banks.kind })
     .from(banks)
     .where(eq(banks.id, before.bankId));
   if (bank.kind === "bank" && !values.openUrl) return OPEN_URL_MISSING;
@@ -305,7 +309,7 @@ export async function updateCode(
   return db
     .transaction(async (tx) => {
       if (!(await guideUsable(tx, before.bankId, values.guideId))) return GUIDE_BAD;
-      await tx.update(referralCodes).set(record(values)).where(eq(referralCodes.id, id));
+      await tx.update(referralCodes).set(record(values, bank.code)).where(eq(referralCodes.id, id));
       if (values.guideId !== before.guideId) await moveUnstartedRows(tx, id, values.guideId);
       // Sửa số lượt chỉ đổi tháng đang chạy; tháng đã qua giữ số đã chốt.
       if (values.monthlyQuota !== before.monthlyQuota) {

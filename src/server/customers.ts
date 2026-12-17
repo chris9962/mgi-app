@@ -91,6 +91,7 @@ type Candidate = {
   giftPayer: GiftPayer;
   bankSort: number;
   code: string | null;
+  daoSale: string | null;
   guideId: string;
   priority: number;
   createdAt: Date;
@@ -123,6 +124,7 @@ async function loadCandidates(
       giftPayer: referralCodes.giftPayer,
       bankSort: banks.sortOrder,
       code: referralCodes.code,
+      daoSale: referralCodes.daoSale,
       guideId: referralCodes.guideId,
       priority: referralCodes.priority,
       monthlyQuota: referralCodes.monthlyQuota,
@@ -508,6 +510,7 @@ export async function reserveBanks(
         added: taken.length > 0,
         referralCodeId: code.id,
         referralCode: code.code ?? "",
+        daoSale: code.daoSale ?? "",
         guideId: code.guideId,
         yearMonth: month,
       });
@@ -522,6 +525,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
     .select({
       id: customerBanks.id,
       bankId: customerBanks.bankId,
+      bankCode: banks.code,
       name: banks.name,
       appName: banks.appName,
       logoKey: banks.logoKey,
@@ -530,6 +534,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       failReason: customerBanks.failReason,
       added: customerBanks.added,
       referralCode: customerBanks.referralCode,
+      daoSale: customerBanks.daoSale,
       guideId: customerBanks.guideId,
       guideSteps: bankGuides.steps,
       qrKey: referralCodes.qrKey,
@@ -583,6 +588,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
     rows.map(async (r) => ({
       id: r.id,
       bankId: r.bankId,
+      bankCode: r.bankCode,
       name: r.name,
       kind: r.kind,
       appName: r.appName,
@@ -592,6 +598,7 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       failReason: r.status === "failed" ? r.failReason : "",
       added: r.added,
       referralCode: r.status === "selected" ? r.referralCode : "",
+      daoSale: r.status === "selected" ? r.daoSale : "",
       qrUrl: r.status === "selected" ? await sign(r.qrKey) : null,
       openUrl: r.status === "selected" ? r.openUrl : null,
       steps:

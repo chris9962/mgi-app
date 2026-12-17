@@ -295,6 +295,13 @@
       "when": 1797480433664,
       "tag": "0041_insurance_id_number",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797517420868,
+      "tag": "0042_referral_code_dao_sale",
+      "breakpoints": true
     }
   ]
 }

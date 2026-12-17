@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
+import { hasDaoSale } from "@/lib/daoSale";
 import { studentApi } from "@/lib/studentApi";
 import {
   photosEditable,
@@ -65,12 +66,37 @@ const qrImage = (bank: StudentBank) =>
 
 const BOX = "flex flex-col gap-3 rounded-2xl border border-line bg-card p-3 shadow-sm";
 
+// Như CopyValue của mgst-app: không chép được bằng nút thì một cú bấm chọn hết mã để chép tay.
+function CodeValue({ label, copyLabel, value }: Record<"label" | "copyLabel" | "value", string>) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5">
+      <span className="text-[13px] text-text-2">{label}</span>
+      <div className="flex max-w-full items-center gap-2">
+        <strong className="min-w-0 break-all font-mono text-lg select-all">{value}</strong>
+        <CopyButton value={value} label={copyLabel} />
+      </div>
+    </div>
+  );
+}
+
 // Bước 1 của ngân hàng: link của mã giới thiệu cũng là link tải app. Mở ngay trong trang như nút Tải app (việc #94): tab mới để lại trang trắng sau khi sang App Store.
 function OpenAppBox({ bank }: { bank: StudentBank }) {
-  if (!bank.qrUrl && !bank.openUrl) return null;
+  // Ngân hàng không hiện mã (chốt 2026-12-16), trừ VPBank: học sinh tự nhập hai mã trong app, tên mã ghi đúng chữ trên app VPBank NEO (chốt 2026-12-17).
+  const showCodes = hasDaoSale(bank.bankCode);
+  const daoSale = showCodes && bank.daoSale;
+  const partnerCode = showCodes && bank.referralCode;
+  if (!bank.qrUrl && !bank.openUrl && !daoSale && !partnerCode) return null;
   return (
     <div className={BOX}>
       {qrImage(bank)}
+      {daoSale && (
+        <CodeValue
+          label="Mã nhân viên tư vấn VPBank"
+          copyLabel="mã nhân viên tư vấn VPBank"
+          value={daoSale}
+        />
+      )}
+      {partnerCode && <CodeValue label="Mã đối tác" copyLabel="mã đối tác" value={partnerCode} />}
       {bank.openUrl && (
         <a
           href={bank.openUrl}
@@ -93,16 +119,7 @@ function CodeBox({ bank, showCode = true }: { bank: StudentBank; showCode?: bool
     // Xếp dọc: màn 320 px không còn chỗ cho QR, mã và nút trên một hàng (đo 2026-12-08).
     <div className={BOX}>
       {qrImage(bank)}
-      {code && (
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
-          <span className="text-[13px] text-text-2">Mã giới thiệu</span>
-          {/* Như CopyValue của mgst-app: không chép được bằng nút thì một cú bấm chọn hết mã để chép tay. */}
-          <div className="flex max-w-full items-center gap-2">
-            <strong className="min-w-0 break-all font-mono text-lg select-all">{code}</strong>
-            <CopyButton value={code} label="mã giới thiệu" />
-          </div>
-        </div>
-      )}
+      {code && <CodeValue label="Mã giới thiệu" copyLabel="mã giới thiệu" value={code} />}
       {bank.openUrl && (
         <a
           href={bank.openUrl}

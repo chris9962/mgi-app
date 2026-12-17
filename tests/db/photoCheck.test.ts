@@ -42,7 +42,10 @@ type SlotSpec = {
 };
 
 // Ngân hàng A của chương trình test, thêm khung theo spec; mỗi lần gọi là một hồ sơ mới gửi kiểm tra.
-async function submitted(slots: SlotSpec[], opts: { fullName?: string; code?: string } = {}) {
+async function submitted(
+  slots: SlotSpec[],
+  opts: { fullName?: string; code?: string; dao?: string } = {},
+) {
   await db
     .update(bankPhotoSlots)
     .set({ removedAt: new Date() })
@@ -72,7 +75,7 @@ async function submitted(slots: SlotSpec[], opts: { fullName?: string; code?: st
   const cb = c.rows.A;
   await db
     .update(customerBanks)
-    .set({ referralCode: opts.code ?? "ND-TPB-01" })
+    .set({ referralCode: opts.code ?? "ND-TPB-01", daoSale: opts.dao ?? "" })
     .where(eq(customerBanks.id, cb));
   for (const [i, s] of slots.entries()) {
     if (s.photo === undefined) continue;
@@ -208,6 +211,26 @@ describe("worker kiểm ảnh", () => {
       ["ẢNH MÃ", "BO08"],
     ]);
     expect((await checkRow(checkId)).passed).toBe(2);
+  });
+
+  test("VPBank: khung kiểm mã so cả Mã DAO SALE; mã chỉ có Mã DAO SALE vẫn kiểm", async () => {
+    ocrCalls.length = 0;
+    const slots = [{ name: "Ảnh mã", checkCode: true, photo: "Mã đối tác\nMINHAP\n12346" }];
+    const both = await submitted(slots, { code: "MINHAP", dao: "12345" });
+    expect(await runPhotoCheck(both.checkId, fake())).toBe("done");
+    expect((await checkRow(both.checkId)).result).toMatchObject([
+      {
+        expected: "MINHAP - 12345",
+        passed: false,
+        reason: "Không tìm thấy mã DAO SALE 12345 trong ảnh.",
+      },
+    ]);
+    const only = await submitted(slots, { code: "", dao: "12346" });
+    expect(await runPhotoCheck(only.checkId, fake())).toBe("done");
+    expect((await checkRow(only.checkId)).result).toMatchObject([
+      { expected: "12346", passed: true, reason: "Mã DAO SALE" },
+    ]);
+    expect(ocrCalls.map((c) => c.code)).toEqual(["MINHAP", "12346"]);
   });
 
   test("khung bật kiểm mà chưa có ảnh thì Không đạt, Chưa có ảnh", async () => {

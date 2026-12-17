@@ -267,6 +267,8 @@ export const referralCodes = pgTable(
       .references(() => bankGuides.id),
     displayName: text("display_name").notNull(),
     code: text("code"),
+    // Chỉ VPBank, VPBank NEO có; xem hasDaoSale.
+    daoSale: text("dao_sale"),
     qrKey: text("qr_key"),
     openUrl: text("open_url"),
     monthlyQuota: integer("monthly_quota").notNull(),
@@ -416,6 +418,8 @@ export const customerBanks = pgTable(
       .notNull()
       .references(() => referralCodes.id),
     referralCode: text("referral_code").notNull().default(""),
+    // Chép lúc chia mã như referral_code: sửa Mã DAO SALE của mã thì ảnh đã chụp vẫn so với số học sinh đã nhập.
+    daoSale: text("dao_sale").notNull().default(""),
     // Hướng dẫn của mã lúc chia mã: mã đổi hướng dẫn thì dòng đã có ảnh giữ bộ khung ảnh cũ.
     guideId: uuid("guide_id")
       .notNull()

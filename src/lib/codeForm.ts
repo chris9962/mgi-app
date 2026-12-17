@@ -28,6 +28,7 @@ export const CodeForm = z.object({
     .min(1, "Nhập tên hiển thị")
     .refine(noControlChar, CONTROL_CHAR_MESSAGE),
   code: optionalText,
+  daoSale: optionalText.default(null),
   qrKey: z
     .string({ error: "Chưa chọn ảnh QR" })
     .refine((k) => isImageKey(k, "qr"), "Ảnh QR không hợp lệ"),

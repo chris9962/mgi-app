@@ -10,7 +10,13 @@ import {
   TEST_QR_KEY,
 } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { banks, customerBanks, customers, referralCodeMonths } from "../../src/server/db/schema";
+import {
+  banks,
+  customerBanks,
+  customers,
+  referralCodeMonths,
+  referralCodes,
+} from "../../src/server/db/schema";
 import { createBank, setBankActive } from "../../src/server/banks";
 import { createSchool } from "../../src/server/schools";
 import { createCode } from "../../src/server/referralCodes";
@@ -238,6 +244,21 @@ describe("B2 giữ chỗ", () => {
       ok: false,
       status: 409,
     });
+  });
+
+  test("chép Mã DAO SALE lúc chia mã; sửa số ở mã thì học sinh đã nhận mã vẫn thấy số cũ", async () => {
+    const setDao = (daoSale: string | null) =>
+      db.update(referralCodes).set({ daoSale }).where(eq(referralCodes.id, code["C-1"]));
+    await setDao("12345");
+    const c = await student("S");
+    expect(await reserveBanks(c, [bank.C, bank.B], MONTH)).toEqual({ ok: true });
+    await setDao("12346");
+    const { banks: mine } = await studentState(c, MONTH, fakeStore().store);
+    expect(mine.map((b) => [b.bankCode, b.daoSale, b.referralCode])).toEqual([
+      ["ZZB2C", "12345", "C-1"],
+      ["ZZB2B", "", "B-1"],
+    ]);
+    await setDao(null);
   });
 
   test("mọi ngân hàng của trường đã có dòng trong hồ sơ thì không còn ngân hàng để mở thêm", async () => {

@@ -34,6 +34,7 @@ export type CustomerBankRow = {
   bankName: string;
   status: CustomerBankStatus;
   referralCode: string;
+  daoSale: string;
   fullName: string;
   className: string;
   schoolName: string;
@@ -91,6 +92,7 @@ const rowColumns = {
   bankName: banks.name,
   status: customerBanks.status,
   referralCode: customerBanks.referralCode,
+  daoSale: customerBanks.daoSale,
   fullName: customers.fullName,
   className: customers.className,
   schoolName: schools.name,

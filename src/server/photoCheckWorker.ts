@@ -77,13 +77,18 @@ async function judgeBank(customerBankId: string, deps: PhotoCheckDeps): Promise<
     .select({
       guideId: customerBanks.guideId,
       referralCode: customerBanks.referralCode,
+      daoSale: customerBanks.daoSale,
       fullName: customers.fullName,
     })
     .from(customerBanks)
     .innerJoin(customers, eq(customers.id, customerBanks.customerId))
     .where(eq(customerBanks.id, customerBankId));
   if (!cb) return [];
-  const values: CheckValues = { fullName: cb.fullName, referralCode: cb.referralCode };
+  const values: CheckValues = {
+    fullName: cb.fullName,
+    referralCode: cb.referralCode,
+    daoSale: cb.daoSale,
+  };
   const slots = await db
     .select({
       slotId: bankPhotoSlots.id,
@@ -96,7 +101,7 @@ async function judgeBank(customerBankId: string, deps: PhotoCheckDeps): Promise<
     .orderBy(asc(bankPhotoSlots.sortOrder), asc(bankPhotoSlots.name));
   const checked = slots.filter((s) => {
     const parts = partsOf(s, values);
-    return parts.name || parts.code;
+    return parts.name || parts.code || parts.dao;
   });
   if (!checked.length) return [];
   const photos = await db
@@ -106,7 +111,9 @@ async function judgeBank(customerBankId: string, deps: PhotoCheckDeps): Promise<
   const items: PhotoCheckItem[] = [];
   for (const slot of checked) {
     const photo = photos.find((ph) => ph.slotId === slot.slotId);
-    const code = partsOf(slot, values).code ? values.referralCode : undefined;
+    const parts = partsOf(slot, values);
+    // OCR chỉ nhận một mã để đọc lại vùng lệch O/0, I/1: ưu tiên mã giới thiệu vì có chữ cái.
+    const code = parts.code ? values.referralCode : parts.dao ? values.daoSale : undefined;
     const lines = photo
       ? await deps.ocr(await photoBytes(photo.id, slot.slotName, deps.read), code)
       : null;

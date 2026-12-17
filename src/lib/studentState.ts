@@ -45,6 +45,7 @@ export type StudentPhotoSlot = {
 export type StudentBank = {
   id: string;
   bankId: string;
+  bankCode: string;
   name: string;
   // Ví giữ hướng dẫn 4 bước có mã giới thiệu, ngân hàng 2 bước (chốt 2026-12-16).
   kind: "bank" | "wallet";
@@ -57,6 +58,7 @@ export type StudentBank = {
   // Chọn từ màn Kết quả: mở trong hộp Mở thêm ngân hàng.
   added: boolean;
   referralCode: string;
+  daoSale: string;
   qrUrl: string | null;
   openUrl: string | null;
   steps: StudentGuideSteps | null;
