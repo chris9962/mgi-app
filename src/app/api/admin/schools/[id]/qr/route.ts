@@ -1,6 +1,6 @@
-import QRCode from "qrcode";
 import { requireApi } from "@/server/auth/current";
 import { isUuid, notFound } from "@/server/http/responses";
+import { schoolQr } from "@/server/schoolQr";
 import { getSchool } from "@/server/schools";
 import { studentLink } from "@/lib/links";
 
@@ -11,11 +11,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const school = isUuid(id) ? await getSchool(id) : null;
   if (!school) return notFound();
-  const png = await QRCode.toBuffer(studentLink(id), {
-    width: 800,
-    margin: 2,
-    errorCorrectionLevel: "M",
-  });
+  const png = await schoolQr(studentLink(id));
   const filename = `qr-${school.name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

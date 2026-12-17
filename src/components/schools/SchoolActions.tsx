@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Link2, Pencil, Plus, QrCode, X } from "lucide-react";
+import { Check, Download, Link2, Pencil, Plus, QrCode, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import { rowActions, rowIconButton } from "@/components/ui/DataTable";
 import { apiSend } from "@/lib/api";
@@ -67,17 +68,27 @@ export function SchoolActions({
   provinces: Provinces;
 }) {
   const router = useRouter();
-  const [dialog, setDialog] = useState<"edit" | "toggle" | null>(null);
+  const [dialog, setDialog] = useState<"qr" | "edit" | "toggle" | null>(null);
+  const qrUrl = `/api/admin/schools/${school.id}/qr`;
   return (
     <span className={rowActions}>
       <CopyLinkButton link={link} name={school.name} />
+      <button
+        type="button"
+        className={rowIconButton}
+        aria-label={`Xem QR của ${school.name}`}
+        title="Xem QR"
+        onClick={() => setDialog("qr")}
+      >
+        <QrCode size={16} aria-hidden />
+      </button>
       <a
-        href={`/api/admin/schools/${school.id}/qr`}
+        href={qrUrl}
         className={rowIconButton}
         aria-label={`Tải ảnh QR của ${school.name}`}
         title="Tải ảnh QR"
       >
-        <QrCode size={16} aria-hidden />
+        <Download size={16} aria-hidden />
       </a>
       <button
         type="button"
@@ -95,6 +106,18 @@ export function SchoolActions({
       >
         {active ? "Đóng" : "Mở lại"}
       </button>
+      {dialog === "qr" && (
+        <Dialog open title={school.name} width={440} onClose={() => setDialog(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- route kiểm quyền, next/image không tải được */}
+          <img
+            src={qrUrl}
+            alt={`QR của ${school.name}`}
+            width={784}
+            height={784}
+            className="h-auto w-full rounded-[10px] bg-white"
+          />
+        </Dialog>
+      )}
       {dialog === "edit" && (
         <SchoolFormDialog provinces={provinces} initial={school} onClose={() => setDialog(null)} />
       )}
