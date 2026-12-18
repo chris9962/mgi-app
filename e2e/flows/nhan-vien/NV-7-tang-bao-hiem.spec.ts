@@ -169,20 +169,17 @@ test("Nhân viên nhập mã voucher và tạo bảo hiểm", async ({ page }) =
     await look(page, 2000);
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(row(ACCIDENT.fullName)).toContainText("Chờ tạo");
+    await expect(row(ACCIDENT.fullName)).toContainText("Chờ làm tay");
     await look(page);
   });
 
-  await test.step("Mở đơn, bấm Chuyển làm tay rồi Nhận làm tay", async () => {
+  await test.step("Mở đơn, bấm Nhận làm tay", async () => {
     await openOrder(ACCIDENT.fullName);
-    await page.getByRole("button", { name: "Chuyển làm tay" }).click();
-    await dialog.getByRole("button", { name: "Chuyển làm tay" }).click();
-    await expect(dialog).toHaveCount(0);
     await page.getByRole("button", { name: "Nhận làm tay" }).click();
     await look(page);
     await dialog.getByRole("button", { name: "Nhận làm tay" }).click();
     await expect(dialog).toHaveCount(0);
-    await card(page, "Nhân viên lập đơn trên PVI", "Dùng khi app không gửi được đơn sang PVI.");
+    await card(page, "Nhân viên lập đơn trên PVI", "API PVI đang tắt cho Tai nạn học sinh.");
   });
 
   await test.step("Bấm Hoàn thành, nhập số và ảnh giấy chứng nhận", async () => {

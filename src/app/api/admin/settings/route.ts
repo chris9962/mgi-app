@@ -11,5 +11,5 @@ export async function PATCH(request: Request) {
   const parsed = SettingsForm.safeParse(await jsonBody(request));
   if (!parsed.success) return zodFail(parsed.error);
   const r = await saveSettings(auth.user, parsed.data, ipFrom(request));
-  return r.ok ? new Response(null, { status: 204 }) : failResponse(r);
+  return r.ok ? Response.json({ moved: r.moved }) : failResponse(r);
 }

@@ -119,6 +119,32 @@ export async function cleanTestUsers() {
   }
 }
 
+// Công tắc API PVI nằm ở bảng settings của DB local: test đặt giá trị cần dùng, hàm trả về trả lại mọi khoá cài đặt như cũ.
+// Trả lại cả người sửa: test gọi saveSettings ghi tài khoản test vào mọi khoá, còn giữ thì không xoá được tài khoản test.
+export async function setPviRoutes(
+  routes: Record<"motorbike" | "electric" | "student", "api" | "manual">,
+): Promise<() => Promise<void>> {
+  const { db } = await import("../../src/server/db/client");
+  const { settings } = await import("../../src/server/db/schema");
+  const { KEY } = await import("../../src/server/settings");
+  const { PVI_ROUTE_FIELD } = await import("../../src/lib/settingsForm");
+  const all = Object.values(KEY);
+  const keys = Object.values(PVI_ROUTE_FIELD).map((f) => KEY[f]);
+  const saved = await db.select().from(settings).where(inArray(settings.key, all));
+  await db.delete(settings).where(inArray(settings.key, keys));
+  await db.insert(settings).values(
+    (Object.keys(routes) as (keyof typeof routes)[]).map((p) => ({
+      key: KEY[PVI_ROUTE_FIELD[p]],
+      value: routes[p],
+    })),
+  );
+  return async () => {
+    await db.delete(settings).where(inArray(settings.key, all));
+    if (saved.length) await db.insert(settings).values(saved);
+  };
+}
+export const ALL_API = { motorbike: "api", electric: "api", student: "api" } as const;
+
 export async function makeActor(
   name: string,
   role: "admin" | "manager" | "staff",

@@ -142,8 +142,12 @@ describe("ô nhập của đơn bảo hiểm", () => {
 });
 
 describe("thao tác theo trạng thái đơn", () => {
-  const actions = (status: (typeof ORDER_STATUSES)[number], pviSent = false, isHandler = true) =>
-    orderActions({ status, pviSent, isHandler });
+  const actions = (
+    status: (typeof ORDER_STATUSES)[number],
+    pviSent = false,
+    isHandler = true,
+    apiOn = true,
+  ) => orderActions({ status, pviSent, isHandler, apiOn });
 
   test("đơn đang gửi PVI không có thao tác; đơn đã huỷ chỉ có Cấp lại", () => {
     expect(actions("creating")).toEqual([]);
@@ -165,6 +169,15 @@ describe("thao tác theo trạng thái đơn", () => {
     expect(actions("manual_progress")).toContain("resend");
     expect(actions("manual_progress", false, false)).toEqual(["edit", "finish", "cancel"]);
     expect(actions("manual_queued", false, false)).toContain("resend");
+  });
+
+  test("loại đang tắt API PVI thì không có Gửi lại PVI; thao tác khác giữ nguyên", () => {
+    for (const status of ORDER_STATUSES)
+      expect([status, actions(status, false, true, false)]).toEqual([
+        status,
+        actions(status).filter((a) => a !== "resend"),
+      ]);
+    expect(actions("manual_queued", false, true, false)).toEqual(["edit", "take", "cancel"]);
   });
 
   test("chỉ đơn đang làm tay mới hoàn thành bằng tay được", () => {

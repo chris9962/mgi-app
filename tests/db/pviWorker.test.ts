@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { desc, eq, inArray } from "drizzle-orm";
-import { cleanTestUsers, makeActor } from "./helpers";
+import { ALL_API, cleanTestUsers, makeActor, setPviRoutes } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
 import { customers, insuranceOrderEvents, insuranceOrders } from "../../src/server/db/schema";
@@ -19,6 +19,7 @@ import type { SessionUser } from "../../src/lib/types";
 // PVI thật là hệ ngoài: mọi lệnh gọi trong file này là hàm giả, không lệnh nào ra mạng.
 let p: Program;
 let seller: SessionUser;
+let restoreRoutes: () => Promise<void>;
 const start = new Date("2026-11-25T03:00:00Z");
 const policy: Policy = {
   policyNumber: "P-1",
@@ -98,6 +99,7 @@ const NONE = { manual: [], callFailed: [] };
 
 beforeAll(async () => {
   await cleanTestUsers();
+  restoreRoutes = await setPviRoutes(ALL_API);
   p = await setupProgram("pviwk", ["A"]);
   seller = await makeActor("pviwk_seller", "staff", ["vouchers", "insurance"]);
 });
@@ -112,7 +114,10 @@ beforeEach(async () => {
       ),
     );
 });
-afterAll(cleanTestUsers);
+afterAll(async () => {
+  await restoreRoutes();
+  await cleanTestUsers();
+});
 
 describe("gửi đơn", () => {
   test("PVI nhận: sang Đợi GCN, khoá sửa; vòng sau không gửi lần hai", async () => {
@@ -401,5 +406,21 @@ describe("lấy giấy chứng nhận", () => {
     expect(asked.toSorted()).toEqual([sent, late].toSorted());
     const r = await row(sent);
     expect([r.status, r.policyNumber]).toEqual(["cancelled", "P-1"]);
+  });
+});
+
+describe("công tắc Gửi đơn qua API PVI", () => {
+  test("loại tắt API: worker không gửi đơn Chờ tạo của loại đó, vẫn hỏi giấy của đơn Đợi GCN; bật lại thì gửi", async () => {
+    const queued = await queuedOrder();
+    const waiting = await queuedOrder();
+    await set(waiting, { status: "awaiting_certificate", pviSentAt: start });
+    await setPviRoutes({ ...ALL_API, motorbike: "manual" });
+    const f = fakePvi({ findPolicy: async () => policy });
+    await round(f.deps);
+    expect(f.sent).toEqual([]);
+    expect([(await row(queued)).status, (await row(waiting)).status]).toEqual(["queued", "done"]);
+    await setPviRoutes(ALL_API);
+    await round(f.deps);
+    expect(f.sent.map((s) => s.id)).toEqual([queued]);
   });
 });

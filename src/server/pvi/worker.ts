@@ -1,7 +1,8 @@
-import { and, asc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { insuranceOrderEvents, insuranceOrders } from "../db/schema";
 import { removeQuietly } from "../customerPhotos";
+import { getPviRoutes } from "../settings";
 import { deleteImage } from "../storage";
 import { customersOfSchools } from "../workerScope";
 import { saveCertificate, type CertificateResult } from "./certificate";
@@ -15,7 +16,7 @@ import {
   type PviOrder,
 } from "./orders";
 import { formatDay } from "@/lib/dates";
-import type { InsuranceProduct, OrderStatus } from "@/lib/insurance";
+import { INSURANCE_PRODUCTS, type InsuranceProduct, type OrderStatus } from "@/lib/insurance";
 import type { OrderNotice } from "@/lib/notifications";
 
 export const CREATE_BATCH = 10;
@@ -332,12 +333,23 @@ export async function runPviRound(
 ): Promise<{ more: boolean; stop: boolean; notices: PviNotices }> {
   const notices: PviNotices = { manual: [], callFailed: [] };
   await reclaimStale(deps, schoolIds);
-  const pending = await db
-    .select({ id: insuranceOrders.id })
-    .from(insuranceOrders)
-    .where(and(eq(insuranceOrders.status, "queued"), ofSchools(schoolIds)))
-    .orderBy(asc(insuranceOrders.createdAt))
-    .limit(CREATE_BATCH);
+  // Đọc công tắc mỗi vòng: đơn vào Chờ tạo đúng lúc Quản trị tắt API cũng không đi PVI, nhân viên chuyển làm tay.
+  const routes = await getPviRoutes();
+  const apiProducts = INSURANCE_PRODUCTS.filter((p) => routes[p] === "api");
+  const pending = apiProducts.length
+    ? await db
+        .select({ id: insuranceOrders.id })
+        .from(insuranceOrders)
+        .where(
+          and(
+            eq(insuranceOrders.status, "queued"),
+            inArray(insuranceOrders.product, apiProducts),
+            ofSchools(schoolIds),
+          ),
+        )
+        .orderBy(asc(insuranceOrders.createdAt))
+        .limit(CREATE_BATCH)
+    : [];
   let retry = false;
   for (const { id } of pending) {
     if (stopped()) return { more: false, stop: false, notices };

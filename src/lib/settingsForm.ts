@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "./controlChars";
+import { INSURANCE_PRODUCTS, PRODUCT_SHORT, type InsuranceProduct } from "./insurance";
 
 export const DEFAULT_THANKS_TEXT = "Cám ơn bạn đã đồng hành cùng Chương trình Chuyển đổi số";
 export const DEFAULT_CONFIRM_MESSAGE = "Tôi xác nhận mua bảo hiểm PVI. Mã voucher: {MA_VOUCHER}";
@@ -27,6 +28,12 @@ export const VOUCHER_VALID_UNIT_LABEL: Record<VoucherValidUnit, string> = {
   year: "Năm",
   month: "Tháng",
 };
+
+// api: worker gửi đơn mới sang PVI. manual: đơn mới vào Chờ làm tay, worker không gửi.
+export const PVI_ROUTES = ["api", "manual"] as const;
+export type PviRoute = (typeof PVI_ROUTES)[number];
+const pviRoute = (fallback: PviRoute) =>
+  z.enum(PVI_ROUTES, { error: "Chọn gửi API hoặc làm tay" }).default(fallback);
 
 // Biến gõ sai như {MAVOUCHER} không được thay, học sinh sao chép nguyên chữ {MAVOUCHER}: chặn từ lúc lưu mẫu.
 const unknownField = (template: string): string | null => {
@@ -78,5 +85,24 @@ export const SettingsForm = z.object({
     .regex(/^[1-9][0-9]?$/, "Hạn dùng là số từ 1 tới 99")
     .default("1"),
   voucherValidUnit: z.enum(VOUCHER_VALID_UNITS, { error: "Chọn năm hoặc tháng" }).default("year"),
+  // Tai nạn học sinh làm tay từ đầu: việc #115, chưa kiểm đơn học sinh ở bản thật của PVI.
+  pviRouteMotorbike: pviRoute("api"),
+  pviRouteElectric: pviRoute("api"),
+  pviRouteStudent: pviRoute("manual"),
 });
 export type SettingsValues = z.output<typeof SettingsForm>;
+
+export const PVI_ROUTE_FIELD = {
+  motorbike: "pviRouteMotorbike",
+  electric: "pviRouteElectric",
+  student: "pviRouteStudent",
+} as const satisfies Record<InsuranceProduct, keyof SettingsValues>;
+
+export function savedMessage(moved: Partial<Record<InsuranceProduct, number>>): string {
+  const parts = INSURANCE_PRODUCTS.filter((p) => moved[p]).map(
+    (p) => `${moved[p]} đơn ${PRODUCT_SHORT[p]}`,
+  );
+  return parts.length
+    ? `Đã lưu cấu hình. ${parts.join(", ")} đang Chờ tạo chuyển sang Chờ làm tay.`
+    : "Đã lưu cấu hình.";
+}

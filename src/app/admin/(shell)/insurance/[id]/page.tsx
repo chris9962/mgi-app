@@ -30,6 +30,7 @@ import { formatPhone } from "@/lib/text";
 import { requirePage } from "@/server/auth/current";
 import { getOrder, type OrderDetail } from "@/server/insuranceList";
 import { isUuid } from "@/server/http/responses";
+import { getPviRoutes } from "@/server/settings";
 
 export const metadata = { title: "Đơn bảo hiểm" };
 
@@ -102,6 +103,7 @@ export default async function InsuranceOrderPage({ params }: { params: Promise<{
     status: o.status,
     pviSent,
     isHandler: o.handledBy === user.id,
+    apiOn: (await getPviRoutes())[o.product] === "api",
   }).filter((a) => a !== "recreate" || !o.replacedBy);
   const canSetStatus =
     can(user, "insurance_status") && !statusLockedByPvi({ status: o.status, pviSent });

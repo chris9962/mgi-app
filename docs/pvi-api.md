@@ -89,6 +89,16 @@ Hộp Tặng bảo hiểm chỉ có loại xe 1002 (từ 50 cc trở lên), như
 - Ngày kết thúc không được sau 2079-06-06, PVI từ chối.
 - Huỷ đơn ở app không huỷ hợp đồng ở PVI. Nhân viên phải huỷ trên cổng PVI. Worker vẫn lấy số của đơn đã gửi rồi huỷ, để đối soát.
 
+### Công tắc Gửi đơn qua API PVI
+
+Quản trị bật hoặc tắt API cho từng loại ở trang Cài đặt (việc #115, chủ dự án duyệt 2026-12-18). Công tắc lưu ở bảng `settings`, khoá `pvi_route_motorbike`, `pvi_route_electric`, `pvi_route_student`, giá trị `api` hoặc `manual`. Chưa có dòng thì Xe máy và Tai nạn điện gửi API, Tai nạn học sinh làm tay.
+
+- Loại tắt API: đơn mới (nhân viên tạo, học sinh tự lấy, cấp lại) vào thẳng Chờ làm tay. Dòng thời gian ghi "API PVI đang tắt cho …". App báo Đơn cần làm tay.
+- Lúc Quản trị tắt API: đơn Chờ tạo của loại đó sang Chờ làm tay. Đơn Đang tạo để worker gửi xong. Đơn Đợi GCN vẫn được hỏi giấy.
+- Worker đọc công tắc mỗi vòng và chỉ gửi đơn Chờ tạo của loại đang bật API.
+- Loại tắt API: không có nút Gửi lại PVI, máy chủ từ chối gửi lại và từ chối đặt tay về Chờ tạo.
+- Bật lại API: đơn Chờ làm tay giữ nguyên. Nhân viên có thể đang lập đơn trên cổng PVI, app tự chuyển thì ra hai hợp đồng.
+
 `insurance_orders.pvi_sent_at` có giá trị nghĩa là PVI đã nhận hoặc có thể đã nhận đơn. Khi đó app khoá sửa. Khi PVI từ chối rõ, dữ liệu đơn sai hoặc cấu hình sai, worker trả giá trị này về như trước lượt gửi đó: lượt trước không rõ kết quả thì đơn vẫn khoá sửa.
 
 Giấy chứng nhận lưu dạng ảnh WebP ở S3, thư mục `certificates/`. App không lưu link của PVI, vì link chứa mã đối tác và chữ ký.

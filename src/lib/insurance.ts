@@ -78,14 +78,16 @@ const ACTIONS: Record<OrderStatus, OrderAction[]> = {
 
 // PVI đã nhận hoặc có thể đã nhận đơn (pviSent) thì không sửa được: dữ liệu ở app sẽ khác hợp đồng. Sai thì huỷ rồi tạo đơn khác.
 // Đơn đang làm tay chỉ người giữ đơn được gửi lại: người khác gửi lại trong lúc họ lập đơn trên cổng PVI thì ra hai hợp đồng.
+// apiOn: công tắc Gửi đơn qua API PVI của loại bảo hiểm ở trang Cài đặt.
 export const orderActions = (order: {
   status: OrderStatus;
   pviSent: boolean;
   isHandler: boolean;
+  apiOn: boolean;
 }): OrderAction[] =>
   ACTIONS[order.status].filter((a) =>
     a === "resend"
-      ? order.status !== "manual_progress" || order.isHandler
+      ? order.apiOn && (order.status !== "manual_progress" || order.isHandler)
       : a === "edit"
         ? !order.pviSent
         : true,

@@ -1,15 +1,19 @@
 "use client";
 
-import { HeartHandshake, QrCode, Send } from "lucide-react";
+import { HeartHandshake, QrCode, Route, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, inputClass } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
+import { INSURANCE_PRODUCTS, PRODUCT_SHORT, type InsuranceProduct } from "@/lib/insurance";
 import {
+  PVI_ROUTE_FIELD,
+  savedMessage,
   SettingsForm as Schema,
   VOUCHER_VALID_UNIT_LABEL,
   VOUCHER_VALID_UNITS,
@@ -35,9 +39,13 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
       );
     setErrors({});
     setPending(true);
-    const r = await apiSend("PATCH", "/api/admin/settings", values);
+    const r = await apiSend<{ moved: Partial<Record<InsuranceProduct, number>> }>(
+      "PATCH",
+      "/api/admin/settings",
+      values,
+    );
     setPending(false);
-    setStatus(r.ok ? "Đã lưu cấu hình." : r.message);
+    setStatus(r.ok ? savedMessage(r.data.moved) : r.message);
     if (r.ok) router.refresh();
   }
 
@@ -114,6 +122,32 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         </Card>
         <Card title="Lời cảm ơn ở màn Kết quả" icon={<HeartHandshake size={17} aria-hidden />}>
           {textarea("thanksText", "Nội dung", 2, "Để trống thì dùng câu mặc định")}
+        </Card>
+        <Card title="Gửi đơn qua API PVI" icon={<Route size={17} aria-hidden />}>
+          <div className="rounded-[10px] border border-line">
+            {INSURANCE_PRODUCTS.map((product) => {
+              const field = PVI_ROUTE_FIELD[product];
+              const on = values[field] === "api";
+              return (
+                <div
+                  key={product}
+                  className="flex min-h-12 items-center justify-between gap-4 border-b border-line px-3.5 text-sm last:border-b-0"
+                >
+                  <span>{PRODUCT_SHORT[product]}</span>
+                  <span className="inline-flex items-center gap-2.5 text-[13px] whitespace-nowrap text-text-2">
+                    {on ? "Gửi API" : "Làm tay"}
+                    <Switch
+                      checked={on}
+                      onCheckedChange={(checked) =>
+                        setValues((s) => ({ ...s, [field]: checked ? "api" : "manual" }))
+                      }
+                      label={PRODUCT_SHORT[product]}
+                    />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </Card>
       </div>
       <div className="flex items-center justify-end gap-3">

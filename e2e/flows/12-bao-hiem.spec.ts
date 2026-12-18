@@ -20,7 +20,7 @@ const NAME = "Lý Thị Bảo Hiểm";
 const FIXED = "Lý Thị Bảo Hiễm";
 const POLICY = "26/09/05/0420";
 
-// Worker PVI không chạy trong e2e nên đơn dừng ở Chờ tạo; nhân viên chuyển đơn sang làm tay.
+// Tai nạn học sinh tắt API PVI theo mặc định (việc #115): đơn vào thẳng Chờ làm tay, nhân viên nhận làm tay.
 test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng nhận", async ({ page }) => {
   await loginAs(page, "zz_e2e_admin");
   const student = await apiStudent(
@@ -68,7 +68,7 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
     await dialog.getByLabel("CCCD của học sinh").fill("079210001234");
     await dialog.getByRole("button", { name: "Tạo đơn" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(row).toContainText("Chờ tạo");
+    await expect(row).toContainText("Chờ làm tay");
   });
 
   await test.step("Học sinh thấy Đang cấp bảo hiểm tai nạn học sinh, không còn nút Nhận bảo hiểm", async () => {
@@ -86,12 +86,10 @@ test("Flow 12: tặng bảo hiểm, làm tay, học sinh thấy giấy chứng n
     await openMenu(page, "Bảo hiểm");
     await search(page, "Học sinh, mã đơn, số giấy chứng nhận…", "ly thi bao hiem");
     const order = page.getByRole("row", { name: new RegExp(FIXED) });
-    await expect(order).toContainText("Chờ tạo");
+    await expect(order).toContainText("Chờ làm tay");
     await order.getByRole("link").click();
     await page.waitForURL(/\/insurance\//);
-    await page.getByRole("button", { name: "Chuyển làm tay" }).click();
-    await dialog.getByRole("button", { name: "Chuyển làm tay" }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Gửi lại PVI" })).toHaveCount(0);
     await page.getByRole("button", { name: "Nhận làm tay" }).click();
     await dialog.getByRole("button", { name: "Nhận làm tay" }).click();
     await expect(dialog).toHaveCount(0);

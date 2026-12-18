@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import ExcelJS from "exceljs";
-import { and, desc, eq } from "drizzle-orm";
-import { cleanTestUsers, FAKE_WEBP, fakeStore, makeActor } from "./helpers";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { ALL_API, cleanTestUsers, FAKE_WEBP, fakeStore, makeActor, setPviRoutes } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
 import {
@@ -10,6 +10,7 @@ import {
   insuranceOrderEvents,
   insuranceOrders,
   banks,
+  notifications,
   photoChecks,
   vouchers,
   zaloMessages,
@@ -32,6 +33,7 @@ import {
 } from "../../src/server/insuranceOrders";
 import { getOrder, listOrders, orderCertificate } from "../../src/server/insuranceList";
 import { listVouchers } from "../../src/server/vouchers";
+import { getSettings, saveSettings } from "../../src/server/settings";
 import { EXPORT_COLUMNS } from "../../src/lib/exportColumns";
 import { type InsuranceProduct } from "../../src/lib/insurance";
 import { InsuranceOrderForm } from "../../src/lib/insuranceForm";
@@ -43,6 +45,8 @@ let p: Program;
 let seller: SessionUser;
 let noRight: SessionUser;
 let viewer: SessionUser;
+let restoreRoutes: () => Promise<void>;
+const suiteStart = new Date();
 
 // 10:00 ngày 2026-11-25 giờ Việt Nam.
 const now = new Date("2026-11-25T03:00:00Z");
@@ -110,6 +114,7 @@ const photo = { policyNumber: "GCN-01", photo: FAKE_WEBP };
 
 beforeAll(async () => {
   await cleanTestUsers();
+  restoreRoutes = await setPviRoutes(ALL_API);
   p = await setupProgram("baohiem", ["A", "B"]);
   seller = await makeActor("baohiem_seller", "staff", ["vouchers", "insurance"]);
   noRight = await makeActor("baohiem_none", "staff", ["vouchers"], [p.bank.A]);
@@ -120,7 +125,11 @@ beforeAll(async () => {
     [p.bank.A],
   );
 });
-afterAll(cleanTestUsers);
+afterAll(async () => {
+  await restoreRoutes();
+  await db.delete(notifications).where(gte(notifications.createdAt, suiteStart));
+  await cleanTestUsers();
+});
 
 describe("CCCD của học sinh", () => {
   const OTHER = "079210009999";
@@ -1046,5 +1055,138 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
       [p.bank.B, "issued", { phone: "0933000222" }],
       [p.bank.A, "ordered", { phone: "0912000111" }],
     ]);
+  });
+});
+
+describe("công tắc Gửi đơn qua API PVI", () => {
+  let admin: SessionUser;
+  let fixer: SessionUser;
+  const OFF = "API PVI đang tắt cho Tai nạn học sinh";
+  beforeAll(async () => {
+    admin = await makeActor("baohiem_route_admin", "admin");
+    fixer = await makeActor("baohiem_route_fixer", "staff", ["insurance", "insurance_status"]);
+  });
+  // Mỗi ca bắt đầu với cả 3 loại gửi API và không còn đơn Chờ tạo của các ca trước, để đếm được số đơn bị chuyển.
+  beforeEach(async () => {
+    await setPviRoutes(ALL_API);
+    await db
+      .update(insuranceOrders)
+      .set({ status: "cancelled" })
+      .where(
+        and(
+          eq(insuranceOrders.status, "queued"),
+          inArray(
+            insuranceOrders.customerId,
+            db
+              .select({ id: customers.id })
+              .from(customers)
+              .where(eq(customers.schoolId, p.schoolId)),
+          ),
+        ),
+      );
+  });
+  const events = async (id: string) =>
+    (
+      await db
+        .select()
+        .from(insuranceOrderEvents)
+        .where(eq(insuranceOrderEvents.orderId, id))
+        .orderBy(insuranceOrderEvents.id)
+    ).map((e) => [e.fromStatus, e.toStatus, e.userId, e.note]);
+  const saveStudent = async (route: "api" | "manual") =>
+    saveSettings(admin, { ...(await getSettings()), pviRouteStudent: route });
+
+  test("loại tắt API: nhân viên tạo, học sinh tự lấy, cấp lại đều vào Chờ làm tay, ghi lý do, báo Đơn cần làm tay; loại bật vẫn Chờ tạo", async () => {
+    await setPviRoutes({ ...ALL_API, student: "manual" });
+    const staff = await ordered("student");
+    const bike = await ordered("motorbike");
+    expect((await orderRow(bike.id)).status).toBe("queued");
+    const staffRow = await orderRow(staff.id);
+    expect(staffRow.status).toBe("manual_queued");
+    expect(await events(staff.id)).toEqual([[null, "manual_queued", seller.id, `Tạo đơn. ${OFF}`]]);
+
+    const c = await issued();
+    const claimed = await claimInsurance(
+      await customerRow(c.customerId),
+      c.code,
+      form("student"),
+      null,
+      now,
+    );
+    if (!claimed.ok) throw new Error(claimed.message);
+    expect(await events(claimed.id)).toEqual([
+      [null, "manual_queued", null, `Học sinh tạo đơn. ${OFF}`],
+    ]);
+
+    await cancelOrder(seller, staff.id, "Sai tên", null);
+    const again = await recreateOrder(seller, staff.id, form("student"), null, now);
+    if (!again.ok) throw new Error(again.message);
+    expect(await events(again.id)).toEqual([
+      [null, "manual_queued", seller.id, `Cấp lại cho đơn ${staffRow.code}. ${OFF}`],
+    ]);
+
+    const sent = await db
+      .select({ body: notifications.body, url: notifications.url })
+      .from(notifications)
+      .where(and(eq(notifications.userId, seller.id), eq(notifications.kind, "order_manual")));
+    expect(sent).toContainEqual({
+      body: `${staffRow.code} - Tạo đơn. ${OFF}`,
+      url: `/insurance/${staff.id}`,
+    });
+    expect(sent.map((n) => n.url)).toContain(`/insurance/${claimed.id}`);
+    expect(sent.map((n) => n.url)).not.toContain(`/insurance/${bike.id}`);
+  });
+
+  test("Quản trị tắt API: đơn Chờ tạo của loại đó sang Chờ làm tay lúc lưu; loại khác, đơn Đang tạo giữ nguyên; bật lại không đổi đơn làm tay", async () => {
+    const fresh = await ordered("student");
+    const sentBefore = await ordered("student");
+    await set(sentBefore.id, { pviSentAt: now, pviAttempts: 2 });
+    const busy = await ordered("student");
+    await set(busy.id, { status: "creating" });
+    const bike = await ordered("motorbike");
+
+    expect(await saveStudent("manual")).toEqual({ ok: true, moved: { student: 2 } });
+    const status = async (o: { id: string }) => (await orderRow(o.id)).status;
+    expect([
+      await status(fresh),
+      await status(sentBefore),
+      await status(busy),
+      await status(bike),
+    ]).toEqual(["manual_queued", "manual_queued", "creating", "queued"]);
+    expect((await events(fresh.id)).at(-1)).toEqual([
+      "queued",
+      "manual_queued",
+      admin.id,
+      "Tắt API PVI, chuyển sang làm tay",
+    ]);
+    expect((await events(sentBefore.id)).at(-1)?.[3]).toBe(
+      "Tắt API PVI, chuyển sang làm tay. Đơn CÓ THỂ đã có trên PVI từ lượt gửi trước, tra PVI trước khi làm tay.",
+    );
+    const [audit] = await db
+      .select({ detail: auditLog.detail })
+      .from(auditLog)
+      .where(and(eq(auditLog.userId, admin.id), eq(auditLog.action, "save_settings")))
+      .orderBy(auditLog.id)
+      .limit(1);
+    expect(((audit.detail as { movedToManual: string[] }).movedToManual ?? []).toSorted()).toEqual(
+      [(await orderRow(fresh.id)).code, (await orderRow(sentBefore.id)).code].toSorted(),
+    );
+
+    expect(await saveStudent("manual")).toEqual({ ok: true, moved: {} });
+    expect(await saveStudent("api")).toEqual({ ok: true, moved: {} });
+    expect(await status(fresh)).toBe("manual_queued");
+  });
+
+  test("loại tắt API: Gửi lại PVI và đặt Chờ tạo bằng tay bị từ chối; loại đang bật vẫn làm được", async () => {
+    const student = await orderedManual("student");
+    const bike = await orderedManual("motorbike");
+    await setPviRoutes({ ...ALL_API, student: "manual" });
+    for (const r of [
+      await resendOrder(seller, student.id, null),
+      await setOrderStatus(fixer, student.id, { from: "manual_queued", to: "queued" }, null),
+    ])
+      expect(r).toMatchObject({ ok: false, status: 409, message: `${OFF}.` });
+    expect((await orderRow(student.id)).status).toBe("manual_queued");
+    expect(await resendOrder(seller, bike.id, null)).toEqual({ ok: true });
   });
 });

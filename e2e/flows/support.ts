@@ -192,6 +192,8 @@ export async function apiReview(
 const run = (args: string[], timeout = 60_000) =>
   execFileSync("bun", ["--env-file=.env.local", ...args], { encoding: "utf8", timeout });
 export const videoWorkers = () => run(["e2e/flows/video-workers.ts"]);
+export const videoPviRoute = (product: string, route: "api" | "manual") =>
+  run(["e2e/flows/video-pvi-route.ts", product, route]);
 export const zaloSend = () => run(["e2e/flows/zalo-refused.ts"]);
 export const zaloRefused = (phone: string, rounds: number) =>
   run(["e2e/flows/zalo-refused.ts", phone, String(rounds)]);

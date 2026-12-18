@@ -3,6 +3,7 @@ import {
   DEFAULT_CONFIRM_MESSAGE,
   DEFAULT_THANKS_TEXT,
   renderConfirmMessage,
+  savedMessage,
   SettingsForm,
 } from "../../src/lib/settingsForm";
 
@@ -41,6 +42,29 @@ describe("mẫu tin nhắn xác nhận mua", () => {
 });
 
 describe("cài đặt khác", () => {
+  test("gửi đơn qua API PVI: mặc định tai nạn học sinh làm tay, hai loại kia gửi API; chỉ nhận api hoặc manual", () => {
+    expect(parse({}).data).toMatchObject({
+      pviRouteMotorbike: "api",
+      pviRouteElectric: "api",
+      pviRouteStudent: "manual",
+    });
+    expect(parse({ pviRouteStudent: "api", pviRouteMotorbike: "manual" }).data).toMatchObject({
+      pviRouteMotorbike: "manual",
+      pviRouteStudent: "api",
+    });
+    expect(messages({ pviRouteElectric: "bot" })).toEqual(["Chọn gửi API hoặc làm tay"]);
+  });
+
+  test("câu sau khi lưu nêu số đơn Chờ tạo đã chuyển sang Chờ làm tay của từng loại", () => {
+    expect(savedMessage({})).toBe("Đã lưu cấu hình.");
+    expect(savedMessage({ student: 2 })).toBe(
+      "Đã lưu cấu hình. 2 đơn Tai nạn học sinh đang Chờ tạo chuyển sang Chờ làm tay.",
+    );
+    expect(savedMessage({ student: 2, motorbike: 1 })).toBe(
+      "Đã lưu cấu hình. 1 đơn Xe máy, 2 đơn Tai nạn học sinh đang Chờ tạo chuyển sang Chờ làm tay.",
+    );
+  });
+
   test("mã mẫu tin ZBS chỉ gồm chữ số, được để trống", () => {
     expect(parse({ zaloTemplateId: " 204817 " }).data?.zaloTemplateId).toBe("204817");
     expect(parse({ zaloTemplateId: "" }).success).toBe(true);

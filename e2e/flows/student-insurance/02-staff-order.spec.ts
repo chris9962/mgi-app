@@ -1,7 +1,16 @@
 import type { APIRequestContext } from "@playwright/test";
 import { VIDEO_PASSWORD, VIDEO_USERS } from "../../../scripts/video-data";
 import { adminRequest, look, show, vietnamDayShift } from "../gift-rule/support";
-import { expect, loginAs, logout, note, openMenu, test, videoWorkers } from "../support";
+import {
+  expect,
+  loginAs,
+  logout,
+  note,
+  openMenu,
+  test,
+  videoPviRoute,
+  videoWorkers,
+} from "../support";
 import { PRODUCT, insuredStudent } from "./support";
 
 const PARENT = "Phạm Quốc Dũng";
@@ -18,6 +27,8 @@ let staff: APIRequestContext;
 let code: string;
 
 test.beforeAll(async ({ playwright }) => {
+  // Clip quay luồng app gửi PVI của việc #111; từ việc #115 tai nạn học sinh mặc định làm tay.
+  videoPviRoute("student", "api");
   staff = await adminRequest(playwright);
   ({ code } = await insuredStudent(staff, INFO));
 });

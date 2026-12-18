@@ -11,7 +11,9 @@ import {
 import { writeAudit } from "./audit";
 import { removeQuietly, type PhotoStore } from "./customerPhotos";
 import type { Tx } from "./photoChecks";
+import { getPviRoutes, pviOffNote } from "./settings";
 import { deleteImage, putImage } from "./storage";
+import { notifyManualOrders } from "./workerNotices";
 import { formatDay, vietnamDay } from "@/lib/dates";
 import {
   orderActions,
@@ -203,7 +205,11 @@ async function insertOrder(
   replaces?: Replaced,
 ): Promise<{ ok: true; id: string } | Fail> {
   const by = actor?.id ?? null;
-  return db.transaction(async (tx) => {
+  const apiOn = (await getPviRoutes())[values.product] === "api";
+  const status = apiOn ? "queued" : "manual_queued";
+  const base = replaces ? `Cấp lại cho đơn ${replaces.code}` : by ? "Tạo đơn" : "Học sinh tạo đơn";
+  const note = apiOn ? base : `${base}. ${pviOffNote(values.product)}`;
+  const r = await db.transaction(async (tx) => {
     const [target] = await tx
       .select({ customerId: vouchers.customerId })
       .from(vouchers)
@@ -234,17 +240,14 @@ async function insertOrder(
         code,
         voucherId,
         customerId: profile.id,
-        status: "queued",
+        status,
         createdBy: by,
       })
       .returning({ id: insuranceOrders.id });
-    await tx.insert(insuranceOrderEvents).values({
-      orderId: order.id,
-      toStatus: "queued",
-      userId: by,
-      note: replaces ? `Cấp lại cho đơn ${replaces.code}` : by ? "Tạo đơn" : "Học sinh tạo đơn",
-    });
-    await notifyPvi(tx, order.id);
+    await tx
+      .insert(insuranceOrderEvents)
+      .values({ orderId: order.id, toStatus: status, userId: by, note });
+    if (apiOn) await notifyPvi(tx, order.id);
     await writeAudit(tx, {
       userId: by,
       action: replaces ? "recreate_insurance_order" : "create_insurance_order",
@@ -260,8 +263,12 @@ async function insertOrder(
       },
       ip,
     });
-    return { ok: true, id: order.id };
+    return { ok: true as const, id: order.id, code };
   });
+  if (!r.ok) return r;
+  // Báo sau khi đơn đã ghi: bấm vào thông báo thì đơn đã ở Chờ làm tay, như thông báo của worker.
+  if (!apiOn) await notifyManualOrders([{ id: r.id, code: r.code, note }]);
+  return { ok: true, id: r.id };
 }
 
 // Đơn mới cùng mã voucher nên chỉ cấp lại được khi mã chưa có đơn khác: createOrder kiểm trong transaction.
@@ -289,21 +296,26 @@ export async function recreateOrder(
   return createOrder(actor, order.voucherId, values, ip, now, order);
 }
 
-const blocked = (order: Order, action: OrderAction) =>
-  fail(
-    action === "edit" && order.pviSentAt
-      ? "PVI đã nhận hoặc có thể đã nhận đơn này. Huỷ đơn rồi tạo đơn khác."
-      : action === "resend" && order.status === "manual_progress"
-        ? "Đơn này do người khác đang làm tay."
-        : `Đơn đang ở trạng thái ${ORDER_STATUS_LABEL[order.status]}. Tải lại trang để xem trạng thái mới.`,
-    409,
-  );
+const pviOff = (order: Order) => fail(`${pviOffNote(order.product)}.`, 409);
 
-const allows = (actor: SessionUser, order: Order, action: OrderAction) =>
+const blocked = (order: Order, action: OrderAction, apiOn: boolean) =>
+  action === "resend" && !apiOn
+    ? pviOff(order)
+    : fail(
+        action === "edit" && order.pviSentAt
+          ? "PVI đã nhận hoặc có thể đã nhận đơn này. Huỷ đơn rồi tạo đơn khác."
+          : action === "resend" && order.status === "manual_progress"
+            ? "Đơn này do người khác đang làm tay."
+            : `Đơn đang ở trạng thái ${ORDER_STATUS_LABEL[order.status]}. Tải lại trang để xem trạng thái mới.`,
+        409,
+      );
+
+const allows = (actor: SessionUser, order: Order, action: OrderAction, apiOn: boolean) =>
   orderActions({
     ...order,
     pviSent: order.pviSentAt !== null,
     isHandler: order.handledBy === actor.id,
+    apiOn,
   }).includes(action);
 
 const TOO_FAR = fail(`Ngày kết thúc không được sau ${formatDay(PVI_MAX_DATE)}.`, 400, "startDate");
@@ -324,7 +336,7 @@ export async function updateOrder(
     const profile = target ? await lockProfile(tx, target.customerId) : null;
     const order = profile ? await lockOrder(tx, id) : null;
     if (!profile || !order) return NO_ORDER;
-    if (!allows(actor, order, "edit")) return blocked(order, "edit");
+    if (!allows(actor, order, "edit", true)) return blocked(order, "edit", true);
     if (values.product !== order.product)
       return fail("Không đổi được loại bảo hiểm của đơn. Huỷ đơn rồi tạo đơn khác.", 409);
     if (values.startDate !== order.startDate && values.startDate < vietnamDay(now))
@@ -383,10 +395,12 @@ async function move(
   ip: string | null,
 ): Promise<{ ok: true } | Fail> {
   if (!can(actor, "insurance")) return FORBIDDEN;
+  const routes = m.to === "queued" ? await getPviRoutes() : null;
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id);
     if (!order) return NO_ORDER;
-    if (!allows(actor, order, m.action)) return blocked(order, m.action);
+    const apiOn = routes ? routes[order.product] === "api" : true;
+    if (!allows(actor, order, m.action, apiOn)) return blocked(order, m.action, apiOn);
     await tx
       .update(insuranceOrders)
       .set({ ...m.set, status: m.to, updatedAt: new Date() })
@@ -420,6 +434,7 @@ export async function setOrderStatus(
 ): Promise<{ ok: true } | Fail> {
   if (!can(actor, "insurance_status"))
     return fail("Không có quyền Sửa trạng thái đơn bảo hiểm.", 403);
+  const routes = change.to === "queued" ? await getPviRoutes() : null;
   return db.transaction(async (tx) => {
     const order = await lockOrder(tx, id);
     if (!order) return NO_ORDER;
@@ -430,6 +445,7 @@ export async function setOrderStatus(
     if (change.to === "cancelled") return fail("Huỷ đơn phải bấm nút Huỷ đơn để ghi lý do.", 409);
     if (statusLockedByPvi({ ...order, pviSent: order.pviSentAt !== null }))
       return fail("Đơn đã gửi PVI, không đổi bằng tay được. Huỷ rồi cấp lại.", 409);
+    if (routes && routes[order.product] !== "api") return pviOff(order);
     await tx
       .update(insuranceOrders)
       .set({ status: change.to, updatedAt: new Date() })

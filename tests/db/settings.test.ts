@@ -16,6 +16,9 @@ const EMPTY = {
   thanksText: DEFAULT_THANKS_TEXT,
   voucherValidFor: "1",
   voucherValidUnit: "year" as const,
+  pviRouteMotorbike: "api" as const,
+  pviRouteElectric: "api" as const,
+  pviRouteStudent: "manual" as const,
 };
 let admin: SessionUser;
 let manager: SessionUser;
@@ -39,7 +42,7 @@ afterAll(async () => {
 });
 
 describe("cài đặt", () => {
-  test("chưa lưu thì trả mặc định", async () => {
+  test("chưa lưu thì trả mặc định: tai nạn học sinh làm tay, hai loại kia gửi API", async () => {
     expect(await getSettings()).toEqual(EMPTY);
   });
 
@@ -52,6 +55,9 @@ describe("cài đặt", () => {
       thanksText: "Cảm ơn",
       voucherValidFor: "6",
       voucherValidUnit: "month" as const,
+      pviRouteMotorbike: "manual" as const,
+      pviRouteElectric: "api" as const,
+      pviRouteStudent: "api" as const,
     };
     expect((await saveSettings(admin, values)).ok).toBe(true);
     expect(await getSettings()).toEqual(values);
@@ -78,7 +84,7 @@ describe("cài đặt", () => {
       confirmMessage: "Ma \ufffd {MA_VOUCHER}\ufffd",
       zaloUrl: "https://zalo.me/\ufffd",
     };
-    expect(await saveSettings(admin, values)).toEqual({ ok: true });
+    expect(await saveSettings(admin, values)).toEqual({ ok: true, moved: {} });
     expect(await getSettings()).toEqual(clean);
     const rows = await db
       .select({ detail: auditLog.detail })
