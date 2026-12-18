@@ -1,6 +1,6 @@
 "use client";
 
-import { HeartHandshake, QrCode, Route, Send } from "lucide-react";
+import { ArrowRightLeft, HeartHandshake, QrCode, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -123,7 +123,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         <Card title="Lời cảm ơn ở màn Kết quả" icon={<HeartHandshake size={17} aria-hidden />}>
           {textarea("thanksText", "Nội dung", 2, "Để trống thì dùng câu mặc định")}
         </Card>
-        <Card title="Gửi đơn qua API PVI" icon={<Route size={17} aria-hidden />}>
+        <Card title="Gửi đơn qua API PVI" icon={<ArrowRightLeft size={17} aria-hidden />}>
           <div className="rounded-[10px] border border-line">
             {INSURANCE_PRODUCTS.map((product) => {
               const field = PVI_ROUTE_FIELD[product];

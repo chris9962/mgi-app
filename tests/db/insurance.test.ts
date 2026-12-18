@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import ExcelJS from "exceljs";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { ALL_API, cleanTestUsers, FAKE_WEBP, fakeStore, makeActor, setPviRoutes } from "./helpers";
 import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
@@ -46,7 +46,6 @@ let seller: SessionUser;
 let noRight: SessionUser;
 let viewer: SessionUser;
 let restoreRoutes: () => Promise<void>;
-const suiteStart = new Date();
 
 // 10:00 ngày 2026-11-25 giờ Việt Nam.
 const now = new Date("2026-11-25T03:00:00Z");
@@ -127,7 +126,6 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await restoreRoutes();
-  await db.delete(notifications).where(gte(notifications.createdAt, suiteStart));
   await cleanTestUsers();
 });
 
@@ -1066,6 +1064,8 @@ describe("công tắc Gửi đơn qua API PVI", () => {
     admin = await makeActor("baohiem_route_admin", "admin");
     fixer = await makeActor("baohiem_route_fixer", "staff", ["insurance", "insurance_status"]);
   });
+  const ofTestSchool = () =>
+    db.select({ id: customers.id }).from(customers).where(eq(customers.schoolId, p.schoolId));
   // Mỗi ca bắt đầu với cả 3 loại gửi API và không còn đơn Chờ tạo của các ca trước, để đếm được số đơn bị chuyển.
   beforeEach(async () => {
     await setPviRoutes(ALL_API);
@@ -1075,13 +1075,7 @@ describe("công tắc Gửi đơn qua API PVI", () => {
       .where(
         and(
           eq(insuranceOrders.status, "queued"),
-          inArray(
-            insuranceOrders.customerId,
-            db
-              .select({ id: customers.id })
-              .from(customers)
-              .where(eq(customers.schoolId, p.schoolId)),
-          ),
+          inArray(insuranceOrders.customerId, ofTestSchool()),
         ),
       );
   });
@@ -1144,6 +1138,18 @@ describe("công tắc Gửi đơn qua API PVI", () => {
     const busy = await ordered("student");
     await set(busy.id, { status: "creating" });
     const bike = await ordered("motorbike");
+    // Lưu cài đặt chuyển mọi đơn Chờ tạo của loại bị tắt trong cả DB: DB local có đơn thật thì dừng, không chuyển đơn thật.
+    const outside = await db
+      .select({ code: insuranceOrders.code })
+      .from(insuranceOrders)
+      .where(
+        and(
+          eq(insuranceOrders.status, "queued"),
+          eq(insuranceOrders.product, "student"),
+          notInArray(insuranceOrders.customerId, ofTestSchool()),
+        ),
+      );
+    expect(outside).toEqual([]);
 
     expect(await saveStudent("manual")).toEqual({ ok: true, moved: { student: 2 } });
     const status = async (o: { id: string }) => (await orderRow(o.id)).status;
@@ -1168,9 +1174,24 @@ describe("công tắc Gửi đơn qua API PVI", () => {
       .where(and(eq(auditLog.userId, admin.id), eq(auditLog.action, "save_settings")))
       .orderBy(auditLog.id)
       .limit(1);
+    const codes = [(await orderRow(fresh.id)).code, (await orderRow(sentBefore.id)).code];
     expect(((audit.detail as { movedToManual: string[] }).movedToManual ?? []).toSorted()).toEqual(
-      [(await orderRow(fresh.id)).code, (await orderRow(sentBefore.id)).code].toSorted(),
+      codes.toSorted(),
     );
+    const listed = await db
+      .select({ body: notifications.body })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.userId, seller.id),
+          eq(notifications.kind, "order_manual"),
+          eq(notifications.url, "/insurance?status=manual_queued"),
+        ),
+      );
+    const body = listed.find((n) => codes.every((c) => n.body.includes(c)))?.body ?? "";
+    expect(body).toStartWith("2 đơn: ");
+    // Thông báo gộp nhiều đơn trỏ tới trang danh sách, bước dọn theo link của đơn không xoá được.
+    await db.delete(notifications).where(eq(notifications.body, body));
 
     expect(await saveStudent("manual")).toEqual({ ok: true, moved: {} });
     expect(await saveStudent("api")).toEqual({ ok: true, moved: {} });

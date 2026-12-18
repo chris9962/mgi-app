@@ -94,8 +94,8 @@ Hộp Tặng bảo hiểm chỉ có loại xe 1002 (từ 50 cc trở lên), như
 Quản trị bật hoặc tắt API cho từng loại ở trang Cài đặt (việc #115, chủ dự án duyệt 2026-12-18). Công tắc lưu ở bảng `settings`, khoá `pvi_route_motorbike`, `pvi_route_electric`, `pvi_route_student`, giá trị `api` hoặc `manual`. Chưa có dòng thì Xe máy và Tai nạn điện gửi API, Tai nạn học sinh làm tay.
 
 - Loại tắt API: đơn mới (nhân viên tạo, học sinh tự lấy, cấp lại) vào thẳng Chờ làm tay. Dòng thời gian ghi "API PVI đang tắt cho …". App báo Đơn cần làm tay.
-- Lúc Quản trị tắt API: đơn Chờ tạo của loại đó sang Chờ làm tay. Đơn Đang tạo để worker gửi xong. Đơn Đợi GCN vẫn được hỏi giấy.
-- Worker đọc công tắc mỗi vòng và chỉ gửi đơn Chờ tạo của loại đang bật API.
+- Lúc Quản trị tắt API: đơn Chờ tạo của loại đó sang Chờ làm tay. App báo Đơn cần làm tay. Đơn Đang tạo để worker gửi xong. Đơn Đợi GCN vẫn được hỏi giấy.
+- Worker đọc công tắc mỗi vòng và chỉ gửi đơn Chờ tạo của loại đang bật API. Đơn Chờ tạo của loại đang tắt thì worker chuyển sang Chờ làm tay và báo. Đơn vào Chờ tạo theo cách này lúc deploy, khi worker trả đơn về để gửi lại sau lỗi, hoặc khi worker dừng lúc đang gửi.
 - Loại tắt API: không có nút Gửi lại PVI, máy chủ từ chối gửi lại và từ chối đặt tay về Chờ tạo.
 - Bật lại API: đơn Chờ làm tay giữ nguyên. Nhân viên có thể đang lập đơn trên cổng PVI, app tự chuyển thì ra hai hợp đồng.
 

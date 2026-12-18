@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-o
 import { db } from "../db/client";
 import { insuranceOrderEvents, insuranceOrders } from "../db/schema";
 import { removeQuietly } from "../customerPhotos";
-import { getPviRoutes } from "../settings";
+import { getPviRoutes, moveQueuedToManual } from "../settings";
 import { deleteImage } from "../storage";
 import { customersOfSchools } from "../workerScope";
 import { saveCertificate, type CertificateResult } from "./certificate";
@@ -333,8 +333,15 @@ export async function runPviRound(
 ): Promise<{ more: boolean; stop: boolean; notices: PviNotices }> {
   const notices: PviNotices = { manual: [], callFailed: [] };
   await reclaimStale(deps, schoolIds);
-  // Đọc công tắc mỗi vòng: đơn vào Chờ tạo đúng lúc Quản trị tắt API cũng không đi PVI, nhân viên chuyển làm tay.
   const routes = await getPviRoutes();
+  // Đơn Chờ tạo của loại đang tắt có từ lúc deploy, lượt gửi lại sau lỗi hay đơn mắc ở Đang tạo: bước Lưu không chuyển được, worker chuyển và báo.
+  for (const p of INSURANCE_PRODUCTS.filter((p) => routes[p] !== "api")) {
+    const moved = await db.transaction((tx) =>
+      moveQueuedToManual(tx, null, p, ofSchools(schoolIds)),
+    );
+    for (const o of moved) deps.log(`${o.code}: ${o.note}`);
+    notices.manual.push(...moved);
+  }
   const apiProducts = INSURANCE_PRODUCTS.filter((p) => routes[p] === "api");
   const pending = apiProducts.length
     ? await db

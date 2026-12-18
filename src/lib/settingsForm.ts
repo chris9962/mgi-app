@@ -29,7 +29,6 @@ export const VOUCHER_VALID_UNIT_LABEL: Record<VoucherValidUnit, string> = {
   month: "Tháng",
 };
 
-// api: worker gửi đơn mới sang PVI. manual: đơn mới vào Chờ làm tay, worker không gửi.
 export const PVI_ROUTES = ["api", "manual"] as const;
 export type PviRoute = (typeof PVI_ROUTES)[number];
 const pviRoute = (fallback: PviRoute) =>

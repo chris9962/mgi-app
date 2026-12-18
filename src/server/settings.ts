@@ -1,9 +1,11 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "./db/client";
 import { insuranceOrderEvents, insuranceOrders, settings } from "./db/schema";
 import { writeAudit } from "./audit";
+import { notifyManualOrders } from "./workerNotices";
 import type { Tx } from "./photoChecks";
 import { INSURANCE_PRODUCTS, PRODUCT_SHORT, type InsuranceProduct } from "@/lib/insurance";
+import type { OrderNotice } from "@/lib/notifications";
 import { can } from "@/lib/permissions";
 import {
   DEFAULT_CONFIRM_MESSAGE,
@@ -68,27 +70,37 @@ export const pviOffNote = (product: InsuranceProduct) =>
   `API PVI đang tắt cho ${PRODUCT_SHORT[product]}`;
 
 // Chỉ lúc tắt: đơn Đang tạo để worker gửi xong; bật lại không tự gửi đơn làm tay vì nhân viên có thể đang lập đơn trên cổng PVI.
-async function moveQueuedToManual(tx: Tx, actor: SessionUser, product: InsuranceProduct) {
+export async function moveQueuedToManual(
+  tx: Tx,
+  userId: string | null,
+  product: InsuranceProduct,
+  scope?: SQL,
+): Promise<OrderNotice[]> {
   const moved = await tx
     .update(insuranceOrders)
     .set({ status: "manual_queued", handledBy: null, updatedAt: new Date() })
-    .where(and(eq(insuranceOrders.status, "queued"), eq(insuranceOrders.product, product)))
+    .where(and(eq(insuranceOrders.status, "queued"), eq(insuranceOrders.product, product), scope))
     .returning({
       id: insuranceOrders.id,
       code: insuranceOrders.code,
       pviSentAt: insuranceOrders.pviSentAt,
     });
-  if (moved.length)
+  const notices = moved.map((o) => ({
+    id: o.id,
+    code: o.code,
+    note: `Tắt API PVI, chuyển sang làm tay${o.pviSentAt ? ". Đơn CÓ THỂ đã có trên PVI từ lượt gửi trước, tra PVI trước khi làm tay." : ""}`,
+  }));
+  if (notices.length)
     await tx.insert(insuranceOrderEvents).values(
-      moved.map((o) => ({
+      notices.map((o) => ({
         orderId: o.id,
         fromStatus: "queued" as const,
         toStatus: "manual_queued" as const,
-        userId: actor.id,
-        note: `Tắt API PVI, chuyển sang làm tay${o.pviSentAt ? ". Đơn CÓ THỂ đã có trên PVI từ lượt gửi trước, tra PVI trước khi làm tay." : ""}`,
+        userId,
+        note: o.note,
       })),
     );
-  return moved.map((o) => o.code);
+  return notices;
 }
 
 export async function saveSettings(
@@ -106,6 +118,7 @@ export async function saveSettings(
     (p) => before[PVI_ROUTE_FIELD[p]] === "api" && values[PVI_ROUTE_FIELD[p]] === "manual",
   );
   const moved: Partial<Record<InsuranceProduct, number>> = {};
+  const notices: OrderNotice[] = [];
   await db.transaction(async (tx) => {
     for (const k of FIELDS) {
       await tx
@@ -116,12 +129,12 @@ export async function saveSettings(
           set: { value: values[k], updatedBy: actor.id, updatedAt: new Date() },
         });
     }
-    const codes: string[] = [];
     for (const p of turnedOff) {
-      const own = await moveQueuedToManual(tx, actor, p);
+      const own = await moveQueuedToManual(tx, actor.id, p);
       if (own.length) moved[p] = own.length;
-      codes.push(...own);
+      notices.push(...own);
     }
+    const codes = notices.map((o) => o.code);
     await writeAudit(tx, {
       userId: actor.id,
       action: "save_settings",
@@ -131,5 +144,6 @@ export async function saveSettings(
       ip,
     });
   });
+  if (notices.length) await notifyManualOrders(notices);
   return { ok: true, moved };
 }

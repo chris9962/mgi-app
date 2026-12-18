@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
@@ -41,6 +41,11 @@ afterAll(async () => {
   await cleanTestUsers();
 });
 
+// Mỗi ca bắt đầu từ giá trị mặc định.
+beforeEach(async () => {
+  await db.delete(settings).where(inArray(settings.key, KEYS));
+});
+
 describe("cài đặt", () => {
   test("chưa lưu thì trả mặc định: tai nạn học sinh làm tay, hai loại kia gửi API", async () => {
     expect(await getSettings()).toEqual(EMPTY);
@@ -59,7 +64,14 @@ describe("cài đặt", () => {
       pviRouteElectric: "api" as const,
       pviRouteStudent: "api" as const,
     };
-    expect((await saveSettings(admin, values)).ok).toBe(true);
+    // Bắt đầu từ Làm tay cả 3 loại: lưu không tắt API loại nào, nên không chuyển đơn Chờ tạo thật của DB local.
+    await db.insert(settings).values(
+      [KEY.pviRouteMotorbike, KEY.pviRouteElectric, KEY.pviRouteStudent].map((key) => ({
+        key,
+        value: "manual",
+      })),
+    );
+    expect(await saveSettings(admin, values)).toEqual({ ok: true, moved: {} });
     expect(await getSettings()).toEqual(values);
     const rows = await db
       .select()

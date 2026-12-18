@@ -410,17 +410,29 @@ describe("lấy giấy chứng nhận", () => {
 });
 
 describe("công tắc Gửi đơn qua API PVI", () => {
-  test("loại tắt API: worker không gửi đơn Chờ tạo của loại đó, vẫn hỏi giấy của đơn Đợi GCN; bật lại thì gửi", async () => {
-    const queued = await queuedOrder();
+  test("loại tắt API: worker chuyển đơn Chờ tạo của loại đó sang Chờ làm tay và báo, không gửi PVI; vẫn hỏi giấy của đơn Đợi GCN; bật lại không gửi đơn đã chuyển", async () => {
+    const fresh = await queuedOrder();
+    const retried = await queuedOrder();
+    await set(retried, { pviSentAt: start, pviAttempts: 1 });
     const waiting = await queuedOrder();
     await set(waiting, { status: "awaiting_certificate", pviSentAt: start });
     await setPviRoutes({ ...ALL_API, motorbike: "manual" });
     const f = fakePvi({ findPolicy: async () => policy });
-    await round(f.deps);
+    const { notices } = await round(f.deps);
     expect(f.sent).toEqual([]);
-    expect([(await row(queued)).status, (await row(waiting)).status]).toEqual(["queued", "done"]);
+    expect([
+      (await row(fresh)).status,
+      (await row(retried)).status,
+      (await row(waiting)).status,
+    ]).toEqual(["manual_queued", "manual_queued", "done"]);
+    expect([await lastNote(fresh), await lastNote(retried)]).toEqual([
+      "Tắt API PVI, chuyển sang làm tay",
+      "Tắt API PVI, chuyển sang làm tay. Đơn CÓ THỂ đã có trên PVI từ lượt gửi trước, tra PVI trước khi làm tay.",
+    ]);
+    expect(notices.manual.map((n) => n.id).toSorted()).toEqual([fresh, retried].toSorted());
     await setPviRoutes(ALL_API);
     await round(f.deps);
-    expect(f.sent.map((s) => s.id)).toEqual([queued]);
+    expect(f.sent).toEqual([]);
+    expect((await row(fresh)).status).toBe("manual_queued");
   });
 });
