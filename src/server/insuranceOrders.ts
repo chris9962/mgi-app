@@ -304,7 +304,7 @@ const blocked = (order: Order, action: OrderAction, apiOn: boolean) =>
     : fail(
         action === "edit" && order.pviSentAt
           ? "PVI đã nhận hoặc có thể đã nhận đơn này. Huỷ đơn rồi tạo đơn khác."
-          : (action === "resend" || action === "submit") && order.status === "manual_progress"
+          : action === "resend" && order.status === "manual_progress"
             ? "Đơn này do người khác đang làm tay."
             : `Đơn đang ở trạng thái ${ORDER_STATUS_LABEL[order.status]}. Tải lại trang để xem trạng thái mới.`,
         409,

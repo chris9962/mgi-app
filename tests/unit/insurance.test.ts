@@ -174,7 +174,12 @@ describe("thao tác theo trạng thái đơn", () => {
 
   test("đơn đang làm tay chỉ người giữ đơn gửi lại PVI được", () => {
     expect(actions("manual_progress")).toContain("resend");
-    expect(actions("manual_progress", false, false)).toEqual(["edit", "finish", "cancel"]);
+    expect(actions("manual_progress", false, false)).toEqual([
+      "edit",
+      "submit",
+      "finish",
+      "cancel",
+    ]);
     expect(actions("manual_queued", false, false)).toContain("resend");
   });
 
@@ -194,13 +199,13 @@ describe("thao tác theo trạng thái đơn", () => {
     ]);
   });
 
-  test("Chờ duyệt đứng sau Đang làm tay; chỉ người giữ đơn ghi được Chờ duyệt", () => {
+  test("Chờ duyệt đứng sau Đang làm tay; mọi đơn Đang làm tay ghi được Chờ duyệt", () => {
     expect(ORDER_STATUSES.slice(4, 6)).toEqual(["manual_progress", "awaiting_approval"]);
     expect(ORDER_STATUS_LABEL.awaiting_approval).toBe("Chờ duyệt");
     expect(ORDER_STATUSES.filter((s) => actions(s).includes("submit"))).toEqual([
       "manual_progress",
     ]);
-    expect(actions("manual_progress", false, false)).not.toContain("submit");
+    expect(actions("manual_progress", false, false)).toContain("submit");
   });
 
   test("đơn Chờ duyệt chỉ hoàn thành hoặc huỷ; khoá Đặt trạng thái dù chưa gửi PVI qua API", () => {

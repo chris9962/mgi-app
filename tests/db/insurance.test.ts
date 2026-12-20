@@ -1224,12 +1224,11 @@ describe("Extension tạo đơn HSSV trên PVI 360", () => {
     (await listPvi360Orders(actor, parseInsuranceFilters(f), 1)).rows.map((r) => r.id);
   const codeOf = async (id: string) => (await orderRow(id)).code;
 
-  test("ghi Chờ duyệt: chỉ người giữ đơn Đang làm tay, lưu số đơn PVI, ghi dòng thời gian và nhật ký; Chờ duyệt hoàn thành được", async () => {
+  test("ghi Chờ duyệt: đơn Đang làm tay, lưu số đơn PVI, ghi dòng thời gian và nhật ký; Chờ duyệt hoàn thành được", async () => {
     const o = await orderedManual("student");
     const no = "26/21/03/HSGV/C000430";
     expect(await submitOrder(seller, o.id, no, null)).toMatchObject({ status: 409 });
     await takeOrder(seller, o.id, null);
-    expect(await submitOrder(p.manager, o.id, no, null)).toMatchObject({ status: 409 });
     expect(await submitOrder(noRight, o.id, no, null)).toMatchObject({ status: 403 });
     expect(await submitOrder(seller, o.id, no, null)).toEqual({ ok: true });
     const row = await orderRow(o.id);
@@ -1262,6 +1261,13 @@ describe("Extension tạo đơn HSSV trên PVI 360", () => {
       await finishOrder(p.manager, o.id, { ...photo, policyNumber: no }, null, s.store),
     ).toEqual({ ok: true });
     expect((await orderRow(o.id)).status).toBe("done");
+
+    const other = await orderedManual("student");
+    await takeOrder(seller, other.id, null);
+    expect(await submitOrder(p.manager, other.id, "26/21/03/HSGV/C000433", null)).toEqual({
+      ok: true,
+    });
+    expect((await orderRow(other.id)).status).toBe("awaiting_approval");
   });
 
   test("danh sách chỉ có đơn tai nạn học sinh Chờ làm tay và Đang làm tay, lọc được theo trạng thái", async () => {

@@ -83,7 +83,6 @@ const ACTIONS: Record<OrderStatus, OrderAction[]> = {
 
 // PVI đã nhận hoặc có thể đã nhận đơn (pviSent) thì không sửa được: dữ liệu ở app sẽ khác hợp đồng. Sai thì huỷ rồi tạo đơn khác.
 // Đơn đang làm tay chỉ người giữ đơn được gửi lại: người khác gửi lại trong lúc họ lập đơn trên cổng PVI thì ra hai hợp đồng.
-// Ghi Chờ duyệt cũng chỉ người giữ đơn: extension chỉ cho người nhận đơn tạo đơn PVI 360.
 export const orderActions = (order: {
   status: OrderStatus;
   pviSent: boolean;
@@ -95,9 +94,7 @@ export const orderActions = (order: {
       ? order.apiOn && (order.status !== "manual_progress" || order.isHandler)
       : a === "edit"
         ? !order.pviSent
-        : a === "submit"
-          ? order.isHandler
-          : true,
+        : true,
   );
 
 // Như mgst-app: PVI đã có hoặc có thể đã có hợp đồng, đặt tay sang trạng thái khác là app lệch với PVI. Sai thì huỷ rồi cấp lại.
