@@ -425,9 +425,10 @@ export function GuideDialog({
             <div key={current.key} className="flex min-w-0 flex-col gap-3.5">
               <div className="flex items-end gap-2">
                 <div className="flex-1">
-                  <Field id="guide-name" label="Tên hướng dẫn">
+                  <Field id="guide-name" label="Tên hướng dẫn" required>
                     <input
                       id="guide-name"
+                      aria-required
                       value={current.name}
                       onChange={(e) => patchGuide(current.key, () => ({ name: e.target.value }))}
                       className={inputClass}
@@ -475,9 +476,10 @@ export function GuideDialog({
                       </div>
                     </fieldset>
                     {current.steps.download.linkKind === "one" ? (
-                      <Field id="guide-app-link" label="Link tải app">
+                      <Field id="guide-app-link" label="Link tải app" required>
                         <input
                           id="guide-app-link"
+                          aria-required
                           value={current.steps.download.url}
                           inputMode="url"
                           onChange={(e) => setStep("download", { url: e.target.value })}
@@ -486,18 +488,20 @@ export function GuideDialog({
                       </Field>
                     ) : (
                       <div className="grid grid-cols-2 gap-3">
-                        <Field id="guide-app-store" label="Link App Store">
+                        <Field id="guide-app-store" label="Link App Store" required>
                           <input
                             id="guide-app-store"
+                            aria-required
                             value={current.steps.download.appStoreUrl}
                             inputMode="url"
                             onChange={(e) => setStep("download", { appStoreUrl: e.target.value })}
                             className={inputClass}
                           />
                         </Field>
-                        <Field id="guide-google-play" label="Link Google Play">
+                        <Field id="guide-google-play" label="Link Google Play" required>
                           <input
                             id="guide-google-play"
+                            aria-required
                             value={current.steps.download.googlePlayUrl}
                             inputMode="url"
                             onChange={(e) => setStep("download", { googlePlayUrl: e.target.value })}
@@ -544,7 +548,12 @@ export function GuideDialog({
                 clipField
               )}
               <fieldset className="flex flex-col gap-3">
-                <legend className="mb-1.5 text-[13px] text-text-2">Ảnh cần nộp</legend>
+                <legend className="mb-1.5 text-[13px] text-text-2">
+                  Ảnh cần nộp
+                  <span aria-hidden="true" className="text-danger">
+                    {" *"}
+                  </span>
+                </legend>
                 <input
                   ref={fileInput}
                   type="file"
@@ -606,6 +615,7 @@ export function GuideDialog({
                       <div className="flex flex-1 flex-col gap-1">
                         <input
                           aria-label={`Tên ảnh ${i + 1}`}
+                          aria-required
                           value={s.name}
                           placeholder="Ví dụ: Ảnh màn hình chính"
                           onChange={(e) => patch(s.key, { name: e.target.value })}

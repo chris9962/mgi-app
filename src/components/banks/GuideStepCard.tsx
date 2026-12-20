@@ -82,9 +82,10 @@ export function GuideStepCard({
           Bước {n} - {name}
         </span>
       </div>
-      <Field id={`${id}-title`} label="Tiêu đề">
+      <Field id={`${id}-title`} label="Tiêu đề" required>
         <input
           id={`${id}-title`}
+          aria-required
           value={title}
           maxLength={200}
           onChange={(e) => onTitle(e.target.value)}

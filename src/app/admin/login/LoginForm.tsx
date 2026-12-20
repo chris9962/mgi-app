@@ -63,6 +63,7 @@ export function LoginForm() {
         <TextField
           name="username"
           label="Tài khoản"
+          required
           placeholder="Tên đăng nhập công ty cấp"
           autoComplete="username"
           autoCapitalize="none"
@@ -71,6 +72,7 @@ export function LoginForm() {
         <PasswordField
           name="password"
           label="Mật khẩu"
+          required
           placeholder="Mật khẩu công ty cấp"
           autoComplete="current-password"
         />

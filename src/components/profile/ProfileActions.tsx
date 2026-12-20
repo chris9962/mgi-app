@@ -82,6 +82,7 @@ export function EditInfoRow({ fullName, phone }: { fullName: string; phone: stri
             <TextField
               name="fullName"
               label="Họ tên"
+              required
               defaultValue={fullName}
               error={s.errors.fullName}
               data-autofocus
@@ -174,6 +175,7 @@ export function ChangePasswordRow() {
             <PasswordField
               name="currentPassword"
               label="Mật khẩu hiện tại"
+              required
               placeholder="Mật khẩu đang dùng"
               autoComplete="current-password"
               error={s.errors.currentPassword}
@@ -181,6 +183,7 @@ export function ChangePasswordRow() {
             <PasswordField
               name="newPassword"
               label="Mật khẩu mới"
+              required
               placeholder="Mật khẩu muốn đổi sang"
               autoComplete="new-password"
               error={s.errors.newPassword}
@@ -188,6 +191,7 @@ export function ChangePasswordRow() {
             <PasswordField
               name="confirmPassword"
               label="Nhập lại mật khẩu mới"
+              required
               placeholder="Gõ lại mật khẩu mới"
               autoComplete="new-password"
               error={s.errors.confirmPassword}

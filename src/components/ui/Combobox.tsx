@@ -18,6 +18,7 @@ export function Combobox({
   placeholder,
   error,
   disabled,
+  required,
 }: {
   label: string;
   name: string;
@@ -27,6 +28,7 @@ export function Combobox({
   placeholder?: string;
   error?: string;
   disabled?: boolean;
+  required?: boolean;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -62,7 +64,7 @@ export function Combobox({
   }
 
   return (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} error={error} required={required}>
       <div ref={anchorRef} className="relative">
         <input type="hidden" name={name} value={value} />
         <input
@@ -71,6 +73,7 @@ export function Combobox({
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
+          aria-required={required || undefined}
           aria-activedescendant={open && shown[active] ? `${listId}-${active}` : undefined}
           aria-invalid={error ? true : undefined}
           autoComplete="off"

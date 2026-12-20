@@ -96,6 +96,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
             <div className="grid grid-cols-2 gap-3">
               <TextField
                 label="Hạn dùng voucher"
+                required
                 inputMode="numeric"
                 value={values.voucherValidFor}
                 onChange={(e) => set("voucherValidFor")(e.target.value)}

@@ -104,6 +104,7 @@ export function SchoolFormDialog({
         <TextField
           name="name"
           label="Tên trường"
+          required
           defaultValue={start.name}
           error={errors.name}
           data-autofocus
@@ -111,6 +112,7 @@ export function SchoolFormDialog({
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
           <Select
             label="Tỉnh/thành phố"
+            required
             value={provinceCode}
             onChange={(e) => {
               setProvinceCode(e.target.value);
@@ -125,6 +127,7 @@ export function SchoolFormDialog({
           />
           <Combobox
             label="Xã/phường"
+            required
             name="wardCode"
             value={wardCode}
             onChange={setWardCode}
@@ -138,12 +141,14 @@ export function SchoolFormDialog({
           <TextField
             name="contactName"
             label="Họ tên người liên hệ"
+            required
             defaultValue={start.contactName}
             error={errors.contactName}
           />
           <TextField
             name="contactPhone"
             label="SĐT người liên hệ"
+            required
             inputMode="numeric"
             defaultValue={start.contactPhone}
             error={errors.contactPhone}

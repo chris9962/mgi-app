@@ -78,7 +78,7 @@ export function OrderDialog({
   submitLabel: string;
   initial: OrderFormState;
   fixedProduct?: boolean;
-  // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe, ô bắt buộc có dấu *.
+  // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe.
   forStudent?: boolean;
   // Đơn đã có CCCD mà người sửa không có quyền xem: máy chủ dùng số của đơn.
   idNumberHidden?: boolean;
@@ -148,7 +148,7 @@ export function OrderDialog({
   const dobField = (
     <DateField
       label="Ngày sinh"
-      required={forStudent}
+      required
       max={vietnamDay()}
       pickerStart={dobPickerStart(vietnamDay())}
       value={values.dob}
@@ -156,9 +156,9 @@ export function OrderDialog({
       error={errors.dob}
     />
   );
-  const fullNameField = text("fullName", "Họ tên học sinh", { required: forStudent });
+  const fullNameField = text("fullName", "Họ tên học sinh", { required: true });
   const classField = text("className", "Đơn vị: Ấp | lớp");
-  const schoolField = text("schoolName", "Trường", { required: forStudent });
+  const schoolField = text("schoolName", "Trường", { required: true });
   const voucherId = `${formId}-voucher`;
 
   // Trình duyệt trong app Zalo hay chặn đọc bộ nhớ tạm: học sinh vẫn gõ hoặc giữ ô để dán tay.
@@ -193,7 +193,7 @@ export function OrderDialog({
       <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
         <Select
           label="Loại bảo hiểm"
-          required={forStudent}
+          required={!fixedProduct}
           value={values.product}
           disabled={fixedProduct}
           onChange={(e) => {
@@ -217,7 +217,7 @@ export function OrderDialog({
           <TextField
             type="date"
             label="Ngày bắt đầu"
-            required={forStudent}
+            required
             min={vietnamDay()}
             value={values.startDate}
             onChange={(e) => set({ startDate: e.target.value })}
@@ -244,7 +244,7 @@ export function OrderDialog({
               {dobField}
               <Select
                 label="Giới tính"
-                required={forStudent}
+                required
                 value={values.gender}
                 onChange={(e) => set({ gender: e.target.value })}
                 error={errors.gender}
@@ -257,7 +257,7 @@ export function OrderDialog({
             </div>
             {!idNumberHidden &&
               text("idNumber", "CCCD của học sinh", {
-                required: forStudent,
+                required: true,
                 inputMode: "numeric",
                 autoComplete: "off",
                 maxLength: 12,
@@ -265,7 +265,7 @@ export function OrderDialog({
               })}
             {isDay(values.dob) &&
               isUnder18(values.dob, vietnamDay()) &&
-              text("parentName", "Họ tên phụ huynh", { required: forStudent, autoComplete: "off" })}
+              text("parentName", "Họ tên phụ huynh", { required: true, autoComplete: "off" })}
             {forStudent ? (
               <div className={pair}>
                 {classField}
@@ -281,13 +281,13 @@ export function OrderDialog({
               {text(
                 "fullName",
                 values.product === "motorbike" ? "Họ tên chủ xe" : "Họ tên chủ hộ",
-                { required: forStudent },
+                { required: true },
               )}
-              {text("phone", "SĐT", { inputMode: "numeric", required: forStudent })}
+              {text("phone", "SĐT", { inputMode: "numeric", required: true })}
             </div>
             <AddressField
               label="Địa chỉ"
-              required={forStudent}
+              required
               value={values.address}
               onChange={(address) => set({ address })}
               error={errors.address}
@@ -302,9 +302,10 @@ export function OrderDialog({
               text("licensePlate", "Biển số xe", { required: true })
             ) : (
               <div className={pair}>
-                {text("licensePlate", "Biển số xe")}
+                {text("licensePlate", "Biển số xe", { required: true })}
                 <Select
                   label="Loại xe"
+                  required
                   value={values.vehicleType}
                   onChange={(e) => set({ vehicleType: e.target.value })}
                   error={errors.vehicleType}
@@ -333,7 +334,7 @@ export function OrderDialog({
             {dobField}
             {text("householdSize", "Số thành viên trong hộ", {
               inputMode: "numeric",
-              required: forStudent,
+              required: true,
             })}
           </div>
         )}

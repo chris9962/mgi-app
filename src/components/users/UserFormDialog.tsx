@@ -123,6 +123,7 @@ export function UserFormDialog({
         <TextField
           name="fullName"
           label="Họ tên"
+          required
           defaultValue={start.fullName}
           error={errors.fullName}
           data-autofocus
@@ -146,6 +147,7 @@ export function UserFormDialog({
         <TextField
           name="username"
           label="Tên đăng nhập"
+          required
           autoCapitalize="none"
           spellCheck={false}
           defaultValue={start.username}
@@ -155,6 +157,7 @@ export function UserFormDialog({
           <Select
             name="role"
             label="Vai"
+            required
             value={role}
             onChange={(e) => setRole(e.target.value as Role)}
             options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}

@@ -158,6 +158,7 @@ export function BankFormDialog({
           <TextField
             name="code"
             label="Mã ngân hàng"
+            required
             defaultValue={start.code}
             error={errors.code}
             autoCapitalize="characters"
@@ -166,6 +167,7 @@ export function BankFormDialog({
           <TextField
             name="sortOrder"
             label="Độ ưu tiên"
+            required
             inputMode="numeric"
             defaultValue={String(start.sortOrder)}
             error={errors.sortOrder}
@@ -174,12 +176,14 @@ export function BankFormDialog({
         <TextField
           name="name"
           label="Tên ngân hàng"
+          required
           defaultValue={start.name}
           error={errors.name}
         />
         <TextField
           name="shortName"
           label="Tên gọn"
+          required
           defaultValue={start.shortName}
           error={errors.shortName}
         />
@@ -199,6 +203,7 @@ export function BankFormDialog({
             key={giftField}
             name={giftField}
             label={kind === "wallet" ? "Số xu tặng" : "Số tiền quà"}
+            required
             inputMode="numeric"
             defaultValue={start[giftField].toLocaleString("vi-VN")}
             error={errors[giftField]}

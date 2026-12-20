@@ -175,6 +175,7 @@ export function CodeFormDialog({
           <Select
             name="bankId"
             label="Ngân hàng"
+            required={!start.id}
             value={bankId}
             onChange={(e) => {
               setBankId(e.target.value);
@@ -187,6 +188,7 @@ export function CodeFormDialog({
           <Select
             name="guideId"
             label="Hướng dẫn"
+            required
             value={guideId}
             onChange={(e) => setGuideId(e.target.value)}
             options={[
@@ -207,13 +209,19 @@ export function CodeFormDialog({
           <TextField
             name="displayName"
             label="Tên hiển thị"
+            required
             defaultValue={start.displayName}
             error={errors.displayName}
             data-autofocus
           />
           <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
             <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] text-text-2">Ảnh QR</span>
+              <span className="text-[13px] text-text-2">
+                Ảnh QR
+                <span aria-hidden="true" className="text-danger">
+                  {" *"}
+                </span>
+              </span>
               <input
                 ref={fileInput}
                 type="file"
@@ -295,6 +303,7 @@ export function CodeFormDialog({
           <TextField
             name="openUrl"
             label="Link mở tài khoản trong QR"
+            required={bank?.kind === "bank"}
             value={openUrl}
             onChange={(e) => setOpenUrl(e.target.value)}
             error={errors.openUrl}
@@ -304,6 +313,7 @@ export function CodeFormDialog({
             <TextField
               name="monthlyQuota"
               label="Số lượt mỗi tháng"
+              required
               inputMode="numeric"
               defaultValue={String(start.monthlyQuota)}
               error={errors.monthlyQuota}
@@ -311,6 +321,7 @@ export function CodeFormDialog({
             <TextField
               name="priority"
               label="Độ ưu tiên"
+              required
               inputMode="numeric"
               defaultValue={String(start.priority)}
               error={errors.priority}

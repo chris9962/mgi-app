@@ -193,10 +193,11 @@ function FinishDialog({
         <TextField
           name="policyNumber"
           label="Số giấy chứng nhận"
+          required
           error={errors.policyNumber}
           data-autofocus
         />
-        <Field id={fileId} label="Ảnh giấy chứng nhận" error={errors.file}>
+        <Field id={fileId} label="Ảnh giấy chứng nhận" required error={errors.file}>
           <div className="flex gap-2">
             <input
               ref={fileRef}
@@ -204,6 +205,7 @@ function FinishDialog({
               name="file"
               type="file"
               accept={IMAGE_TYPES.join(",")}
+              aria-required
               aria-invalid={errors.file ? true : undefined}
               aria-describedby={errors.file ? `${fileId}-error` : undefined}
               className={`${inputClass} min-w-0 flex-1`}
@@ -289,7 +291,7 @@ function CancelDialog({
     >
       <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
         {pviSent && <PviNote>Huỷ ở đây không huỷ hợp đồng bên PVI.</PviNote>}
-        <TextField name="reason" label="Lý do huỷ" error={errors.reason} data-autofocus />
+        <TextField name="reason" label="Lý do huỷ" required error={errors.reason} data-autofocus />
         {errors.form && (
           <p role="alert" className="text-[12.5px] text-danger">
             {errors.form}

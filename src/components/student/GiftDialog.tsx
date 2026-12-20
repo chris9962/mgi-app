@@ -118,6 +118,9 @@ export function GiftDialog({
           >
             <legend className="mb-1.5 text-[13px] text-text-2">
               Chuyển vào tài khoản ngân hàng
+              <span aria-hidden="true" className="text-danger">
+                {" *"}
+              </span>
             </legend>
             <div className="grid grid-cols-3 gap-2">
               {gift.receivers.map((r) => {
@@ -128,6 +131,7 @@ export function GiftDialog({
                       type="radio"
                       name="receiveBankId"
                       value={r.bankId}
+                      required
                       aria-label={r.bankName}
                       className="peer sr-only"
                     />
@@ -163,6 +167,7 @@ export function GiftDialog({
         <TextField
           name="accountNumber"
           label="Số tài khoản"
+          required
           inputMode="numeric"
           autoComplete="off"
           error={errors.accountNumber}
@@ -171,6 +176,7 @@ export function GiftDialog({
         <TextField
           name="accountName"
           label="Tên chủ tài khoản"
+          required
           defaultValue={fullName}
           autoComplete="off"
           error={errors.accountName}

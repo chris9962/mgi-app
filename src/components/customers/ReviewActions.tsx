@@ -86,14 +86,16 @@ function ReplaceDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
       <form id="replace-photo" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
         <Select
           label="Khung ảnh"
+          required
           name="slotId"
           options={bank.slots.map((s) => ({ value: s.id, label: s.name }))}
           error={errors.slotId}
           data-autofocus
         />
-        <Field id={fileId} label="Ảnh" error={errors.file}>
+        <Field id={fileId} label="Ảnh" required error={errors.file}>
           <input
             id={fileId}
+            aria-required
             name="file"
             type="file"
             accept="image/jpeg,image/png,image/webp,image/heic"
@@ -240,9 +242,10 @@ function FailDialog({
     >
       <form id="review-fail" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
         <p>{`Đánh dấu Không đạt cho ${bank.name}?`}</p>
-        <Field id={id} label="Lý do không đạt" error={errors.reason}>
+        <Field id={id} label="Lý do không đạt" required error={errors.reason}>
           <textarea
             id={id}
+            aria-required
             name="reason"
             rows={3}
             maxLength={FAIL_REASON_MAX}

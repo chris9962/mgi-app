@@ -82,6 +82,7 @@ export function ResendButton({
             <TextField
               name="toPhone"
               label="SĐT nhận"
+              required
               inputMode="numeric"
               defaultValue={toPhone}
               error={errors.toPhone}

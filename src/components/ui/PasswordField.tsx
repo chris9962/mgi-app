@@ -9,16 +9,18 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
   error?: string;
 };
 
-export function PasswordField({ label, error, id, ...rest }: Props) {
+// required như TextField: chỉ hiện dấu * và gắn aria-required.
+export function PasswordField({ label, error, id, required, ...rest }: Props) {
   const auto = useId();
   const inputId = id ?? auto;
   const [shown, setShown] = useState(false);
   return (
-    <Field id={inputId} label={label} error={error}>
+    <Field id={inputId} label={label} error={error} required={required}>
       <div className="relative">
         <input
           id={inputId}
           type={shown ? "text" : "password"}
+          aria-required={required || undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputId}-error` : undefined}
           className={`${inputClass} pr-10`}
