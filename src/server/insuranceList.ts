@@ -121,6 +121,75 @@ export async function listOrders(
   };
 }
 
+const PVI360_STATUSES: OrderStatus[] = ["manual_queued", "manual_progress"];
+
+// Extension tạo đơn HSSV trên PVI 360 (việc #116) chỉ tạo được đơn tai nạn học sinh đang chờ hoặc đang làm tay.
+export async function listPvi360Orders(actor: SessionUser, f: InsuranceFilters, page: number) {
+  if (!can(actor, "insurance")) return { rows: [], total: 0, page: 1, pageSize: PAGE_SIZE };
+  const statuses = PVI360_STATUSES.includes(f.status as OrderStatus)
+    ? [f.status as OrderStatus]
+    : PVI360_STATUSES;
+  const where = and(
+    orderWhere({ ...f, product: "student", status: "" }),
+    inArray(insuranceOrders.status, statuses),
+  );
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(insuranceOrders)
+    .innerJoin(customers, eq(customers.id, insuranceOrders.customerId))
+    .where(where);
+  const safePage = Math.min(
+    Math.max(1, Math.trunc(page) || 1),
+    Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  );
+  const rows = await db
+    .select({
+      id: insuranceOrders.id,
+      code: insuranceOrders.code,
+      status: insuranceOrders.status,
+      fullName: insuranceOrders.fullName,
+      className: insuranceOrders.className,
+      schoolName: insuranceOrders.schoolName,
+      startDate: insuranceOrders.startDate,
+      endDate: insuranceOrders.endDate,
+      handledBy: insuranceOrders.handledBy,
+      handledByName: handler.fullName,
+      createdAt: insuranceOrders.createdAt,
+    })
+    .from(insuranceOrders)
+    .innerJoin(customers, eq(customers.id, insuranceOrders.customerId))
+    .leftJoin(handler, eq(handler.id, insuranceOrders.handledBy))
+    .where(where)
+    .orderBy(desc(insuranceOrders.createdAt), desc(insuranceOrders.id))
+    .limit(PAGE_SIZE)
+    .offset((safePage - 1) * PAGE_SIZE);
+  return { rows, total, page: safePage, pageSize: PAGE_SIZE };
+}
+
+export async function pvi360Order(actor: SessionUser, id: string) {
+  const o = await getOrder(actor, id);
+  if (!o) return null;
+  return {
+    id: o.id,
+    code: o.code,
+    product: o.product,
+    status: o.status,
+    fullName: o.fullName,
+    parentName: o.parentName,
+    address: o.address,
+    phone: o.phone,
+    dob: o.dob,
+    gender: o.gender,
+    idNumber: o.idNumber,
+    idNumberHidden: o.idNumberHidden,
+    startDate: o.startDate,
+    endDate: o.endDate,
+    fee: o.fee,
+    sumInsured: o.sumInsured,
+    handledBy: o.handledBy,
+  };
+}
+
 export const countOrders = async (f: InsuranceFilters): Promise<number> =>
   (
     await db

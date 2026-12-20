@@ -31,7 +31,13 @@ import {
   toManual,
   updateOrder,
 } from "../../src/server/insuranceOrders";
-import { getOrder, listOrders, orderCertificate } from "../../src/server/insuranceList";
+import {
+  getOrder,
+  listOrders,
+  listPvi360Orders,
+  orderCertificate,
+  pvi360Order,
+} from "../../src/server/insuranceList";
 import { listVouchers } from "../../src/server/vouchers";
 import { getSettings, saveSettings } from "../../src/server/settings";
 import { EXPORT_COLUMNS } from "../../src/lib/exportColumns";
@@ -1209,5 +1215,90 @@ describe("công tắc Gửi đơn qua API PVI", () => {
       expect(r).toMatchObject({ ok: false, status: 409, message: `${OFF}.` });
     expect((await orderRow(student.id)).status).toBe("manual_queued");
     expect(await resendOrder(seller, bike.id, null)).toEqual({ ok: true });
+  });
+});
+
+describe("Extension tạo đơn HSSV trên PVI 360", () => {
+  const ids = async (actor: SessionUser, f: Record<string, string>) =>
+    (await listPvi360Orders(actor, parseInsuranceFilters(f), 1)).rows.map((r) => r.id);
+  const codeOf = async (id: string) => (await orderRow(id)).code;
+
+  test("danh sách chỉ có đơn tai nạn học sinh Chờ làm tay và Đang làm tay, lọc được theo trạng thái", async () => {
+    const queued = await orderedManual("student");
+    const progress = await orderedManual("student");
+    await takeOrder(seller, progress.id, null);
+    const bike = await orderedManual("motorbike");
+    const waiting = await ordered("student");
+    await set(waiting.id, { status: "queued" });
+    const [qc, pc] = [await codeOf(queued.id), await codeOf(progress.id)];
+
+    expect(await ids(seller, { q: qc })).toEqual([queued.id]);
+    expect(await ids(seller, { q: pc })).toEqual([progress.id]);
+    expect(await ids(seller, { q: await codeOf(bike.id) })).toEqual([]);
+    expect(await ids(seller, { q: await codeOf(waiting.id) })).toEqual([]);
+    expect(await ids(seller, { q: qc, status: "manual_progress" })).toEqual([]);
+    expect(await ids(seller, { q: pc, status: "manual_progress" })).toEqual([progress.id]);
+    expect(await ids(seller, { q: pc, status: "manual_queued" })).toEqual([]);
+    expect(await ids(noRight, { q: qc })).toEqual([]);
+
+    const [row] = (await listPvi360Orders(seller, parseInsuranceFilters({ q: pc }), 1)).rows;
+    expect(row).toMatchObject({
+      code: pc,
+      status: "manual_progress",
+      fullName: "Bhds Trần Minh Anh",
+      className: "11A3",
+      schoolName: "THPT Bhds",
+      startDate: "2026-11-26",
+      endDate: "2027-11-26",
+      handledBy: seller.id,
+      handledByName: seller.fullName,
+    });
+  });
+
+  test("chi tiết đơn cho extension: đủ ô tạo đơn PVI, CCCD theo quyền Xem CCCD", async () => {
+    const o = await orderedManual("student");
+    const detail = await pvi360Order(seller, o.id);
+    expect(Object.keys(detail ?? {}).sort()).toEqual(
+      [
+        "address",
+        "code",
+        "dob",
+        "endDate",
+        "fee",
+        "fullName",
+        "gender",
+        "handledBy",
+        "id",
+        "idNumber",
+        "idNumberHidden",
+        "parentName",
+        "phone",
+        "product",
+        "startDate",
+        "status",
+        "sumInsured",
+      ].sort(),
+    );
+    expect(detail).toMatchObject({
+      id: o.id,
+      product: "student",
+      status: "manual_queued",
+      fullName: "Bhds Trần Minh Anh",
+      dob: "2000-05-15",
+      gender: "female",
+      parentName: "",
+      idNumber: "",
+      idNumberHidden: true,
+      startDate: "2026-11-26",
+      endDate: "2027-11-26",
+      fee: 100_000,
+      sumInsured: 50_000_000,
+      handledBy: null,
+    });
+    expect(await pvi360Order(viewer, o.id)).toMatchObject({
+      idNumber: ID_NUMBER,
+      idNumberHidden: false,
+    });
+    expect(await pvi360Order(noRight, o.id)).toBeNull();
   });
 });
