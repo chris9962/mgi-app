@@ -1,0 +1,1 @@
+ALTER TYPE "public"."insurance_order_status" ADD VALUE 'awaiting_approval' BEFORE 'done';

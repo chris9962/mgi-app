@@ -3,10 +3,17 @@ import {
   certificateNo,
   valueOnProductChange,
   orderActions,
+  ORDER_STATUS_LABEL,
   ORDER_STATUSES,
   policyEndDate,
+  statusLockedByPvi,
 } from "../../src/lib/insurance";
-import { CancelOrderForm, FinishOrderForm, InsuranceOrderForm } from "../../src/lib/insuranceForm";
+import {
+  CancelOrderForm,
+  FinishOrderForm,
+  InsuranceOrderForm,
+  SubmitOrderForm,
+} from "../../src/lib/insuranceForm";
 import { vietnamDay } from "../../src/lib/dates";
 
 const base = { startDate: "2026-12-01", fullName: "Trần Minh Anh" };
@@ -180,10 +187,31 @@ describe("thao tác theo trạng thái đơn", () => {
     expect(actions("manual_queued", false, true, false)).toEqual(["edit", "take", "cancel"]);
   });
 
-  test("chỉ đơn đang làm tay mới hoàn thành bằng tay được", () => {
+  test("đơn đang làm tay và đơn Chờ duyệt hoàn thành bằng tay được", () => {
     expect(ORDER_STATUSES.filter((s) => actions(s).includes("finish"))).toEqual([
       "manual_progress",
+      "awaiting_approval",
     ]);
+  });
+
+  test("Chờ duyệt đứng sau Đang làm tay; chỉ người giữ đơn ghi được Chờ duyệt", () => {
+    expect(ORDER_STATUSES.slice(4, 6)).toEqual(["manual_progress", "awaiting_approval"]);
+    expect(ORDER_STATUS_LABEL.awaiting_approval).toBe("Chờ duyệt");
+    expect(ORDER_STATUSES.filter((s) => actions(s).includes("submit"))).toEqual([
+      "manual_progress",
+    ]);
+    expect(actions("manual_progress", false, false)).not.toContain("submit");
+  });
+
+  test("đơn Chờ duyệt chỉ hoàn thành hoặc huỷ; khoá Đặt trạng thái dù chưa gửi PVI qua API", () => {
+    expect(actions("awaiting_approval")).toEqual(["finish", "cancel"]);
+    expect(statusLockedByPvi({ status: "awaiting_approval", pviSent: false })).toBe(true);
+    expect(statusLockedByPvi({ status: "manual_progress", pviSent: false })).toBe(false);
+  });
+
+  test("số đơn PVI khi ghi Chờ duyệt là bắt buộc", () => {
+    expect(SubmitOrderForm.safeParse({ policyNumber: "26/21/03/HSGV/C000430" }).success).toBe(true);
+    expect(SubmitOrderForm.safeParse({ policyNumber: "  " }).success).toBe(false);
   });
 });
 

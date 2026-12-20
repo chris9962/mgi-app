@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, Hand } from "lucide-react";
+import { ChevronRight, Clock, Hand, PenLine } from "lucide-react";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/insurance";
 
@@ -9,6 +9,7 @@ const TONE: Record<OrderStatus, Tone> = {
   awaiting_certificate: "pending",
   manual_queued: "warn",
   manual_progress: "warn",
+  awaiting_approval: "pending",
   done: "ok",
   // Như mgst-app: đỏ và dấu X nói đơn đã dừng hẳn, khác xám của Chờ tạo là chưa tới lượt.
   cancelled: "danger",
@@ -17,6 +18,7 @@ const TONE: Record<OrderStatus, Tone> = {
 const ICON: Partial<Record<OrderStatus, React.ReactNode>> = {
   queued: <Clock size={12} strokeWidth={2.5} />,
   manual_progress: <Hand size={12} strokeWidth={2.5} />,
+  awaiting_approval: <PenLine size={12} strokeWidth={2.5} />,
 };
 
 // linked: nhãn nằm trong link mở đơn, mũi tên cho biết bấm được.

@@ -60,6 +60,7 @@ export const insuranceOrderStatus = pgEnum("insurance_order_status", [
   "awaiting_certificate",
   "manual_queued",
   "manual_progress",
+  "awaiting_approval",
   "done",
   "cancelled",
 ]);

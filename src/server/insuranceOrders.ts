@@ -304,7 +304,7 @@ const blocked = (order: Order, action: OrderAction, apiOn: boolean) =>
     : fail(
         action === "edit" && order.pviSentAt
           ? "PVI đã nhận hoặc có thể đã nhận đơn này. Huỷ đơn rồi tạo đơn khác."
-          : action === "resend" && order.status === "manual_progress"
+          : (action === "resend" || action === "submit") && order.status === "manual_progress"
             ? "Đơn này do người khác đang làm tay."
             : `Đơn đang ở trạng thái ${ORDER_STATUS_LABEL[order.status]}. Tải lại trang để xem trạng thái mới.`,
         409,
@@ -479,6 +479,25 @@ export const takeOrder = (actor: SessionUser, id: string, ip: string | null) =>
       to: "manual_progress",
       note: "Nhận làm tay",
       set: { handledBy: actor.id },
+    },
+    ip,
+  );
+
+// Extension tạo đơn trên PVI 360 xong (việc #116): đơn chờ người có quyền ký, số đơn PVI ghi vào cột số giấy chứng nhận như luồng API đối tác.
+export const submitOrder = (
+  actor: SessionUser,
+  id: string,
+  policyNumber: string,
+  ip: string | null,
+) =>
+  move(
+    actor,
+    id,
+    {
+      action: "submit",
+      to: "awaiting_approval",
+      note: `Đã tạo đơn trên PVI 360: ${policyNumber}`,
+      set: { policyNumber },
     },
     ip,
   );

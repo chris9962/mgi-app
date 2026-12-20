@@ -126,3 +126,7 @@ export const SetOrderStatusForm = z.object({
 export const FinishOrderForm = z.object({
   policyNumber: requiredLine("Nhập số giấy chứng nhận", 100),
 });
+
+export const SubmitOrderForm = z.object({
+  policyNumber: requiredLine("Nhập số đơn PVI", 100),
+});

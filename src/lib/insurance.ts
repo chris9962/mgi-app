@@ -47,6 +47,7 @@ export const ORDER_STATUSES = [
   "awaiting_certificate",
   "manual_queued",
   "manual_progress",
+  "awaiting_approval",
   "done",
   "cancelled",
 ] as const;
@@ -58,11 +59,13 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   awaiting_certificate: "Đợi GCN",
   manual_queued: "Chờ làm tay",
   manual_progress: "Đang làm tay",
+  awaiting_approval: "Chờ duyệt",
   done: "Hoàn thành",
   cancelled: "Đơn đã huỷ",
 };
 
-export type OrderAction = "edit" | "take" | "resend" | "manual" | "finish" | "cancel" | "recreate";
+export type OrderAction =
+  "edit" | "take" | "resend" | "manual" | "submit" | "finish" | "cancel" | "recreate";
 
 const ACTIONS: Record<OrderStatus, OrderAction[]> = {
   queued: ["edit", "manual", "cancel"],
@@ -70,7 +73,9 @@ const ACTIONS: Record<OrderStatus, OrderAction[]> = {
   // PVI đã có hợp đồng: làm tay nữa là hai hợp đồng. Sai thì huỷ rồi tạo đơn khác, như mgst-app.
   awaiting_certificate: ["cancel"],
   manual_queued: ["edit", "take", "resend", "cancel"],
-  manual_progress: ["edit", "resend", "finish", "cancel"],
+  manual_progress: ["edit", "resend", "submit", "finish", "cancel"],
+  // Extension đã tạo đơn trên PVI 360, chờ người có quyền ký: sửa hay gửi lại là hai hợp đồng.
+  awaiting_approval: ["finish", "cancel"],
   done: ["cancel"],
   // Đơn huỷ vì sai thông tin thì lập đơn mới từ chính nó, như mgst-app.
   cancelled: ["recreate"],
@@ -78,6 +83,7 @@ const ACTIONS: Record<OrderStatus, OrderAction[]> = {
 
 // PVI đã nhận hoặc có thể đã nhận đơn (pviSent) thì không sửa được: dữ liệu ở app sẽ khác hợp đồng. Sai thì huỷ rồi tạo đơn khác.
 // Đơn đang làm tay chỉ người giữ đơn được gửi lại: người khác gửi lại trong lúc họ lập đơn trên cổng PVI thì ra hai hợp đồng.
+// Ghi Chờ duyệt cũng chỉ người giữ đơn: extension chỉ cho người nhận đơn tạo đơn PVI 360.
 export const orderActions = (order: {
   status: OrderStatus;
   pviSent: boolean;
@@ -89,15 +95,18 @@ export const orderActions = (order: {
       ? order.apiOn && (order.status !== "manual_progress" || order.isHandler)
       : a === "edit"
         ? !order.pviSent
-        : true,
+        : a === "submit"
+          ? order.isHandler
+          : true,
   );
 
 // Như mgst-app: PVI đã có hoặc có thể đã có hợp đồng, đặt tay sang trạng thái khác là app lệch với PVI. Sai thì huỷ rồi cấp lại.
 export const statusLockedByPvi = (order: { status: OrderStatus; pviSent: boolean }): boolean =>
-  order.pviSent &&
-  (order.status === "creating" ||
-    order.status === "awaiting_certificate" ||
-    order.status === "done");
+  order.status === "awaiting_approval" ||
+  (order.pviSent &&
+    (order.status === "creating" ||
+      order.status === "awaiting_certificate" ||
+      order.status === "done"));
 
 // PVI lưu ngày vào cột smalldatetime: ngày kết thúc sau mốc này là PVI từ chối cả đơn (đơn mgst-app 2026-09-20).
 export const PVI_MAX_DATE = "2079-06-06";

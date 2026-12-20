@@ -121,9 +121,9 @@ export async function listOrders(
   };
 }
 
-const PVI360_STATUSES: OrderStatus[] = ["manual_queued", "manual_progress"];
+const PVI360_STATUSES: OrderStatus[] = ["manual_queued", "manual_progress", "awaiting_approval"];
 
-// Extension tạo đơn HSSV trên PVI 360 (việc #116) chỉ tạo được đơn tai nạn học sinh đang chờ hoặc đang làm tay.
+// Extension tạo đơn HSSV trên PVI 360 (việc #116) chỉ tạo được đơn tai nạn học sinh đang chờ hoặc đang làm tay; đơn Chờ duyệt để extension tải GCN khi đã ký.
 export async function listPvi360Orders(actor: SessionUser, f: InsuranceFilters, page: number) {
   if (!can(actor, "insurance")) return { rows: [], total: 0, page: 1, pageSize: PAGE_SIZE };
   const statuses = PVI360_STATUSES.includes(f.status as OrderStatus)
@@ -154,6 +154,7 @@ export async function listPvi360Orders(actor: SessionUser, f: InsuranceFilters, 
       endDate: insuranceOrders.endDate,
       handledBy: insuranceOrders.handledBy,
       handledByName: handler.fullName,
+      policyNumber: insuranceOrders.policyNumber,
       createdAt: insuranceOrders.createdAt,
     })
     .from(insuranceOrders)
