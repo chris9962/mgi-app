@@ -16,12 +16,14 @@ const phone = z
   .transform((v) => v.replace(/[\s.]/g, ""))
   .pipe(z.string().regex(/^0[0-9]{9}$/, PHONE));
 
+export const squeezeSpaces = (v: string) => v.trim().replace(/\s+/g, " ");
+
 export const customerInfo = {
   fullName: requiredLine("Nhập họ và tên", 100),
-  // Ô Đơn vị: Ấp | lớp (chốt 2026-12-16): giữ đúng chữ đã gõ, bỏ trống thì lưu chuỗi rỗng. Mẫu tin Zalo 674969 nhận class_name tối đa 30 ký tự.
+  // Ô Đơn vị: Ấp | lớp (chốt 2026-12-16): bỏ trống thì lưu chuỗi rỗng; máy chủ ghi tên lớp cùng tên của trường (chốt 2026-12-21). Mẫu tin Zalo 674969 nhận class_name tối đa 30 ký tự.
   className: z
     .string({ error: BAD })
-    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .transform(squeezeSpaces)
     .pipe(z.string().max(30, "Tối đa 30 ký tự").refine(noControlChar, CONTROL_CHAR_MESSAGE)),
   phone,
 };
@@ -67,8 +69,10 @@ const withParentPhoneByAge = <S extends typeof contact>(shape: S) =>
       } as Omit<typeof v, "parentPhone"> & { parentPhone: string | null };
     });
 
+// classId: hồ sơ mở từ QR lớp; máy chủ lấy Đơn vị từ tên lớp, không đọc className.
 export const CustomerForm = withParentPhoneByAge({
   schoolId: uuid(),
+  classId: uuid().optional(),
   ...contact,
   consent: z.literal(true, { error: "Chưa đồng ý điều khoản xử lý dữ liệu cá nhân." }),
 });

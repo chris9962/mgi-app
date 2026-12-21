@@ -81,7 +81,6 @@ export async function reviewCustomerBank(
       .select({
         id: customers.id,
         fullName: customers.fullName,
-        className: customers.className,
         phone: customers.phone,
         parentPhone: customers.parentPhone,
         dob: customers.dob,
@@ -160,7 +159,6 @@ export async function reviewCustomerBank(
         wardCode: c.wardCode,
         schoolName: c.schoolName,
         fullName: c.fullName,
-        className: c.className,
       };
       // Mã thứ n của học sinh bắt đầu từ lượt n: mã trước của chính học sinh đã dùng các lượt nhỏ hơn.
       const [{ issued }] = await tx

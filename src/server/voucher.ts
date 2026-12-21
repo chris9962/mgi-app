@@ -11,7 +11,6 @@ export type VoucherInput = {
   wardCode: string;
   schoolName: string;
   fullName: string;
-  className: string;
 };
 
 const letters = (s: string) =>
@@ -37,22 +36,14 @@ export const abbreviate = (name: string): string => {
   return properName || nameInitials(upper);
 };
 
-export const classPart = (className: string): string => letters(className);
+const CHECK_LENGTH = 6;
 
-const CHECK_LENGTH = 4;
-// Mẫu tin Zalo 674969 nhận mã tối đa 30 ký tự, dài hơn thì Zalo từ chối cả tin.
-const CODE_MAX = 30;
-
-// Ký tự kiểm là HMAC của dữ liệu không in trên mã (id, tỉnh, xã, tên trường đầy đủ) và 3 phần chữ: người ngoài không tự tạo được mã hợp lệ.
+// Ký tự kiểm là HMAC của dữ liệu không in trên mã (id, tỉnh, xã, tên trường đầy đủ) và 2 phần chữ: người ngoài không tự tạo được mã hợp lệ.
+// Chủ dự án chốt 2026-12-21: mã không có phần Đơn vị, vì tên lớp đổi được còn mã đã gửi thì không đổi.
 // attempt > 0 khi mã đã có người dùng: thêm số lượt vào thông điệp để ra ký tự kiểm khác, vẫn tính lại được.
 export function voucherCode(input: VoucherInput, secret: string, attempt = 0): string {
   if (!secret) throw new Error("Thiếu VOUCHER_SECRET, không sinh được mã voucher.");
-  const school = abbreviate(input.schoolName);
-  const name = nameInitials(input.fullName);
-  const fixed = `${school}-${name}--`.length + CHECK_LENGTH;
-  // Đơn vị (ấp hoặc lớp) dài tới 30 ký tự nên chỉ cắt phần này. Bỏ trống thì bỏ cả phần, mã không có hai dấu gạch liền nhau.
-  const cls = classPart(input.className).slice(0, Math.max(1, CODE_MAX - fixed));
-  const parts = cls ? [school, name, cls] : [school, name];
+  const parts = [abbreviate(input.schoolName), nameInitials(input.fullName)];
   const message = [
     input.customerId,
     input.provinceCode,

@@ -1,4 +1,5 @@
 import { School } from "lucide-react";
+import Link from "next/link";
 import { TopBar } from "@/components/shell/TopBar";
 import { Card } from "@/components/ui/Card";
 import { DataTable, EmptyRow, TableHead } from "@/components/ui/DataTable";
@@ -47,12 +48,13 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
       />
       <main className="p-6">
         <Card title="Trường" icon={<School size={17} aria-hidden />} meta={`${total} trường`}>
-          <DataTable caption="Trường, địa chỉ, người liên hệ, số hồ sơ và trạng thái">
+          <DataTable caption="Trường, địa chỉ, người liên hệ, số lớp, số hồ sơ và trạng thái">
             <TableHead
               columns={[
                 "Trường",
                 "Địa chỉ",
                 "Người liên hệ",
+                "Lớp",
                 "Hồ sơ",
                 "Đạt ≥ 1",
                 "Trạng thái",
@@ -62,7 +64,14 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
             <tbody>
               {rows.map((s) => (
                 <tr key={s.id}>
-                  <td>{s.name}</td>
+                  <td>
+                    <Link
+                      href={`/schools/${s.id}`}
+                      className="text-link underline underline-offset-2"
+                    >
+                      {s.name}
+                    </Link>
+                  </td>
                   <td>
                     {s.wardName}, {shortProvince(s.provinceName)}
                   </td>
@@ -70,6 +79,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                     {s.contactName}
                     <span className="block text-xs text-text-3">{s.contactPhone}</span>
                   </td>
+                  <td className="tabular-nums">{s.classCount}</td>
                   <td className="tabular-nums">{s.customerCount}</td>
                   <td className="tabular-nums">{s.passedCount}</td>
                   <td>
@@ -97,7 +107,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                 </tr>
               ))}
               {!rows.length && (
-                <EmptyRow colSpan={7}>
+                <EmptyRow colSpan={8}>
                   {q ? "Không có trường khớp từ khoá." : "Chưa có trường nào."}
                 </EmptyRow>
               )}

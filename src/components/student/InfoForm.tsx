@@ -43,6 +43,8 @@ export function InfoForm({
   onDuplicate?: (draft: InfoDraft, zaloUrl: string) => void;
 }) {
   const start = initial ?? draft;
+  // Hồ sơ mới mở từ QR lớp: lớp có rồi nên form không có ô Đơn vị, máy chủ ghi tên lớp.
+  const fixedClass = school.schoolClass?.name;
   const [values, setValues] = useState(() =>
     start
       ? {
@@ -63,7 +65,12 @@ export function InfoForm({
   const termsLinkId = useId();
   const consentErrorId = useId();
 
-  const raw = { ...values, schoolId: school.id, consent };
+  const raw = {
+    ...values,
+    schoolId: school.id,
+    ...(school.schoolClass ? { classId: school.schoolClass.id } : {}),
+    consent,
+  };
   const parsed = CustomerForm.safeParse(raw);
   const errors = new Map<string, string>();
   if (!parsed.success)
@@ -97,13 +104,20 @@ export function InfoForm({
     }
     setPending(true);
     const { fullName, className, dob, phone, parentPhone } = parsed.data;
-    const draft = { fullName, className, dob, phone, parentPhone: parentPhone ?? "" };
+    const draft = {
+      fullName,
+      className: fixedClass ?? className,
+      dob,
+      phone,
+      parentPhone: parentPhone ?? "",
+    };
     if (initial) {
       const saved = await studentApi("PATCH", "/api/customers/me", values);
       if (!saved.ok && saved.status === 409 && isDuplicate(saved.data) && onDuplicate)
         return onDuplicate(draft, zaloUrlOf(saved.data));
       // 409: hồ sơ đã đổi ở máy chủ (tab khác đã chọn ngân hàng, trường vừa đóng): tải lại để màn khớp máy chủ.
-      if (saved.ok || saved.status === 409) return onSaved();
+      // 409 có ô lỗi (Đơn vị là lớp đã đóng) thì báo dưới ô đó.
+      if (saved.ok || (saved.status === 409 && !saved.field)) return onSaved();
       setPending(false);
       return setServerError({ field: saved.field, message: saved.message });
     }
@@ -128,7 +142,9 @@ export function InfoForm({
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
       <TextField label="Họ và tên" autoComplete="name" required {...field("fullName")} />
-      <TextField label="Đơn vị: Ấp | lớp" autoComplete="off" {...field("className")} />
+      {fixedClass === undefined && (
+        <TextField label="Đơn vị: Ấp | lớp" autoComplete="off" {...field("className")} />
+      )}
       <DateField
         label="Ngày sinh"
         max={vietnamDay()}

@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   inet,
   integer,
@@ -53,6 +54,8 @@ export const permission = pgEnum("permission", [
 export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
 export const gender = pgEnum("gender", ["male", "female"]);
 export const bankKind = pgEnum("bank_kind", ["bank", "wallet"]);
+// staff: nhân viên bấm Thêm lớp; profile: máy chủ tạo từ Đơn vị của hồ sơ (chốt 2026-12-21).
+export const classSource = pgEnum("class_source", ["staff", "profile"]);
 export const giftPayer = pgEnum("gift_payer", ["company", "bank"]);
 export const insuranceOrderStatus = pgEnum("insurance_order_status", [
   "queued",
@@ -256,6 +259,27 @@ export const schools = pgTable("schools", {
   createdAt: createdAt(),
 });
 
+export const schoolClasses = pgTable(
+  "school_classes",
+  {
+    id: id(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    source: classSource("source").notNull(),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // 10a1 và 10A1 là một lớp.
+    uniqueIndex("school_classes_school_name").on(t.schoolId, sql`lower(${t.name})`),
+    // Khoá ngoại (class_id, school_id) của customers trỏ vào chỉ mục này: lớp của hồ sơ luôn thuộc trường của hồ sơ.
+    uniqueIndex("school_classes_id_school").on(t.id, t.schoolId),
+  ],
+);
+
 export const referralCodes = pgTable(
   "referral_codes",
   {
@@ -334,6 +358,8 @@ export const customers = pgTable(
     fullName: text("full_name").notNull(),
     nameSearch: text("name_search").notNull(),
     className: text("class_name").notNull(),
+    // Trống khi Đơn vị để trống; class_name vẫn giữ tên lớp để tin Zalo, đơn bảo hiểm, Excel đọc như cũ.
+    classId: uuid("class_id"),
     phone: text("phone").notNull(),
     // Chỉ học sinh dưới 18 tuổi lúc khai mới có (chốt 2026-12-10).
     parentPhone: text("parent_phone"),
@@ -353,6 +379,12 @@ export const customers = pgTable(
   },
   (t) => [
     index("customers_school_created").on(t.schoolId, t.createdAt.desc()),
+    index("customers_class").on(t.classId),
+    foreignKey({
+      name: "customers_class_school_fk",
+      columns: [t.classId, t.schoolId],
+      foreignColumns: [schoolClasses.id, schoolClasses.schoolId],
+    }),
     index("customers_phone").on(t.phone),
     index("customers_name_search_trgm").using("gin", t.nameSearch.op("gin_trgm_ops")),
     check("customers_phone_format", sql`${t.phone} ~ '^0[0-9]{9}$'`),

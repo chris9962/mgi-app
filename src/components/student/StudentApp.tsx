@@ -14,6 +14,7 @@ import {
   inChatAppBrowser,
   isSchoolId,
   migrateLegacy,
+  readClass,
   readProfiles,
   readSchool,
   readTab,
@@ -24,9 +25,10 @@ import {
   writeProfiles,
   writeTab,
   type DeviceSummary,
+  type StudentLink,
 } from "@/lib/studentDevice";
 import { studentApi, zaloUrlOf } from "@/lib/studentApi";
-import type { PublicSchool, StudentSchool, StudentState } from "@/lib/studentState";
+import type { PublicSchool, StudentState } from "@/lib/studentState";
 import {
   AppHead,
   Bottom,
@@ -51,10 +53,11 @@ import { ZaloButton } from "./ZaloButton";
 
 type Screen =
   | { kind: "loading" }
-  // link: id trường của link hay QR chưa kiểm xong; login: mã link đăng nhập chưa mở xong. Thử lại phải làm lại đúng việc đó.
-  | { kind: "error"; message: string; link?: string; login?: string }
+  // link: link trường hay lớp của QR chưa kiểm xong; login: mã link đăng nhập chưa mở xong. Thử lại phải làm lại đúng việc đó.
+  | { kind: "error"; message: string; link?: StudentLink; login?: string }
   | { kind: "noSchool" }
-  | { kind: "closed"; school: StudentSchool }
+  // classClosed: trường còn mở, lớp của QR đã đóng.
+  | { kind: "closed"; school: PublicSchool; classClosed?: boolean }
   | { kind: "form"; school: PublicSchool; draft?: InfoDraft }
   // back: Sửa thông tin quay lại form tạo hồ sơ, hay form sửa hồ sơ đang đăng nhập.
   | {
@@ -72,7 +75,7 @@ type Screen =
 const NETWORK = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
 // Như màn đăng nhập của mgst-app: máy chủ có trả lời mà lỗi (502 lúc khởi động lại, 500, 429) thì không bảo học sinh kiểm tra mạng.
 const LATER = "Thử lại sau ít phút.";
-const loadFailed = (status: number, link?: string, login?: string): Screen => ({
+const loadFailed = (status: number, link?: StudentLink, login?: string): Screen => ({
   kind: "error",
   message: status === 0 ? NETWORK : LATER,
   link,
@@ -93,11 +96,16 @@ const stepOf = (s: Screen) =>
         : PROFILE_STEP[s.state.customer.status]
       : 0;
 
-async function fetchSchool(id: string): Promise<PublicSchool | null | { failed: number }> {
-  const r = await studentApi<PublicSchool>("GET", `/api/schools/${id}`, undefined, { as: false });
+async function fetchPublic(path: string): Promise<PublicSchool | null | { failed: number }> {
+  const r = await studentApi<PublicSchool>("GET", path, undefined, { as: false });
   if (r.ok) return r.data;
   return r.status === 404 ? null : { failed: r.status };
 }
+const fetchSchool = (id: string) => fetchPublic(`/api/schools/${id}`);
+// QR lớp trả trường như QR trường, kèm lớp.
+const fetchClass = (id: string) => fetchPublic(`/api/classes/${id}`);
+const fetchLink = (link: StudentLink) =>
+  link.kind === "class" ? fetchClass(link.id) : fetchSchool(link.id);
 
 // Máy chủ gộp token của localStorage với cookie: Safari xoá localStorage sau 7 ngày không mở web, cookie thì còn.
 async function syncDevice(): Promise<DeviceSummary[] | { failed: number }> {
@@ -131,7 +139,7 @@ async function resolveScreen({
   dropped = false,
   onSwitch,
 }: {
-  link?: string;
+  link?: StudentLink;
   login?: string;
   // null: đọc lại danh sách hồ sơ từ máy chủ.
   known: DeviceSummary[] | null;
@@ -185,16 +193,17 @@ async function resolveScreen({
   }
   if (!tab.customerId && !tab.schoolId && profiles.length) tab = { customerId: profiles[0].id };
   if (link !== undefined) {
-    const linked = isSchoolId(link) ? await fetchSchool(link) : null;
+    const linked = isSchoolId(link.id) ? await fetchLink(link) : null;
     if (linked && "failed" in linked) return done(loadFailed(linked.failed, link), profiles);
     // Cắt URL về / để lần sau mở web là vào đúng hồ sơ và bước đang dở.
     history.replaceState(null, "", "/");
-    const shown = tab.customerId
-      ? listed(tab.customerId)?.school.id
-      : (tab.schoolId ?? readSchool(localStorage));
+    // Tab chưa mở hồ sơ: QR lớp thay trường và lớp đang nhớ, QR trường bỏ lớp đang nhớ.
     // QR của trường khác: bước 1 của hồ sơ mới, hồ sơ đang mở vẫn ở trên máy. Tắt nhiều hồ sơ thì máy đã có hồ sơ vẫn mở hồ sơ đó.
-    if (linked && linked.id !== shown && (MULTI_PROFILE || !tab.customerId)) {
-      tab = { schoolId: linked.id };
+    const otherSchool = tab.customerId && linked?.id !== listed(tab.customerId)?.school.id;
+    if (linked && (!tab.customerId || (MULTI_PROFILE && otherSchool))) {
+      tab = linked.schoolClass
+        ? { schoolId: linked.id, classId: linked.schoolClass.id }
+        : { schoolId: linked.id };
       dropped = false;
     }
   }
@@ -221,16 +230,24 @@ async function resolveScreen({
   }
   const schoolId = tab.schoolId ?? readSchool(localStorage);
   if (!schoolId) return done({ kind: "noSchool" }, profiles);
-  const school = await fetchSchool(schoolId);
+  const classId = tab.schoolId ? tab.classId : readClass(localStorage);
+  let school = classId ? await fetchClass(classId) : null;
+  if (school && "failed" in school) return done(loadFailed(school.failed), profiles);
+  // Lớp không còn hay không thuộc trường đang nhớ: quên lớp, mở bước 1 theo trường.
+  if (!school || school.id !== schoolId) school = await fetchSchool(schoolId);
   if (school && "failed" in school) return done(loadFailed(school.failed), profiles);
   if (!school) {
     forgetSchool(localStorage);
     writeTab(sessionStorage, {});
     return done({ kind: "noSchool" }, profiles);
   }
-  saveSchool(localStorage, school.id);
-  writeTab(sessionStorage, { schoolId: school.id });
-  return done(school.active ? { kind: "form", school } : { kind: "closed", school }, profiles);
+  const kept = school.schoolClass?.id;
+  saveSchool(localStorage, school.id, kept);
+  writeTab(sessionStorage, kept ? { schoolId: school.id, classId: kept } : { schoolId: school.id });
+  if (!school.active) return done({ kind: "closed", school }, profiles);
+  if (school.schoolClass && !school.schoolClass.active)
+    return done({ kind: "closed", school, classClosed: true }, profiles);
+  return done({ kind: "form", school }, profiles);
 }
 
 const ownTab = (customerId: string) => readTab(sessionStorage).customerId === customerId;
@@ -246,7 +263,15 @@ function watchStuck(el: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
-export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?: string }) {
+export function StudentApp({
+  linkId,
+  linkKind = "school",
+  loginCode,
+}: {
+  linkId?: string;
+  linkKind?: StudentLink["kind"];
+  loginCode?: string;
+}) {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
   const [scanning, setScanning] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -273,7 +298,8 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
   // Đồng bộ với localStorage, sessionStorage và máy chủ lúc mở web: máy giữ token, tab giữ hồ sơ đang mở, máy chủ giữ hồ sơ.
   useEffect(() => {
     let stale = false;
-    resolveScreen({ link: linkId, login: loginCode, known: null }).then((r) => {
+    const link = linkId === undefined ? undefined : { kind: linkKind, id: linkId };
+    resolveScreen({ link, login: loginCode, known: null }).then((r) => {
       if (stale) return;
       lastStep.current = stepOf(r.screen);
       shownState.current = r.screen.kind === "profile" ? r.screen.state : null;
@@ -285,7 +311,7 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     return () => {
       stale = true;
     };
-  }, [linkId, loginCode]);
+  }, [linkId, linkKind, loginCode]);
 
   // Khoá trên body: đầu trang và hộp mở qua portal nằm ngoài khung màn.
   useEffect(() => {
@@ -302,7 +328,12 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
     notice,
     login,
     known = profiles,
-  }: { link?: string; notice?: string; login?: string; known?: DeviceSummary[] | null } = {}) => {
+  }: {
+    link?: StudentLink;
+    notice?: string;
+    login?: string;
+    known?: DeviceSummary[] | null;
+  } = {}) => {
     const load = ++loads.current;
     const r = await resolveScreen({ link, login, known, onSwitch: () => setSwitching(true) });
     if (load !== loads.current) return;
@@ -578,17 +609,17 @@ export function StudentApp({ linkId, loginCode }: { linkId?: string; loginCode?:
             {scanning && (
               <QrScanner
                 onClose={() => setScanning(false)}
-                onSchool={(id) => {
+                onLink={(link) => {
                   setScanning(false);
                   setScreen({ kind: "loading" });
-                  go({ link: id });
+                  go({ link });
                 }}
               />
             )}
           </>
         );
       case "closed":
-        return <AppHead shown title="Trường đã đóng" />;
+        return <AppHead shown title={screen.classClosed ? "Lớp đã đóng" : "Trường đã đóng"} />;
       case "form": {
         const { school } = screen;
         return (

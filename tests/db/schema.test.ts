@@ -31,6 +31,7 @@ const TABLES = [
   "referral_codes",
   "release_notices",
   "review_events",
+  "school_classes",
   "schools",
   "sessions",
   "settings",
@@ -45,7 +46,7 @@ const TABLES = [
 ];
 
 describe("schema", () => {
-  test("có đúng 36 bảng trong public", async () => {
+  test("có đúng 37 bảng trong public", async () => {
     const { rows } = await pool.query(
       "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1",
     );

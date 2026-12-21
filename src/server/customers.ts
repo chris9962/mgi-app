@@ -14,11 +14,13 @@ import {
   referralCodeMonths,
   referralCodeSchools,
   referralCodes,
+  schoolClasses,
   schools,
   vouchers,
   zaloMessages,
 } from "./db/schema";
 import { writeAudit } from "./audit";
+import { classForUnit } from "./classes";
 import { s3PhotoStore, type PhotoStore } from "./customerPhotos";
 import { writeCustomerInfo, type AuditedInfo } from "./customerDetail";
 import { syncCustomerStatus } from "./customerStatus";
@@ -283,14 +285,31 @@ export async function createCustomer(
     .where(and(eq(customers.nameSearch, nameSearch), eq(customers.phone, values.phone)))
     .limit(1);
   if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true };
-  const created = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    let schoolClass: { id: string; name: string } | null;
+    if (values.classId) {
+      // Khoá chia sẻ: học sinh cùng lớp không chờ nhau, còn sửa tên hay xoá lớp thì chờ lượt tạo này xong.
+      const [picked] = await tx
+        .select({ id: schoolClasses.id, name: schoolClasses.name, active: schoolClasses.active })
+        .from(schoolClasses)
+        .where(and(eq(schoolClasses.id, values.classId), eq(schoolClasses.schoolId, school.id)))
+        .for("share");
+      if (!picked) return fail("Không tìm thấy lớp.", 404, "classId");
+      if (!picked.active) return fail("Lớp đã đóng.", 409, "classId");
+      schoolClass = picked;
+    } else {
+      const unit = await classForUnit(tx, school.id, values.className);
+      if (!unit.ok) return unit;
+      schoolClass = unit.schoolClass;
+    }
     const [row] = await tx
       .insert(customers)
       .values({
         schoolId: school.id,
+        classId: schoolClass?.id ?? null,
         fullName: values.fullName,
         nameSearch,
-        className: values.className,
+        className: schoolClass?.name ?? values.className,
         dob: values.dob,
         phone: values.phone,
         parentPhone: values.parentPhone,
@@ -300,9 +319,8 @@ export async function createCustomer(
       })
       .returning({ id: customers.id });
     const { token } = await startCustomerSession(tx, row.id, null);
-    return { id: row.id, token };
+    return { ok: true as const, id: row.id, token };
   });
-  return { ok: true, ...created };
 }
 
 export async function ownCustomerInfo(
@@ -333,6 +351,7 @@ export async function updateOwnCustomer(
         status: customers.status,
         schoolId: customers.schoolId,
         schoolActive: schools.active,
+        classId: customers.classId,
       })
       .from(customers)
       .innerJoin(schools, eq(schools.id, customers.schoolId))
@@ -353,12 +372,15 @@ export async function updateOwnCustomer(
       )
       .limit(1);
     if (duplicate) return { ...fail("Thông tin đã có hồ sơ.", 409), duplicate: true as const };
+    const unit = await classForUnit(tx, current.schoolId, values.className, current.classId);
+    if (!unit.ok) return unit;
     await tx
       .update(customers)
       .set({
         fullName: values.fullName,
         nameSearch: plain(values.fullName),
-        className: values.className,
+        classId: unit.schoolClass?.id ?? null,
+        className: unit.schoolClass?.name ?? "",
         dob: values.dob,
         phone: values.phone,
         parentPhone: values.parentPhone,
@@ -410,13 +432,20 @@ export async function updateOwnDetails(
       phone,
       parentPhone,
     });
-    await writeCustomerInfo(tx, before, rows, pick(values));
+    const unit = await classForUnit(tx, before.schoolId, values.className, before.classId);
+    if (!unit.ok) return unit;
+    const saved = pick({ ...values, className: unit.schoolClass?.name ?? "" });
+    const classId = unit.schoolClass?.id ?? null;
+    await writeCustomerInfo(tx, before, rows, { ...saved, classId });
     await writeAudit(tx, {
       userId: null,
       action: "update_own_customer",
       targetType: "customers",
       targetId: customer.id,
-      detail: { before: pick(before), after: pick(values) },
+      detail: {
+        before: { ...pick(before), classId: before.classId },
+        after: { ...saved, classId },
+      },
       ip,
     });
     return { ok: true as const };

@@ -4,6 +4,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, makeActor } from "./helpers";
 import { addPhotoCheck, insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
+import { createClass, setClassActive } from "../../src/server/classes";
+import { ClassForm } from "../../src/lib/classForm";
 import { auditLog, banks, customerBanks, giftClaims, vouchers } from "../../src/server/db/schema";
 import {
   exportCustomerBanks,
@@ -141,11 +143,17 @@ describe("xuất Excel hồ sơ", () => {
 });
 
 describe("xuất Excel trường và voucher", () => {
-  test("trường theo ô tìm, có số hồ sơ và số đạt", async () => {
+  test("trường theo ô tìm, có số lớp, số hồ sơ và số đạt; số lớp đếm cả lớp đã đóng", async () => {
+    for (const name of ["10A1", "10A2"]) {
+      const k = await createClass(p.manager, p.schoolId, ClassForm.parse({ name }));
+      if (!k.ok) throw new Error(k.message);
+      if (name === "10A2") await setClassActive(p.manager, k.id, false);
+    }
     const r = await exportSchools(p.manager, "thpt export", null);
     if (!r.ok) throw new Error(r.message);
     const ws = await sheet(r.bytes);
     expect(column(ws, "TRƯỜNG")).toEqual([p.schoolName]);
+    expect(column(ws, "LỚP")).toEqual([2]);
     expect(column(ws, "HỒ SƠ")).toEqual([3]);
     expect((await audits(p.manager.id)).some((a) => a.targetType === "schools")).toBe(true);
     expect(await exportSchools(exporterA, "", null)).toMatchObject({ ok: false, status: 403 });

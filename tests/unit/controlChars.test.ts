@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
 import { BankForm, GuideItem } from "../../src/lib/bankForm";
+import { ClassForm } from "../../src/lib/classForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { CONTROL_CHAR_MESSAGE, noControlChar } from "../../src/lib/controlChars";
 import { CustomerEditForm, CustomerForm } from "../../src/lib/customerForm";
@@ -34,6 +35,7 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
     },
     ["name", "provinceCode", "wardCode", "contactName"],
   ],
+  ["Lớp", ClassForm, { name: "10A1" }, ["name"]],
   [
     "Ngân hàng",
     BankForm,

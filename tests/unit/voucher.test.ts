@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   abbreviate,
-  classPart,
   nameInitials,
   voucherCode,
   voucherExpiry,
@@ -16,7 +15,6 @@ const base: VoucherInput = {
   wardCode: "25585",
   schoolName: "THPT Nguyễn Du",
   fullName: "Trần Minh Anh",
-  className: "11A3",
 };
 const SECRET = "khoa-test";
 
@@ -48,28 +46,17 @@ describe("viết tắt", () => {
 
   test("mã voucher của học sinh gõ tên viết hoa vẫn dùng chữ cái đầu", () => {
     expect(voucherCode({ ...base, fullName: "TRẦN MINH ANH" }, SECRET)).toMatch(
-      /^ND-TMA-11A3-[A-Z0-9]{4}$/,
+      /^ND-TMA-[A-Z0-9]{6}$/,
     );
-  });
-
-  test("lớp viết hoa, bỏ khoảng trắng, chỉ giữ chữ và số", () => {
-    expect(classPart("11a3")).toBe("11A3");
-    expect(classPart(" 12 b 1 ")).toBe("12B1");
-    expect(classPart("10-A/2")).toBe("10A2");
   });
 });
 
 describe("mã voucher", () => {
-  test("lớp trống hoặc không có chữ, số: mã bỏ phần lớp, không có hai dấu gạch liền nhau", () => {
-    for (const className of ["", "--"])
-      expect(voucherCode({ ...base, className }, SECRET)).toMatch(/^ND-TMA-[A-Z0-9]{4}$/);
-  });
-
-  test("đúng dạng ví dụ thiết kế, 4 ký tự kiểm trong bảng chữ dễ đọc", () => {
+  test("mã chỉ có tên trường viết tắt, chữ cái đầu của họ tên và 6 ký tự kiểm trong bảng chữ dễ đọc", () => {
     const code = voucherCode(base, SECRET);
-    expect(code).toMatch(/^ND-TMA-11A3-[A-Z0-9]{4}$/);
+    expect(code).toMatch(/^ND-TMA-[A-Z0-9]{6}$/);
     expect(VOUCHER_ALPHABET).toBe("23456789ABCDEFGHJKMNPQRSTUVWXYZ");
-    for (const ch of code.slice(-4)) expect(VOUCHER_ALPHABET).toContain(ch);
+    for (const ch of code.slice(-6)) expect(VOUCHER_ALPHABET).toContain(ch);
   });
 
   test("cùng dữ liệu cùng mã; khác id, xã hay khoá thì ký tự kiểm khác", () => {
@@ -82,7 +69,7 @@ describe("mã voucher", () => {
       voucherCode(base, "khoa-khac"),
     ];
     for (const o of others) {
-      expect(o.slice(0, -4)).toBe(code.slice(0, -4));
+      expect(o.slice(0, -6)).toBe(code.slice(0, -6));
       expect(o).not.toBe(code);
     }
   });
@@ -90,7 +77,7 @@ describe("mã voucher", () => {
   test("ký tự kiểm tính từ tên trường đầy đủ: hai tên trường cùng phần viết tắt ra ký tự kiểm khác", () => {
     const code = voucherCode(base, SECRET);
     const other = voucherCode({ ...base, schoolName: "Trường THPT Nguyễn Du" }, SECRET);
-    expect(other.slice(0, -4)).toBe(code.slice(0, -4));
+    expect(other.slice(0, -6)).toBe(code.slice(0, -6));
     expect(other).not.toBe(code);
   });
 
@@ -99,7 +86,7 @@ describe("mã voucher", () => {
     expect(voucherCode(base, SECRET, 0)).toBe(first);
     const again = [1, 2, 3].map((n) => voucherCode(base, SECRET, n));
     expect(new Set([first, ...again]).size).toBe(4);
-    for (const c of again) expect(c.slice(0, -4)).toBe(first.slice(0, -4));
+    for (const c of again) expect(c.slice(0, -6)).toBe(first.slice(0, -6));
     expect(voucherCode(base, SECRET, 1)).toBe(again[0]);
   });
 
@@ -109,20 +96,6 @@ describe("mã voucher", () => {
 
   test("bảng chữ không có 0, O, 1, I, L", () => {
     for (const ch of "0O1IL") expect(VOUCHER_ALPHABET).not.toContain(ch);
-  });
-
-  test("mã dài hơn 30 ký tự thì cắt bớt phần lớp cho đủ 30 ký tự", () => {
-    const code = voucherCode(
-      {
-        ...base,
-        schoolName: "THPT Nguyễn Văn Linh",
-        fullName: "Tôn Nữ Hoàng Phương Thảo",
-        className: "10CHUYENTIENGANH1",
-      },
-      SECRET,
-    );
-    expect(code).toHaveLength(30);
-    expect(code).toMatch(/^NVL-TNHPT-10CHUYENTIENGAN-[A-Z0-9]{4}$/);
   });
 });
 

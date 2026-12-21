@@ -63,6 +63,7 @@ export const EXPORT_COLUMNS: Record<ExportScreen, ExportColumnOption[]> = {
       ["contactPhone", "SĐT liên hệ"],
       ["active", "Trạng thái"],
       ["qrLink", "Link QR"],
+      ["classCount", "Lớp"],
     ]),
     ...group("Hồ sơ học sinh", [
       ["customerCount", "Hồ sơ"],

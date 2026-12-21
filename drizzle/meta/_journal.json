@@ -309,6 +309,13 @@
       "when": 1797784441143,
       "tag": "0043_insurance_awaiting_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797835406205,
+      "tag": "0044_school_classes",
+      "breakpoints": true
     }
   ]
 }

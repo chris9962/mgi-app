@@ -348,6 +348,12 @@ const SCHOOL_COLUMNS: Column<SchoolExportRow>[] = [
     link: (r) => studentLink(r.id),
   },
   {
+    ...school("classCount"),
+    width: 10,
+    value: (r) => r.classCount,
+    total: (rows) => rows.reduce((s, r) => s + r.classCount, 0),
+  },
+  {
     ...school("customerCount"),
     width: 10,
     value: (r) => r.customerCount,

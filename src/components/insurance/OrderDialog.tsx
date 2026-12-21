@@ -68,6 +68,7 @@ export function OrderDialog({
   initial,
   fixedProduct = false,
   forStudent = false,
+  classHidden = false,
   idNumberHidden = false,
   voucherNote,
   suggestAddress,
@@ -80,6 +81,8 @@ export function OrderDialog({
   fixedProduct?: boolean;
   // Web học sinh: thêm ô mã voucher nhận qua Zalo ở cuối hộp, xe máy không hỏi loại xe.
   forStudent?: boolean;
+  // Form Nhận bảo hiểm của học sinh: máy chủ lấy Đơn vị của hồ sơ.
+  classHidden?: boolean;
   // Đơn đã có CCCD mà người sửa không có quyền xem: máy chủ dùng số của đơn.
   idNumberHidden?: boolean;
   // Dòng nằm ngay dưới ô mã voucher.
@@ -266,7 +269,7 @@ export function OrderDialog({
             {isDay(values.dob) &&
               isUnder18(values.dob, vietnamDay()) &&
               text("parentName", "Họ tên phụ huynh", { required: true, autoComplete: "off" })}
-            {forStudent ? (
+            {forStudent && !classHidden ? (
               <div className={pair}>
                 {classField}
                 {schoolField}

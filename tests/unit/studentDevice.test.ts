@@ -7,10 +7,12 @@ import {
   migrateLegacy,
   profileStage,
   readProfiles,
+  linkInQr,
+  readClass,
   readSchool,
   readTab,
   removeProfile,
-  schoolIdInLink,
+  saveSchool,
   supportHintClosed,
   thanksSeen,
   touchProfile,
@@ -26,16 +28,28 @@ const C2 = "22222222-2222-4222-8222-222222222222";
 const C3 = "33333333-3333-4333-8333-333333333333";
 const tok = (c: string) => c.repeat(43);
 
-describe("đọc id trường từ chữ trong QR", () => {
-  test("link của trường ra id, chữ viết hoa đổi thường", () => {
-    expect(schoolIdInLink(`https://bank.mgst.com.vn/t/${A}`)).toBe(A);
-    expect(schoolIdInLink(`http://bank.localhost:3100/t/${A.toUpperCase()}?x=1`)).toBe(A);
+describe("đọc link trường, link lớp từ chữ trong QR", () => {
+  test("link của trường ra id trường, chữ viết hoa đổi thường", () => {
+    expect(linkInQr(`https://bank.mgst.com.vn/t/${A}`)).toEqual({ kind: "school", id: A });
+    expect(linkInQr(`http://bank.localhost:3100/t/${A.toUpperCase()}?x=1`)).toEqual({
+      kind: "school",
+      id: A,
+    });
   });
 
-  test("chữ không phải link trường thì null", () => {
-    expect(schoolIdInLink("https://zalo.me/0900000000")).toBeNull();
-    expect(schoolIdInLink(`https://x.vn/t/${A}abc`)).toBeNull();
-    expect(schoolIdInLink("REF:ND-VPB-01")).toBeNull();
+  test("link của lớp ra id lớp", () => {
+    expect(linkInQr(`https://bank.mgst.com.vn/c/${B}`)).toEqual({ kind: "class", id: B });
+    expect(linkInQr(`https://bank.mgst.com.vn/c/${B.toUpperCase()}#x`)).toEqual({
+      kind: "class",
+      id: B,
+    });
+  });
+
+  test("chữ không phải link trường hay lớp thì null", () => {
+    expect(linkInQr("https://zalo.me/0900000000")).toBeNull();
+    expect(linkInQr(`https://x.vn/t/${A}abc`)).toBeNull();
+    expect(linkInQr(`https://x.vn/r/${A}`)).toBeNull();
+    expect(linkInQr("REF:ND-VPB-01")).toBeNull();
   });
 });
 
@@ -163,6 +177,16 @@ describe("hồ sơ của tab", () => {
     expect(readTab(s)).toEqual({ schoolId: A });
   });
 
+  test("tab ở bước 1 của QR lớp giữ cả lớp", () => {
+    const s = memory();
+    writeTab(s, { schoolId: A, classId: B });
+    expect(readTab(s)).toEqual({ schoolId: A, classId: B });
+    s.setItem("mgi.tab", JSON.stringify({ schoolId: A, classId: "../x" }));
+    expect(readTab(s)).toEqual({ schoolId: A });
+    s.setItem("mgi.tab", JSON.stringify({ classId: B }));
+    expect(readTab(s)).toEqual({});
+  });
+
   test("id sai dạng thì coi như tab chưa mở gì", () => {
     const s = memory();
     s.setItem("mgi.tab", JSON.stringify({ customerId: "../x", schoolId: "" }));
@@ -175,6 +199,30 @@ describe("hồ sơ của tab", () => {
     const s = memory();
     s.setItem("mgi.schoolId", "../x");
     expect(readSchool(s)).toBeNull();
+  });
+});
+
+describe("lớp nhớ trên máy", () => {
+  test("lưu trường kèm lớp thì máy nhớ cả hai, khoá trường giữ dạng cũ", () => {
+    const s = memory();
+    saveSchool(s, A, B);
+    expect(readSchool(s)).toBe(A);
+    expect(readClass(s)).toBe(B);
+    expect(s.getItem("mgi.schoolId")).toBe(A);
+  });
+
+  test("lưu trường không kèm lớp thì máy bỏ lớp đang nhớ", () => {
+    const s = memory();
+    saveSchool(s, A, B);
+    saveSchool(s, A);
+    expect(readSchool(s)).toBe(A);
+    expect(readClass(s)).toBeNull();
+  });
+
+  test("id lớp lưu hỏng thì coi như chưa có", () => {
+    const s = memory();
+    s.setItem("mgi.classId", "../x");
+    expect(readClass(s)).toBeNull();
   });
 });
 

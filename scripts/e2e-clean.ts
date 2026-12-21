@@ -151,6 +151,8 @@ export async function cleanE2e() {
     await db.delete(s.bankGuides).where(inArray(s.bankGuides.bankId, banks));
     await db.delete(s.banks).where(inArray(s.banks.id, banks));
   }
+  if (schools.length)
+    await db.delete(s.schoolClasses).where(inArray(s.schoolClasses.schoolId, schools));
   await db.delete(s.schools).where(like(s.schools.name, startsWith(E2E_NAME)));
   if (!users.length) return;
   await restoreSettings(users);

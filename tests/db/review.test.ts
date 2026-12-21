@@ -124,7 +124,7 @@ describe("đánh dấu", () => {
     const [v, ...rest] = await vouchersOf(c.id);
     expect(rest).toEqual([]);
     expect(v.customerBankId).toBe(c.rows.B);
-    expect(v.code).toMatch(/^R-RTMA-11A3-[23456789A-HJKMNP-Z]{4}$/);
+    expect(v.code).toMatch(/^R-RTMA-[23456789A-HJKMNP-Z]{6}$/);
     expect(
       (await zaloOf(c.id)).map((m) => [m.kind, m.status, m.toPhone, m.attempts, m.voucherId]),
     ).toEqual([["voucher", "queued", "0912345678", 0, v.id]]);

@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db/client";
-import { customers, provinces, schools, wards } from "./db/schema";
+import { customers, provinces, schoolClasses, schools, wards } from "./db/schema";
 import { writeAudit } from "./audit";
 import { matchesEachTerm } from "./search";
 import type { SessionUser } from "@/lib/types";
@@ -18,6 +18,7 @@ export type SchoolRow = {
   contactName: string;
   contactPhone: string;
   active: boolean;
+  classCount: number;
   customerCount: number;
   passedCount: number;
 };
@@ -36,6 +37,8 @@ const columns = {
   contactName: schools.contactName,
   contactPhone: schools.contactPhone,
   active: schools.active,
+  // Đếm cả lớp đã đóng: QR lớp đã in vẫn còn.
+  classCount: sql<number>`(select count(*)::int from ${schoolClasses} k where k.school_id = ${SCHOOL_ID})`,
   // Đếm cho đúng các dòng của trang, mỗi dòng một lượt tra chỉ mục customers(school_id, created_at).
   // Ghi rõ tên bảng trong câu con để cột không trỏ nhầm sang bảng con.
   customerCount: sql<number>`(select count(*)::int from ${customers} c where c.school_id = ${SCHOOL_ID})`,

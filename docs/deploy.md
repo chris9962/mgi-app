@@ -289,6 +289,8 @@ Bước kiểm sau khi migrate và đổi container đòi thêm điều thứ t�
 
 Cảnh báo: `PVI_API_ENV=prod` thì worker PVI tạo hợp đồng thật. `deploy/worker-pvi.sh` dựng image tầng `pvi-worker`, chạy `--check` để kiểm cấu hình và kết nối PVI mà không tạo đơn, rồi thay container `mgi-bank-pvi`. Script dừng khi `.env.local` thiếu một trong bốn biến `PVI_API_ENV`, `PVI_API_CPID`, `PVI_API_KEY`, `PVI_API_CERTIFICATE_EMAIL`. Chi tiết ở `docs/pvi-api.md`.
 
+Sau bước migrate, `deploy/deploy.sh` chạy `bun run db:backfill-classes`. Script gắn hồ sơ tạo trước migration `0044` vào lớp có cùng tên với Đơn vị, trong cùng trường. Trường chưa có lớp đó thì script tạo lớp nguồn Hồ sơ, lấy cách viết của hồ sơ tạo sớm nhất. Script bỏ qua hồ sơ có Đơn vị dài quá 30 ký tự. Script in số lớp mới, số hồ sơ đã gắn và số hồ sơ bỏ qua. Chạy lại không tạo lớp trùng.
+
 Migration `0018_voucher_zalo_insurance` chỉ thêm cột và bảng. Bảng `sms_messages` ở lại để container cũ chạy được khi `deploy.sh` tự lùi; lượt deploy sau mới xoá bảng này.
 
 Sau lượt deploy đầu tiên có migration `0018`, người vận hành gỡ worker SMS cũ nếu máy chủ còn container đó.

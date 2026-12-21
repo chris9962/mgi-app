@@ -10,8 +10,11 @@ export type StudentSchool = {
   active: boolean;
 };
 
-// Trường đọc theo link QR: bước 1 chưa có hồ sơ nên link Zalo đi cùng trường.
-export type PublicSchool = StudentSchool & { zaloUrl: string };
+// Trường đọc theo link QR: bước 1 chưa có hồ sơ nên link Zalo đi cùng trường. schoolClass: link của QR lớp.
+export type PublicSchool = StudentSchool & {
+  zaloUrl: string;
+  schoolClass?: { id: string; name: string; active: boolean };
+};
 
 // Ngân hàng ở bước 2: thông tin hiện trong hộp xem trước khi chọn.
 export type StudentBankInfo = {

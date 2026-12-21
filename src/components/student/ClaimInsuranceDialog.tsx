@@ -28,6 +28,7 @@ export function ClaimInsuranceDialog({
       title="Nhận bảo hiểm"
       submitLabel="Nhận bảo hiểm"
       forStudent
+      classHidden
       voucherNote={<InsuranceContact state={state} voucher={voucher} className="text-[13.5px]" />}
       suggestAddress={suggestAddress}
       initial={{

@@ -231,12 +231,15 @@ async function insertOrder(
     if (idNumber === null) return NO_ID_NUMBER;
     const overlap = await plateOverlap(tx, values, endDate);
     if (overlap) return overlap;
+    // Chủ dự án chốt 2026-12-21: form Nhận bảo hiểm của học sinh không có ô Đơn vị, đơn lấy Đơn vị của hồ sơ.
+    const own =
+      !actor && values.product === "student" ? { ...values, className: profile.className } : values;
 
     const code = await nextCode(tx, now);
     const [order] = await tx
       .insert(insuranceOrders)
       .values({
-        ...orderColumns(values, profile, idNumber),
+        ...orderColumns(own, profile, idNumber),
         code,
         voucherId,
         customerId: profile.id,
@@ -257,7 +260,7 @@ async function insertOrder(
         code,
         voucherId,
         customerId: profile.id,
-        values: withoutIdNumber(values),
+        values: withoutIdNumber(own),
         replaces: replaces?.code,
         ...(by ? {} : { by: "student" }),
       },

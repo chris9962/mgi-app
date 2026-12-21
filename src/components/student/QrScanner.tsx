@@ -3,11 +3,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { readQrPixels } from "@/lib/readQrImage";
-import { schoolIdInLink } from "@/lib/studentDevice";
+import { linkInQr, type StudentLink } from "@/lib/studentDevice";
 
 const NO_CAMERA = "Không mở được camera. Quét mã QR bằng camera của điện thoại.";
 
-function CameraView({ onSchool }: { onSchool: (schoolId: string) => void }) {
+function CameraView({ onLink }: { onLink: (link: StudentLink) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
   const [hint, setHint] = useState("");
@@ -15,10 +15,10 @@ function CameraView({ onSchool }: { onSchool: (schoolId: string) => void }) {
     typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 
   const accept = useEffectEvent((text: string) => {
-    const id = schoolIdInLink(text);
-    if (id) onSchool(id);
+    const link = linkInQr(text);
+    if (link) onLink(link);
     else setHint("Mã QR này không phải của trường.");
-    return Boolean(id);
+    return Boolean(link);
   });
 
   // Đồng bộ với camera của máy: mở luồng hình, dò QR vài lần mỗi giây, đóng hộp thoại thì tắt camera.
@@ -88,15 +88,15 @@ function CameraView({ onSchool }: { onSchool: (schoolId: string) => void }) {
 }
 
 export function QrScanner({
-  onSchool,
+  onLink,
   onClose,
 }: {
-  onSchool: (schoolId: string) => void;
+  onLink: (link: StudentLink) => void;
   onClose: () => void;
 }) {
   return (
     <Dialog open title="Quét mã QR" onClose={onClose} width={420}>
-      <CameraView onSchool={onSchool} />
+      <CameraView onLink={onLink} />
     </Dialog>
   );
 }

@@ -5,6 +5,8 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const KEY = {
   profiles: "mgi.profiles",
   schoolId: "mgi.schoolId",
+  // Khoá riêng, không gộp vào mgi.schoolId: migrateLegacy đọc khoá trường theo dạng cũ.
+  classId: "mgi.classId",
   supportHintClosed: "mgi.supportHintClosed",
   thanksSeen: "mgi.thanksSeen",
   tab: "mgi.tab",
@@ -123,20 +125,35 @@ export function readSchool(store: Store): string | null {
   return isSchoolId(id) ? id : null;
 }
 
-export const saveSchool = (store: Store, schoolId: string) => store.setItem(KEY.schoolId, schoolId);
-export const forgetSchool = (store: Store) => store.removeItem(KEY.schoolId);
+export function readClass(store: Store): string | null {
+  const id = store.getItem(KEY.classId);
+  return isSchoolId(id) ? id : null;
+}
+
+// Lưu trường không kèm lớp thì bỏ lớp đang nhớ: QR trường và hồ sơ đã có không mang lớp cũ sang.
+export function saveSchool(store: Store, schoolId: string, classId?: string) {
+  store.setItem(KEY.schoolId, schoolId);
+  if (classId) store.setItem(KEY.classId, classId);
+  else store.removeItem(KEY.classId);
+}
+
+export function forgetSchool(store: Store) {
+  store.removeItem(KEY.schoolId);
+  store.removeItem(KEY.classId);
+}
 
 // Mỗi tab giữ hồ sơ đang mở trong sessionStorage: hai tab mở hai hồ sơ thì thao tác ở tab nào ghi vào hồ sơ của tab đó.
-// schoolId: tab đang ở bước 1 của hồ sơ mới cho trường này.
-export type TabState = { customerId?: string; schoolId?: string };
+// schoolId: tab đang ở bước 1 của hồ sơ mới cho trường này; classId: bước 1 mở từ QR lớp.
+export type TabState = { customerId?: string; schoolId?: string; classId?: string };
 
 export function readTab(store: Store): TabState {
   const tab = parse(store.getItem(KEY.tab));
   if (typeof tab !== "object" || tab === null) return {};
   const customerId = "customerId" in tab ? (tab.customerId as string) : undefined;
   const schoolId = "schoolId" in tab ? (tab.schoolId as string) : undefined;
+  const classId = "classId" in tab ? (tab.classId as string) : undefined;
   if (isSchoolId(customerId)) return { customerId };
-  if (isSchoolId(schoolId)) return { schoolId };
+  if (isSchoolId(schoolId)) return isSchoolId(classId) ? { schoolId, classId } : { schoolId };
   return {};
 }
 
@@ -161,12 +178,18 @@ export const supportHintClosed = (store: Store) => store.getItem(KEY.supportHint
 
 export const closeSupportHint = (store: Store) => store.setItem(KEY.supportHintClosed, "1");
 
-const SCHOOL_LINK =
-  /\/t\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
+// Link của QR trường (/t/) hay QR lớp (/c/).
+export type StudentLink = { kind: "school" | "class"; id: string };
+
+const QR_LINK =
+  /\/([tc])\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
 
 // Bỏ qua tên miền trong QR: QR in sẵn cho tên miền thật vẫn mở được ở máy thử.
-export const schoolIdInLink = (text: string): string | null =>
-  SCHOOL_LINK.exec(text)?.[1].toLowerCase() ?? null;
+export function linkInQr(text: string): StudentLink | null {
+  const m = QR_LINK.exec(text);
+  if (!m) return null;
+  return { kind: m[1].toLowerCase() === "c" ? "class" : "school", id: m[2].toLowerCase() };
+}
 
 // Zalo gắn chữ Zalo vào user agent, như InAppBrowserGate của mgst-app; Messenger gắn FBAN/MessengerForiOS (iPhone), FB_IAB/Orca-Android (Android).
 export const inChatAppBrowser = (userAgent: string) =>

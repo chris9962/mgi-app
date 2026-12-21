@@ -912,6 +912,14 @@ describe("Học sinh tự lấy bảo hiểm bằng mã voucher nhận qua Zalo"
     ).toHaveLength(0);
   });
 
+  test("đơn tai nạn học sinh tự nhận lấy Đơn vị của hồ sơ, không đọc ô gửi lên", async () => {
+    const c = await issued();
+    await db.update(customers).set({ className: "11A9" }).where(eq(customers.id, c.customerId));
+    const r = await claim(c.customerId, c.code, form("student", { className: "lớp khác" }));
+    if (!r.ok) throw new Error(r.message);
+    expect((await orderRow(r.id)).className).toBe("11A9");
+  });
+
   test("mã sai hoặc mã của hồ sơ khác thì không tạo đơn; hồ sơ chưa có mã thì báo chưa có", async () => {
     const c = await issued();
     const other = await issued();

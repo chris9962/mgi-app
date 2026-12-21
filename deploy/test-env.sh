@@ -37,6 +37,7 @@ case "${1:-}" in
     bun install --frozen-lockfile
     ./deploy/db.sh
     bun run db:migrate
+    bun run db:backfill-classes
     docker build --target runner -t mgi-bank-app:test .
     chung
     docker rm -f "$APP" >/dev/null 2>&1 || true

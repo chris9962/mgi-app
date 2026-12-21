@@ -25,7 +25,7 @@ export function AddSchoolButton({ provinces }: { provinces: Provinces }) {
   );
 }
 
-function CopyLinkButton({ link, name }: { link: string; name: string }) {
+export function CopyLinkButton({ link, name }: { link: string; name: string }) {
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
   // Trang chạy http thì trình duyệt không có navigator.clipboard: phải báo không chép được.
   const copyLink = async () => {

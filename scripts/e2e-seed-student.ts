@@ -116,7 +116,10 @@ export async function cleanStudentEdge() {
     await db.delete(s.bankGuides).where(inArray(s.bankGuides.bankId, banks));
     await db.delete(s.banks).where(inArray(s.banks.id, banks));
   }
-  if (schools.length) await db.delete(s.schools).where(inArray(s.schools.id, schools));
+  if (schools.length) {
+    await db.delete(s.schoolClasses).where(inArray(s.schoolClasses.schoolId, schools));
+    await db.delete(s.schools).where(inArray(s.schools.id, schools));
+  }
   for (const key of [...keys, ...samples])
     await deleteImage(key).catch((e) =>
       console.error("Không xoá được ảnh e2e trên S3:", key, e instanceof Error ? e.message : e),

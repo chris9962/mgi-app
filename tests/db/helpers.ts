@@ -98,6 +98,7 @@ export async function cleanTestUsers() {
   }
   if (schools.length) {
     await db.delete(s.customers).where(inArray(s.customers.schoolId, schools));
+    await db.delete(s.schoolClasses).where(inArray(s.schoolClasses.schoolId, schools));
     await db.delete(s.schools).where(inArray(s.schools.id, schools));
   }
   if (banks.length) {

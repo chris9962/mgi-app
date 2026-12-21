@@ -3,4 +3,6 @@ const studentOrigin = () =>
 
 export const studentLink = (schoolId: string) => `${studentOrigin()}/t/${schoolId}`;
 
+export const classLink = (classId: string) => `${studentOrigin()}/c/${classId}`;
+
 export const studentLoginLink = (code: string) => `${studentOrigin()}/r/${code}`;

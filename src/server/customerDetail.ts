@@ -20,6 +20,7 @@ import { writeAudit } from "./audit";
 import { customerWhere } from "./customerList";
 import { giftDetail, type GiftDetail } from "./gift";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
+import { classForUnit } from "./classes";
 import { customerScope, reviewsBank } from "@/lib/permissions";
 import { parseCustomerFilters } from "@/lib/customerFilters";
 import type { InsuranceProduct, OrderStatus } from "@/lib/insurance";
@@ -381,7 +382,7 @@ export async function lockCustomer(tx: Tx, actor: SessionUser, id: string) {
 type CustomerInfoPatch = Partial<
   Pick<
     typeof customers.$inferSelect,
-    "fullName" | "className" | "phone" | "parentPhone" | "address" | "dob"
+    "fullName" | "className" | "classId" | "phone" | "parentPhone" | "address" | "dob"
   >
 >;
 
@@ -439,8 +440,17 @@ export async function updateCustomerInfo(
       .from(vouchers)
       .where(eq(vouchers.customerId, id));
     if (voucher) return fail("Hồ sơ đã có voucher, không sửa được thông tin.", 409);
-    // Chủ dự án chốt 2026-12-11: học sinh đã đủ 18 tuổi thì hộp sửa ẩn ô SĐT phụ huynh, máy chủ giữ số đã khai.
-    const saved = { ...values, parentPhone: values.parentPhone ?? before.parentPhone };
+    const unit = await classForUnit(tx, before.schoolId, values.className, before.classId);
+    if (!unit.ok) return unit;
+    const saved = {
+      fullName: values.fullName,
+      className: unit.schoolClass?.name ?? "",
+      classId: unit.schoolClass?.id ?? null,
+      dob: values.dob,
+      phone: values.phone,
+      // Chủ dự án chốt 2026-12-11: học sinh đã đủ 18 tuổi thì hộp sửa ẩn ô SĐT phụ huynh, máy chủ giữ số đã khai.
+      parentPhone: values.parentPhone ?? before.parentPhone,
+    };
     await writeCustomerInfo(tx, before, rows, saved);
     const pick = ({ fullName, className, dob, phone, parentPhone }: AuditedInfo) => ({
       fullName,
@@ -454,7 +464,10 @@ export async function updateCustomerInfo(
       action: "update_customer",
       targetType: "customers",
       targetId: id,
-      detail: { before: pick(before), after: pick(saved) },
+      detail: {
+        before: { ...pick(before), classId: before.classId },
+        after: { ...pick(saved), classId: saved.classId },
+      },
       ip,
     });
     return { ok: true as const };
