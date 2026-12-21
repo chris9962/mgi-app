@@ -266,6 +266,10 @@ describe("lệnh gọi Zalo", () => {
     expect(templateData(message, { count: 6, unit: "month" }).end_date).toBe("01/06/2027");
   });
 
+  test("ô Đơn vị trống thì class_name là Không có", () => {
+    expect(templateData({ ...message, className: "" }, YEAR).class_name).toBe("Không có");
+  });
+
   test("họ tên dài hơn 30 ký tự thì cắt ở chỗ hết từ", () => {
     const name = (fullName: string) => templateData({ ...message, fullName }, YEAR).student_name;
     expect(name("Tôn Nữ Hoàng Phương Thảo Nguyên")).toBe("Tôn Nữ Hoàng Phương Thảo");

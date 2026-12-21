@@ -22,6 +22,7 @@ Cảnh báo: chưa ai gửi thử bằng OA thật. Địa chỉ API, tên trư�
 | `end_date` | Ngày cấp mã cộng ô Hạn dùng voucher ở trang Cài đặt, mặc định 1 năm | Ngày dạng dd/mm/yyyy |
 
 Tên tham số khác sáu tên trên thì Zalo từ chối mọi tin. Tên nằm ở `templateData` trong `src/server/zalo/send.ts`.
+Ô Đơn vị trống thì app gửi `class_name` là `Không có`. Zalo trả -1122 khi tham số là chuỗi rỗng (lỗi 2026-12-21).
 Ngày tính theo giờ Việt Nam. Ở app, họ tên dài tối đa 100 ký tự, lớp tối đa 20 ký tự. Họ tên dài hơn 30 ký tự thì app cắt ở chỗ hết từ trước khi gửi.
 Mã voucher cấp từ 2026-12-03 dài tối đa 30 ký tự: mã dài hơn thì app cắt bớt phần lớp. Mã cấp trước ngày đó có thể dài hơn 30 ký tự. Zalo trả -1121 cho các mã đó, tin vào trang Tin Zalo lỗi.
 

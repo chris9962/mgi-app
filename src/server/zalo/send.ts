@@ -37,7 +37,8 @@ export const templateData = (
   validity: VoucherValidity,
 ): Record<string, string> => ({
   student_name: fitParam(m.fullName),
-  class_name: m.className,
+  // Ô Đơn vị được để trống, nhưng Zalo trả -1122 khi tham số là chuỗi rỗng và worker dừng gửi.
+  class_name: m.className || "Không có",
   join_date: formatDate(m.joinedAt),
   voucher_code: m.code,
   start_date: formatDate(m.issuedAt),
