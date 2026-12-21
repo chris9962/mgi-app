@@ -463,9 +463,10 @@ export function StudentApp({
     screen.kind !== "openInBrowser";
   const showWho = pickable || ofStudent;
   const schoolName = "school" in screen ? screen.school.name : profile?.school.name;
+  const qrClass = "school" in screen ? screen.school.schoolClass?.name : undefined;
   const who =
     currentId === null
-      ? { name: "Hồ sơ mới", sub: schoolName ?? "" }
+      ? { name: "Hồ sơ mới", sub: [qrClass, schoolName].filter(Boolean).join(" - ") }
       : {
           name: profile?.customer.fullName ?? current?.fullName ?? "",
           sub: [
