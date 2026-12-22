@@ -113,6 +113,7 @@ export function EditDetailsDialog({
         <TextField
           name="className"
           label="Đơn vị: Ấp | lớp"
+          placeholder="VD: 10A2"
           autoComplete="off"
           defaultValue={state.customer.className}
           error={errors.className}

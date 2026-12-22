@@ -102,6 +102,7 @@ function CustomerEditDialog({
           <TextField
             name="className"
             label="Đơn vị: Ấp | lớp"
+            placeholder="VD: 10A2"
             defaultValue={customer.className}
             error={errors.className}
           />

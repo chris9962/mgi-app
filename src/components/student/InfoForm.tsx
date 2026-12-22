@@ -143,7 +143,12 @@ export function InfoForm({
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
       <TextField label="Họ và tên" autoComplete="name" required {...field("fullName")} />
       {fixedClass === undefined && (
-        <TextField label="Đơn vị: Ấp | lớp" autoComplete="off" {...field("className")} />
+        <TextField
+          label="Đơn vị: Ấp | lớp"
+          placeholder="VD: 10A2"
+          autoComplete="off"
+          {...field("className")}
+        />
       )}
       <DateField
         label="Ngày sinh"
