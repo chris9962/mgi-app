@@ -1,9 +1,8 @@
-import { z } from "zod";
-import { CHECK_LABEL } from "./customerFilters";
+import { CHECK_LABEL, readIds } from "./customerFilters";
 import type { CustomerBankStatus } from "./studentState";
 import { pickParam, queryOf, readDay, readParam, type Params } from "./urlParams";
 
-export { CHECK_LABEL };
+export { CHECK_LABEL, readIds };
 
 export const CUSTOMER_BANK_STATUSES = [
   "selected",
@@ -37,9 +36,6 @@ export type CustomerBankFilters = {
   school: string[];
   dir: "desc" | "asc";
 };
-
-export const readIds = (v: string): string[] =>
-  [...new Set(v.split(",").filter((id) => z.uuid().safeParse(id).success))].slice(0, 50);
 
 // Ngân hàng và trường chọn được nhiều giá trị như ô Ngân hàng của mgst-app: id ghép bằng dấu phẩy trên URL.
 export function parseCustomerBankFilters(sp: Params): CustomerBankFilters {

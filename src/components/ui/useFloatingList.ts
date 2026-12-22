@@ -30,7 +30,11 @@ export function useFloatingList<A extends HTMLElement, L extends HTMLElement>(
     place();
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
+    // Chọn mục khi danh sách đang mở thì thẻ mới đẩy ô xuống mà không có cuộn hay đổi cỡ cửa sổ.
+    const resized = new ResizeObserver(place);
+    if (anchor.current?.parentElement) resized.observe(anchor.current.parentElement);
     return () => {
+      resized.disconnect();
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };

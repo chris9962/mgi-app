@@ -28,6 +28,8 @@ export type FilterDef =
       url: string;
       selected: Option[];
       placeholder?: string;
+      // Khoá của bộ lọc phụ thuộc: đổi bộ lọc này thì bỏ bộ lọc đó.
+      resets?: string;
     };
 
 const listOf = (v: string) => (v ? v.split(",") : []);
@@ -110,7 +112,9 @@ function SearchChoices({
         onPick(next.map((o) => o.id).join(","));
       }}
       search={async (q) => {
-        const res = await fetch(`${def.url}?q=${encodeURIComponent(q)}`);
+        const res = await fetch(
+          `${def.url}${def.url.includes("?") ? "&" : "?"}q=${encodeURIComponent(q)}`,
+        );
         return res.ok ? res.json() : [];
       }}
       placeholder={def.placeholder}
@@ -225,10 +229,12 @@ export function UrlFilters({
               count: listOf(params[d.key] ?? "").length,
               content:
                 d.kind === "search" ? (
+                  // key: đổi từ mục Trường sang mục Lớp thì ô tìm phải dựng lại, không giữ chữ và gợi ý của mục trước.
                   <SearchChoices
+                    key={d.id}
                     def={d}
                     value={params[d.key] ?? ""}
-                    onPick={(v) => go({ [d.key]: v })}
+                    onPick={(v) => go({ [d.key]: v, ...(d.resets ? { [d.resets]: "" } : {}) })}
                   />
                 ) : (
                   <MultiChoices

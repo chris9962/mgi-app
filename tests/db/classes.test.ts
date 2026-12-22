@@ -11,6 +11,7 @@ import {
   getClass,
   listClasses,
   publicClass,
+  searchClassOptions,
   setClassActive,
   updateClass,
 } from "../../src/server/classes";
@@ -20,6 +21,7 @@ import {
   updateOwnDetails,
   type Customer,
 } from "../../src/server/customers";
+import { listCustomers, readCustomerFilters } from "../../src/server/customerList";
 import { updateCustomerInfo } from "../../src/server/customerDetail";
 import { ClassForm } from "../../src/lib/classForm";
 import { CustomerEditForm, CustomerForm, CustomerSelfEditForm } from "../../src/lib/customerForm";
@@ -475,5 +477,61 @@ describe("script cho hồ sơ đã có trước bản này", () => {
     expect(await classOf(a.classId!)).toMatchObject({ name: "10a1", source: "profile" });
     expect([empty.classId, tooLong.classId]).toEqual([null, null]);
     expect(await backfillClasses(s)).toEqual({ classes: 0, customers: 0, skipped: 1 });
+  });
+});
+
+describe("bộ lọc trường và lớp ở trang Hồ sơ học sinh", () => {
+  test("lọc theo trường, lớp, Không có; lớp của trường khác và id lạ bị bỏ; đếm tổng theo bộ lọc", async () => {
+    const school1 = await school("Lọc 1");
+    const school2 = await school("Lọc 2");
+    const a1 = await addClass("6A1", school1);
+    const a2 = await addClass("6A2", school1);
+    const b1 = await addClass("6A1", school2);
+    const inA1 = await created({ schoolId: school1, classId: a1 });
+    const inA2 = await created({ schoolId: school1, classId: a2 });
+    const none = await created({ schoolId: school1 });
+    const inB1 = await created({ schoolId: school2, classId: b1 });
+    const found = async (sp: Record<string, string>) => {
+      const { filters } = await readCustomerFilters(sp);
+      const r = await listCustomers(admin, filters, 1);
+      expect(r.total).toBe(r.rows.length);
+      return r.rows.map((c) => c.id).sort();
+    };
+    expect(await found({ school: school1 })).toEqual([inA1, inA2, none].sort());
+    expect(await found({ school: `${school1},${school2}` })).toEqual(
+      [inA1, inA2, none, inB1].sort(),
+    );
+    expect(await found({ school: school1, class: a1 })).toEqual([inA1]);
+    expect(await found({ school: school1, class: `${a1},${a2}` })).toEqual([inA1, inA2].sort());
+    expect(await found({ school: school1, class: "none" })).toEqual([none]);
+    expect(await found({ school: school1, class: `none,${a2}` })).toEqual([none, inA2].sort());
+    expect(
+      (await readCustomerFilters({ school: school1, class: `${b1},${UNKNOWN}` })).filters,
+    ).toMatchObject({ school: [school1], class: [] });
+    expect((await readCustomerFilters({ school: UNKNOWN, class: a1 })).filters).toMatchObject({
+      school: [],
+      class: [],
+    });
+  });
+
+  test("ô tìm lớp: chỉ lớp của trường đang lọc, có lớp đã đóng, Không có đứng đầu; nhiều trường thì nhãn kèm tên trường", async () => {
+    const school1 = await school("Tìm lớp 1");
+    const school2 = await school("Tìm lớp 2");
+    const a1 = await addClass("7A1", school1);
+    const a2 = await addClass("7A2", school1);
+    await setClassActive(admin, a2, false);
+    const b1 = await addClass("7A1", school2);
+    const none = { id: "none", label: "Không có" };
+    expect(await searchClassOptions([school1], "")).toEqual([
+      none,
+      { id: a1, label: "7A1" },
+      { id: a2, label: "7A2" },
+    ]);
+    expect(await searchClassOptions([school1], "7a2")).toEqual([{ id: a2, label: "7A2" }]);
+    expect(await searchClassOptions([school1], "khong co")).toEqual([none]);
+    expect(await searchClassOptions([], "")).toEqual([]);
+    const both = await searchClassOptions([school1, school2], "7A1");
+    expect(both).toHaveLength(2);
+    expect(both).toContainEqual({ id: b1, label: `7A1 - ${TEST_NAME}Tìm lớp 2` });
   });
 });

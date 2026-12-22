@@ -1,8 +1,8 @@
 import { requireApi } from "@/server/auth/current";
 import { ipFrom } from "@/server/audit";
+import { readCustomerFilters } from "@/server/customerList";
 import { exportCustomers } from "@/server/exports";
 import { excelResponse } from "@/server/http/excel";
-import { parseCustomerFilters } from "@/lib/customerFilters";
 import { pickedKeys } from "@/lib/exportColumns";
 
 export async function GET(request: Request) {
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   return excelResponse(
     await exportCustomers(
       auth.user,
-      parseCustomerFilters(sp),
+      (await readCustomerFilters(sp)).filters,
       ipFrom(request),
       pickedKeys("customers", sp.get("cols")),
     ),

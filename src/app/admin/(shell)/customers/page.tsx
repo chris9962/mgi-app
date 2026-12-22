@@ -16,14 +16,18 @@ import {
   CUSTOMER_STATUS_LABEL,
   PASSED_LABEL,
   customerFilterQuery,
-  parseCustomerFilters,
   type CustomerFilters,
 } from "@/lib/customerFilters";
 import { formatDate, formatShortDateTime } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/text";
 import { requirePage } from "@/server/auth/current";
-import { listCustomers, PAGE_SIZE, type ListBank } from "@/server/customerList";
+import {
+  listCustomers,
+  PAGE_SIZE,
+  readCustomerFilters,
+  type ListBank,
+} from "@/server/customerList";
 
 export const metadata = { title: "Hồ sơ học sinh" };
 
@@ -61,9 +65,12 @@ const DEFS: FilterDef[] = [
   },
 ];
 
-function chipsOf(f: CustomerFilters) {
-  const without = (...keys: (keyof CustomerFilters)[]) =>
-    `/customers?${customerFilterQuery({ ...f, ...Object.fromEntries(keys.map((k) => [k, ""])) })}`;
+type Labels = { id: string; label: string }[];
+const joined = (labels: Labels) => labels.map((o) => o.label).join(", ");
+
+function chipsOf(f: CustomerFilters, schools: Labels, classes: Labels) {
+  const without = (patch: Partial<CustomerFilters>) =>
+    `/customers?${customerFilterQuery({ ...f, ...patch })}`;
   const day = (v: string) => formatDate(`${v}T00:00:00+07:00`);
   const created =
     f.from && f.to
@@ -74,13 +81,17 @@ function chipsOf(f: CustomerFilters) {
           ? `Đến ngày ${day(f.to)}`
           : "";
   return [
-    ...(f.status
-      ? [{ label: `Trạng thái: ${CUSTOMER_STATUS_LABEL[f.status]}`, href: without("status") }]
+    ...(schools.length
+      ? [{ label: `Trường: ${joined(schools)}`, href: without({ school: [], class: [] }) }]
       : []),
-    ...(created ? [{ label: created, href: without("from", "to") }] : []),
-    ...(f.passed ? [{ label: PASSED_LABEL[f.passed], href: without("passed") }] : []),
+    ...(classes.length ? [{ label: `Lớp: ${joined(classes)}`, href: without({ class: [] }) }] : []),
+    ...(f.status
+      ? [{ label: `Trạng thái: ${CUSTOMER_STATUS_LABEL[f.status]}`, href: without({ status: "" }) }]
+      : []),
+    ...(created ? [{ label: created, href: without({ from: "", to: "" }) }] : []),
+    ...(f.passed ? [{ label: PASSED_LABEL[f.passed], href: without({ passed: "" }) }] : []),
     ...(f.check
-      ? [{ label: `Xác thực ảnh: ${CHECK_LABEL[f.check]}`, href: without("check") }]
+      ? [{ label: `Xác thực ảnh: ${CHECK_LABEL[f.check]}`, href: without({ check: "" }) }]
       : []),
   ];
 }
@@ -112,14 +123,37 @@ export default async function CustomersPage({
 }) {
   const user = await requirePage("customers");
   const sp = await searchParams;
-  const f = parseCustomerFilters(sp);
+  const { filters: f, schools, classes } = await readCustomerFilters(sp);
   const { rows, total, page } = await listCustomers(user, f, Number(sp.page) || 1);
   const linkUsers = can(user, "users");
-  const { q, ...rest } = f;
-  const params = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== "")) as Record<
-    string,
-    string
-  >;
+  const { q } = f;
+  const params = Object.fromEntries(new URLSearchParams(customerFilterQuery({ ...f, q: "" })));
+  const defs: FilterDef[] = [
+    {
+      kind: "search",
+      id: "school",
+      label: "Trường",
+      key: "school",
+      url: "/api/admin/customer-banks/schools",
+      selected: schools,
+      placeholder: "Gõ để tìm trường…",
+      resets: "class",
+    },
+    ...(f.school.length
+      ? [
+          {
+            kind: "search" as const,
+            id: "class",
+            label: "Lớp",
+            key: "class",
+            url: `/api/admin/customers/classes?school=${f.school.join(",")}`,
+            selected: classes,
+            placeholder: "Gõ để tìm lớp…",
+          },
+        ]
+      : []),
+    ...DEFS,
+  ];
 
   return (
     <>
@@ -133,7 +167,7 @@ export default async function CustomersPage({
               defaultValue={q}
               hidden={params}
             />
-            <UrlFilters path="/customers" params={{ ...params, ...(q ? { q } : {}) }} defs={DEFS} />
+            <UrlFilters path="/customers" params={{ ...params, ...(q ? { q } : {}) }} defs={defs} />
             {can(user, "export_excel") && (
               <ExportButton
                 screen="customers"
@@ -144,7 +178,7 @@ export default async function CustomersPage({
         }
       />
       <main className="p-6">
-        <FilterChips chips={chipsOf(f)} />
+        <FilterChips chips={chipsOf(f, schools, classes)} />
         <Card title="Hồ sơ học sinh" icon={<Users size={17} aria-hidden />} meta={`${total} hồ sơ`}>
           <DataTable caption="Hồ sơ học sinh, trường, ngân hàng đã chọn và người kiểm">
             <TableHead

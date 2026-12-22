@@ -1,10 +1,13 @@
-import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import { customers, schoolClasses, schools } from "./db/schema";
 import { isUniqueViolation } from "./db/errors";
 import { writeAudit } from "./audit";
 import { matchesEachTerm } from "./search";
 import type { Tx } from "./photoChecks";
+import { NO_CLASS } from "@/lib/customerFilters";
+import { searchTerms } from "@/lib/search";
+import { plain } from "@/lib/text";
 import type { ClassFormValues } from "@/lib/classForm";
 import type { SessionUser } from "@/lib/types";
 
@@ -90,6 +93,53 @@ export async function listClasses({
     .from(customers)
     .where(and(eq(customers.schoolId, schoolId), isNull(customers.classId)));
   return { rows, total, page: safePage, unassigned };
+}
+
+const NO_CLASS_OPTION = { id: NO_CLASS, label: "Không có" };
+const OPTION_LIMIT = 20;
+
+const classOptionRows = () =>
+  db
+    .select({ id: schoolClasses.id, name: schoolClasses.name, school: schools.name })
+    .from(schoolClasses)
+    .innerJoin(schools, eq(schools.id, schoolClasses.schoolId));
+
+// Lọc nhiều trường thì hai trường có thể có lớp cùng tên: nhãn kèm tên trường.
+const classOption = (schoolIds: string[]) => (r: { id: string; name: string; school: string }) => ({
+  id: r.id,
+  label: schoolIds.length > 1 ? `${r.name} - ${r.school}` : r.name,
+});
+
+// Ô tìm lớp của bộ lọc Hồ sơ học sinh: có cả lớp đã đóng, vì hồ sơ của lớp đó vẫn còn.
+export async function searchClassOptions(
+  schoolIds: string[],
+  q: string,
+): Promise<{ id: string; label: string }[]> {
+  if (!schoolIds.length) return [];
+  const none = searchTerms(q).every((t) => plain(NO_CLASS_OPTION.label).includes(plain(t)));
+  const rows = await classOptionRows()
+    .where(
+      and(inArray(schoolClasses.schoolId, schoolIds), matchesEachTerm([schoolClasses.name], q)),
+    )
+    .orderBy(asc(schoolClasses.name), asc(schoolClasses.id))
+    .limit(OPTION_LIMIT - (none ? 1 : 0));
+  return [...(none ? [NO_CLASS_OPTION] : []), ...rows.map(classOption(schoolIds))];
+}
+
+export async function classLabels(
+  schoolIds: string[],
+  picked: string[],
+): Promise<{ id: string; label: string }[]> {
+  const ids = picked.filter((v) => v !== NO_CLASS);
+  const rows = ids.length
+    ? await classOptionRows()
+        .where(and(inArray(schoolClasses.schoolId, schoolIds), inArray(schoolClasses.id, ids)))
+        .orderBy(asc(schoolClasses.name), asc(schoolClasses.id))
+    : [];
+  return [
+    ...(picked.includes(NO_CLASS) ? [NO_CLASS_OPTION] : []),
+    ...rows.map(classOption(schoolIds)),
+  ];
 }
 
 export type ClassInfo = {

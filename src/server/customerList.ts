@@ -1,9 +1,31 @@
-import { and, asc, count, desc, eq, gte, inArray, like, lt, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  like,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "./db/client";
 import { banks, customerBanks, customers, referralCodes, schools, users } from "./db/schema";
+import { classLabels } from "./classes";
+import { schoolLabels } from "./schools";
 import { containsPattern, likeEachTerm, phoneDigits } from "./search";
 import { customerScope, reviewsBank } from "@/lib/permissions";
-import { dayRange, type CustomerFilters } from "@/lib/customerFilters";
+import {
+  dayRange,
+  NO_CLASS,
+  parseCustomerFilters,
+  type CustomerFilters,
+} from "@/lib/customerFilters";
+import type { Params } from "@/lib/urlParams";
 import type { CustomerBankStatus, CustomerStatus } from "@/lib/studentState";
 import type { SessionUser } from "@/lib/types";
 
@@ -66,6 +88,29 @@ export function customerSearch(q: string): SQL | undefined {
     : likeEachTerm(customers.nameSearch, q);
 }
 
+function classWhere(picked: string[]): SQL | undefined {
+  if (!picked.length) return undefined;
+  const ids = picked.filter((v) => v !== NO_CLASS);
+  return or(
+    ids.length ? inArray(customers.classId, ids) : undefined,
+    picked.includes(NO_CLASS) ? isNull(customers.classId) : undefined,
+  );
+}
+
+// Bỏ id không có thật và lớp không thuộc trường đang lọc: chip luôn nói đúng điều đang lọc.
+export async function readCustomerFilters(sp: Params) {
+  const parsed = parseCustomerFilters(sp);
+  const schools = await schoolLabels(parsed.school);
+  const school = parsed.school.filter((id) => schools.some((s) => s.id === id));
+  const classes = school.length ? await classLabels(school, parsed.class) : [];
+  const filters: CustomerFilters = {
+    ...parsed,
+    school,
+    class: parsed.class.filter((id) => classes.some((c) => c.id === id)),
+  };
+  return { filters, schools, classes };
+}
+
 export function customerWhere(actor: SessionUser, f: CustomerFilters): SQL | undefined {
   const ids = scopedBankIds(actor);
   const { start, end } = dayRange(f.from, f.to);
@@ -73,6 +118,8 @@ export function customerWhere(actor: SessionUser, f: CustomerFilters): SQL | und
     ids
       ? sql`exists (select 1 from ${customerBanks} cb where cb.customer_id = ${CUSTOMER_ID} and ${inBanks(ids)})`
       : undefined,
+    f.school.length ? inArray(customers.schoolId, f.school) : undefined,
+    classWhere(f.class),
     f.status ? eq(customers.status, f.status) : undefined,
     start ? gte(customers.createdAt, start) : undefined,
     end ? lt(customers.createdAt, end) : undefined,

@@ -20,6 +20,8 @@ describe("bộ lọc hồ sơ trên URL", () => {
       }),
     ).toEqual({
       q: "anh",
+      school: [],
+      class: [],
       status: "pending_review",
       from: "2026-11-01",
       to: "2026-11-04",
@@ -34,7 +36,29 @@ describe("bộ lọc hồ sơ trên URL", () => {
         passed: "9",
         check: "x",
       }),
-    ).toEqual({ q: "", status: "", from: "", to: "", passed: "", check: "" });
+    ).toEqual({
+      q: "",
+      school: [],
+      class: [],
+      status: "",
+      from: "",
+      to: "",
+      passed: "",
+      check: "",
+    });
+  });
+
+  test("lớp chỉ đọc khi có trường; id lạ bị bỏ, id lặp chỉ giữ một", () => {
+    const A = "11111111-1111-4111-8111-111111111111";
+    const B = "22222222-2222-4222-8222-222222222222";
+    expect(parseCustomerFilters({ class: A }).class).toEqual([]);
+    expect(parseCustomerFilters({ school: "x", class: A })).toMatchObject({
+      school: [],
+      class: [],
+    });
+    const f = parseCustomerFilters({ school: `${A},${A},x`, class: `none,${B},x` });
+    expect(f).toMatchObject({ school: [A], class: ["none", B] });
+    expect(parseCustomerFilters(new URLSearchParams(customerFilterQuery(f)))).toEqual(f);
   });
 
   test("nhận URLSearchParams và mảng giá trị", () => {
@@ -53,7 +77,7 @@ describe("bộ lọc hồ sơ trên URL", () => {
   test("chuỗi query chỉ ghi bộ lọc đang bật", () => {
     expect(
       customerFilterQuery(
-        { q: "anh", status: "", from: "2026-11-01", to: "", passed: "", check: "" },
+        { ...parseCustomerFilters({}), q: "anh", from: "2026-11-01" },
         { page: "2" },
       ),
     ).toBe("q=anh&from=2026-11-01&page=2");
