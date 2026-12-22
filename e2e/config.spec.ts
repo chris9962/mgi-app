@@ -25,6 +25,7 @@ test("Quản trị tạo trường, ngân hàng có 2 khung ảnh, mã gắn cho
   await school.getByRole("combobox", { name: "Xã/phường" }).fill("chau thanh");
   await page.getByRole("option", { name: "Xã Châu Thành" }).click();
   await school.getByLabel("Họ tên người liên hệ").fill("Lê Thu Hương");
+  await school.getByLabel("Nhóm đối tượng bảo hiểm").selectOption("0407");
   await school.getByLabel("SĐT người liên hệ").fill("0903111222");
   await school.getByRole("button", { name: "Tạo trường" }).click();
   await expect(page.getByRole("cell", { name: "ZZE2E THPT Nguyễn Du", exact: true })).toBeVisible();

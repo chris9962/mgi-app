@@ -207,6 +207,7 @@ test("Trường: form báo lỗi đúng ô khi bỏ trống, chỉ khoảng tr�
   await d.getByRole("button", { name: "Tạo trường" }).click();
   await expect(d.locator('[id$="-error"]')).toHaveText([
     "Nhập tên trường",
+    "Chọn nhóm đối tượng bảo hiểm",
     "Chọn tỉnh/thành phố",
     "Chọn xã/phường",
     "Nhập họ tên người liên hệ",
@@ -251,6 +252,7 @@ test("Trường: SĐT gõ có dấu cách hoặc dấu chấm lưu được thà
   await d.getByRole("combobox", { name: "Xã/phường" }).fill("chau thanh");
   await page.getByRole("option", { name: "Xã Châu Thành" }).click();
   await d.getByLabel("Họ tên người liên hệ").fill("Lê Hương");
+  await d.getByLabel("Nhóm đối tượng bảo hiểm").selectOption("0407");
   await d.getByLabel("SĐT người liên hệ").fill("0903 111 222");
   await d.getByRole("button", { name: "Tạo trường" }).click();
   await expect(d).toBeHidden();
@@ -262,6 +264,7 @@ test("Trường: SĐT gõ có dấu cách hoặc dấu chấm lưu được thà
     wardCode: "25585",
     contactName: "A",
     contactPhone: "0903.111.333",
+    insuredGroup: "0407",
   });
   expect(r.status).toBe(201);
 });
@@ -287,6 +290,7 @@ test("Trường: Enter ở ô tên gửi form; bấm Tạo hai lần lúc máy c
     await d.getByRole("combobox", { name: "Xã/phường" }).fill("chau thanh");
     await page.getByRole("option", { name: "Xã Châu Thành" }).click();
     await d.getByLabel("Họ tên người liên hệ").fill("Lê Hương");
+    await d.getByLabel("Nhóm đối tượng bảo hiểm").selectOption("0407");
     await d.getByLabel("SĐT người liên hệ").fill("0903111222");
     await d.getByLabel("Tên trường", { exact: true }).fill(name);
     if (how === "enter") await d.getByLabel("Tên trường", { exact: true }).press("Enter");
@@ -304,6 +308,7 @@ test("Trường: Enter ở ô tên gửi form; bấm Tạo hai lần lúc máy c
     wardCode: "00004",
     contactName: "A",
     contactPhone: "0903111222",
+    insuredGroup: "0407",
   });
   expect(other).toEqual({
     status: 400,
@@ -326,6 +331,7 @@ test("Trường: Enter ở ô tên gửi form; bấm Tạo hai lần lúc máy c
     wardCode: "25585",
     contactName: "B",
     contactPhone: "0903111333",
+    insuredGroup: "0407",
   });
   expect(dup.status).toBe(201);
 });
@@ -353,6 +359,7 @@ test("Trường: phân quyền: có quyền Trường mà không có Xuất Exce
     wardCode: "25585",
     contactName: "A",
     contactPhone: "0903111222",
+    insuredGroup: "0407",
   };
   expect((await api(none, "POST", "/api/admin/schools", body)).status).toBe(403);
   expect((await api(none, "PATCH", `/api/admin/schools/${id}`, body)).status).toBe(403);

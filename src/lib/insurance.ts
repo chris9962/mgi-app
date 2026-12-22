@@ -23,6 +23,14 @@ export const GENDERS = ["male", "female"] as const;
 export type Gender = (typeof GENDERS)[number];
 export const GENDER_LABEL: Record<Gender, string> = { male: "Nam", female: "Nữ" };
 
+// Mã nhóm đối tượng bảo hiểm của PVI, gửi ở ma_dd.
+export const INSURED_GROUPS = ["0407", "0408"] as const;
+export type InsuredGroup = (typeof INSURED_GROUPS)[number];
+export const INSURED_GROUP_LABEL: Record<InsuredGroup, string> = {
+  "0407": "Khối trường THPT (Cấp 3)",
+  "0408": "Khối trường đại học, cao đẳng, TH chuyên nghiệp",
+};
+
 // Phí và số tiền bảo hiểm nằm trong dữ liệu gửi PVI.
 export const PRODUCT_PRICE: Record<InsuranceProduct, { fee: number; sumInsured: number }> = {
   motorbike: { fee: 100_000, sumInsured: 0 },

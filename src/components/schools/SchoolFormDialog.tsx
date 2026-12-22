@@ -8,11 +8,13 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { apiSend } from "@/lib/api";
+import { INSURED_GROUP_LABEL, INSURED_GROUPS, type InsuredGroup } from "@/lib/insurance";
 import { SchoolForm } from "@/lib/schoolForm";
 
 export type SchoolDefaults = {
   id?: string;
   name: string;
+  insuredGroup: InsuredGroup | "";
   provinceCode: string;
   wardCode: string;
   contactName: string;
@@ -31,6 +33,7 @@ export function SchoolFormDialog({
   const router = useRouter();
   const start = initial ?? {
     name: "",
+    insuredGroup: "",
     provinceCode: "",
     wardCode: "",
     contactName: "",
@@ -61,6 +64,7 @@ export function SchoolFormDialog({
     const f = new FormData(event.currentTarget);
     const raw = {
       name: f.get("name"),
+      insuredGroup: f.get("insuredGroup"),
       provinceCode,
       wardCode,
       contactName: f.get("contactName"),
@@ -108,6 +112,17 @@ export function SchoolFormDialog({
           defaultValue={start.name}
           error={errors.name}
           data-autofocus
+        />
+        <Select
+          name="insuredGroup"
+          label="Nhóm đối tượng bảo hiểm"
+          required
+          defaultValue={start.insuredGroup}
+          options={[
+            ...(start.insuredGroup ? [] : [{ value: "", label: "Chọn nhóm đối tượng" }]),
+            ...INSURED_GROUPS.map((g) => ({ value: g, label: INSURED_GROUP_LABEL[g] })),
+          ]}
+          error={errors.insuredGroup}
         />
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
           <Select

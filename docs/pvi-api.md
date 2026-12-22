@@ -54,7 +54,9 @@ Có ba sản phẩm, đều 1 năm, không có gói. Phí và số tiền bảo 
 
 Đơn tai nạn học sinh:
 
-- `ma_dk` là `030308`, số tiền bảo hiểm 50.000.000 đồng, phí 100.000 đồng (chủ dự án chốt 2026-12-17). `ma_dk` nằm ở `src/server/pvi/orders.ts`. VAT gửi 0.
+- Mã điều khoản là `030308`, số tiền bảo hiểm 50.000.000 đồng, phí 100.000 đồng (chủ dự án chốt 2026-12-17). Mã nằm ở `src/server/pvi/orders.ts`.
+- `ma_dd` là nhóm đối tượng bảo hiểm, nằm ở object lớn: `0407` Khối trường THPT (Cấp 3), `0408` Khối trường đại học, cao đẳng, TH chuyên nghiệp. Nhân viên chọn nhóm ở form trường, app chép vào đơn lúc tạo hoặc sửa đơn (chủ dự án chốt 2026-12-22, việc #126).
+- `NguoiDinhKem` gửi `ma_ctrinh` là `CT01` và `QuyenLoi_DinhKem` một dòng: `ma_dkbh` là `030308`, `mtn` là số tiền bảo hiểm, `phi_bh` là phí. App không gửi `HangMuc_BH`. `quan_he` là `Con` khi dưới 18 tuổi, `Ban than` khi đủ 18 tuổi (chủ dự án chốt 2026-12-22, việc #126).
 - Cảnh báo: bản test nhận cả `ma_dk` là `xxxx` (2026-12-17). PVI không báo lỗi khi mã sai.
 - Chữ ký là HMAC_SHA256 của ngày bắt đầu, ngày kết thúc, mã giao dịch. Hai loại kia ký MD5.
 - Học sinh dưới 18 tuổi thì phụ huynh đứng tên mua. Học sinh đủ 18 tuổi thì tự đứng tên mua.

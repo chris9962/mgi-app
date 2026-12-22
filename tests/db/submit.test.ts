@@ -95,6 +95,7 @@ beforeAll(async () => {
       wardCode: "25585",
       contactName: "A",
       contactPhone: "0903111222",
+      insuredGroup: "0407",
     }),
   );
   if (!s.ok) throw new Error(s.message);

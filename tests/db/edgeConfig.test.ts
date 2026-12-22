@@ -207,6 +207,7 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
         wardCode: "25585",
         contactName: "A",
         contactPhone: "0903 111 222",
+        insuredGroup: "0407",
       }),
     );
     if (!bank.ok || !school.ok) throw new Error("tạo dữ liệu lỗi");
@@ -344,6 +345,7 @@ describe("ca biên cấu hình: tìm nhiều từ như mgst-app, mỗi từ mộ
         wardCode: "25585",
         contactName: "A",
         contactPhone: "0903111222",
+        insuredGroup: "0407",
       }),
     );
     if (!school.ok) throw new Error(school.message);

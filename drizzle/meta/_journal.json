@@ -316,6 +316,13 @@
       "when": 1797835406205,
       "tag": "0044_school_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797933248462,
+      "tag": "0045_insured_group",
+      "breakpoints": true
     }
   ]
 }

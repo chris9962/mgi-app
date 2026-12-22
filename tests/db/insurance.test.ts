@@ -12,6 +12,7 @@ import {
   banks,
   notifications,
   photoChecks,
+  schools,
   vouchers,
   zaloMessages,
 } from "../../src/server/db/schema";
@@ -134,6 +135,32 @@ beforeAll(async () => {
 afterAll(async () => {
   await restoreRoutes();
   await cleanTestUsers();
+});
+
+describe("nhóm đối tượng bảo hiểm", () => {
+  const setGroup = (insuredGroup: "0407" | "0408") =>
+    db.update(schools).set({ insuredGroup }).where(eq(schools.id, p.schoolId));
+  const group = async (id: string) => (await orderRow(id)).insuredGroup;
+  afterAll(() => setGroup("0407"));
+
+  test("đơn nhân viên tạo và đơn học sinh tự nhận lấy nhóm của trường", async () => {
+    await setGroup("0408");
+    const o = await ordered("student");
+    const v = await insertVoucher(o.customerId);
+    const values = form("student");
+    const r = await claimInsurance({ id: o.customerId }, v.code, values, null, now);
+    if (!r.ok) throw new Error(r.message);
+    expect([await group(o.id), await group(r.id)]).toEqual(["0408", "0408"]);
+  });
+
+  test("trường đổi nhóm: đơn đã tạo giữ nhóm cũ, sửa đơn thì lấy nhóm mới", async () => {
+    await setGroup("0407");
+    const o = await ordered("student");
+    await setGroup("0408");
+    expect(await group(o.id)).toBe("0407");
+    expect(await updateOrder(viewer, o.id, form("student"), null, now)).toEqual({ ok: true });
+    expect(await group(o.id)).toBe("0408");
+  });
 });
 
 describe("CCCD của học sinh", () => {

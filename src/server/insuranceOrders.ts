@@ -47,12 +47,18 @@ type Order = typeof insuranceOrders.$inferSelect;
 // Khoá hồ sơ trước rồi mới khoá mã hoặc đơn, cùng thứ tự với xoá hồ sơ: hai thao tác chờ nhau, không khoá chéo.
 async function lockProfile(tx: Tx, customerId: string) {
   const [row] = await tx
-    .select({ customer: customers, schoolName: schools.name })
+    .select({
+      customer: customers,
+      schoolName: schools.name,
+      insuredGroup: schools.insuredGroup,
+    })
     .from(customers)
     .innerJoin(schools, eq(schools.id, customers.schoolId))
     .where(eq(customers.id, customerId))
     .for("update", { of: customers });
-  return row ? { ...row.customer, schoolName: row.schoolName } : null;
+  return row
+    ? { ...row.customer, schoolName: row.schoolName, insuredGroup: row.insuredGroup }
+    : null;
 }
 type Profile = NonNullable<Awaited<ReturnType<typeof lockProfile>>>;
 
@@ -91,6 +97,7 @@ const orderColumns = (v: InsuranceOrderValues, profile: Profile, idNumber: strin
   fullName: v.fullName,
   className: v.product === "student" ? v.className : profile.className,
   schoolName: v.product === "student" ? v.schoolName : profile.schoolName,
+  insuredGroup: profile.insuredGroup,
   phone: v.product === "student" ? profile.phone : v.phone,
   address: v.product === "student" ? "" : v.address,
   dob: v.product === "motorbike" ? null : v.dob,

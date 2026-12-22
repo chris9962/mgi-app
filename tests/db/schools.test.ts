@@ -20,6 +20,7 @@ const form = (name: string, extra: Record<string, string> = {}) =>
     wardCode: "25585",
     contactName: "Lê Thu Hương",
     contactPhone: "0903111222",
+    insuredGroup: "0407",
     ...extra,
   });
 
@@ -52,10 +53,13 @@ describe("trường", () => {
   test("sửa, đóng trường và ghi audit_log", async () => {
     const r = await createSchool(actor, form("Sửa"));
     if (!r.ok) throw new Error(r.message);
-    expect((await updateSchool(actor, r.id, form("Đã sửa"))).ok).toBe(true);
+    expect((await updateSchool(actor, r.id, form("Đã sửa", { insuredGroup: "0408" }))).ok).toBe(
+      true,
+    );
     expect((await setSchoolActive(actor, r.id, false)).ok).toBe(true);
     const [row] = await db.select().from(schools).where(eq(schools.id, r.id));
     expect(row.name).toBe(TEST_NAME + "Đã sửa");
+    expect(row.insuredGroup).toBe("0408");
     expect(row.active).toBe(false);
     const actions = (
       await db

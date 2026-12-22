@@ -164,6 +164,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     ...WARD,
     contactName: "Người liên hệ",
     contactPhone: "0903111222",
+    insuredGroup: "0407",
   };
   const bank = {
     code: "ZZCNUL2",

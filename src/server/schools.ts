@@ -4,6 +4,7 @@ import { customers, provinces, schoolClasses, schools, wards } from "./db/schema
 import { writeAudit } from "./audit";
 import { matchesEachTerm } from "./search";
 import type { SessionUser } from "@/lib/types";
+import type { InsuredGroup } from "@/lib/insurance";
 import type { SchoolFormValues } from "@/lib/schoolForm";
 
 export const PAGE_SIZE = 15;
@@ -11,6 +12,7 @@ export const PAGE_SIZE = 15;
 export type SchoolRow = {
   id: string;
   name: string;
+  insuredGroup: InsuredGroup;
   provinceCode: string;
   wardCode: string;
   wardName: string;
@@ -30,6 +32,7 @@ const SCHOOL_ID = sql.raw(`"schools"."id"`);
 const columns = {
   id: schools.id,
   name: schools.name,
+  insuredGroup: schools.insuredGroup,
   provinceCode: wards.provinceCode,
   wardCode: schools.wardCode,
   wardName: wards.name,
@@ -114,6 +117,7 @@ async function wardFails(values: SchoolFormValues): Promise<Fail | null> {
 
 const record = (values: SchoolFormValues) => ({
   name: values.name,
+  insuredGroup: values.insuredGroup,
   wardCode: values.wardCode,
   contactName: values.contactName,
   contactPhone: values.contactPhone,

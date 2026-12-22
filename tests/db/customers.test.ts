@@ -37,6 +37,7 @@ const school = async (name: string) => {
       wardCode: "25585",
       contactName: "A",
       contactPhone: "0903111222",
+      insuredGroup: "0407",
     }),
   );
   if (!r.ok) throw new Error(r.message);

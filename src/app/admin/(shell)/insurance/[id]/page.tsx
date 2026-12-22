@@ -18,6 +18,7 @@ import { UserLink } from "@/components/users/UserLink";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import {
   GENDER_LABEL,
+  INSURED_GROUP_LABEL,
   orderActions,
   ORDER_STATUS_LABEL,
   PRODUCT_LABEL,
@@ -76,6 +77,7 @@ const productItems = (o: OrderDetail): InfoItem[] =>
         o.gender ? copyable("Giới tính", GENDER_LABEL[o.gender]) : ["Giới tính", muted("Không có")],
         ...(o.idNumber ? [copyable("CCCD của học sinh", o.idNumber)] : []),
         ...(o.parentName ? [copyable("Họ tên phụ huynh", o.parentName)] : []),
+        copyable("Nhóm đối tượng bảo hiểm", INSURED_GROUP_LABEL[o.insuredGroup]),
       ]
     : [
         copyable("Địa chỉ", o.address),

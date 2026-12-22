@@ -98,6 +98,7 @@ export async function createSchool(
     ...WARD,
     contactName: "Người liên hệ",
     contactPhone: "0903111222",
+    insuredGroup: "0407",
     ...extra,
   });
   expect(r.status, JSON.stringify(r.body)).toBe(201);

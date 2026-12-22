@@ -25,6 +25,7 @@ test("Flow 3: cấu hình trường, ngân hàng, hướng dẫn, mã giới thi
       .pressSequentially("chau thanh", { delay: 60 });
     await page.getByRole("option", { name: "Xã Châu Thành" }).click();
     await form.getByLabel("Họ tên người liên hệ").fill("Lê Thu Hương");
+    await form.getByLabel("Nhóm đối tượng bảo hiểm").selectOption("0407");
     await form.getByLabel("SĐT người liên hệ").fill("0903111222");
     await form.getByRole("button", { name: "Tạo trường" }).click();
     await expect(page.getByRole("row", { name: new RegExp(SCHOOL) })).toContainText(

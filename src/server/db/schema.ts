@@ -53,6 +53,7 @@ export const permission = pgEnum("permission", [
 ]);
 export const insuranceProduct = pgEnum("insurance_product", ["motorbike", "electric", "student"]);
 export const gender = pgEnum("gender", ["male", "female"]);
+export const insuredGroup = pgEnum("insured_group", ["0407", "0408"]);
 export const bankKind = pgEnum("bank_kind", ["bank", "wallet"]);
 // staff: nhân viên bấm Thêm lớp; profile: máy chủ tạo từ Đơn vị của hồ sơ (chốt 2026-12-21).
 export const classSource = pgEnum("class_source", ["staff", "profile"]);
@@ -249,6 +250,8 @@ export const bankPhotoSlots = pgTable(
 export const schools = pgTable("schools", {
   id: id(),
   name: text("name").notNull(),
+  // Mặc định 0407: mọi trường tạo trước khi có cột này là THPT (chốt 2026-12-22).
+  insuredGroup: insuredGroup("insured_group").notNull().default("0407"),
   wardCode: text("ward_code")
     .notNull()
     .references(() => wards.code),
@@ -670,6 +673,7 @@ export const insuranceOrders = pgTable(
     fullName: text("full_name").notNull(),
     className: text("class_name").notNull(),
     schoolName: text("school_name").notNull(),
+    insuredGroup: insuredGroup("insured_group").notNull().default("0407"),
     phone: text("phone").notNull(),
     address: text("address").notNull().default(""),
     dob: date("dob"),

@@ -82,6 +82,7 @@ beforeAll(async () => {
       wardCode: "25585",
       contactName: "A",
       contactPhone: "0903111222",
+      insuredGroup: "0407",
     }),
   );
   if (!a.ok || !b.ok || !s.ok) throw new Error("dựng dữ liệu lỗi");

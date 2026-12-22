@@ -48,6 +48,7 @@ beforeAll(async () => {
       wardCode: "25585",
       contactName: "B",
       contactPhone: "0903111333",
+      insuredGroup: "0407",
     }),
   );
   if (!s.ok) throw new Error(s.message);

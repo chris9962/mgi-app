@@ -32,6 +32,7 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
       wardCode: "25585",
       contactName: "Người liên hệ",
       contactPhone: "0903111222",
+      insuredGroup: "0407",
     },
     ["name", "provinceCode", "wardCode", "contactName"],
   ],

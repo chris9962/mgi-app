@@ -197,6 +197,7 @@ test("phân quyền: gỡ quyền Trường giữa phiên thì hộp thoại đa
   await dialog.getByRole("combobox", { name: "Xã/phường" }).fill("chau thanh");
   await page.getByRole("option", { name: "Xã Châu Thành" }).click();
   await dialog.getByLabel("Họ tên người liên hệ").fill("Lê Hương");
+  await dialog.getByLabel("Nhóm đối tượng bảo hiểm").selectOption("0407");
   await dialog.getByLabel("SĐT người liên hệ").fill("0903111222");
 
   const r = await api(admin, "PATCH", `/api/admin/users/${u.id}`, {

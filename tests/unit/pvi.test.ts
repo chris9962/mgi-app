@@ -116,6 +116,7 @@ describe("dữ liệu gửi PVI", () => {
   const student = {
     ...order,
     product: "student",
+    insuredGroup: "0407",
     gender: "female",
     parentName: "Trần Văn Hùng",
     idNumber: "079210001234",
@@ -129,6 +130,7 @@ describe("dữ liệu gửi PVI", () => {
       CpId: "CP",
       ma_gdich_doitac: order.id,
       ma_sanpham: "010301",
+      ma_dd: "0407",
       ngay_batdau: "26/11/2026",
       thoihan_bh: "26/11/2027",
       StartTime: "10:10",
@@ -139,17 +141,8 @@ describe("dữ liệu gửi PVI", () => {
       sotien_bh: 50_000_000,
       tong_phi: 100_000,
       so_nguoi_tg: 1,
-      HangMuc_BH: [
-        {
-          ma_sp: "010301",
-          ma_dk: "030308",
-          sotien_bh: 50_000_000,
-          phi_bh: 100_000,
-          tyle_vat: 0,
-          phi_vat: 0,
-        },
-      ],
     });
+    expect(p).not.toHaveProperty("HangMuc_BH");
     expect(p.NguoiDinhKem).toEqual([
       expect.objectContaining({
         ho_ten: "Trần Minh Anh",
@@ -157,6 +150,8 @@ describe("dữ liệu gửi PVI", () => {
         ngay_sinh: "01/05/2009",
         cmt_hc: "079210001234",
         quan_he: "Con",
+        ma_ctrinh: "CT01",
+        QuyenLoi_DinhKem: [{ ma_dkbh: "030308", mtn: 50_000_000, phi_bh: 100_000 }],
       }),
     ]);
     expect(p.Sign).toBe(
@@ -171,8 +166,12 @@ describe("dữ liệu gửi PVI", () => {
     expect([p.khach_hang, p.NguoiMua_BH, p.NguoiDinhKem[0].quan_he]).toEqual([
       "Trần Minh Anh",
       "Trần Minh Anh",
-      "",
+      "Ban than",
     ]);
+  });
+
+  test("tai nạn học sinh: ma_dd lấy nhóm đối tượng của đơn", () => {
+    expect(studentPayload(config, { ...student, insuredGroup: "0408" }, now).ma_dd).toBe("0408");
   });
 
   test("tai nạn học sinh: thiếu ngày sinh, giới tính hoặc phí thì không gửi", () => {

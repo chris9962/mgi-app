@@ -97,6 +97,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                       school={{
                         id: s.id,
                         name: s.name,
+                        insuredGroup: s.insuredGroup,
                         provinceCode: s.provinceCode,
                         wardCode: s.wardCode,
                         contactName: s.contactName,

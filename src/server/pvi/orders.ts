@@ -16,6 +16,7 @@ const ELECTRIC_FEE_RATE = 0.25;
 // Bảo hiểm HSSV 24/24.
 const STUDENT_PRODUCT = "010301";
 const STUDENT_TERM = "030308";
+const STUDENT_PROGRAM = "CT01";
 const MOTORBIKE_MINUTES_AHEAD = 20;
 const ACCIDENT_MINUTES_AHEAD = 10;
 
@@ -125,6 +126,7 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
     Sign: pviHmac(config, [period.startDate, period.endDate, o.id]),
     ma_gdich_doitac: o.id,
     ma_sanpham: STUDENT_PRODUCT,
+    ma_dd: o.insuredGroup,
     ngay_batdau: period.startDate,
     thoihan_bh: period.endDate,
     StartTime: period.startTime,
@@ -153,18 +155,9 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
         cmt_hc: o.idNumber,
         dia_chi: "",
         dien_thoai: "",
-        quan_he: o.parentName ? "Con" : "",
-      },
-    ],
-    HangMuc_BH: [
-      {
-        ma_sp: STUDENT_PRODUCT,
-        ma_dk: STUDENT_TERM,
-        sotien_bh: sumInsured,
-        tyle_phi: 0,
-        phi_bh: fee,
-        tyle_vat: 0,
-        phi_vat: 0,
+        quan_he: o.parentName ? "Con" : "Ban than",
+        ma_ctrinh: STUDENT_PROGRAM,
+        QuyenLoi_DinhKem: [{ ma_dkbh: STUDENT_TERM, mtn: sumInsured, phi_bh: fee }],
       },
     ],
   };
