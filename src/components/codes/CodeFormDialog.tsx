@@ -21,7 +21,6 @@ export type CodeBank = {
   id: string;
   code: string;
   name: string;
-  kind: "bank" | "wallet";
   guides: { id: string; name: string }[];
 };
 
@@ -303,7 +302,7 @@ export function CodeFormDialog({
           <TextField
             name="openUrl"
             label="Link mở tài khoản trong QR"
-            required={bank?.kind === "bank"}
+            required
             value={openUrl}
             onChange={(e) => setOpenUrl(e.target.value)}
             error={errors.openUrl}

@@ -207,9 +207,9 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await expect(tab(MB)).toContainText("đã gửi");
   });
 
-  await test.step("ShopeePay giữ 4 bước: chọn ảnh, hộp chúc mừng có câu cảm ơn, bấm Để sau", async () => {
+  await test.step("ShopeePay 2 bước như ngân hàng: chọn ảnh, hộp chúc mừng có câu cảm ơn, bấm Để sau", async () => {
     await expect(tab(SPP)).toHaveAttribute("aria-selected", "true");
-    await expect(panel.getByRole("button", { name: /^Bước \d+: / })).toHaveCount(4);
+    await expect(panel.getByRole("button", { name: /^Bước \d+: / })).toHaveCount(2);
     await look(page, 2000);
     await guideStep(panel, "Gửi ảnh chụp màn hình");
     await submitPhotos(VIDEO_WALLET.code);

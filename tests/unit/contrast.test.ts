@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { GUIDE_TEXT_COLORS } from "../../src/lib/guide";
 
 const css = readFileSync(new URL("../../src/app/globals.css", import.meta.url), "utf8");
 const block = (selector: string) =>
@@ -48,27 +47,4 @@ for (const scope of [":root {", ':root[data-theme="dark"] {']) {
 test("chữ trắng trên dải băng tiền tặng ≥ 4.5 ở cả hai đầu của nền", () => {
   for (const name of ["gift", "gift-end"])
     expect(ratio(token(":root {", "on-gift"), token(":root {", name))).toBeGreaterThanOrEqual(4.5);
-});
-
-describe("tương phản WCAG AA trong hướng dẫn mở tài khoản", () => {
-  const guideCss = readFileSync(new URL("../../src/lib/guideEditor.css", import.meta.url), "utf8");
-  const value = (name: string) => {
-    const m = guideCss.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i"));
-    if (!m) throw new Error(`thiếu --${name} trong guideEditor.css`);
-    return m[1];
-  };
-  // Học sinh đọc trên nền trang và nền thẻ của bộ sáng.
-  const grounds = [
-    ["nền trang", token(":root {", "bg")],
-    ["nền thẻ", token(":root {", "card")],
-    ["nền ô soạn", value("guide-paper")],
-  ];
-  for (const { color, label } of [
-    ...GUIDE_TEXT_COLORS,
-    { color: value("guide-ink"), label: "chữ thường" },
-  ])
-    test(`${label} trên mọi nền ≥ 4.5`, () => {
-      for (const [name, ground] of grounds)
-        expect([name, ratio(color, ground) >= 4.5]).toEqual([name, true]);
-    });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { GuideForm, GuideItem, GuideSteps } from "../../src/lib/bankForm";
 import { isGuideClipKey, isImageKey } from "../../src/lib/imageKey";
-import { appLinkFor, appLinksOf, openAppTitle, storedGuideSteps } from "../../src/lib/guideSteps";
+import { openAppTitle, storedGuideSteps } from "../../src/lib/guideSteps";
 import { isMp4 } from "../../src/server/storage";
 
 const DATE = "2026-12-08";
@@ -156,35 +156,6 @@ describe("khoá clip của bước 3", () => {
     for (const brand of ["heic", "mif1", "qt  "])
       expect([brand, isMp4(ftyp(brand))]).toEqual([brand, false]);
     expect(isMp4(bytes(0xff, 0xd8, 0xff))).toBe(false);
-  });
-});
-
-describe("nút Tải app", () => {
-  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15";
-  const ANDROID = "Mozilla/5.0 (Linux; Android 14; SM-A156E) AppleWebKit/537.36 Chrome/131";
-  const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
-
-  test("Một link: máy nào cũng mở link đó", () => {
-    const links = appLinksOf({ linkKind: "one", url: ONELINK, appStoreUrl: "", googlePlayUrl: "" });
-    for (const [ua, touch] of [
-      [IPHONE, 5],
-      [ANDROID, 5],
-      [MAC, 0],
-    ] as const)
-      expect(appLinkFor(links, ua, touch)).toBe(ONELINK);
-  });
-
-  test("Hai link: iPhone, iPad mở App Store; Android, máy tính mở Google Play", () => {
-    const links = appLinksOf({
-      linkKind: "two",
-      url: "",
-      appStoreUrl: APP_STORE,
-      googlePlayUrl: PLAY,
-    });
-    expect(appLinkFor(links, IPHONE, 5)).toBe(APP_STORE);
-    expect(appLinkFor(links, MAC, 5)).toBe(APP_STORE);
-    expect(appLinkFor(links, ANDROID, 5)).toBe(PLAY);
-    expect(appLinkFor(links, MAC, 0)).toBe(PLAY);
   });
 });
 

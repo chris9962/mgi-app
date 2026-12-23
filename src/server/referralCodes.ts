@@ -210,7 +210,7 @@ const record = (v: CodeFormValues, bankCode: string) => ({
   priority: v.priority,
 });
 
-// Bước 1 của ngân hàng chỉ có nút mở link này (chốt 2026-12-16); ví giữ flow cũ nên link được để trống.
+// Bước 1 của hướng dẫn chỉ có nút mở link này (chốt 2026-12-16, ví chốt 2026-12-23).
 const OPEN_URL_MISSING = fail("Nhập link mở tài khoản trong QR", 400, "openUrl");
 
 const GUIDE_BAD = fail("Không tìm thấy hướng dẫn.", 400, "guideId");
@@ -248,14 +248,14 @@ export async function createCode(
   ip?: string | null,
 ): Promise<{ ok: true; id: string } | Fail> {
   const [bank] = await db
-    .select({ id: banks.id, code: banks.code, active: banks.active, kind: banks.kind })
+    .select({ id: banks.id, code: banks.code, active: banks.active })
     .from(banks)
     .where(eq(banks.id, values.bankId));
   if (!bank || !canManageBank(actor, values.bankId))
     return fail("Không tìm thấy ngân hàng.", 404, "bankId");
   // Hộp Thêm mã chỉ liệt kê ngân hàng đang bật; ngân hàng vừa tắt ở tab khác thì máy chủ chặn theo cùng luật.
   if (!bank.active) return fail("Ngân hàng đã tắt.", 400, "bankId");
-  if (bank.kind === "bank" && !values.openUrl) return OPEN_URL_MISSING;
+  if (!values.openUrl) return OPEN_URL_MISSING;
   if (await nameTaken(values.bankId, values.displayName)) return NAME_TAKEN;
   if (!(await schoolsOk(values.schoolIds))) return SCHOOLS_BAD;
   return db
@@ -294,10 +294,10 @@ export async function updateCode(
   const [before] = await db.select().from(referralCodes).where(eq(referralCodes.id, id));
   if (!before || !canManageBank(actor, before.bankId)) return fail("Không tìm thấy mã.", 404);
   const [bank] = await db
-    .select({ code: banks.code, kind: banks.kind })
+    .select({ code: banks.code })
     .from(banks)
     .where(eq(banks.id, before.bankId));
-  if (bank.kind === "bank" && !values.openUrl) return OPEN_URL_MISSING;
+  if (!values.openUrl) return OPEN_URL_MISSING;
   if (await nameTaken(before.bankId, values.displayName, id)) return NAME_TAKEN;
   const linked = (
     await db

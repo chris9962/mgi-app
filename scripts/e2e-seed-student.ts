@@ -155,7 +155,7 @@ export async function seedStudentEdge() {
       school(SCHOOL.mixed, NAME.schoolMixed),
     ]);
   const plainGuide = ["Tải app.", "Mở tài khoản.", "Nhập mã giới thiệu."];
-  // Ví giữ hướng dẫn có mã giới thiệu và nút Sao chép; ngân hàng chỉ còn 2 bước (chốt 2026-12-16).
+  // Bước 1 của ví hiện mã giới thiệu và nút Sao chép, của ngân hàng thì không (chốt 2026-12-23).
   const wallets: string[] = [BANK.longSpace, BANK.longWord, BANK.p1, BANK.p2];
   const banks = [
     { id: BANK.longSpace, name: NAME.bankLongSpace, guide: GUIDE_LONG },

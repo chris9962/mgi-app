@@ -144,7 +144,7 @@ describe("kho mã giới thiệu", () => {
     expect(company.error?.issues.map((i) => i.path[0])).toEqual(["giftPayer"]);
   });
 
-  test("mã của ngân hàng phải có link trong QR, mã của ví được để trống", async () => {
+  test("mã của ngân hàng và của ví đều phải có link trong QR", async () => {
     const missing = {
       ok: false,
       message: "Nhập link mở tài khoản trong QR",
@@ -159,9 +159,9 @@ describe("kho mã giới thiệu", () => {
     expect((await find(manager, "Link")).openUrl).toBe(TEST_OPEN_URL);
     await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, bankA));
     try {
-      expect(await updateCode(manager, r.id, empty)).toEqual({ ok: true });
-      expect((await createCode(manager, codeForm(bankA, "Link ví", { openUrl: "" }))).ok).toBe(
-        true,
+      expect(await updateCode(manager, r.id, empty)).toEqual(missing);
+      expect(await createCode(manager, codeForm(bankA, "Link ví", { openUrl: "" }))).toEqual(
+        missing,
       );
     } finally {
       await db.update(banks).set({ kind: "bank" }).where(eq(banks.id, bankA));

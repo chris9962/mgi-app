@@ -62,11 +62,10 @@ export default async function CodesPage({ searchParams }: { searchParams: Promis
     return `/banks/codes?${p}`;
   };
   const guides = await guideOptions(banks.map((b) => b.id));
-  const withGuides = (b: { id: string; code: string; name: string; kind: "bank" | "wallet" }) => ({
+  const withGuides = (b: { id: string; code: string; name: string }) => ({
     id: b.id,
     code: b.code,
     name: b.name,
-    kind: b.kind,
     guides: guides.filter((g) => g.bankId === b.id).map((g) => ({ id: g.id, name: g.name })),
   });
   const activeBanks = banks.filter((b) => b.active).map(withGuides);

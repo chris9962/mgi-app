@@ -1,17 +1,15 @@
 "use client";
 
 import { clsx } from "clsx";
-import { ChevronLeft, ChevronRight, Download, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { VideoLightbox } from "@/components/ui/VideoLightbox";
-import { appLinkFor, type AppLinks, type StudentGuideSteps } from "@/lib/guideSteps";
-import { GuideView } from "./GuideView";
 
 // label: chữ thường của tiêu đề cho nút số.
 export type GuideItem = { key: string; title: ReactNode; label: string; body: ReactNode };
 
-// Hướng dẫn 2 bước của ngân hàng: hàng số bước kèm nút video dính ở trên khi cuộn (phác thảo 2026-12-16).
+// Hướng dẫn 2 bước: hàng số bước kèm nút video dính ở trên khi cuộn (phác thảo 2026-12-16).
 // top: mép dưới của thanh bước và thanh tab. below: chiều cao các thanh dính che tiêu đề, không tính thanh bước vì trang đã có scroll-padding-top.
 export type PinnedTrack = { top: string; below: string; video: ReactNode };
 
@@ -189,95 +187,6 @@ function GuidePager({ items, storageKey, pinned }: PagerProps) {
   );
 }
 
-// code: ô mã của học sinh theo lựa chọn hiện hay ẩn mã; không truyền thì bước 2 chỉ có chữ.
-// showText false: tab của ngân hàng khác vẫn nằm trong trang, chỉ dựng CKEditor cho ngân hàng đang xem.
-export function guideItems(
-  steps: StudentGuideSteps,
-  appName: string | null,
-  { code, showText = true }: { code?: (showCode: boolean) => ReactNode; showText?: boolean } = {},
-): GuideItem[] {
-  const { download, code: codeStep, clip } = steps;
-  const text = (html: string) => (showText && html ? <GuideView html={html} /> : null);
-  return [
-    {
-      key: "download",
-      title: download.title,
-      label: download.title,
-      body: (
-        <>
-          {text(download.description)}
-          {download.links && <DownloadLink links={download.links} appName={appName} />}
-        </>
-      ),
-    },
-    {
-      key: "code",
-      title: codeStep.title,
-      label: codeStep.title,
-      body: (
-        <>
-          {text(codeStep.description)}
-          {code?.(codeStep.showCode)}
-        </>
-      ),
-    },
-    {
-      key: "clip",
-      title: clip.title,
-      label: clip.title,
-      body: (
-        <>
-          {text(clip.description)}
-          {clip.clipUrl && <StepClip url={clip.clipUrl} alt={clip.title} />}
-        </>
-      ),
-    },
-  ];
-}
-
-// Ô clip chỉ là ảnh bìa: bấm thì mở hộp xem clip, không phát trong bước và không mở toàn màn hình của trình duyệt (chốt 2026-12-08).
-// Không truyền width: ảnh bìa cao hết phần trống phía trên hàng nút, thấp nhất bằng bản rộng 150 px cũ (chốt 2026-12-08).
-// Đặt absolute theo chiều cao khung: đơn vị cqh trong khung flex của Chromium ra 0 (đo 2026-12-08).
-export function StepClip({ url, alt, width }: { url: string; alt: string; width?: number }) {
-  const [open, setOpen] = useState(false);
-  const cover = (
-    <button
-      type="button"
-      onClick={() => setOpen(true)}
-      aria-label={`Xem clip: ${alt}`}
-      style={width ? { width } : undefined}
-      className={clsx(
-        "aspect-[9/16] overflow-hidden rounded-[14px] border border-line bg-black",
-        width
-          ? "relative self-center"
-          : "absolute top-0 left-1/2 h-full max-h-[640px] max-w-full -translate-x-1/2",
-      )}
-    >
-      {/* #t=0.1: Safari trên iPhone chỉ vẽ khung đầu làm ảnh bìa khi có mốc thời gian. */}
-      <video
-        src={`${url}#t=0.1`}
-        preload="metadata"
-        muted
-        playsInline
-        aria-hidden
-        tabIndex={-1}
-        className="pointer-events-none size-full object-contain"
-      />
-      <span aria-hidden className="absolute inset-0 grid place-items-center">
-        <span className="grid size-12 place-items-center rounded-full bg-black/55 text-on-accent">
-          <Play size={22} className="fill-current" />
-        </span>
-      </span>
-    </button>
-  );
-  return (
-    <>
-      {width ? cover : <div className="relative min-h-[267px] flex-1">{cover}</div>}
-      {open && <VideoLightbox src={url} title={alt} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 // Nút xem video của ngân hàng, có ở mọi bước (chốt 2026-12-16). Ảnh bìa là khung đầu của video.
 export function GuideVideoButton({ url, title }: { url: string; title: string }) {
   const [open, setOpen] = useState(false);
@@ -312,32 +221,5 @@ export function GuideVideoButton({ url, title }: { url: string; title: string })
       </button>
       {open && <VideoLightbox src={url} title={title} onClose={() => setOpen(false)} />}
     </>
-  );
-}
-
-// Web học sinh mở link ngay trong trang vì tab mới để lại trang trắng sau khi sang App Store (việc #94, 2026-12-09); Xem trước của admin giữ tab mới để không rời hộp chưa lưu.
-export function DownloadLink({
-  links,
-  appName,
-  newTab = false,
-}: {
-  links: AppLinks;
-  appName: string | null;
-  newTab?: boolean;
-}) {
-  const href =
-    typeof navigator === "undefined"
-      ? appLinkFor(links, "", 0)
-      : appLinkFor(links, navigator.userAgent, navigator.maxTouchPoints);
-  return (
-    <a
-      href={href}
-      target={newTab ? "_blank" : undefined}
-      rel="noopener noreferrer"
-      className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-accent p-3.5 text-[15px] leading-[1.2] font-semibold text-on-accent hover:bg-accent-hover active:bg-accent-ink"
-    >
-      <Download size={17} aria-hidden />
-      {appName ? `Tải app ${appName}` : "Tải app"}
-    </a>
   );
 }

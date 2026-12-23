@@ -3,13 +3,8 @@
 import { clsx } from "clsx";
 import { Check, ExternalLink, ImageUp, Send } from "lucide-react";
 import { use, useRef, useState, type KeyboardEvent } from "react";
-import {
-  GuideSteps,
-  GuideVideoButton,
-  guideItems,
-  type GuideItem,
-} from "@/components/guide/GuideSteps";
-import { emptyGuideSteps, openAppTitle } from "@/lib/guideSteps";
+import { GuideSteps, GuideVideoButton, type GuideItem } from "@/components/guide/GuideSteps";
+import { openAppTitle } from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
@@ -81,11 +76,12 @@ function CodeValue({ label, copyLabel, value }: Record<"label" | "copyLabel" | "
 
 // Bước 1 của ngân hàng: link của mã giới thiệu cũng là link tải app. Mở ngay trong trang như nút Tải app (việc #94): tab mới để lại trang trắng sau khi sang App Store.
 function OpenAppBox({ bank }: { bank: StudentBank }) {
-  // Ngân hàng không hiện mã (chốt 2026-12-16), trừ VPBank: học sinh tự nhập hai mã trong app, tên mã ghi đúng chữ trên app VPBank NEO (chốt 2026-12-17).
+  // Ngân hàng không hiện mã (chốt 2026-12-16), trừ VPBank: học sinh tự nhập hai mã trong app, tên mã ghi đúng chữ trên app VPBank NEO (chốt 2026-12-17). Ví hiện cả QR và mã giới thiệu (chốt 2026-12-23).
   const showCodes = hasDaoSale(bank.bankCode);
   const daoSale = showCodes && bank.daoSale;
   const partnerCode = showCodes && bank.referralCode;
-  if (!bank.qrUrl && !bank.openUrl && !daoSale && !partnerCode) return null;
+  const walletCode = bank.kind === "wallet" && bank.referralCode;
+  if (!bank.qrUrl && !bank.openUrl && !daoSale && !partnerCode && !walletCode) return null;
   return (
     <div className={BOX}>
       {qrImage(bank)}
@@ -97,6 +93,9 @@ function OpenAppBox({ bank }: { bank: StudentBank }) {
         />
       )}
       {partnerCode && <CodeValue label="Mã đối tác" copyLabel="mã đối tác" value={partnerCode} />}
+      {walletCode && (
+        <CodeValue label="Mã giới thiệu" copyLabel="mã giới thiệu" value={walletCode} />
+      )}
       {bank.openUrl && (
         <a
           href={bank.openUrl}
@@ -111,33 +110,8 @@ function OpenAppBox({ bank }: { bank: StudentBank }) {
   );
 }
 
-// Bước Mã giới thiệu của ví. showCode false: quản trị ẩn mã, ô chỉ còn QR và nút mở link chứa trong QR.
-function CodeBox({ bank, showCode = true }: { bank: StudentBank; showCode?: boolean }) {
-  const code = showCode ? bank.referralCode : null;
-  if (!code && !bank.qrUrl && !bank.openUrl) return null;
-  return (
-    // Xếp dọc: màn 320 px không còn chỗ cho QR, mã và nút trên một hàng (đo 2026-12-08).
-    <div className={BOX}>
-      {qrImage(bank)}
-      {code && <CodeValue label="Mã giới thiệu" copyLabel="mã giới thiệu" value={code} />}
-      {bank.openUrl && (
-        <a
-          href={bank.openUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line bg-card px-3.5 text-sm font-semibold text-text hover:bg-surface"
-        >
-          <ExternalLink size={14} aria-hidden />
-          Mở link QR
-        </a>
-      )}
-    </div>
-  );
-}
-
 type PanelProps = {
   bank: StudentBank;
-  visible: boolean;
   // Thanh bước của trang, thanh tab ngân hàng: hàng số bước dính ngay dưới các thanh này.
   under: { steps: boolean; tabs: boolean };
   onSaved: () => Promise<void>;
@@ -145,7 +119,7 @@ type PanelProps = {
   onChangePhotos: () => void;
 };
 
-function BankPanel({ bank, visible, under, onSaved, onBusy, onChangePhotos }: PanelProps) {
+function BankPanel({ bank, under, onSaved, onBusy, onChangePhotos }: PanelProps) {
   const done = bank.slots.filter((s) => s.photo).length;
   const samples = bank.slots.flatMap((s, i) =>
     s.sampleUrl
@@ -205,14 +179,10 @@ function BankPanel({ bank, visible, under, onSaved, onBusy, onChangePhotos }: Pa
   const lightbox = sampleAt !== null && (
     <ImageLightbox photos={samples} startIndex={sampleAt} onClose={() => setSampleAt(null)} />
   );
-  const twoSteps = bank.kind === "bank";
   const openTitle = openAppTitle(bank.appName);
-  const items: GuideItem[] = twoSteps
-    ? [{ key: "open", title: openTitle, label: openTitle, body: <OpenAppBox bank={bank} /> }]
-    : guideItems(bank.steps ?? emptyGuideSteps(bank.appName), bank.appName, {
-        code: (showCode) => <CodeBox bank={bank} showCode={showCode} />,
-        showText: visible,
-      });
+  const items: GuideItem[] = [
+    { key: "open", title: openTitle, label: openTitle, body: <OpenAppBox bank={bank} /> },
+  ];
   // Gửi ảnh là bước cuối, đánh số tiếp theo (phác thảo 2026-12-07).
   if (bank.slots.length)
     items.push({
@@ -232,7 +202,7 @@ function BankPanel({ bank, visible, under, onSaved, onBusy, onChangePhotos }: Pa
   };
   return (
     <div className="flex flex-1 flex-col gap-2">
-      <GuideSteps items={items} storageKey={bank.id} pinned={twoSteps ? pinned : undefined} />
+      <GuideSteps items={items} storageKey={bank.id} pinned={pinned} />
       {lightbox}
     </div>
   );
@@ -415,7 +385,6 @@ export function OpenAccount({
         >
           <BankPanel
             bank={b}
-            visible={b.id === current.id}
             under={{ steps: !inDialog, tabs: tabbed }}
             onSaved={photoSaved}
             onBusy={markBusy}

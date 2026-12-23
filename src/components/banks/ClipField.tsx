@@ -1,11 +1,8 @@
 "use client";
 
-import { clsx } from "clsx";
 import { Play, Plus } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
-import { GuideEditor } from "@/components/guide/GuideEditor";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Field, inputClass } from "@/components/ui/Field";
 
 export type StepKey = "download" | "code" | "clip";
 
@@ -23,87 +20,12 @@ export type StepsDraft = {
   clip: { title: string; description: string; clipKey: string | null; clipName: string | null };
 };
 
-export const STEP_NUMBER: Record<StepKey, number> = { download: 1, code: 2, clip: 3 };
-
-export const mediaSrc = (key: string) => `/api/admin/images?key=${encodeURIComponent(key)}`;
+const mediaSrc = (key: string) => `/api/admin/images?key=${encodeURIComponent(key)}`;
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-export function StepNumberBadge({ n, muted }: { n: number; muted?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={clsx(
-        "grid size-7 flex-none place-items-center rounded-full text-sm font-bold",
-        muted ? "bg-text-3 text-bg" : "bg-accent text-on-accent",
-      )}
-    >
-      {n}
-    </span>
-  );
-}
-
-export function GuideStepCard({
-  n,
-  name,
-  title,
-  description,
-  active,
-  onActive,
-  onTitle,
-  onDescription,
-  children,
-}: {
-  n: number;
-  name: string;
-  title: string;
-  description: string;
-  active: boolean;
-  onActive: () => void;
-  onTitle: (title: string) => void;
-  onDescription: (html: string) => void;
-  children?: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section
-      aria-label={`Bước ${n} - ${name}`}
-      onFocusCapture={onActive}
-      onPointerDownCapture={onActive}
-      className={clsx(
-        "flex flex-col gap-3 rounded-2xl border bg-card p-3.5",
-        active ? "border-accent ring-1 ring-accent" : "border-line",
-      )}
-    >
-      <div className="flex items-center gap-2.5">
-        <StepNumberBadge n={n} />
-        <span className="text-[14.5px] font-bold">
-          Bước {n} - {name}
-        </span>
-      </div>
-      <Field id={`${id}-title`} label="Tiêu đề" required>
-        <input
-          id={`${id}-title`}
-          aria-required
-          value={title}
-          maxLength={200}
-          onChange={(e) => onTitle(e.target.value)}
-          className={inputClass}
-        />
-      </Field>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] text-text-2">Mô tả</span>
-        <GuideEditor label="Mô tả" html={description} onChange={onDescription} />
-      </div>
-      {children}
-    </section>
-  );
-}
-
-// label: form của ngân hàng gọi là Video hướng dẫn, bước 3 của ví gọi là Clip.
 export function ClipField({
-  label = "Clip",
   clipKey,
   clipName,
   uploading,
@@ -111,7 +33,6 @@ export function ClipField({
   onPick,
   onRemove,
 }: {
-  label?: string;
   clipKey: string | null;
   clipName: string | null;
   uploading: boolean;
@@ -124,7 +45,7 @@ export function ClipField({
   return (
     <div className="flex flex-col gap-1.5">
       <span id={`${id}-label`} className="text-[13px] text-text-2">
-        {label}
+        Video hướng dẫn
       </span>
       {clipKey ? (
         <div className="flex items-center gap-2.5">

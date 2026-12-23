@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isGuideClipKey } from "./imageKey";
 
-// Ví giữ hướng dẫn 4 bước (chốt 2026-12-08, 2026-12-16): 1 Tải app, 2 Mã giới thiệu, 3 Clip; bước 4 Gửi ảnh chụp màn hình lấy từ khung ảnh. Ngân hàng chỉ còn 2 bước và chỉ đọc clip ở đây.
+// Dạng dữ liệu của hướng dẫn 4 bước cũ. Học sinh chỉ còn thấy 2 bước (ngân hàng chốt 2026-12-16, ví chốt 2026-12-23), màn hình chỉ đọc clip ở đây.
 const StoredGuide = z.object({
   download: z.object({
     title: z.string().min(1),
@@ -40,14 +40,6 @@ export function appLinksOf(
   return download.linkKind === "two"
     ? { kind: "two", appStoreUrl: download.appStoreUrl, googlePlayUrl: download.googlePlayUrl }
     : { kind: "one", url: download.url };
-}
-
-// iPadOS báo mình là Macintosh; máy Mac không có màn cảm ứng nên maxTouchPoints là 0.
-export function appLinkFor(links: AppLinks, userAgent: string, maxTouchPoints: number) {
-  if (links.kind === "one") return links.url;
-  const apple =
-    /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
-  return apple ? links.appStoreUrl : links.googlePlayUrl;
 }
 
 // Bản gửi cho học sinh: link clip đã ký sẵn. links null: ngân hàng chưa nhập hướng dẫn, không có nút Tải app.
@@ -91,11 +83,4 @@ export const newBankGuide = (appName: string | null) => ({
     code: { ...DEFAULT_CODE_STEP },
     clip: { title: STEP_TITLES.clip, description: "", clipKey: null, clipName: null },
   } satisfies StoredGuideSteps,
-});
-
-// Chỉ có một kiểu hướng dẫn (chốt 2026-12-08): ngân hàng chưa nhập thì học sinh vẫn thấy 4 bước, nội dung để trống.
-export const emptyGuideSteps = (appName: string | null): StudentGuideSteps => ({
-  download: { title: STEP_TITLES.download(appName), description: "", links: null },
-  code: { title: STEP_TITLES.code, description: "", showCode: true },
-  clip: { title: STEP_TITLES.clip, description: "", clipUrl: null },
 });

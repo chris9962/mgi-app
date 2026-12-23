@@ -312,7 +312,7 @@ export async function closeDone(page: Page, name?: string | RegExp) {
   await expect(dialog).toHaveCount(0);
 }
 
-// Hướng dẫn chỉ hiện từng bước một: mã giới thiệu ở bước "Sao chép mã giới thiệu", khung ảnh ở bước "Gửi ảnh chụp màn hình".
+// Hướng dẫn chỉ hiện từng bước một: mã giới thiệu của ví ở bước "Mở link QR để tải app", khung ảnh ở bước "Gửi ảnh chụp màn hình".
 export const guideStep = (panel: Locator, label: string) =>
   panel.getByRole("button", { name: new RegExp(`^Bước \\d+: ${label}`) }).click();
 

@@ -242,7 +242,7 @@ test.describe("D. B3 mở tài khoản", () => {
 
     const panel = tabPanel(page);
     await expect(panel.locator('[contenteditable="true"]')).toHaveCount(0);
-    await guideStep(panel, "Sao chép mã giới thiệu");
+    await guideStep(panel, "Mở link QR");
     await expect(panel.getByText(LONG_CODE, { exact: true })).toBeVisible();
     await expectInsideScreen(
       page,
@@ -252,7 +252,7 @@ test.describe("D. B3 mở tài khoản", () => {
     expect(await open.evaluate((a: HTMLAnchorElement) => a.href)).toBe(
       "https://example.com/mo%20tai%20khoan?ref=HSB%20LONG",
     );
-    await expect(open).toHaveAttribute("target", "_blank");
+    await expect(open).not.toHaveAttribute("target");
     await guideStep(panel, "Gửi ảnh chụp màn hình");
     await expect(panel.getByText(`1. ${NAME.slotLongSpace}`)).toBeVisible();
     await expect(panel.getByText(`2. ${NAME.slotLongWord}`)).toBeVisible();
@@ -269,7 +269,7 @@ test.describe("D. B3 mở tài khoản", () => {
 
     await tab(page, NAME.bankLongWord).click();
     await expect(tab(page, NAME.bankLongWord)).toHaveAttribute("aria-selected", "true");
-    await guideStep(panel, "Sao chép mã giới thiệu");
+    await guideStep(panel, "Mở link QR");
     await expect(panel.getByRole("link", { name: "Mở link QR" })).toHaveCount(0);
     await expect(page.locator(".ck-toolbar:visible")).toHaveCount(0);
     await expectNoSideScroll(page);
@@ -327,7 +327,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
     await openAt(page, SCHOOL.long, s);
     const panel = tabPanel(page);
-    await guideStep(panel, "Sao chép mã giới thiệu");
+    await guideStep(panel, "Mở link QR");
     const copy = panel.getByRole("button", { name: "Sao chép mã giới thiệu", exact: true });
     const status = panel.locator('[aria-live="polite"]');
     await expect(status).toHaveText("");
@@ -356,7 +356,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await apiPick(request, s, [BANK.longSpace, BANK.longWord]);
     await openAt(page, SCHOOL.long, s);
     const panel = tabPanel(page);
-    await guideStep(panel, "Sao chép mã giới thiệu");
+    await guideStep(panel, "Mở link QR");
     const status = panel.locator('[aria-live="polite"]');
     await panel.getByRole("button", { name: "Sao chép mã giới thiệu", exact: true }).click();
     await expect(status).toHaveText("Không sao chép được");
@@ -381,7 +381,7 @@ test.describe("D. B3 mở tài khoản", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await tab(page, NAME.p2).click();
     const panel = tabPanel(page);
-    await guideStep(panel, "Sao chép mã giới thiệu");
+    await guideStep(panel, "Mở link QR");
     await expect(panel.getByText("HSB-P2-01")).toBeVisible();
     // Không có khung ảnh nên không có bước Gửi ảnh chụp màn hình.
     await expect(panel.locator('input[type="file"]')).toHaveCount(0);
@@ -680,8 +680,8 @@ test.describe("D. B3 mở tài khoản", () => {
     );
     await openAt(page, SCHOOL.photo, s);
     const panel = tabPanel(page);
-    // Hướng dẫn hiện từng bước: QR ở bước Sao chép mã giới thiệu, khung ảnh ở bước Gửi ảnh chụp màn hình.
-    await guideStep(panel, "Sao chép mã giới thiệu");
+    // Hướng dẫn hiện từng bước: QR và mã giới thiệu ở bước Mở link QR, khung ảnh ở bước Gửi ảnh chụp màn hình.
+    await guideStep(panel, "Mở link QR");
     const qr = panel.getByRole("img", { name: `QR mã giới thiệu ${NAME.p1}` });
     await expect(qr).toBeAttached();
     await expectBoxSize(qr, 160, 160);
