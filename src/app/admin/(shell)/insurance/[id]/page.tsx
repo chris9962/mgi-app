@@ -77,6 +77,7 @@ const productItems = (o: OrderDetail): InfoItem[] =>
         o.gender ? copyable("Giới tính", GENDER_LABEL[o.gender]) : ["Giới tính", muted("Không có")],
         ...(o.idNumber ? [copyable("CCCD của học sinh", o.idNumber)] : []),
         ...(o.parentName ? [copyable("Họ tên phụ huynh", o.parentName)] : []),
+        ...(o.address ? [copyable("Địa chỉ", o.address)] : []),
         copyable("Nhóm đối tượng bảo hiểm", INSURED_GROUP_LABEL[o.insuredGroup]),
       ]
     : [

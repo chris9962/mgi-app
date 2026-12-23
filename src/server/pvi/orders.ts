@@ -3,7 +3,7 @@ import { pviHmac, pviRequest, pviSign, PviError, requirePviConfig } from "./clie
 import type { PviConfig } from "./config";
 import { pviPeriod } from "./period";
 import { formatDay, vietnamDay } from "@/lib/dates";
-import { GENDER_LABEL, VEHICLE_TYPES } from "@/lib/insurance";
+import { GENDER_LABEL, studentAddress, VEHICLE_TYPES } from "@/lib/insurance";
 
 export type PviOrder = typeof insuranceOrders.$inferSelect;
 
@@ -15,7 +15,7 @@ const ELECTRIC_TRADE = "TỰ DO";
 const ELECTRIC_FEE_RATE = 0.25;
 // Bảo hiểm HSSV 24/24.
 const STUDENT_PRODUCT = "010301";
-const STUDENT_TERM = "030308";
+const STUDENT_TERM = "030202";
 const STUDENT_PROGRAM = "CT01";
 const MOTORBIKE_MINUTES_AHEAD = 20;
 const ACCIDENT_MINUTES_AHEAD = 10;
@@ -119,6 +119,8 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
   const period = pviPeriod({ ...o, minutesAhead: ACCIDENT_MINUTES_AHEAD, now });
   const fullName = required(o.fullName, "họ tên");
   const buyer = o.parentName || fullName;
+  // Đơn học sinh tạo trước 2026-12-23 không lưu địa chỉ.
+  const address = o.address || studentAddress(o);
   const sumInsured = whole(o.sumInsured, "số tiền bảo hiểm");
   const fee = whole(o.fee, "phí");
   return {
@@ -132,7 +134,7 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
     StartTime: period.startTime,
     EndTime: period.endTime,
     khach_hang: buyer,
-    dia_chi: "",
+    dia_chi: address,
     dien_thoai: "",
     Email: config.certificateEmail,
     NguoiMua_BH: buyer,
@@ -153,7 +155,7 @@ export function studentPayload(config: PviConfig, o: PviOrder, now: Date) {
         gioi_tinh: GENDER_LABEL[o.gender],
         ngay_sinh: formatDay(required(o.dob, "ngày sinh")),
         cmt_hc: o.idNumber,
-        dia_chi: "",
+        dia_chi: address,
         dien_thoai: "",
         quan_he: o.parentName ? "Con" : "Ban than",
         ma_ctrinh: STUDENT_PROGRAM,

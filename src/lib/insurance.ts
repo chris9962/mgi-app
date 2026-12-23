@@ -148,3 +148,7 @@ export function policyEndDate(startDate: string): string {
 
 export const defaultStartDate = (now = new Date()): string =>
   vietnamDay(new Date(now.getTime() + 24 * 3600 * 1000));
+
+// Địa chỉ mặc định của đơn học sinh, chủ dự án chốt 2026-12-23. Đơn vị không bắt buộc nên có thể trống.
+export const studentAddress = (o: { className: string; schoolName: string }): string =>
+  [o.className.trim(), o.schoolName.trim()].filter(Boolean).join(", ");

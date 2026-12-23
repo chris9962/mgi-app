@@ -21,6 +21,7 @@ import {
   INSURANCE_PRODUCTS,
   policyEndDate,
   PRODUCT_LABEL,
+  studentAddress,
   valueOnProductChange,
   vehicleTypeLabel,
   type InsuranceProduct,
@@ -59,7 +60,16 @@ const FIELDS: Record<InsuranceProduct, (keyof OrderFormState)[]> = {
     "engineNumber",
   ],
   electric: ["fullName", "phone", "address", "dob", "householdSize"],
-  student: ["fullName", "className", "schoolName", "dob", "gender", "idNumber", "parentName"],
+  student: [
+    "fullName",
+    "className",
+    "schoolName",
+    "address",
+    "dob",
+    "gender",
+    "idNumber",
+    "parentName",
+  ],
 };
 
 export function OrderDialog({
@@ -94,11 +104,18 @@ export function OrderDialog({
 }) {
   const formId = useId();
   const [values, setValues] = useState(initial);
+  // null: chưa ai sửa địa chỉ của đơn học sinh, ô đổi theo Đơn vị và Trường.
+  const [ownAddress, setOwnAddress] = useState(
+    initial.product === "student" && initial.address && initial.address !== studentAddress(initial)
+      ? initial.address
+      : null,
+  );
   const [voucherCode, setVoucherCode] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [overlap, setOverlap] = useState("");
   const [pending, setPending] = useState(false);
+  const schoolAddress = ownAddress ?? studentAddress(values);
   const set = (patch: Partial<OrderFormState>) => {
     setOverlap("");
     setValues((v) => ({ ...v, ...patch }));
@@ -106,11 +123,12 @@ export function OrderDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const sent = values.product === "student" ? { ...values, address: schoolAddress } : values;
     const body = {
       ...Object.fromEntries(
         (["product", "startDate", ...FIELDS[values.product]] as const)
           .filter((k) => !(idNumberHidden && k === "idNumber"))
-          .map((k) => [k, values[k]]),
+          .map((k) => [k, sent[k]]),
       ),
       ...(overlap ? { acceptOverlap: true } : {}),
       ...(forStudent ? { voucherCode } : {}),
@@ -277,6 +295,10 @@ export function OrderDialog({
             ) : (
               schoolField
             )}
+            {text("address", "Địa chỉ", {
+              value: schoolAddress,
+              onChange: (e) => setOwnAddress(e.target.value),
+            })}
           </>
         ) : (
           <>

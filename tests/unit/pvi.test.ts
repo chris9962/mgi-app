@@ -151,7 +151,7 @@ describe("dữ liệu gửi PVI", () => {
         cmt_hc: "079210001234",
         quan_he: "Con",
         ma_ctrinh: "CT01",
-        QuyenLoi_DinhKem: [{ ma_dkbh: "030308", mtn: 50_000_000, phi_bh: 100_000 }],
+        QuyenLoi_DinhKem: [{ ma_dkbh: "030202", mtn: 50_000_000, phi_bh: 100_000 }],
       }),
     ]);
     expect(p.Sign).toBe(
@@ -168,6 +168,19 @@ describe("dữ liệu gửi PVI", () => {
       "Trần Minh Anh",
       "Ban than",
     ]);
+  });
+
+  test("tai nạn học sinh: địa chỉ của đơn đi vào cả hai ô; đơn cũ không có địa chỉ thì ghép đơn vị và trường", () => {
+    const sent = (patch: Partial<PviOrder>) => {
+      const p = studentPayload(
+        config,
+        { ...student, className: "10A2", schoolName: "THPT A", ...patch },
+        now,
+      );
+      return [p.dia_chi, p.NguoiDinhKem[0].dia_chi];
+    };
+    expect(sent({ address: "20 Trần Phú" })).toEqual(["20 Trần Phú", "20 Trần Phú"]);
+    expect(sent({ address: "" })).toEqual(["10A2, THPT A", "10A2, THPT A"]);
   });
 
   test("tai nạn học sinh: ma_dd lấy nhóm đối tượng của đơn", () => {

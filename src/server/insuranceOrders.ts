@@ -22,6 +22,7 @@ import {
   PRODUCT_PRICE,
   PVI_MAX_DATE,
   statusLockedByPvi,
+  studentAddress,
   type OrderAction,
   type OrderStatus,
 } from "@/lib/insurance";
@@ -99,7 +100,7 @@ const orderColumns = (v: InsuranceOrderValues, profile: Profile, idNumber: strin
   schoolName: v.product === "student" ? v.schoolName : profile.schoolName,
   insuredGroup: profile.insuredGroup,
   phone: v.product === "student" ? profile.phone : v.phone,
-  address: v.product === "student" ? "" : v.address,
+  address: v.product === "student" ? v.address || studentAddress(v) : v.address,
   dob: v.product === "motorbike" ? null : v.dob,
   gender: v.product === "student" ? v.gender : null,
   parentName: v.product === "student" ? v.parentName : "",

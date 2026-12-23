@@ -296,7 +296,7 @@ describe("Tặng bảo hiểm", () => {
       "2027-11-26",
       100_000,
     ]);
-    expect([y.address, y.licensePlate, y.dob]).toEqual(["", "", "2000-05-15"]);
+    expect([y.address, y.licensePlate, y.dob]).toEqual(["11A3, THPT Bhds", "", "2000-05-15"]);
     const events = await db
       .select()
       .from(insuranceOrderEvents)

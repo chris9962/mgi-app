@@ -42,6 +42,8 @@ const studentOrder = z
     fullName: customerInfo.fullName,
     className: customerInfo.className,
     schoolName: requiredLine("Nhập tên trường", 200),
+    // Đủ chỗ cho Đơn vị 30 ký tự và tên trường 200 ký tự. Bỏ trống thì máy chủ ghi địa chỉ mặc định.
+    address: optionalLine(240),
     dob,
     gender: z.enum(GENDERS, { error: "Chọn giới tính" }),
     // Hộp Sửa đơn, Cấp lại ẩn ô này khi người nhập không có quyền xem CCCD; máy chủ dùng số của đơn.

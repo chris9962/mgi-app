@@ -7,6 +7,7 @@ import {
   ORDER_STATUSES,
   policyEndDate,
   statusLockedByPvi,
+  studentAddress,
 } from "../../src/lib/insurance";
 import {
   CancelOrderForm,
@@ -77,8 +78,11 @@ describe("ô nhập của đơn bảo hiểm", () => {
   });
 
   test("tai nạn học sinh: đơn vị được để trống; không nhận ô của loại khác", () => {
-    expect(InsuranceOrderForm.parse({ ...student, address: "x", licensePlate: "y" })).toEqual({
+    expect(
+      InsuranceOrderForm.parse({ ...student, address: " Ấp 1,  Xã A ", licensePlate: "y" }),
+    ).toEqual({
       ...base,
+      address: "Ấp 1, Xã A",
       product: "student",
       className: "11a3",
       schoolName: "THPT Trần Văn Quan",
@@ -88,6 +92,14 @@ describe("ô nhập của đơn bảo hiểm", () => {
     });
     expect(InsuranceOrderForm.parse({ ...student, className: "" })).toMatchObject({
       className: "",
+    });
+  });
+
+  test("tai nạn học sinh: địa chỉ mặc định là đơn vị và trường, đơn vị trống thì chỉ có trường", () => {
+    expect(studentAddress({ className: "11a3", schoolName: "THPT A" })).toBe("11a3, THPT A");
+    expect(studentAddress({ className: "", schoolName: "THPT A" })).toBe("THPT A");
+    expect(InsuranceOrderForm.parse({ ...student, address: undefined })).toMatchObject({
+      address: "",
     });
   });
 
