@@ -493,3 +493,27 @@ test("Trường: trình duyệt chặn clipboard thì Chép link báo không ch�
     /^attachment; filename="qr-[A-Za-z0-9-]+\.png"$/,
   );
 });
+
+test("Trường: link quay lại ở trang lớp lùi về danh sách còn nguyên từ khoá trên URL; tab chưa có trang trước thì về trang Trường", async ({
+  browser,
+}) => {
+  const admin = await asUser(browser, "zz_e2e_admin");
+  const name = "ZZE2E Quay lại giữ lọc";
+  const id = await createSchool(admin, name);
+  await searchFor(admin, name);
+  await admin.getByRole("link", { name, exact: true }).click();
+  await expect(admin).toHaveURL(new RegExp(`/schools/${id}$`));
+  await admin.locator("main").getByRole("link", { name: "Trường", exact: true }).click();
+  await expect(admin).toHaveURL(/\/schools\?q=/);
+  expect(new URL(admin.url()).searchParams.get("q")).toBe(name);
+  await expect(cellOf(admin, name)).toBeVisible();
+
+  // Trang do Playwright tự mở có about:blank đứng trước trong lịch sử; tab mở từ link thì lịch sử chỉ có một trang.
+  const [direct] = await Promise.all([
+    admin.context().waitForEvent("page"),
+    admin.evaluate((url) => void window.open(url, "_blank", "noopener"), `/schools/${id}`),
+  ]);
+  await direct.waitForLoadState("networkidle");
+  await direct.locator("main").getByRole("link", { name: "Trường", exact: true }).click();
+  await expect(direct).toHaveURL(/\/schools$/);
+});
