@@ -23,7 +23,6 @@ import { ADMIN, PHONE, STUDENT, expect, note, test, videoWorkers } from "../supp
 import { flowVideo } from "../video";
 
 const NAME = "Trần Minh Anh";
-const UNIT = "Ấp Phú Hoà";
 const PHONE_NUMBER = "0987654321";
 const PARENT_PHONE = "0912345678";
 const PARENT = "Nguyễn Văn Hùng";
@@ -119,9 +118,8 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await expect(page.getByText(VIDEO_SCHOOL.name)).toBeVisible();
   });
 
-  await test.step("Khai họ tên, đơn vị, ngày sinh, SĐT, SĐT phụ huynh", async () => {
+  await test.step("Khai họ tên, ngày sinh, SĐT, SĐT phụ huynh", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).pressSequentially(NAME, { delay: 40 });
-    await page.getByLabel("Đơn vị: Ấp | lớp").pressSequentially(UNIT, { delay: 40 });
     await page.getByLabel("Ngày sinh").fill(DOB);
     await page.getByLabel("SĐT", { exact: true }).pressSequentially(PHONE_NUMBER, { delay: 40 });
     await page.getByLabel("SĐT phụ huynh").pressSequentially(PARENT_PHONE, { delay: 40 });
@@ -222,7 +220,7 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
   });
 
   await test.step("Chờ nhân viên kiểm tra", async () => {
-    await expect(page.getByRole("heading", { name: `${NAME} - ${UNIT}` })).toBeVisible();
+    await expect(page.getByRole("heading", { name: NAME })).toBeVisible();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await look(page, 2500);
   });
@@ -343,7 +341,6 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     const photo = await certificateScreen("Tai nạn học sinh", [
       ["Số giấy chứng nhận", POLICY],
       ["Họ tên học sinh", NAME],
-      ["Lớp", UNIT],
       ["Trường", VIDEO_SCHOOL.name],
       ["Thời hạn", `${d}/${m}/${y} - ${d}/${m}/${Number(y) + 1}`],
     ]);

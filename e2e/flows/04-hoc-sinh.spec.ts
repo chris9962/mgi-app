@@ -47,7 +47,6 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp đủ ảnh t
 
   await test.step("Khai thông tin học sinh và phụ huynh", async () => {
     await page.getByLabel("Họ và tên", { exact: true }).fill(NAME);
-    await page.getByLabel("Đơn vị: Ấp | lớp").fill("11A3");
     await page.getByLabel("Ngày sinh").fill(`20/05/${new Date().getFullYear() - 16}`);
     await page.getByLabel("SĐT", { exact: true }).fill("0987 654 321");
     await page.getByLabel("SĐT phụ huynh").fill("0912 345 678");
@@ -125,7 +124,7 @@ test("Flow 4: học sinh mở link QR, chọn 2 ngân hàng, nộp đủ ảnh t
     await expect(done.getByRole("button", { name: "Mở thêm ngân hàng" })).toBeVisible();
     await done.getByRole("button", { name: "Để sau" }).click();
     await expect(done).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: `${NAME} - 11A3` })).toBeVisible();
+    await expect(page.getByRole("heading", { name: NAME })).toBeVisible();
     await expect(page.getByText("Chờ kiểm tra")).toHaveCount(2);
     await expect(page.getByText(/voucher/i)).toHaveCount(0);
     await page.reload();

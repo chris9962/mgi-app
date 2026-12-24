@@ -36,7 +36,7 @@ export function EditDetailsDialog({
     const f = new FormData(event.currentTarget);
     const raw = {
       fullName: f.get("fullName"),
-      className: f.get("className"),
+      className: f.get("className") ?? "",
       dob,
       phone: f.get("phone"),
       parentPhone: f.get("parentPhone") ?? "",
@@ -110,15 +110,18 @@ export function EditDetailsDialog({
           required={!locked}
           data-autofocus={locked ? undefined : true}
         />
-        <TextField
-          name="className"
-          label="Đơn vị: Ấp | lớp"
-          placeholder="VD: 10A2"
-          autoComplete="off"
-          defaultValue={state.customer.className}
-          error={errors.className}
-          disabled={locked}
-        />
+        {/* Chủ dự án chốt 2026-12-24: hồ sơ không có Đơn vị thì học sinh không gõ Đơn vị. */}
+        {state.customer.className && (
+          <TextField
+            name="className"
+            label="Đơn vị: Ấp | lớp"
+            placeholder="VD: 10A2"
+            autoComplete="off"
+            defaultValue={state.customer.className}
+            error={errors.className}
+            disabled={locked}
+          />
+        )}
         <DateField
           name="dob"
           label="Ngày sinh"

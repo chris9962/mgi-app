@@ -31,7 +31,6 @@ async function submittedStudent(browser: Browser): Promise<Page> {
   ).newPage();
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
   await page.getByLabel("Họ và tên", { exact: true }).fill(STUDENT);
-  await page.getByLabel("Đơn vị: Ấp | lớp").fill("12C2");
   await page.getByLabel("Ngày sinh").fill("01/01/2000");
   await page.getByLabel("SĐT", { exact: true }).fill("0977123456");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
@@ -120,7 +119,7 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
   await admin.reload();
   await markPassed(admin, "ZZE2E HS TPBank");
   await reviewer.reload();
-  await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-12C2-[23456789A-HJKMNP-Z]{4}$/);
+  await expect(zalo.locator("dd").first()).toHaveText(/^HS-NTHK-[23456789A-HJKMNP-Z]{6}$/);
   await expect(zalo.getByText("ZZE2E HS TPBank", { exact: true })).toBeVisible();
   const code = (await zalo.locator("dd").first().textContent())!.trim();
   await reviewer.goto(detail);
@@ -139,10 +138,10 @@ test("Người quản ngân hàng đánh dấu Đạt; ngân hàng Đạt thứ 
   const details = student.getByRole("dialog", { name: "Sửa thông tin" });
   await expect(details).toContainText("Hồ sơ đã duyệt, không thể thay đổi.");
   await expect(details.getByLabel("Họ và tên")).toHaveValue(STUDENT);
-  await expect(details.getByLabel("Đơn vị: Ấp | lớp")).toHaveValue("12C2");
+  await expect(details.getByLabel("Đơn vị: Ấp | lớp")).toHaveCount(0);
   await expect(details.getByLabel("Ngày sinh")).toHaveValue("01/01/2000");
   await expect(details.getByLabel("SĐT", { exact: true })).toHaveValue("0977123456");
-  for (const label of ["Họ và tên", "Đơn vị: Ấp | lớp", "Ngày sinh", "SĐT"])
+  for (const label of ["Họ và tên", "Ngày sinh", "SĐT"])
     await expect(details.getByLabel(label, { exact: true })).toBeDisabled();
   await expect(details.locator('[aria-required="true"]')).toHaveCount(0);
   await expect(details.locator('[aria-hidden="true"]', { hasText: "*" })).toHaveCount(0);

@@ -18,6 +18,7 @@ import {
   onDevice,
   withEdgeData,
   type ApiStudent,
+  type Info,
 } from "./edge-student-support";
 
 test.use(PHONE);
@@ -199,8 +200,9 @@ async function atResult(
   page: Page,
   request: import("@playwright/test").APIRequestContext,
   name: string,
+  extra: Partial<Info> = {},
 ): Promise<ApiStudent> {
-  const s = await apiCreate(request, SCHOOL.photo, info(name));
+  const s = await apiCreate(request, SCHOOL.photo, info(name, extra));
   await apiPick(request, s, [BANK.p1, BANK.p3]);
   await apiPhotos(request, s);
   await onDevice(page, device(SCHOOL.photo, s));
@@ -303,6 +305,23 @@ test("E12 hộp Sửa thông tin ở màn Kết quả: ô bắt buộc có dấu
     "true",
   );
   await expect(stars).toHaveCount(4);
+});
+
+test("E12b hồ sơ không có Đơn vị: hộp Sửa thông tin không có ô Đơn vị, lưu SĐT mới được, Đơn vị vẫn trống", async ({
+  page,
+  request,
+}) => {
+  const s = await atResult(page, request, "Sửa Thông Tin Không Lớp", { className: "" });
+  await page.getByRole("button", { name: "Sửa thông tin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sửa thông tin" });
+  await expect(dialog.getByLabel("Họ và tên", { exact: true })).toHaveValue(
+    "Sửa Thông Tin Không Lớp",
+  );
+  await expect(dialog.getByLabel("Đơn vị: Ấp | lớp")).toHaveCount(0);
+  await dialog.getByLabel("SĐT", { exact: true }).fill(`0924${String(Date.now()).slice(-6)}`);
+  await dialog.getByRole("button", { name: "Lưu" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect((await s.me()).customer.className).toBe("");
 });
 
 test("E9 ngân hàng Chờ kiểm tra: bấm dòng mở hộp Ảnh, chọn lại một ảnh thì ảnh mới thay ảnh cũ, ngân hàng vẫn Chờ kiểm tra; Esc và Xong đóng hộp", async ({

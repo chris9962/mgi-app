@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { api, apiLogin, asUser, createSchool, createUser, open } from "./edge-config-support";
-import { PHONE, fromDevice } from "./edge-student-support";
+import { ORIGIN, PHONE, STUDENT, apiCreate, fromDevice, info } from "./edge-student-support";
 
 const rows = (page: Page) => page.locator("tbody tr");
 
@@ -125,7 +125,7 @@ test("Lớp: 16 lớp chia 15 và 1; tìm theo tên lớp, tìm không ra; mã l
   );
 });
 
-test("Lớp: học sinh mở QR lớp thì bước 1 không có ô Đơn vị, tải lại vẫn ẩn, hồ sơ có Đơn vị là tên lớp; QR trường vẫn có ô; lớp đã đóng hiện màn Lớp đã đóng", async ({
+test("Lớp: học sinh mở QR lớp thì bước 1 không có ô Đơn vị, tải lại vẫn ẩn, hồ sơ có Đơn vị là tên lớp; QR trường cũng không có ô; lớp đã đóng hiện màn Lớp đã đóng", async ({
   browser,
 }) => {
   const admin = await asUser(browser, "zz_e2e_admin");
@@ -153,13 +153,15 @@ test("Lớp: học sinh mở QR lớp thì bước 1 không có ô Đơn vị, t
 
   const other = await browser.newPage(PHONE);
   await other.goto(`/t/${schoolId}`);
-  await expect(other.getByLabel("Đơn vị: Ấp | lớp")).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Thông tin" })).toBeVisible();
+  await expect(other.getByLabel("Đơn vị: Ấp | lớp")).toHaveCount(0);
   await other.goto(`/c/${closed}`);
   await expect(other.getByRole("heading", { name: "Lớp đã đóng" })).toBeVisible();
 });
 
-test("Lớp: QR trường gõ Đơn vị thì vào lớp cùng tên hay lớp mới nguồn Hồ sơ, gõ lớp đã đóng báo dưới ô; lớp có hồ sơ không có nút Sửa, Xoá; xoá lớp trống; lọc Nguồn; dòng Không có", async ({
+test("Lớp: hồ sơ gửi Đơn vị thì vào lớp cùng tên hay lớp mới nguồn Hồ sơ, Đơn vị là lớp đã đóng thì máy chủ từ chối; hồ sơ khai ở QR trường đếm ở dòng Không có; lớp có hồ sơ không có nút Sửa, Xoá; xoá lớp trống; lọc Nguồn", async ({
   browser,
+  request,
 }) => {
   const admin = await asUser(browser, "zz_e2e_admin");
   const schoolId = await createSchool(admin, "ZZE2E Lớp tự tạo");
@@ -170,27 +172,28 @@ test("Lớp: QR trường gõ Đơn vị thì vào lớp cùng tên hay lớp m�
   ).toBe(204);
   await createClass(admin, schoolId, "11A9");
 
-  const register = async (unit: string, name: string) => {
-    const student = await browser.newPage(PHONE);
-    await student.goto(`/t/${schoolId}`);
-    await student.getByLabel("Họ và tên", { exact: true }).fill(name);
-    await student.getByLabel("Đơn vị: Ấp | lớp").fill(unit);
-    await student.getByLabel("Ngày sinh").fill("01/01/2000");
-    await student.getByLabel("SĐT", { exact: true }).fill(`0923${String(Date.now()).slice(-6)}`);
-    await student.getByRole("checkbox", { name: "Đồng ý" }).check();
-    await student.getByRole("button", { name: "Tiếp tục" }).click();
-    return student;
-  };
-  const className = async (student: Page) => {
-    await expect(student.getByRole("heading", { name: "Thông tin" })).toBeHidden();
-    return (await (await fromDevice(student)).me()).customer.className;
-  };
-  expect(await className(await register("  10a9 ", "ZZE2E Học Sinh Một"))).toBe("10A9");
-  expect(await className(await register("Ấp  3", "ZZE2E Học Sinh Hai"))).toBe("Ấp 3");
-  expect(await className(await register("", "ZZE2E Học Sinh Ba"))).toBe("");
-  const refused = await register("12a9", "ZZE2E Học Sinh Bốn");
-  await expect(refused.getByText("Lớp đã đóng.")).toBeVisible();
-  await expect(refused.getByRole("heading", { name: "Thông tin" })).toBeVisible();
+  // Bước 1 không có ô Đơn vị (chốt 2026-12-24): Đơn vị của hồ sơ mới chỉ còn đi qua API.
+  const unitOf = async (unit: string, name: string) =>
+    (await (await apiCreate(request, schoolId, info(name, { className: unit }))).me()).customer
+      .className;
+  expect(await unitOf("  10a9 ", "ZZE2E Học Sinh Một")).toBe("10A9");
+  expect(await unitOf("Ấp  3", "ZZE2E Học Sinh Hai")).toBe("Ấp 3");
+  const refused = await request.post(`${STUDENT}/api/customers`, {
+    headers: ORIGIN,
+    data: { schoolId, ...info("ZZE2E Học Sinh Bốn", { className: "12a9" }), consent: true },
+  });
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toMatchObject({ message: "Lớp đã đóng.", field: "className" });
+
+  const student = await browser.newPage(PHONE);
+  await student.goto(`/t/${schoolId}`);
+  await student.getByLabel("Họ và tên", { exact: true }).fill("ZZE2E Học Sinh Ba");
+  await student.getByLabel("Ngày sinh").fill("01/01/2000");
+  await student.getByLabel("SĐT", { exact: true }).fill(`0923${String(Date.now()).slice(-6)}`);
+  await student.getByRole("checkbox", { name: "Đồng ý" }).check();
+  await student.getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(student.getByRole("heading", { name: "Thông tin" })).toBeHidden();
+  expect((await (await fromDevice(student)).me()).customer.className).toBe("");
 
   await open(admin, `/schools/${schoolId}`);
   const row10 = admin.getByRole("row", { name: /10A9/ });

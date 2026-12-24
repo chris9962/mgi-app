@@ -43,7 +43,8 @@ export function InfoForm({
   onDuplicate?: (draft: InfoDraft, zaloUrl: string) => void;
 }) {
   const start = initial ?? draft;
-  // Hồ sơ mới mở từ QR lớp: lớp có rồi nên form không có ô Đơn vị, máy chủ ghi tên lớp.
+  // Chủ dự án chốt 2026-12-24: hồ sơ mới không có ô Đơn vị, QR lớp thì máy chủ ghi tên lớp, QR trường thì Đơn vị trống. Sửa lại chỉ có ô khi hồ sơ đã có Đơn vị.
+  const unitField = Boolean(initial?.className);
   const fixedClass = school.schoolClass?.name;
   const [values, setValues] = useState(() =>
     start
@@ -142,7 +143,7 @@ export function InfoForm({
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
       <TextField label="Họ và tên" autoComplete="name" required {...field("fullName")} />
-      {fixedClass === undefined && (
+      {unitField && (
         <TextField
           label="Đơn vị: Ấp | lớp"
           placeholder="VD: 10A2"

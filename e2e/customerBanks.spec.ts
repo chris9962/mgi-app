@@ -34,7 +34,6 @@ async function studentWithTwoBanks(browser: Browser) {
   ).newPage();
   await page.goto(`/t/${E2E_STUDENT_SCHOOL_ID}`);
   await page.getByLabel("Họ và tên", { exact: true }).fill(STUDENT);
-  await page.getByLabel("Đơn vị: Ấp | lớp").fill("10A1");
   await page.getByLabel("Ngày sinh").fill("01/01/2000");
   await page.getByLabel("SĐT", { exact: true }).fill("0977555777");
   await page.getByRole("checkbox", { name: "Đồng ý" }).check();
@@ -76,7 +75,6 @@ test("Trang Ngân hàng: học sinh chọn 2 ngân hàng ra 2 dòng, lọc theo 
   await expect(rowsOf(admin).nth(0)).toContainText("HS-VPBANK-01");
   await expect(rowsOf(admin).nth(0)).toContainText("Đang tạo");
   await expect(rowsOf(admin).nth(1)).toContainText("ZZE2E HS TPBank");
-  await expect(rowsOf(admin).nth(1)).toContainText("10A1");
 
   await admin.getByRole("button", { name: "Bộ lọc" }).click();
   await admin

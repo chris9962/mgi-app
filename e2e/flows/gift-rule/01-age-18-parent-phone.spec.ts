@@ -15,7 +15,6 @@ import { MB, TPB, adminRequest, look, openStudent, review, show, vietnamDayShift
 
 const NEW = {
   fullName: "Lâm Bảo Ngọc",
-  className: "12A2",
   phone: "0935112233",
   parent: "0908445566",
 };
@@ -44,7 +43,7 @@ test("Ngày sinh quyết định ô SĐT phụ huynh và số nhận mã voucher
   const full18 = vietnamDayShift(18);
   const under18 = vietnamDayShift(18, 1);
 
-  await test.step("Mở web của trường, khai họ tên, lớp", async () => {
+  await test.step("Mở web của trường, khai họ tên", async () => {
     await page.addInitScript(
       ({ origin, school }) => {
         if (location.origin === origin && !localStorage.getItem("mgi.schoolId"))
@@ -57,7 +56,6 @@ test("Ngày sinh quyết định ô SĐT phụ huynh và số nhận mã voucher
     await page
       .getByLabel("Họ và tên", { exact: true })
       .pressSequentially(NEW.fullName, { delay: 40 });
-    await page.getByLabel("Đơn vị: Ấp | lớp").pressSequentially(NEW.className, { delay: 40 });
   });
 
   await test.step("Sinh đúng ngày này 18 năm trước: không có ô SĐT phụ huynh", async () => {
