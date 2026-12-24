@@ -18,6 +18,7 @@ import {
   guideStep,
   qrCamera,
   tabPanel,
+  watchGuideVideo,
 } from "../../edge-student-support";
 import { ADMIN, PHONE, STUDENT, expect, note, test, videoWorkers } from "../support";
 import { flowVideo } from "../video";
@@ -152,6 +153,12 @@ test("Toàn bộ flow của học sinh", async ({ page, playwright }) => {
     await look(page, 2500);
     await page.getByRole("button", { name: "Tiếp tục" }).click();
     await expect(page.getByRole("heading", { name: "Mở tài khoản" })).toBeVisible();
+  });
+
+  await test.step("MB Bank: màn video hướng dẫn tự mở, xem hết mới đóng được", async () => {
+    await expect(page.getByRole("dialog", { name: /Video hướng dẫn/ })).toBeVisible();
+    await look(page, 2500);
+    await watchGuideVideo(page);
   });
 
   await test.step("MB Bank: bước 1 mở link QR để tải app", async () => {

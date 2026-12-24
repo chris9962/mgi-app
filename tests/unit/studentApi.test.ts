@@ -60,4 +60,12 @@ describe("token gửi kèm request của web học sinh", () => {
     expect(sent()[0].has("authorization")).toBe(false);
     expect(sent()[0].has("x-customer-id")).toBe(false);
   });
+
+  test("keepalive: request gửi lúc bấm Mở link QR vẫn tới máy chủ khi trang đã rời đi", async () => {
+    writeTab(sessionStorage, { customerId: ANH.id });
+    const body = { customerBankId: SCHOOL, step: "link" };
+    await studentApi("POST", "/api/customers/me/guide", body, { keepalive: true });
+    await studentApi("POST", "/api/customers/me/guide", body);
+    expect(fetchSpy.mock.calls.map(([, init]) => init?.keepalive)).toEqual([true, undefined]);
+  });
 });

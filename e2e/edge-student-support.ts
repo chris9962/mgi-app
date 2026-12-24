@@ -313,8 +313,42 @@ export async function closeDone(page: Page, name?: string | RegExp) {
 }
 
 // Hướng dẫn chỉ hiện từng bước một: mã giới thiệu của ví ở bước "Mở link QR để tải app", khung ảnh ở bước "Gửi ảnh chụp màn hình".
-export const guideStep = (panel: Locator, label: string) =>
-  panel.getByRole("button", { name: new RegExp(`^Bước \\d+: ${label}`) }).click();
+// Bước Gửi ảnh khoá tới khi bấm Mở link QR (chốt 2026-12-24). Link mở ngay trong trang: trả 204 để trình duyệt ở lại trang và lượt test không gọi ra ngoài.
+export async function guideStep(panel: Locator, label: string) {
+  const step = panel.getByRole("button", { name: new RegExp(`^Bước \\d+: ${label}`) });
+  if (await step.isDisabled()) {
+    const link = panel.getByRole("link", { name: "Mở link QR" });
+    const href = await link.evaluate((a: HTMLAnchorElement) => a.href);
+    await panel.page().route(
+      (url) => url.href === href,
+      (route) => route.fulfill({ status: 204 }),
+    );
+    await link.click();
+  }
+  await step.click();
+}
+
+// Màn video hướng dẫn tự mở ở bước 1 (chốt 2026-12-24): bấm phát, chờ video chạy hết rồi đóng. rate: lượt test tua nhanh, không có thanh tua nên chỉ đổi được tốc độ.
+export async function watchGuideVideo(page: Page, rate = 16) {
+  const dialog = page.getByRole("dialog", { name: /^Video hướng dẫn/ });
+  const clip = dialog.locator("video");
+  const close = dialog.getByRole("button", { name: "Đóng" });
+  const loaded = async () =>
+    (await clip.count()) > 0 && (await clip.evaluate((v: HTMLVideoElement) => v.readyState > 0));
+  // Trình duyệt không phát được clip thì màn báo Không tải được video và nút Đóng bấm được ngay.
+  await expect
+    .poll(async () => (await close.isEnabled()) || (await loaded()), { timeout: 30_000 })
+    .toBe(true);
+  if (!(await close.isEnabled())) {
+    await dialog.getByRole("button", { name: "Phát video" }).click();
+    await clip.evaluate((v: HTMLVideoElement, r) => {
+      v.playbackRate = r;
+    }, rate);
+    await expect(close).toBeEnabled({ timeout: 120_000 });
+  }
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+}
 
 // Khung cuối có ảnh thì hộp chúc mừng tự mở; Radix Dialog ẩn phần còn lại khỏi cây trợ năng nên tìm tab đang mở bằng CSS.
 export const tabPanel = (page: Page) => page.locator('[role="tabpanel"]:not([hidden])');

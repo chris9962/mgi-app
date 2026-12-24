@@ -5,9 +5,16 @@ import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { VideoLightbox } from "@/components/ui/VideoLightbox";
+import { reachableStep } from "@/lib/guideSteps";
 
-// label: chữ thường của tiêu đề cho nút số.
-export type GuideItem = { key: string; title: ReactNode; label: string; body: ReactNode };
+// label: chữ thường của tiêu đề cho nút số. locked: bước chưa vào được, nút Tiếp tục, số bước và vuốt ngang cùng khoá.
+export type GuideItem = {
+  key: string;
+  title: ReactNode;
+  label: string;
+  body: ReactNode;
+  locked?: boolean;
+};
 
 // Hướng dẫn 2 bước: hàng số bước kèm nút video dính ở trên khi cuộn (phác thảo 2026-12-16).
 // top: mép dưới của thanh bước và thanh tab. below: chiều cao các thanh dính che tiêu đề, không tính thanh bước vì trang đã có scroll-padding-top.
@@ -52,16 +59,18 @@ function savedIndex(storageKey?: string): number {
 const SWIPE_PX = 60;
 
 function GuidePager({ items, storageKey, pinned }: PagerProps) {
-  const [index, setIndex] = useState(() => savedIndex(storageKey));
+  const locked = items.map((it) => Boolean(it.locked));
+  // Chỉnh bước đã nhớ ngay lúc dựng: để nguyên thì bước vừa mở khoá kéo màn sang bước đó khi học sinh chưa bấm Tiếp tục.
+  const [index, setIndex] = useState(() => reachableStep(locked, savedIndex(storageKey)));
   const [back, setBack] = useState(false);
   const track = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
-  const at = Math.min(Math.max(index, 0), items.length - 1);
+  const at = reachableStep(locked, index);
   const item = items[at];
 
   function go(to: number) {
-    if (to < 0 || to >= items.length || to === at) return;
+    if (to < 0 || to >= items.length || to === at || locked[to]) return;
     setBack(to < at);
     setIndex(to);
     if (storageKey)
@@ -110,8 +119,9 @@ function GuidePager({ items, storageKey, pinned }: PagerProps) {
             type="button"
             aria-label={`Bước ${i + 1}: ${it.label}`}
             aria-current={i === at ? "step" : undefined}
+            disabled={locked[i]}
             onClick={() => go(i)}
-            className="grid size-11 flex-none place-items-center rounded-full"
+            className="grid size-11 flex-none place-items-center rounded-full disabled:cursor-not-allowed disabled:opacity-45"
           >
             <span
               aria-hidden
@@ -176,7 +186,7 @@ function GuidePager({ items, storageKey, pinned }: PagerProps) {
             <span />
           )}
           {at < items.length - 1 && (
-            <Button onClick={() => go(at + 1)}>
+            <Button disabled={locked[at + 1]} onClick={() => go(at + 1)}>
               Tiếp tục
               <ChevronRight size={16} aria-hidden />
             </Button>

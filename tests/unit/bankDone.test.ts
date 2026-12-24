@@ -20,6 +20,8 @@ const bank = (
   status,
   failReason: "",
   added,
+  videoWatched: false,
+  linkOpened: false,
   bankCode: "",
   referralCode: "",
   daoSale: "",

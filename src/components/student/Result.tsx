@@ -363,6 +363,7 @@ export function Result({
           key={addKey}
           state={state}
           start={adding}
+          holdVideo={Boolean(done) || holdDone}
           onClose={() => setAdding(null)}
           onChange={onChange}
         />

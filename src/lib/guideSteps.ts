@@ -62,6 +62,18 @@ export const DEFAULT_CODE_STEP = {
 export const openAppTitle = (appName: string | null) =>
   appName ? `Mở link QR để tải app ${appName}` : "Mở link QR để tải app";
 
+// Bước khoá không vào được bằng nút, số bước, vuốt ngang hay bước trình duyệt đã nhớ (chốt 2026-12-24).
+export function reachableStep(locked: boolean[], index: number): number {
+  let at = Math.min(Math.max(index, 0), locked.length - 1);
+  while (at > 0 && locked[at]) at -= 1;
+  return at;
+}
+
+export function clipClock(seconds: number): string {
+  const total = Number.isFinite(seconds) ? Math.round(seconds) : 0;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
 // Tiêu đề mẫu chép từ phác thảo 2026-12-07: ô Tiêu đề điền sẵn ở trang quản lý, và là tiêu đề học sinh thấy khi ngân hàng chưa nhập hướng dẫn.
 export const STEP_TITLES = {
   download: (appName: string | null) => (appName ? `Tải ứng dụng ${appName}` : "Tải ứng dụng"),

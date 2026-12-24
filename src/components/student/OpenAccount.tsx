@@ -4,11 +4,13 @@ import { clsx } from "clsx";
 import { Check, ExternalLink, ImageUp, Send } from "lucide-react";
 import { use, useRef, useState, type KeyboardEvent } from "react";
 import { GuideSteps, GuideVideoButton, type GuideItem } from "@/components/guide/GuideSteps";
+import { RequiredVideo } from "@/components/guide/RequiredVideo";
 import { openAppTitle } from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
+import type { GuideProgressStep } from "@/lib/customerForm";
 import { hasDaoSale } from "@/lib/daoSale";
 import { studentApi } from "@/lib/studentApi";
 import {
@@ -75,7 +77,7 @@ function CodeValue({ label, copyLabel, value }: Record<"label" | "copyLabel" | "
 }
 
 // Bước 1 của ngân hàng: link của mã giới thiệu cũng là link tải app. Mở ngay trong trang như nút Tải app (việc #94): tab mới để lại trang trắng sau khi sang App Store.
-function OpenAppBox({ bank }: { bank: StudentBank }) {
+function OpenAppBox({ bank, onOpenLink }: { bank: StudentBank; onOpenLink: () => void }) {
   // Ngân hàng không hiện mã (chốt 2026-12-16), trừ VPBank: học sinh tự nhập hai mã trong app, tên mã ghi đúng chữ trên app VPBank NEO (chốt 2026-12-17). Ví hiện cả QR và mã giới thiệu (chốt 2026-12-23).
   const showCodes = hasDaoSale(bank.bankCode);
   const daoSale = showCodes && bank.daoSale;
@@ -100,6 +102,7 @@ function OpenAppBox({ bank }: { bank: StudentBank }) {
         <a
           href={bank.openUrl}
           rel="noopener noreferrer"
+          onClick={onOpenLink}
           className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-accent p-3.5 text-[15px] leading-[1.2] font-semibold text-on-accent hover:bg-accent-hover active:bg-accent-ink"
         >
           <ExternalLink size={17} aria-hidden />
@@ -114,12 +117,14 @@ type PanelProps = {
   bank: StudentBank;
   // Thanh bước của trang, thanh tab ngân hàng: hàng số bước dính ngay dưới các thanh này.
   under: { steps: boolean; tabs: boolean };
+  // Tab của ngân hàng đang hiện và không có hộp nào khác đang mở: màn video hướng dẫn được tự mở.
+  autoVideo: boolean;
   onSaved: () => Promise<void>;
   onBusy: (slotId: string, busy: boolean) => void;
   onChangePhotos: () => void;
 };
 
-function BankPanel({ bank, under, onSaved, onBusy, onChangePhotos }: PanelProps) {
+function BankPanel({ bank, under, autoVideo, onSaved, onBusy, onChangePhotos }: PanelProps) {
   const done = bank.slots.filter((s) => s.photo).length;
   const samples = bank.slots.flatMap((s, i) =>
     s.sampleUrl
@@ -134,6 +139,9 @@ function BankPanel({ bank, under, onSaved, onBusy, onChangePhotos }: PanelProps)
       : [],
   );
   const [sampleAt, setSampleAt] = useState<number | null>(null);
+  // Máy chủ nhớ hai bước này theo hồ sơ và ngân hàng; state giữ kết quả của lần bấm trên màn này tới khi hồ sơ tải lại.
+  const [videoClosed, setVideoClosed] = useState(false);
+  const [linkTapped, setLinkTapped] = useState(false);
   if (!isOpen(bank)) {
     const sent = SENT[bank.status as Exclude<CustomerBankStatus, "selected">];
     return (
@@ -180,8 +188,42 @@ function BankPanel({ bank, under, onSaved, onBusy, onChangePhotos }: PanelProps)
     <ImageLightbox photos={samples} startIndex={sampleAt} onClose={() => setSampleAt(null)} />
   );
   const openTitle = openAppTitle(bank.appName);
+  const clipUrl = bank.steps?.clip.clipUrl;
+  const videoTitle = `Video hướng dẫn mở tài khoản ${bank.name}`;
+  // keepalive: nút Mở link QR rời trang ngay sau cú bấm.
+  const mark = (step: GuideProgressStep) =>
+    void studentApi(
+      "POST",
+      "/api/customers/me/guide",
+      { customerBankId: bank.id, step },
+      { keepalive: true },
+    );
   const items: GuideItem[] = [
-    { key: "open", title: openTitle, label: openTitle, body: <OpenAppBox bank={bank} /> },
+    {
+      key: "open",
+      title: openTitle,
+      label: openTitle,
+      body: (
+        <>
+          <OpenAppBox
+            bank={bank}
+            onOpenLink={() => {
+              setLinkTapped(true);
+              mark("link");
+            }}
+          />
+          {/* Nằm trong bước 1: màn video chỉ tự mở khi học sinh đang ở bước này. */}
+          {clipUrl && autoVideo && !bank.videoWatched && !videoClosed && (
+            <RequiredVideo
+              src={clipUrl}
+              title={videoTitle}
+              onWatched={() => mark("video")}
+              onClose={() => setVideoClosed(true)}
+            />
+          )}
+        </>
+      ),
+    },
   ];
   // Gửi ảnh là bước cuối, đánh số tiếp theo (phác thảo 2026-12-07).
   if (bank.slots.length)
@@ -190,15 +232,14 @@ function BankPanel({ bank, under, onSaved, onBusy, onChangePhotos }: PanelProps)
       title: `Gửi ảnh chụp màn hình ${done}/${bank.slots.length}`,
       label: "Gửi ảnh chụp màn hình",
       body: photoList,
+      // Mã không có link thì không có nút Mở link QR để bấm: không khoá.
+      locked: Boolean(bank.openUrl) && !bank.linkOpened && !linkTapped,
     });
   const tabsHeight = under.tabs ? "3.75rem" : "0rem";
-  const clipUrl = bank.steps?.clip.clipUrl;
   const pinned = {
     top: `calc(${under.steps ? "var(--steps-h)" : "0rem"} + ${tabsHeight})`,
     below: `calc(${tabsHeight} + 4.25rem)`,
-    video: clipUrl && (
-      <GuideVideoButton url={clipUrl} title={`Video hướng dẫn mở tài khoản ${bank.name}`} />
-    ),
+    video: clipUrl && <GuideVideoButton url={clipUrl} title={videoTitle} />,
   };
   return (
     <div className="flex flex-1 flex-col gap-2">
@@ -209,11 +250,13 @@ function BankPanel({ bank, under, onSaved, onBusy, onChangePhotos }: PanelProps)
 }
 
 // inDialog: trong hộp Mở thêm ngân hàng; thanh 2 bước và nút Đóng của hộp thay hai nút Quay lại chọn ngân hàng, Không mở thêm ngân hàng.
+// holdVideo: hộp chúc mừng, hộp Nhận quà hoặc hộp Điều khoản đang mở thì màn video hướng dẫn chờ, mở sau khi hộp đó đóng.
 // onBackToBanks: trong hộp, bỏ ngân hàng chưa gửi xong thì về bước chọn ngân hàng của hộp.
 type Props = {
   state: StudentState;
   inDialog?: boolean;
   startBank?: string;
+  holdVideo?: boolean;
   onChange: () => Promise<void>;
   onEdit: () => Promise<string | null>;
   onBackToBanks?: () => Promise<void>;
@@ -223,6 +266,7 @@ export function OpenAccount({
   state,
   inDialog,
   startBank,
+  holdVideo,
   onChange,
   onEdit,
   onBackToBanks,
@@ -386,6 +430,7 @@ export function OpenAccount({
           <BankPanel
             bank={b}
             under={{ steps: !inDialog, tabs: tabbed }}
+            autoVideo={b.id === current.id && !holdVideo}
             onSaved={photoSaved}
             onBusy={markBusy}
             onChangePhotos={() => setPhotosOf(b.id)}

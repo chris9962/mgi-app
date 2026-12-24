@@ -60,6 +60,9 @@ export type StudentBank = {
   failReason: string;
   // Chọn từ màn Kết quả: mở trong hộp Mở thêm ngân hàng.
   added: boolean;
+  // Bước 1 của hướng dẫn (chốt 2026-12-24): chưa xem hết video thì màn video tự mở, chưa bấm Mở link QR thì bước Gửi ảnh khoá.
+  videoWatched: boolean;
+  linkOpened: boolean;
   referralCode: string;
   daoSale: string;
   qrUrl: string | null;

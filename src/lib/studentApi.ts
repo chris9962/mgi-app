@@ -15,6 +15,7 @@ function tabProfile(): DeviceProfile | null {
 const GONE = { ok: false, status: 401, message: "Không tìm thấy hồ sơ trên máy này." } as const;
 
 // as: hồ sơ khác hồ sơ của tab (Xoá khỏi máy ở một dòng của hộp hồ sơ); false: route không cần hồ sơ.
+// keepalive: request gửi lúc bấm link rời trang, trình duyệt vẫn gửi xong sau khi trang đã đóng.
 export async function studentApi<T = null>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   url: string,
@@ -22,7 +23,12 @@ export async function studentApi<T = null>(
   {
     as = tabProfile(),
     headers: extra,
-  }: { as?: DeviceProfile | null | false; headers?: Record<string, string> } = {},
+    keepalive,
+  }: {
+    as?: DeviceProfile | null | false;
+    headers?: Record<string, string>;
+    keepalive?: boolean;
+  } = {},
 ): Promise<StudentResult<T>> {
   if (as === null) return GONE;
   const headers: Record<string, string> = { ...extra };
@@ -39,6 +45,7 @@ export async function studentApi<T = null>(
       headers,
       body: body === undefined ? undefined : form ? body : JSON.stringify(body),
       cache: "no-store",
+      keepalive,
     });
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     if (res.ok) return { ok: true, data: data as T };

@@ -464,6 +464,9 @@ export const customerBanks = pgTable(
     status: customerBankStatus("status").notNull().default("selected"),
     // Chọn từ màn Kết quả sau khi đã gửi kiểm tra: web mở dòng này trong hộp Mở thêm ngân hàng, không về thanh 3 bước.
     added: boolean("added").notNull().default(false),
+    // Bước 1 của hướng dẫn (chốt 2026-12-24): chưa xem hết video thì màn video tự mở, chưa bấm Mở link QR thì bước Gửi ảnh khoá.
+    videoWatchedAt: at("video_watched_at"),
+    linkOpenedAt: at("link_opened_at"),
     submittedAt: at("submitted_at"),
     reviewedAt: at("reviewed_at"),
     reviewedBy: uuid("reviewed_by").references(() => users.id),

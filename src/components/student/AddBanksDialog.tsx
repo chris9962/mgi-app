@@ -85,11 +85,13 @@ function SheetSteps({
 export function AddBanksDialog({
   state,
   start,
+  holdVideo,
   onClose,
   onChange,
 }: {
   state: StudentState;
   start: AddStart;
+  holdVideo: boolean;
   onClose: () => void;
   onChange: () => Promise<void>;
 }) {
@@ -149,6 +151,7 @@ export function AddBanksDialog({
               state={{ ...state, banks }}
               inDialog
               startBank={startBank}
+              holdVideo={holdVideo}
               onChange={onChange}
               onEdit={noEdit}
               onBackToBanks={async () => {

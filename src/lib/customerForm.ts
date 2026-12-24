@@ -96,6 +96,14 @@ export const BankChoiceForm = z.object(
 
 export const PhotoTargetForm = z.object({ customerBankId: uuid(), slotId: uuid() }, { error: BAD });
 
+// video: học sinh xem hết video hướng dẫn. link: học sinh bấm Mở link QR.
+export const GUIDE_PROGRESS_STEPS = ["video", "link"] as const;
+export type GuideProgressStep = (typeof GUIDE_PROGRESS_STEPS)[number];
+export const GuideProgressForm = z.object(
+  { customerBankId: uuid(), step: z.enum(GUIDE_PROGRESS_STEPS, { error: BAD }) },
+  { error: BAD },
+);
+
 // Mã sai dạng vẫn đi tới máy chủ: máy chủ trả "Link đã hết hạn" như mã không có.
 export const LoginLinkForm = z.object(
   { code: z.string({ error: BAD }).max(100, BAD) },

@@ -45,6 +45,7 @@ import type {
   CustomerFormValues,
   CustomerSelfEditInput,
   CustomerSelfEditValues,
+  GuideProgressStep,
 } from "@/lib/customerForm";
 import { voucherPhone } from "@/lib/customerForm";
 import type { GiftPayer } from "@/lib/codeForm";
@@ -549,6 +550,25 @@ export async function reserveBanks(
   });
 }
 
+// Không ghi audit_log như nộp ảnh: đây là bước học sinh tự làm trên máy mình, không đổi hồ sơ.
+export async function markGuideProgress(
+  customer: Customer,
+  input: { customerBankId: string; step: GuideProgressStep },
+): Promise<{ ok: true } | Fail> {
+  const column = input.step === "video" ? customerBanks.videoWatchedAt : customerBanks.linkOpenedAt;
+  const own = and(
+    eq(customerBanks.id, input.customerBankId),
+    eq(customerBanks.customerId, customer.id),
+  );
+  const [row] = await db.select({ id: customerBanks.id }).from(customerBanks).where(own);
+  if (!row) return fail("Không tìm thấy ngân hàng.", 404);
+  await db
+    .update(customerBanks)
+    .set(input.step === "video" ? { videoWatchedAt: new Date() } : { linkOpenedAt: new Date() })
+    .where(and(own, isNull(column)));
+  return { ok: true };
+}
+
 async function chosenBanks(customer: Customer, store: PhotoStore): Promise<StudentBank[]> {
   const rows = await db
     .select({
@@ -562,6 +582,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       status: customerBanks.status,
       failReason: customerBanks.failReason,
       added: customerBanks.added,
+      videoWatchedAt: customerBanks.videoWatchedAt,
+      linkOpenedAt: customerBanks.linkOpenedAt,
       referralCode: customerBanks.referralCode,
       daoSale: customerBanks.daoSale,
       guideId: customerBanks.guideId,
@@ -626,6 +648,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       status: r.status,
       failReason: r.status === "failed" ? r.failReason : "",
       added: r.added,
+      videoWatched: r.videoWatchedAt !== null,
+      linkOpened: r.linkOpenedAt !== null,
       referralCode: r.status === "selected" ? r.referralCode : "",
       daoSale: r.status === "selected" ? r.daoSale : "",
       qrUrl: r.status === "selected" ? await sign(r.qrKey) : null,

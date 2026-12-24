@@ -5,6 +5,7 @@ import {
   CustomerEditForm,
   CustomerForm,
   CustomerSelfEditForm,
+  GuideProgressForm,
   PhotoTargetForm,
   isUnder18,
   needsParentPhone,
@@ -42,6 +43,9 @@ describe("câu báo lỗi của form học sinh", () => {
     ["nộp ảnh: thiếu hết", PhotoTargetForm, {}],
     ["nộp ảnh: khung sai", PhotoTargetForm, { customerBankId: UUID, slotId: "y" }],
     ["nộp ảnh: không phải chuỗi", PhotoTargetForm, { customerBankId: null, slotId: 5 }],
+    ["bước hướng dẫn: thiếu hết", GuideProgressForm, {}],
+    ["bước hướng dẫn: id sai", GuideProgressForm, { customerBankId: "x", step: "video" }],
+    ["bước hướng dẫn: bước lạ", GuideProgressForm, { customerBankId: UUID, step: "photos" }],
   ];
   for (const [name, schema, input] of cases) {
     test(`${name}: mọi câu báo lỗi là tiếng Việt`, () => {
@@ -50,6 +54,16 @@ describe("câu báo lỗi của form học sinh", () => {
       for (const m of list) expect(m).toMatch(VIETNAMESE);
     });
   }
+});
+
+describe("ghi bước hướng dẫn đã làm", () => {
+  test("nhận đúng hai bước: xem hết video, bấm Mở link QR", () => {
+    for (const step of ["video", "link"] as const)
+      expect(GuideProgressForm.parse({ customerBankId: UUID, step })).toEqual({
+        customerBankId: UUID,
+        step,
+      });
+  });
 });
 
 describe("ô Đơn vị: Ấp | lớp", () => {

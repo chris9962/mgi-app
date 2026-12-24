@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { GuideForm, GuideItem, GuideSteps } from "../../src/lib/bankForm";
 import { isGuideClipKey, isImageKey } from "../../src/lib/imageKey";
-import { openAppTitle, storedGuideSteps } from "../../src/lib/guideSteps";
+import { clipClock, openAppTitle, reachableStep, storedGuideSteps } from "../../src/lib/guideSteps";
 import { isMp4 } from "../../src/server/storage";
 
 const DATE = "2026-12-08";
@@ -186,5 +186,25 @@ describe("form Hướng dẫn của ngân hàng chỉ có tên, video và ảnh 
   test("tiêu đề bước 1 tự ghi tên app của ngân hàng", () => {
     expect(openAppTitle("MB Bank")).toBe("Mở link QR để tải app MB Bank");
     expect(openAppTitle(null)).toBe("Mở link QR để tải app");
+  });
+});
+
+describe("bước 1 phải xem hết video và bấm Mở link QR", () => {
+  test("bước khoá không vào được: bước đã nhớ lùi về bước mở gần nhất phía trước", () => {
+    expect(reachableStep([false, true], 1)).toBe(0);
+    expect(reachableStep([false, false], 1)).toBe(1);
+    expect(reachableStep([false, true, true], 2)).toBe(0);
+  });
+  test("bước đã nhớ nằm ngoài danh sách thì về bước gần nhất còn có", () => {
+    expect(reachableStep([false, false], 7)).toBe(1);
+    expect(reachableStep([false, false], -1)).toBe(0);
+    expect(reachableStep([false, true], 7)).toBe(0);
+  });
+  test("đồng hồ của video ghi phút:giây, chưa biết độ dài thì ghi 0:00", () => {
+    expect(clipClock(18.4)).toBe("0:18");
+    expect(clipClock(56.83)).toBe("0:57");
+    expect(clipClock(75)).toBe("1:15");
+    expect(clipClock(NaN)).toBe("0:00");
+    expect(clipClock(Infinity)).toBe("0:00");
   });
 });

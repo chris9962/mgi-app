@@ -755,6 +755,7 @@ function Profile({
   const { status } = state.customer;
   if (!state.school.active && status === "new") return <AppHead shown title="Trường đã đóng" />;
   const giftTarget = giftFor && state.gifts.find((g) => !g.claim && g.bankId === giftFor.bankId);
+  const holdVideo = Boolean(done || giftTarget) || state.needsConsent;
   const gift = giftTarget && (
     <GiftDialog
       key={giftTarget.bankId}
@@ -778,13 +779,25 @@ function Profile({
         />
       );
     case "banks_selected":
-      return <OpenAccount state={state} onChange={() => onChange()} onEdit={onEdit} />;
+      return (
+        <OpenAccount
+          state={state}
+          holdVideo={holdVideo}
+          onChange={() => onChange()}
+          onEdit={onEdit}
+        />
+      );
     case "pending_review":
     case "reviewed":
       if (inFirstRound(state))
         return (
           <>
-            <OpenAccount state={state} onChange={() => onChange()} onEdit={onEdit} />
+            <OpenAccount
+              state={state}
+              holdVideo={holdVideo}
+              onChange={() => onChange()}
+              onEdit={onEdit}
+            />
             {/* Còn ngân hàng đang làm thì tab đã tự chuyển sang ngân hàng đó: nút Làm tiếp chỉ đóng hộp. */}
             {done && !gift && !state.needsConsent && (
               <BankDoneDialog state={state} bankId={done} onClose={onDoneClose} />
