@@ -2,16 +2,21 @@
 
 import { clsx } from "clsx";
 import { Check, ExternalLink, ImageUp, Send } from "lucide-react";
-import { use, useRef, useState, type KeyboardEvent } from "react";
+import { use, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { GuideSteps, GuideVideoButton, type GuideItem } from "@/components/guide/GuideSteps";
 import { RequiredVideo } from "@/components/guide/RequiredVideo";
-import { openAppTitle } from "@/lib/guideSteps";
+import {
+  codeDisplayOf,
+  guideCodes,
+  openAppTitle,
+  photoStepLocked,
+  type GuideCode,
+} from "@/lib/guideSteps";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { StatusTag, type Tone } from "@/components/ui/StatusTag";
 import { ConfirmDialog } from "@/components/users/ConfirmDialog";
 import type { GuideProgressStep } from "@/lib/customerForm";
-import { hasDaoSale } from "@/lib/daoSale";
 import { studentApi } from "@/lib/studentApi";
 import {
   photosEditable,
@@ -20,7 +25,7 @@ import {
   type StudentState,
 } from "@/lib/studentState";
 import { BankPhotosDialog } from "./BankPhotosDialog";
-import { CopyButton } from "./CopyButton";
+import { CopyButton, RequiredCopyButton } from "./CopyButton";
 import {
   AppHead,
   BankGiftLine,
@@ -64,46 +69,71 @@ const qrImage = (bank: StudentBank) =>
 const BOX = "flex flex-col gap-3 rounded-2xl border border-line bg-card p-3 shadow-sm";
 
 // Như CopyValue của mgst-app: không chép được bằng nút thì một cú bấm chọn hết mã để chép tay.
-function CodeValue({ label, copyLabel, value }: Record<"label" | "copyLabel" | "value", string>) {
+function CodeValue({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string;
+  children: ReactNode;
+}) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-1.5">
       <span className="text-[13px] text-text-2">{label}</span>
       <div className="flex max-w-full items-center gap-2">
         <strong className="min-w-0 break-all font-mono text-lg select-all">{value}</strong>
-        <CopyButton value={value} label={copyLabel} />
+        {children}
       </div>
     </div>
   );
 }
 
 // Bước 1 của ngân hàng: link của mã giới thiệu cũng là link tải app. Mở ngay trong trang như nút Tải app (việc #94): tab mới để lại trang trắng sau khi sang App Store.
-function OpenAppBox({ bank, onOpenLink }: { bank: StudentBank; onOpenLink: () => void }) {
-  // Ngân hàng không hiện mã (chốt 2026-12-16), trừ VPBank: học sinh tự nhập hai mã trong app, tên mã ghi đúng chữ trên app VPBank NEO (chốt 2026-12-17). Ví hiện cả QR và mã giới thiệu (chốt 2026-12-23).
-  const showCodes = hasDaoSale(bank.bankCode);
-  const daoSale = showCodes && bank.daoSale;
-  const partnerCode = showCodes && bank.referralCode;
-  const walletCode = bank.kind === "wallet" && bank.referralCode;
-  if (!bank.qrUrl && !bank.openUrl && !daoSale && !partnerCode && !walletCode) return null;
+// Mã hiện theo lựa chọn của hướng dẫn mà mã giới thiệu đang chọn (chốt 2026-12-25). required: mỗi mã có nút Sao chép có chữ, học sinh bấm đủ thì bước Gửi ảnh mới mở.
+// Nút Mở link QR không khoá theo mã: điện thoại chỉ giữ một mã vừa sao chép, học sinh qua lại giữa app và web để dán từng mã.
+function OpenAppBox({
+  bank,
+  codes,
+  required,
+  linkOpened,
+  onCopied,
+  onOpenLink,
+}: {
+  bank: StudentBank;
+  codes: (GuideCode & { copied: boolean })[];
+  required: boolean;
+  linkOpened: boolean;
+  onCopied: (step: GuideCode["step"]) => void;
+  onOpenLink: () => void;
+}) {
+  if (!bank.qrUrl && !bank.openUrl && !codes.length) return null;
   return (
     <div className={BOX}>
       {qrImage(bank)}
-      {daoSale && (
-        <CodeValue
-          label="Mã nhân viên tư vấn VPBank"
-          copyLabel="mã nhân viên tư vấn VPBank"
-          value={daoSale}
-        />
-      )}
-      {partnerCode && <CodeValue label="Mã đối tác" copyLabel="mã đối tác" value={partnerCode} />}
-      {walletCode && (
-        <CodeValue label="Mã giới thiệu" copyLabel="mã giới thiệu" value={walletCode} />
-      )}
+      {codes.map((c) => (
+        <CodeValue key={c.step} label={c.label} value={c.value}>
+          {required ? (
+            <RequiredCopyButton
+              value={c.value}
+              label={c.copyLabel}
+              copied={c.copied}
+              onCopied={() => onCopied(c.step)}
+            />
+          ) : (
+            <CopyButton value={c.value} label={c.copyLabel} />
+          )}
+        </CodeValue>
+      ))}
       {bank.openUrl && (
         <a
           href={bank.openUrl}
           rel="noopener noreferrer"
           onClick={onOpenLink}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-accent p-3.5 text-[15px] leading-[1.2] font-semibold text-on-accent hover:bg-accent-hover active:bg-accent-ink"
+          className={clsx(
+            "inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-accent p-3.5 text-[15px] leading-[1.2] font-semibold text-on-accent hover:bg-accent-hover active:bg-accent-ink",
+            !linkOpened && "anim-need",
+          )}
         >
           <ExternalLink size={17} aria-hidden />
           Mở link QR
@@ -139,9 +169,10 @@ function BankPanel({ bank, under, autoVideo, onSaved, onBusy, onChangePhotos }: 
       : [],
   );
   const [sampleAt, setSampleAt] = useState<number | null>(null);
-  // Máy chủ nhớ hai bước này theo hồ sơ và ngân hàng; state giữ kết quả của lần bấm trên màn này tới khi hồ sơ tải lại.
+  // Máy chủ nhớ các bước này theo hồ sơ và ngân hàng; state giữ kết quả của lần bấm trên màn này tới khi hồ sơ tải lại.
   const [videoClosed, setVideoClosed] = useState(false);
   const [linkTapped, setLinkTapped] = useState(false);
+  const [copiedNow, setCopiedNow] = useState<GuideCode["step"][]>([]);
   if (!isOpen(bank)) {
     const sent = SENT[bank.status as Exclude<CustomerBankStatus, "selected">];
     return (
@@ -198,6 +229,14 @@ function BankPanel({ bank, under, autoVideo, onSaved, onBusy, onChangePhotos }: 
       { customerBankId: bank.id, step },
       { keepalive: true },
     );
+  const display = codeDisplayOf(bank.steps);
+  const codes = guideCodes({ ...bank, display }).map((c) => ({
+    ...c,
+    copied:
+      copiedNow.includes(c.step) ||
+      (c.step === "daoSale" ? bank.daoSaleCopied : bank.referralCodeCopied),
+  }));
+  const linkOpened = bank.linkOpened || linkTapped;
   const items: GuideItem[] = [
     {
       key: "open",
@@ -207,6 +246,14 @@ function BankPanel({ bank, under, autoVideo, onSaved, onBusy, onChangePhotos }: 
         <>
           <OpenAppBox
             bank={bank}
+            codes={codes}
+            required={display === "required"}
+            linkOpened={linkOpened}
+            onCopied={(step) => {
+              if (copiedNow.includes(step)) return;
+              setCopiedNow((list) => [...list, step]);
+              mark(step);
+            }}
             onOpenLink={() => {
               setLinkTapped(true);
               mark("link");
@@ -232,8 +279,7 @@ function BankPanel({ bank, under, autoVideo, onSaved, onBusy, onChangePhotos }: 
       title: `Gửi ảnh chụp màn hình ${done}/${bank.slots.length}`,
       label: "Gửi ảnh chụp màn hình",
       body: photoList,
-      // Mã không có link thì không có nút Mở link QR để bấm: không khoá.
-      locked: Boolean(bank.openUrl) && !bank.linkOpened && !linkTapped,
+      locked: photoStepLocked({ hasLink: Boolean(bank.openUrl), linkOpened, display, codes }),
     });
   const tabsHeight = under.tabs ? "3.75rem" : "0rem";
   const pinned = {

@@ -63,6 +63,9 @@ export type StudentBank = {
   // Bước 1 của hướng dẫn (chốt 2026-12-24): chưa xem hết video thì màn video tự mở, chưa bấm Mở link QR thì bước Gửi ảnh khoá.
   videoWatched: boolean;
   linkOpened: boolean;
+  // Hướng dẫn chọn Hiện, bắt buộc sao chép (chốt 2026-12-25): chưa sao chép đủ mã thì bước Gửi ảnh khoá.
+  referralCodeCopied: boolean;
+  daoSaleCopied: boolean;
   referralCode: string;
   daoSale: string;
   qrUrl: string | null;

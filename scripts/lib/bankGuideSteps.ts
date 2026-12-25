@@ -1,5 +1,5 @@
 import { GuideSteps, type GuideStepsValues } from "../../src/lib/bankForm";
-import { DEFAULT_CODE_STEP, STEP_TITLES } from "../../src/lib/guideSteps";
+import { DEFAULT_CODE_STEP, STEP_TITLES, type CodeDisplay } from "../../src/lib/guideSteps";
 import data from "../data/bank-guide-steps.json";
 
 // Link tải app lấy từ docs/2026-12-07-app-download-link-plan.html. Clip đã tải sẵn lên bucket mgi-bank-dev và mgi-bank-images ở đúng khoá này.
@@ -10,6 +10,8 @@ export type BankGuideSeed = {
   appStoreUrl?: string;
   googlePlayUrl?: string;
   clip?: { key: string; name: string };
+  // Bỏ trống là Không hiện. VPBank, VPBank NEO và ShopeePay giữ cách hiện mã của bản trước 2026-12-25.
+  codeDisplay?: CodeDisplay;
 };
 
 export const guideSeeds = data as BankGuideSeed[];
@@ -25,7 +27,7 @@ export function seedGuideSteps(seed: BankGuideSeed, appName: string | null): Gui
       appStoreUrl: seed.appStoreUrl ?? "",
       googlePlayUrl: seed.googlePlayUrl ?? "",
     },
-    code: { ...DEFAULT_CODE_STEP },
+    code: { ...DEFAULT_CODE_STEP, display: seed.codeDisplay ?? "hidden" },
     clip: {
       title: STEP_TITLES.clip,
       description: "",

@@ -550,12 +550,19 @@ export async function reserveBanks(
   });
 }
 
+const GUIDE_PROGRESS_COLUMN = {
+  video: "videoWatchedAt",
+  link: "linkOpenedAt",
+  referralCode: "referralCodeCopiedAt",
+  daoSale: "daoSaleCopiedAt",
+} as const satisfies Record<GuideProgressStep, keyof typeof customerBanks.$inferSelect>;
+
 // Không ghi audit_log như nộp ảnh: đây là bước học sinh tự làm trên máy mình, không đổi hồ sơ.
 export async function markGuideProgress(
   customer: Customer,
   input: { customerBankId: string; step: GuideProgressStep },
 ): Promise<{ ok: true } | Fail> {
-  const column = input.step === "video" ? customerBanks.videoWatchedAt : customerBanks.linkOpenedAt;
+  const key = GUIDE_PROGRESS_COLUMN[input.step];
   const own = and(
     eq(customerBanks.id, input.customerBankId),
     eq(customerBanks.customerId, customer.id),
@@ -564,8 +571,8 @@ export async function markGuideProgress(
   if (!row) return fail("Không tìm thấy ngân hàng.", 404);
   await db
     .update(customerBanks)
-    .set(input.step === "video" ? { videoWatchedAt: new Date() } : { linkOpenedAt: new Date() })
-    .where(and(own, isNull(column)));
+    .set({ [key]: new Date() })
+    .where(and(own, isNull(customerBanks[key])));
   return { ok: true };
 }
 
@@ -584,6 +591,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       added: customerBanks.added,
       videoWatchedAt: customerBanks.videoWatchedAt,
       linkOpenedAt: customerBanks.linkOpenedAt,
+      referralCodeCopiedAt: customerBanks.referralCodeCopiedAt,
+      daoSaleCopiedAt: customerBanks.daoSaleCopiedAt,
       referralCode: customerBanks.referralCode,
       daoSale: customerBanks.daoSale,
       guideId: customerBanks.guideId,
@@ -650,6 +659,8 @@ async function chosenBanks(customer: Customer, store: PhotoStore): Promise<Stude
       added: r.added,
       videoWatched: r.videoWatchedAt !== null,
       linkOpened: r.linkOpenedAt !== null,
+      referralCodeCopied: r.referralCodeCopiedAt !== null,
+      daoSaleCopied: r.daoSaleCopiedAt !== null,
       referralCode: r.status === "selected" ? r.referralCode : "",
       daoSale: r.status === "selected" ? r.daoSale : "",
       qrUrl: r.status === "selected" ? await sign(r.qrKey) : null,

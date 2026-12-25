@@ -14,6 +14,7 @@
     "db:migrate": "bun --env-file=.env.local scripts/db-migrate.ts",
     "db:copy-customer-tokens": "bun --env-file=.env.local scripts/db-copy-customer-tokens.ts",
     "db:backfill-classes": "bun --env-file=.env.local scripts/db-backfill-classes.ts",
+    "db:backfill-code-display": "bun --env-file=.env.local scripts/db-backfill-code-display.ts",
     "db:seed": "bun --env-file=.env.local scripts/db-seed.ts",
     "db:announce-release": "bun --env-file=.env.local scripts/db-announce-release.ts",
     "db:create-admin": "bun --env-file=.env.local scripts/db-create-admin.ts",

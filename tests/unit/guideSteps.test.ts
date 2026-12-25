@@ -1,7 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { GuideForm, GuideItem, GuideSteps } from "../../src/lib/bankForm";
 import { isGuideClipKey, isImageKey } from "../../src/lib/imageKey";
-import { clipClock, openAppTitle, reachableStep, storedGuideSteps } from "../../src/lib/guideSteps";
+import {
+  CODE_DISPLAYS,
+  CODE_DISPLAY_LABELS,
+  clipClock,
+  codeDisplayOf,
+  guideCodes,
+  legacyCodeDisplay,
+  newBankGuide,
+  openAppTitle,
+  photoStepLocked,
+  reachableStep,
+  storedGuideSteps,
+} from "../../src/lib/guideSteps";
 import { isMp4 } from "../../src/server/storage";
 
 const DATE = "2026-12-08";
@@ -206,5 +218,130 @@ describe("bước 1 phải xem hết video và bấm Mở link QR", () => {
     expect(clipClock(75)).toBe("1:15");
     expect(clipClock(NaN)).toBe("0:00");
     expect(clipClock(Infinity)).toBe("0:00");
+  });
+});
+
+describe("ô Mã giới thiệu trên web học sinh của form Hướng dẫn", () => {
+  const item = (codeDisplay: unknown) =>
+    GuideItem.safeParse({
+      name: "Nhập mã trong app",
+      video: { clipKey: null, clipName: null },
+      codeDisplay,
+      slots: [{ name: "A", sampleKey: null, checkName: false, checkCode: false }],
+      seenSlotIds: [],
+    });
+  test("3 lựa chọn theo thứ tự: Không hiện, Hiện, Hiện bắt buộc sao chép", () => {
+    expect(CODE_DISPLAYS.map((d) => [d, CODE_DISPLAY_LABELS[d]])).toEqual([
+      ["hidden", "Không hiện"],
+      ["shown", "Hiện"],
+      ["required", "Hiện, bắt buộc sao chép"],
+    ]);
+  });
+  test("form gửi lựa chọn cùng video; lựa chọn lạ thì từ chối; không gửi thì giữ bản đang lưu", () => {
+    for (const d of CODE_DISPLAYS) expect(item(d).data?.codeDisplay).toBe(d);
+    expect(item("always").success).toBe(false);
+    expect(item(undefined).data?.codeDisplay).toBeUndefined();
+  });
+  test("hướng dẫn lưu trước 2026-12-25 chưa có lựa chọn: coi là Không hiện, kể cả khi trường cũ showCode đang bật", () => {
+    expect(codeDisplayOf(storedGuideSteps(steps({ code: { showCode: true } })))).toBe("hidden");
+    expect(codeDisplayOf(null)).toBe("hidden");
+  });
+  test("lựa chọn đã lưu thì đọc lại đúng", () => {
+    for (const display of CODE_DISPLAYS)
+      expect(codeDisplayOf(storedGuideSteps(steps({ code: { display } })))).toBe(display);
+    expect(GuideSteps.parse(steps({ code: { display: "required" } })).code.display).toBe(
+      "required",
+    );
+  });
+  test("luật cũ cho script đặt lựa chọn: VPBank và VPBank NEO bắt buộc sao chép, ví hiện mã, ngân hàng khác không hiện", () => {
+    expect(
+      [
+        { code: "VPB", kind: "bank" as const },
+        { code: "VPA", kind: "bank" as const },
+        { code: "SHOPEEPAY", kind: "wallet" as const },
+        { code: "MB", kind: "bank" as const },
+      ].map(legacyCodeDisplay),
+    ).toEqual(["required", "required", "shown", "hidden"]);
+  });
+  test("hướng dẫn mới dùng lựa chọn Không hiện", () => {
+    expect(newBankGuide("VPBank NEO").steps.code.display).toBe("hidden");
+  });
+});
+
+describe("mã hiện ở bước 1 theo lựa chọn của hướng dẫn", () => {
+  const vpbank = { bankCode: "VPB", referralCode: "MGHS01", daoSale: "12345" };
+  const DAO = {
+    step: "daoSale" as const,
+    label: "Mã nhân viên tư vấn VPBank",
+    copyLabel: "mã nhân viên tư vấn VPBank",
+    value: "12345",
+  };
+  const PARTNER = {
+    step: "referralCode" as const,
+    label: "Mã đối tác",
+    copyLabel: "mã đối tác",
+    value: "MGHS01",
+  };
+  test("Không hiện: không có mã nào, kể cả VPBank và ví", () => {
+    expect(guideCodes({ ...vpbank, display: "hidden" })).toEqual([]);
+    expect(
+      guideCodes({ bankCode: "SPP", referralCode: "LQD-SPP-01", daoSale: "", display: "hidden" }),
+    ).toEqual([]);
+  });
+  test("VPBank và VPBank NEO: 2 mã, tên mã giữ như bản 2026-12-17, mã nhân viên tư vấn đứng trước", () => {
+    for (const bankCode of ["VPB", "VPA"])
+      for (const display of ["shown", "required"] as const)
+        expect(guideCodes({ ...vpbank, bankCode, display })).toEqual([DAO, PARTNER]);
+  });
+  test("ngân hàng khác và ví: một mã tên Mã giới thiệu", () => {
+    expect(
+      guideCodes({ bankCode: "SPP", referralCode: "LQD-SPP-01", daoSale: "", display: "shown" }),
+    ).toEqual([
+      {
+        step: "referralCode",
+        label: "Mã giới thiệu",
+        copyLabel: "mã giới thiệu",
+        value: "LQD-SPP-01",
+      },
+    ]);
+  });
+  test("ô mã để trống thì không hiện mã đó", () => {
+    expect(guideCodes({ ...vpbank, daoSale: "", display: "required" })).toEqual([PARTNER]);
+    expect(guideCodes({ ...vpbank, referralCode: "", display: "required" })).toEqual([DAO]);
+    expect(
+      guideCodes({ bankCode: "MB", referralCode: "", daoSale: "", display: "required" }),
+    ).toEqual([]);
+  });
+});
+
+describe("bước Gửi ảnh khoá tới khi bấm Mở link QR và sao chép đủ mã bắt buộc", () => {
+  const state = (over: Partial<Parameters<typeof photoStepLocked>[0]> = {}) => ({
+    hasLink: true,
+    linkOpened: true,
+    display: "required" as const,
+    codes: [{ copied: true }, { copied: true }],
+    ...over,
+  });
+  test("đủ 2 điều kiện thì mở", () => {
+    expect(photoStepLocked(state())).toBe(false);
+  });
+  test("còn 1 mã chưa sao chép thì khoá, dù đã bấm Mở link QR", () => {
+    expect(photoStepLocked(state({ codes: [{ copied: true }, { copied: false }] }))).toBe(true);
+  });
+  test("đã sao chép đủ mà chưa bấm Mở link QR thì khoá", () => {
+    expect(photoStepLocked(state({ linkOpened: false }))).toBe(true);
+  });
+  test("lựa chọn Hiện và Không hiện: không khoá theo mã", () => {
+    for (const display of ["shown", "hidden"] as const)
+      expect(photoStepLocked(state({ display, codes: [{ copied: false }] }))).toBe(false);
+  });
+  test("bắt buộc sao chép mà mã để trống hết: không khoá theo mã", () => {
+    expect(photoStepLocked(state({ codes: [] }))).toBe(false);
+  });
+  test("mã không có link: không khoá theo link, vẫn khoá theo mã bắt buộc", () => {
+    expect(photoStepLocked(state({ hasLink: false, linkOpened: false }))).toBe(false);
+    expect(
+      photoStepLocked(state({ hasLink: false, linkOpened: false, codes: [{ copied: false }] })),
+    ).toBe(true);
   });
 });

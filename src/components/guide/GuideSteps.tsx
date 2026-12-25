@@ -2,10 +2,11 @@
 
 import { clsx } from "clsx";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
-import { useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { useRef, useState, type AnimationEvent, type ReactNode, type TouchEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { VideoLightbox } from "@/components/ui/VideoLightbox";
 import { reachableStep } from "@/lib/guideSteps";
+import { watchPageReturn } from "./pageReturn";
 
 // label: chữ thường của tiêu đề cho nút số. locked: bước chưa vào được, nút Tiếp tục, số bước và vuốt ngang cùng khoá.
 export type GuideItem = {
@@ -63,16 +64,27 @@ function GuidePager({ items, storageKey, pinned }: PagerProps) {
   // Chỉnh bước đã nhớ ngay lúc dựng: để nguyên thì bước vừa mở khoá kéo màn sang bước đó khi học sinh chưa bấm Tiếp tục.
   const [index, setIndex] = useState(() => reachableStep(locked, savedIndex(storageKey)));
   const [back, setBack] = useState(false);
+  // Bước mở khoá lúc màn đang hiện: nút Tiếp tục và số bước đó phóng to một lần rồi có vòng sáng (plan 2026-12-25).
+  // settled giữ bước đã chạy xong: đổi tab ngân hàng rồi quay lại thì nút không phóng to lần nữa.
+  const [lockedAtMount] = useState(locked);
+  const [settled, setSettled] = useState<number[]>([]);
+  // Nút Tiếp tục chỉ có vòng sáng tới khi học sinh đã sang bước sau một lần.
+  const [furthest, setFurthest] = useState(index);
   const track = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const at = reachableStep(locked, index);
   const item = items[at];
+  const woke = (i: number) => lockedAtMount[i] && !locked[i] && !settled.includes(i);
+  const settle = (i: number) => (e: AnimationEvent) => {
+    if (e.animationName.startsWith("need-ring") && woke(i)) setSettled((list) => [...list, i]);
+  };
 
   function go(to: number) {
     if (to < 0 || to >= items.length || to === at || locked[to]) return;
     setBack(to < at);
     setIndex(to);
+    setFurthest((reached) => Math.max(reached, to));
     if (storageKey)
       try {
         sessionStorage.setItem(stepStorage(storageKey), String(to));
@@ -125,11 +137,13 @@ function GuidePager({ items, storageKey, pinned }: PagerProps) {
           >
             <span
               aria-hidden
+              onAnimationEnd={settle(i)}
               className={clsx(
                 "grid size-8 place-items-center rounded-full border-[1.5px] text-sm font-bold transition-colors duration-200",
                 i === at
                   ? "border-accent bg-accent text-on-accent ring-3 ring-accent-soft"
                   : "border-field-border bg-card text-text-2",
+                i !== at && woke(i) && "anim-woke",
               )}
             >
               {i + 1}
@@ -141,7 +155,7 @@ function GuidePager({ items, storageKey, pinned }: PagerProps) {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
+    <div ref={watchPageReturn} className="flex flex-1 flex-col gap-3">
       {pinned ? (
         <div
           ref={watchPinned}
@@ -186,7 +200,14 @@ function GuidePager({ items, storageKey, pinned }: PagerProps) {
             <span />
           )}
           {at < items.length - 1 && (
-            <Button disabled={locked[at + 1]} onClick={() => go(at + 1)}>
+            <Button
+              disabled={locked[at + 1]}
+              onClick={() => go(at + 1)}
+              onAnimationEnd={settle(at + 1)}
+              className={clsx(
+                !locked[at + 1] && (woke(at + 1) ? "anim-woke" : at + 1 > furthest && "anim-need"),
+              )}
+            >
               Tiếp tục
               <ChevronRight size={16} aria-hidden />
             </Button>

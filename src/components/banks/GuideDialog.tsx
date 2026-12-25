@@ -8,9 +8,16 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, inputClass } from "@/components/ui/Field";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
+import { Select } from "@/components/ui/Select";
 import { apiSend } from "@/lib/api";
 import { GuideForm } from "@/lib/bankForm";
-import { STEP_TITLES } from "@/lib/guideSteps";
+import {
+  CODE_DISPLAYS,
+  CODE_DISPLAY_LABELS,
+  codeDisplayOf,
+  STEP_TITLES,
+  type CodeDisplay,
+} from "@/lib/guideSteps";
 import { MAX_IMAGE_BYTES } from "@/lib/imageKey";
 import { ClipField, type StepKey, type StepsDraft } from "./ClipField";
 
@@ -53,6 +60,11 @@ const iconButtonClass =
 
 const CLIP_TOO_LARGE = "Clip lớn hơn 20 MB.";
 
+const CODE_DISPLAY_OPTIONS = CODE_DISPLAYS.map((value) => ({
+  value,
+  label: CODE_DISPLAY_LABELS[value],
+}));
+
 const GUIDE_TAB =
   "flex h-[38px] items-center gap-2 rounded-[10px] border px-3.5 text-sm font-semibold";
 
@@ -69,7 +81,7 @@ const defaultSteps = (appName: string | null): StepsDraft => ({
   clip: { title: STEP_TITLES.clip, description: "", clipKey: null, clipName: null },
 });
 
-// Ngân hàng và ví cùng có 2 bước cố định nên chỉ nhập tên, video, ảnh cần nộp (chốt 2026-12-16, ví chốt 2026-12-23).
+// Ngân hàng và ví cùng có 2 bước cố định nên chỉ nhập tên, video, cách hiện mã giới thiệu, ảnh cần nộp (chốt 2026-12-16, ví chốt 2026-12-23, cách hiện mã chốt 2026-12-25).
 export function GuideDialog({
   bankId,
   bankName,
@@ -150,7 +162,11 @@ export function GuideDialog({
     const copy: Draft = {
       key: localKey(),
       name: `Hướng dẫn ${n}`,
-      steps: structuredClone(current.steps),
+      // Hướng dẫn mới dùng lựa chọn Không hiện, không chép lựa chọn của hướng dẫn đang mở (plan 2026-12-25).
+      steps: {
+        ...structuredClone(current.steps),
+        code: { ...current.steps.code, display: "hidden" },
+      },
       slots: current.slots.map((s) => ({
         key: localKey(),
         name: s.name,
@@ -225,6 +241,7 @@ export function GuideDialog({
         ...(g.id ? { id: g.id } : {}),
         name: g.name,
         video: { clipKey: g.steps.clip.clipKey, clipName: g.steps.clip.clipName },
+        codeDisplay: codeDisplayOf(g.steps),
         slots: g.slots.map(({ id, name, sampleKey, checkName, checkCode }) => ({
           ...(id ? { id } : {}),
           name,
@@ -399,6 +416,12 @@ export function GuideDialog({
                 </button>
               </div>
               {clipField}
+              <Select
+                label="Mã giới thiệu trên web học sinh"
+                value={codeDisplayOf(current.steps)}
+                onChange={(e) => setStep("code", { display: e.target.value as CodeDisplay })}
+                options={CODE_DISPLAY_OPTIONS}
+              />
               <fieldset className="flex flex-col gap-3">
                 <legend className="mb-1.5 text-[13px] text-text-2">
                   Ảnh cần nộp

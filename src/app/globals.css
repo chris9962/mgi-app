@@ -525,6 +525,72 @@ body {
     animation: none;
   }
 }
+/* Nút cần bấm (plan 2026-12-25): vòng sáng lan ra 3 nhịp rồi dừng, vì WCAG 2.2.2 buộc chuyển động tự chạy quá 5 giây phải có cách dừng. Màu vòng tính ở phần tử đang chạy để theo đúng màu nhấn của web học sinh. */
+@keyframes need-ring {
+  from {
+    box-shadow:
+      0 0 0 0 var(--need-ring, color-mix(in srgb, var(--accent) 60%, transparent)),
+      0 0 0 0 var(--need-ring-2, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 0 9px transparent,
+      0 0 0 12px transparent;
+  }
+}
+/* Cùng nội dung với need-ring: học sinh quay lại trang thì đổi sang tên này để vòng sáng chạy lại (watchPageReturn). */
+@keyframes need-ring-again {
+  from {
+    box-shadow:
+      0 0 0 0 var(--need-ring, color-mix(in srgb, var(--accent) 60%, transparent)),
+      0 0 0 0 var(--need-ring-2, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 0 9px transparent,
+      0 0 0 12px transparent;
+  }
+}
+@keyframes need-pop {
+  45% {
+    transform: scale(1.16);
+  }
+}
+/* Hộp đang mở phía trên (Radix đánh dấu phần nền bằng data-aria-hidden): vòng sáng chờ, hộp đóng thì chạy từ đầu. Màn video nằm ngoài [data-student] nên tự tắt theo Giảm chuyển động. */
+@utility anim-need {
+  animation: need-ring 1.3s ease-out 3;
+  [data-again] & {
+    animation-name: need-ring-again;
+  }
+  [data-aria-hidden="true"] & {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* Nút vừa bấm được: phóng to rồi về cỡ thường trong 0,4 giây, sau đó mới có vòng sáng. */
+@utility anim-woke {
+  animation:
+    need-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    need-ring 1.3s ease-out 0.4s 3;
+  [data-again] & {
+    animation-name: need-pop, need-ring-again;
+  }
+  [data-aria-hidden="true"] & {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* Màn video nền tối: vòng sáng trắng. Nút phát nằm trên khung hình sáng tối bất kỳ nên có thêm vòng tối. */
+[data-video-screen] {
+  --need-ring: rgb(255 255 255 / 80%);
+}
+[data-video-screen] [data-play] {
+  --need-ring-2: rgb(0 0 0 / 55%);
+}
 @keyframes confetti-fall {
   from {
     transform: translate3d(0, -16px, 0) rotate(0deg);

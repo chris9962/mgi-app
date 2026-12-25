@@ -330,6 +330,13 @@
       "when": 1798125629245,
       "tag": "0046_guide_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798177346055,
+      "tag": "0047_guide_code_copied",
+      "breakpoints": true
     }
   ]
 }

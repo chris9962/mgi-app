@@ -3,6 +3,7 @@
 import { Play, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import type { CodeDisplay } from "@/lib/guideSteps";
 
 export type StepKey = "download" | "code" | "clip";
 
@@ -16,7 +17,7 @@ export type StepsDraft = {
     appStoreUrl: string;
     googlePlayUrl: string;
   };
-  code: { title: string; description: string; showCode: boolean };
+  code: { title: string; description: string; showCode: boolean; display?: CodeDisplay };
   clip: { title: string; description: string; clipKey: string | null; clipName: string | null };
 };
 

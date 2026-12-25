@@ -1,0 +1,2 @@
+ALTER TABLE "customer_banks" ADD COLUMN "referral_code_copied_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "customer_banks" ADD COLUMN "dao_sale_copied_at" timestamp with time zone;

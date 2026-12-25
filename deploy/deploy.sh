@@ -80,6 +80,8 @@ bun run db:migrate
 bun run db:copy-customer-tokens
 # Hồ sơ tạo trước migration 0044 chỉ có chữ Đơn vị: tạo lớp cùng tên của trường rồi gắn hồ sơ vào. Chạy lại không tạo trùng.
 bun run db:backfill-classes
+# Hướng dẫn lưu trước bản 2026-12-25 chưa có lựa chọn cách hiện mã giới thiệu: đặt theo luật cũ (VPBank và VPBank NEO bắt buộc sao chép, ví hiện mã). Chạy lại không đổi hướng dẫn đã có lựa chọn.
+bun run db:backfill-code-display
 # Giữ đúng một bản lùi, tên mang giờ đổi.
 docker rm "$(docker ps -aq --filter "name=^$APP-cu-")" >/dev/null 2>&1 || true
 BAN_CU=""

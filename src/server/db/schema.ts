@@ -467,6 +467,9 @@ export const customerBanks = pgTable(
     // Bước 1 của hướng dẫn (chốt 2026-12-24): chưa xem hết video thì màn video tự mở, chưa bấm Mở link QR thì bước Gửi ảnh khoá.
     videoWatchedAt: at("video_watched_at"),
     linkOpenedAt: at("link_opened_at"),
+    // Hướng dẫn chọn Hiện, bắt buộc sao chép (chốt 2026-12-25): học sinh bấm sao chép đủ các mã thì bước Gửi ảnh mới mở.
+    referralCodeCopiedAt: at("referral_code_copied_at"),
+    daoSaleCopiedAt: at("dao_sale_copied_at"),
     submittedAt: at("submitted_at"),
     reviewedAt: at("reviewed_at"),
     reviewedBy: uuid("reviewed_by").references(() => users.id),

@@ -96,8 +96,8 @@ export const BankChoiceForm = z.object(
 
 export const PhotoTargetForm = z.object({ customerBankId: uuid(), slotId: uuid() }, { error: BAD });
 
-// video: học sinh xem hết video hướng dẫn. link: học sinh bấm Mở link QR.
-export const GUIDE_PROGRESS_STEPS = ["video", "link"] as const;
+// video: học sinh xem hết video hướng dẫn. link: học sinh bấm Mở link QR. referralCode, daoSale: học sinh bấm sao chép mã đó.
+export const GUIDE_PROGRESS_STEPS = ["video", "link", "referralCode", "daoSale"] as const;
 export type GuideProgressStep = (typeof GUIDE_PROGRESS_STEPS)[number];
 export const GuideProgressForm = z.object(
   { customerBankId: uuid(), step: z.enum(GUIDE_PROGRESS_STEPS, { error: BAD }) },

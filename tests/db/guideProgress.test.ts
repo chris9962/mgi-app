@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { cleanTestUsers, fakeStore } from "./helpers";
 import { setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
-import { customerBanks, customers } from "../../src/server/db/schema";
+import { bankGuides, customerBanks, customers } from "../../src/server/db/schema";
 import {
   createCustomer,
   markGuideProgress,
@@ -12,6 +12,7 @@ import {
   type Customer,
 } from "../../src/server/customers";
 import { CustomerForm } from "../../src/lib/customerForm";
+import { codeDisplayOf, newBankGuide } from "../../src/lib/guideSteps";
 import { POST as guideRoute } from "../../src/app/api/customers/me/guide/route";
 
 const MONTH = "2026-11";
@@ -120,6 +121,71 @@ describe("bước 1 của hướng dẫn: máy chủ nhớ theo hồ sơ và ng�
   });
 });
 
+describe("mã bắt buộc sao chép: máy chủ nhớ từng mã theo hồ sơ và ngân hàng", () => {
+  const copied = async (c: Customer) =>
+    (await studentState(await fresh(c.id), MONTH, fakeStore().store)).banks.map((b) => [
+      b.bankId,
+      b.referralCodeCopied,
+      b.daoSaleCopied,
+    ]);
+
+  test("ngân hàng vừa chọn: chưa sao chép mã nào", async () => {
+    const { customer } = await student();
+    expect(await copied(customer)).toEqual([
+      [p.bank.a, false, false],
+      [p.bank.b, false, false],
+    ]);
+  });
+
+  test("sao chép từng mã: ghi riêng từng mã, chỉ ở ngân hàng đó; video và link không đổi", async () => {
+    const { customer } = await student();
+    const a = await rowOf(customer, p.bank.a);
+    expect(await markGuideProgress(customer, { customerBankId: a.id, step: "daoSale" })).toEqual({
+      ok: true,
+    });
+    expect(await copied(customer)).toEqual([
+      [p.bank.a, false, true],
+      [p.bank.b, false, false],
+    ]);
+    expect(
+      await markGuideProgress(customer, { customerBankId: a.id, step: "referralCode" }),
+    ).toEqual({ ok: true });
+    expect(await copied(customer)).toEqual([
+      [p.bank.a, true, true],
+      [p.bank.b, false, false],
+    ]);
+    expect(await progress(customer)).toEqual([
+      { bankId: p.bank.a, videoWatched: false, linkOpened: false },
+      { bankId: p.bank.b, videoWatched: false, linkOpened: false },
+    ]);
+  });
+
+  test("sao chép lại lần hai thì giữ giờ của lần đầu", async () => {
+    const { customer } = await student();
+    const a = await rowOf(customer, p.bank.a);
+    await markGuideProgress(customer, { customerBankId: a.id, step: "referralCode" });
+    const first = (await rowOf(customer, p.bank.a)).referralCodeCopiedAt;
+    expect(first).toBeInstanceOf(Date);
+    await markGuideProgress(customer, { customerBankId: a.id, step: "referralCode" });
+    expect((await rowOf(customer, p.bank.a)).referralCodeCopiedAt).toEqual(first);
+  });
+
+  test("web học sinh đọc lựa chọn của hướng dẫn mà mã đang chọn; hướng dẫn chưa chọn thì Không hiện", async () => {
+    const base = newBankGuide(null).steps;
+    await db
+      .update(bankGuides)
+      .set({ steps: { ...base, code: { ...base.code, display: "required" } } })
+      .where(eq(bankGuides.id, p.guide.a));
+    const { customer } = await student();
+    const state = await studentState(await fresh(customer.id), MONTH, fakeStore().store);
+    expect(state.banks.map((b) => [b.bankId, codeDisplayOf(b.steps)])).toEqual([
+      [p.bank.a, "required"],
+      [p.bank.b, "hidden"],
+    ]);
+    await db.update(bankGuides).set({ steps: base }).where(eq(bankGuides.id, p.guide.a));
+  });
+});
+
 describe("route POST /api/customers/me/guide", () => {
   test("thiếu Bearer thì 401, trang khác gửi thì 403, body sai thì 400", async () => {
     const { customer, token } = await student();
@@ -133,6 +199,17 @@ describe("route POST /api/customers/me/guide", () => {
       (await guideRoute(req({ customerBankId: a.id, step: "photos" }, `Bearer ${token}`))).status,
     ).toBe(400);
     expect((await progress(customer))[0].videoWatched).toBe(false);
+  });
+
+  test("token đúng, bước sao chép mã: 204 và mã đó được ghi", async () => {
+    const { customer, token } = await student();
+    const a = await rowOf(customer, p.bank.a);
+    const res = await guideRoute(
+      req({ customerBankId: a.id, step: "referralCode" }, `Bearer ${token}`),
+    );
+    expect(res.status).toBe(204);
+    const row = await rowOf(customer, p.bank.a);
+    expect([row.referralCodeCopiedAt !== null, row.daoSaleCopiedAt]).toEqual([true, null]);
   });
 
   test("token đúng: 204 và ngân hàng được ghi", async () => {

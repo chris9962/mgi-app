@@ -38,11 +38,22 @@ describe("hướng dẫn 4 bước seed sẵn", () => {
     expect(tpb.download.title).toBe("Tải ứng dụng TPBank Mobile");
     expect([tpb.download.description, tpb.code, tpb.clip.title]).toEqual([
       "",
-      { title: "Mở app bằng nút Mở link QR", description: "", showCode: false },
+      { title: "Mở app bằng nút Mở link QR", description: "", showCode: false, display: "hidden" },
       "Đăng ký tài khoản trong app",
     ]);
     const withClip = guideSeeds.filter((g) => g.clip).map((g) => g.code);
     expect(withClip.sort()).toEqual(["MB", "TPB"]);
+  });
+
+  test("cách hiện mã giới thiệu: VPBank và VPBank NEO bắt buộc sao chép, ShopeePay hiện, ngân hàng khác không hiện", () => {
+    const shown = guideSeeds
+      .map((g) => [g.code, seedGuideSteps(g, "App").code.display])
+      .filter(([, display]) => display !== "hidden");
+    expect(shown.sort()).toEqual([
+      ["SHOPEEPAY", "shown"],
+      ["VPA", "required"],
+      ["VPB", "required"],
+    ]);
   });
 
   test("link sai thì seed dừng, không ghi hướng dẫn hỏng", () => {

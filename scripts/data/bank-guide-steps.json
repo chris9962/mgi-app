@@ -63,17 +63,20 @@
     "code": "VPA",
     "linkKind": "two",
     "appStoreUrl": "https://apps.apple.com/vn/app/vpbank-neo/id1209349510",
-    "googlePlayUrl": "https://play.google.com/store/apps/details?id=com.vnpay.vpbankonline"
+    "googlePlayUrl": "https://play.google.com/store/apps/details?id=com.vnpay.vpbankonline",
+    "codeDisplay": "required"
   },
   {
     "code": "VPB",
     "linkKind": "two",
     "appStoreUrl": "https://apps.apple.com/vn/app/vpbank-neo/id1209349510",
-    "googlePlayUrl": "https://play.google.com/store/apps/details?id=com.vnpay.vpbankonline"
+    "googlePlayUrl": "https://play.google.com/store/apps/details?id=com.vnpay.vpbankonline",
+    "codeDisplay": "required"
   },
   {
     "code": "SHOPEEPAY",
     "linkKind": "one",
-    "url": "https://shopeepayvn.onelink.me/Wnz3/3a9jlgz3"
+    "url": "https://shopeepayvn.onelink.me/Wnz3/3a9jlgz3",
+    "codeDisplay": "shown"
   }
 ]

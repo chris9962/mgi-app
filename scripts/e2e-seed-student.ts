@@ -4,6 +4,7 @@ import { and, eq, inArray, like, or, type SQL } from "drizzle-orm";
 import { db, pool } from "../src/server/db/client";
 import * as s from "../src/server/db/schema";
 import { deleteImage, putImage } from "../src/server/storage";
+import { newBankGuide } from "../src/lib/guideSteps";
 import { currentYearMonth } from "../src/lib/month";
 import {
   BANK,
@@ -155,8 +156,10 @@ export async function seedStudentEdge() {
       school(SCHOOL.mixed, NAME.schoolMixed),
     ]);
   const plainGuide = ["Tải app.", "Mở tài khoản.", "Nhập mã giới thiệu."];
-  // Bước 1 của ví hiện mã giới thiệu và nút Sao chép, của ngân hàng thì không (chốt 2026-12-23).
+  // Bước 1 của các ví này hiện mã giới thiệu và nút Sao chép: hướng dẫn của ví chọn Hiện, của ngân hàng thì chưa chọn (chốt 2026-12-25).
   const wallets: string[] = [BANK.longSpace, BANK.longWord, BANK.p1, BANK.p2];
+  const base = newBankGuide(null).steps;
+  const shownCode = { ...base, code: { ...base.code, display: "shown" as const } };
   const banks = [
     { id: BANK.longSpace, name: NAME.bankLongSpace, guide: GUIDE_LONG },
     { id: BANK.longWord, name: NAME.bankLongWord, guide: GUIDE_HTML },
@@ -178,9 +181,14 @@ export async function seedStudentEdge() {
     })),
   );
   // Hướng dẫn mượn id của ngân hàng (khác bảng nên không trùng khoá): khung và mã gắn hướng dẫn mà không cần thêm hằng id.
-  await db
-    .insert(s.bankGuides)
-    .values(banks.map((b) => ({ id: b.id, bankId: b.id, name: "Nhập mã trong app" })));
+  await db.insert(s.bankGuides).values(
+    banks.map((b) => ({
+      id: b.id,
+      bankId: b.id,
+      name: "Nhập mã trong app",
+      steps: wallets.includes(b.id) ? shownCode : null,
+    })),
+  );
   const slot = (
     id: string,
     bankId: string,

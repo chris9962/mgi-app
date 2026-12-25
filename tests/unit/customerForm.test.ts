@@ -57,8 +57,8 @@ describe("câu báo lỗi của form học sinh", () => {
 });
 
 describe("ghi bước hướng dẫn đã làm", () => {
-  test("nhận đúng hai bước: xem hết video, bấm Mở link QR", () => {
-    for (const step of ["video", "link"] as const)
+  test("nhận đúng bốn bước: xem hết video, bấm Mở link QR, sao chép Mã giới thiệu, sao chép Mã DAO SALE", () => {
+    for (const step of ["video", "link", "referralCode", "daoSale"] as const)
       expect(GuideProgressForm.parse({ customerBankId: UUID, step })).toEqual({
         customerBankId: UUID,
         step,

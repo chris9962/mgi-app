@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { TEST_CLIP_KEY, TEST_NAME, cleanTestUsers, firstGuideId, makeActor } from "./helpers";
 import { db } from "../../src/server/db/client";
-import { bankPhotoSlots } from "../../src/server/db/schema";
+import { bankGuides, bankPhotoSlots, banks } from "../../src/server/db/schema";
 import { loadSessionUser } from "../../src/server/auth/session";
 import {
+  backfillCodeDisplay,
   createBank,
   getGuides,
   listBanks,
@@ -14,6 +15,7 @@ import {
   updateBank,
 } from "../../src/server/banks";
 import { BankForm, GuideForm } from "../../src/lib/bankForm";
+import { newBankGuide } from "../../src/lib/guideSteps";
 import type { SessionUser } from "../../src/lib/types";
 
 const form = (code: string, name: string, managerIds: string[] = []) =>
@@ -204,6 +206,7 @@ describe("ngân hàng", () => {
     seenSlotIds: string[];
     steps?: object;
     video?: object;
+    codeDisplay?: string;
   };
   const save = async (bankId: string, guides: Draft[]) =>
     saveGuides(
@@ -220,7 +223,7 @@ describe("ngân hàng", () => {
     return { id: bank.id, guideId: await firstGuideId(bank.id) };
   };
 
-  test("ngân hàng mới có sẵn hướng dẫn Không nhập mã: bước 2 tắt Hiện mã giới thiệu, chưa có link, clip, ảnh cần nộp", async () => {
+  test("ngân hàng mới có sẵn hướng dẫn Không nhập mã: không hiện mã giới thiệu, chưa có link, clip, ảnh cần nộp", async () => {
     const bank = await newBank("ZZTGN", "Mới");
     expect((await getGuides(bank.id))!.guides).toEqual([
       {
@@ -235,7 +238,12 @@ describe("ngân hàng", () => {
             appStoreUrl: "",
             googlePlayUrl: "",
           },
-          code: { title: "Mở app bằng nút Mở link QR", description: "", showCode: false },
+          code: {
+            title: "Mở app bằng nút Mở link QR",
+            description: "",
+            showCode: false,
+            display: "hidden",
+          },
           clip: {
             title: "Đăng ký tài khoản trong app",
             description: "",
@@ -344,6 +352,71 @@ describe("ngân hàng", () => {
     expect(await clips()).toEqual([TEST_CLIP_KEY, TEST_CLIP_KEY]);
     expect(await resave([{ clipKey: null, clipName: null }])).toBe(true);
     expect(await clips()).toEqual([null, TEST_CLIP_KEY]);
+  });
+
+  test("form gửi cách hiện mã giới thiệu: lưu vào các bước, giữ video và tiêu đề; không gửi thì giữ lựa chọn đang lưu", async () => {
+    const bank = await newBank("ZZTGD", "Cách hiện mã");
+    const video = { clipKey: TEST_CLIP_KEY, clipName: "vpb.mp4" };
+    const stepsOf = async () => (await getGuides(bank.id))!.guides[0].steps!;
+    const resave = async (extra: object) => {
+      const [g] = (await getGuides(bank.id))!.guides;
+      return (
+        await save(bank.id, [
+          {
+            id: g.id,
+            name: g.name,
+            slots: g.slots.length ? g.slots : [slot("Ảnh")],
+            seenSlotIds: g.slots.map((s) => s.id),
+            ...extra,
+          },
+        ])
+      ).ok;
+    };
+    const before = await stepsOf();
+    expect(before.code.display).toBe("hidden");
+    expect(await resave({ video, codeDisplay: "required" })).toBe(true);
+    expect(await stepsOf()).toEqual({
+      ...before,
+      code: { ...before.code, display: "required" },
+      clip: { ...before.clip, ...video },
+    });
+    expect(await resave({ video })).toBe(true);
+    expect((await stepsOf()).code.display).toBe("required");
+    expect(await resave({ codeDisplay: "shown" })).toBe(true);
+    expect([(await stepsOf()).code.display, (await stepsOf()).clip.clipKey]).toEqual([
+      "shown",
+      TEST_CLIP_KEY,
+    ]);
+  });
+
+  test("script chạy một lần khi deploy: hướng dẫn chưa có lựa chọn thì đặt theo luật cũ, hướng dẫn đã có thì giữ", async () => {
+    const wallet = await newBank("ZZTGB1", "Như ví");
+    const plain = await newBank("ZZTGB2", "Ngân hàng khác");
+    const chosen = await newBank("ZZTGB3", "Đã chọn");
+    const ids = [wallet, plain, chosen].map((b) => b.id);
+    // Hướng dẫn lưu trước 2026-12-25: các bước không có trường display.
+    const legacy = (guideId: string, display?: "required") => {
+      const { title, description, showCode } = newBankGuide(null).steps.code;
+      const code = { title, description, showCode };
+      return db
+        .update(bankGuides)
+        .set({
+          steps: { ...newBankGuide(null).steps, code: display ? { ...code, display } : code },
+        })
+        .where(eq(bankGuides.id, guideId));
+    };
+    await legacy(wallet.guideId);
+    await legacy(plain.guideId);
+    await legacy(chosen.guideId, "required");
+    await db.update(banks).set({ kind: "wallet" }).where(eq(banks.id, wallet.id));
+    const displays = () =>
+      Promise.all(
+        ids.map(async (id) => (await getGuides(id))!.guides[0].steps?.code.display ?? null),
+      );
+    expect(await displays()).toEqual([null, null, "required"]);
+    expect(await backfillCodeDisplay(ids)).toEqual({ required: 0, shown: 1, hidden: 1, kept: 1 });
+    expect(await displays()).toEqual(["shown", "hidden", "required"]);
+    expect(await backfillCodeDisplay(ids)).toEqual({ required: 0, shown: 0, hidden: 0, kept: 3 });
   });
 
   test("thêm hướng dẫn thứ 2: ảnh cần nộp riêng từng hướng dẫn, thứ tự theo form", async () => {

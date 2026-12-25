@@ -22,6 +22,8 @@ const bank = (
   added,
   videoWatched: false,
   linkOpened: false,
+  referralCodeCopied: false,
+  daoSaleCopied: false,
   bankCode: "",
   referralCode: "",
   daoSale: "",

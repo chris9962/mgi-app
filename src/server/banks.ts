@@ -16,7 +16,13 @@ import { submitCompleteBanks } from "./customerPhotos";
 import { isUniqueViolation } from "./db/errors";
 import { matchesEachTerm } from "./search";
 import { can, canManageBank } from "@/lib/permissions";
-import { newBankGuide, storedGuideSteps, type StoredGuideSteps } from "@/lib/guideSteps";
+import {
+  legacyCodeDisplay,
+  newBankGuide,
+  storedGuideSteps,
+  type CodeDisplay,
+  type StoredGuideSteps,
+} from "@/lib/guideSteps";
 import { currentYearMonth } from "@/lib/month";
 import type { SessionUser } from "@/lib/types";
 import type { BankFormValues, GuideFormValues, GuideItemValues } from "@/lib/bankForm";
@@ -417,20 +423,24 @@ export async function saveGuides(
   });
 }
 
-// Form của ngân hàng chỉ có video: giữ các bước đang lưu để đổi Loại sang Ví điện tử thì không phải nhập lại.
-async function stepsWithVideo(
+// Form chỉ có video và cách hiện mã giới thiệu: giữ các bước đang lưu để đổi Loại sang Ví điện tử thì không phải nhập lại.
+async function stepsWithForm(
   tx: Tx,
   bankId: string,
-  video: GuideItemValues["video"],
+  { video, codeDisplay }: Pick<GuideItemValues, "video" | "codeDisplay">,
   saved: StoredGuideSteps | null | undefined,
 ): Promise<StoredGuideSteps | null> {
-  if (!video) return null;
+  if (!video && !codeDisplay) return null;
   const [bank] = await tx
     .select({ appName: banks.appName })
     .from(banks)
     .where(eq(banks.id, bankId));
   const base = saved ?? newBankGuide(bank.appName).steps;
-  return { ...base, clip: { ...base.clip, ...video } };
+  return {
+    ...base,
+    code: codeDisplay ? { ...base.code, display: codeDisplay } : base.code,
+    clip: video ? { ...base.clip, ...video } : base.clip,
+  };
 }
 
 async function writeGuide(
@@ -440,7 +450,7 @@ async function writeGuide(
   sortOrder: number,
   before: GuideRow | undefined,
 ) {
-  const steps = g.steps ?? (await stepsWithVideo(tx, bankId, g.video, before?.steps));
+  const steps = g.steps ?? (await stepsWithForm(tx, bankId, g, before?.steps));
   const fields = { name: g.name, sortOrder, ...(steps ? { steps } : {}) };
   const guideId = before
     ? before.id
@@ -470,6 +480,40 @@ async function writeGuide(
     if (s.id) await tx.update(bankPhotoSlots).set(slot).where(eq(bankPhotoSlots.id, s.id));
     else await tx.insert(bankPhotoSlots).values({ ...slot, bankId, guideId });
   }
+}
+
+// Chạy khi deploy bản 2026-12-25: hướng dẫn lưu trước đó chưa có lựa chọn cách hiện mã giới thiệu, đặt theo luật cũ trong code. Hướng dẫn đã có lựa chọn thì giữ, nên chạy lại không đổi gì.
+export async function backfillCodeDisplay(
+  bankIds?: string[],
+): Promise<Record<CodeDisplay, number> & { kept: number }> {
+  const rows = await db
+    .select({
+      id: bankGuides.id,
+      steps: bankGuides.steps,
+      code: banks.code,
+      kind: banks.kind,
+      appName: banks.appName,
+    })
+    .from(bankGuides)
+    .innerJoin(banks, eq(banks.id, bankGuides.bankId))
+    .where(bankIds ? inArray(bankGuides.bankId, bankIds) : undefined);
+  const done = { hidden: 0, shown: 0, required: 0, kept: 0 };
+  for (const r of rows) {
+    const stored = storedGuideSteps(r.steps);
+    const display = legacyCodeDisplay(r);
+    // Hướng dẫn chưa nhập các bước của ngân hàng không hiện mã: để nguyên, web học sinh đã coi là Không hiện.
+    if (stored?.code.display || (!stored && display === "hidden")) {
+      done.kept += 1;
+      continue;
+    }
+    const steps = stored ?? newBankGuide(r.appName).steps;
+    await db
+      .update(bankGuides)
+      .set({ steps: { ...steps, code: { ...steps.code, display } } })
+      .where(eq(bankGuides.id, r.id));
+    done[display] += 1;
+  }
+  return done;
 }
 
 // Ô Hướng dẫn của hộp mã: hướng dẫn đang dùng của các ngân hàng người thao tác quản.

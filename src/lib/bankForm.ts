@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isBlankGuide } from "./guide";
+import { CODE_DISPLAYS } from "./guideSteps";
 import { isGuideClipKey, isImageKey } from "./imageKey";
 import { blankAsNaN } from "./numberField";
 import { CONTROL_CHAR_MESSAGE, noControlChar, wellFormed } from "./controlChars";
@@ -168,7 +169,12 @@ export const GuideSteps = z.object({
     .transform((d) =>
       d.linkKind === "one" ? { ...d, appStoreUrl: "", googlePlayUrl: "" } : { ...d, url: "" },
     ),
-  code: z.object({ title: stepTitle, description: stepDescription, showCode: z.boolean() }),
+  code: z.object({
+    title: stepTitle,
+    description: stepDescription,
+    showCode: z.boolean(),
+    display: z.enum(CODE_DISPLAYS).optional(),
+  }),
   clip: z.object({ title: stepTitle, description: stepDescription, ...clipFields }),
 });
 export type GuideStepsValues = z.output<typeof GuideSteps>;
@@ -181,9 +187,10 @@ export const GuideItem = z.object({
     .min(1, "Nhập tên hướng dẫn")
     .max(100, "Tên hướng dẫn tối đa 100 ký tự")
     .refine(noControlChar, CONTROL_CHAR_MESSAGE),
-  // Ví gửi steps, ngân hàng chỉ gửi video (chốt 2026-12-16). Không gửi thì giữ bản đang lưu.
+  // Form chỉ gửi video và cách hiện mã giới thiệu (chốt 2026-12-16, 2026-12-25). Không gửi thì giữ bản đang lưu.
   steps: GuideSteps.optional(),
   video: z.object(clipFields).optional(),
+  codeDisplay: z.enum(CODE_DISPLAYS, { error: "Chọn cách hiện mã giới thiệu" }).optional(),
   slots: z.array(GuideSlot).min(1, "Cần ít nhất 1 ảnh cần nộp").max(10, "Tối đa 10 ảnh"),
   // Khung ảnh người sửa thấy lúc mở hộp: máy chủ chỉ lưu khi bộ khung vẫn như vậy.
   seenSlotIds: z.array(z.uuid()).max(10),

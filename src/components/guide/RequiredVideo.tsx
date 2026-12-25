@@ -1,9 +1,11 @@
 "use client";
 
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { clsx } from "clsx";
 import { Play, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { clipClock } from "@/lib/guideSteps";
+import { watchPageReturn } from "./pageReturn";
 
 const focusNode = (el: HTMLElement | null) => el?.focus();
 
@@ -47,10 +49,11 @@ export function RequiredVideo({
         <RadixDialog.Overlay className="fixed inset-0 z-100 bg-black/85" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          data-video-screen
           className="fixed inset-0 z-100 flex flex-col overflow-hidden p-[env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)] text-text outline-none"
         >
           <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>
-          <div className="flex flex-none justify-end px-[17.6px] py-[13.2px]">
+          <div ref={watchPageReturn} className="flex flex-none justify-end px-[17.6px] py-[13.2px]">
             {/* Nút vừa bấm được thì nhận tiêu điểm: người dùng bàn phím, trình đọc màn hình biết đã đóng được. */}
             <button
               ref={closable ? focusNode : undefined}
@@ -58,7 +61,10 @@ export function RequiredVideo({
               disabled={!closable}
               onClick={onClose}
               aria-label="Đóng"
-              className="grid size-11 place-items-center rounded-full bg-card text-text shadow-(--elev-sm) hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+              className={clsx(
+                "grid size-11 place-items-center rounded-full bg-card text-text shadow-(--elev-sm) transition-opacity duration-200 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-45",
+                closable && "anim-woke",
+              )}
             >
               <X size={18} aria-hidden />
             </button>
@@ -111,7 +117,8 @@ export function RequiredVideo({
                 {status === "paused" && (
                   <span
                     aria-hidden
-                    className="absolute inset-0 m-auto grid size-[68px] place-items-center rounded-full bg-black/78 pl-1 text-white"
+                    data-play
+                    className="anim-need absolute inset-0 m-auto grid size-[68px] place-items-center rounded-full bg-black/78 pl-1 text-white"
                   >
                     <Play size={30} className="fill-current" />
                   </span>
