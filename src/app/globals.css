@@ -556,13 +556,14 @@ body {
     transform: scale(1.16);
   }
 }
-/* Hộp đang mở phía trên (Radix đánh dấu phần nền bằng data-aria-hidden): vòng sáng chờ, hộp đóng thì chạy từ đầu. Màn video nằm ngoài [data-student] nên tự tắt theo Giảm chuyển động. */
+/* Hộp đang mở phía trên: vòng sáng chờ, hộp đóng thì chạy từ đầu. Radix đánh dấu phần nền bằng data-aria-hidden, có vùng aria-live bên cạnh thì đánh dấu ngay trên từng nút. Màn video nằm ngoài [data-student] nên tự tắt theo Giảm chuyển động. */
 @utility anim-need {
   animation: need-ring 1.3s ease-out 3;
   [data-again] & {
     animation-name: need-ring-again;
   }
-  [data-aria-hidden="true"] & {
+  [data-aria-hidden="true"] &,
+  &[data-aria-hidden="true"] {
     animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -577,7 +578,8 @@ body {
   [data-again] & {
     animation-name: need-pop, need-ring-again;
   }
-  [data-aria-hidden="true"] & {
+  [data-aria-hidden="true"] &,
+  &[data-aria-hidden="true"] {
     animation: none;
   }
   @media (prefers-reduced-motion: reduce) {

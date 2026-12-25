@@ -1,4 +1,5 @@
 import { VIDEO_SCHOOL } from "../../../scripts/video-data";
+import { watchGuideVideo } from "../../edge-student-support";
 import { MB, adminRequest, look, openStudent, show } from "../gift-rule/support";
 import { PHONE, STUDENT, apiStudent, expect, note, test } from "../support";
 import { flowVideo } from "../video";
@@ -65,6 +66,7 @@ test("Học sinh thấy Mã nhân viên tư vấn VPBank và Mã đối tác ở
 
   await test.step("Ngân hàng khác không hiện mã", async () => {
     await page.getByRole("tab", { name: new RegExp("MB Bank") }).click();
+    await watchGuideVideo(page);
     await expect(panel.getByRole("link", { name: /Mở link QR/ })).toBeVisible();
     await expect(partnerLabel).toHaveCount(0);
     await expect(panel.getByText("LQD-MB-01")).toHaveCount(0);

@@ -324,6 +324,9 @@ export async function guideStep(panel: Locator, label: string) {
       (route) => route.fulfill({ status: 204 }),
     );
     await link.click();
+    // Hướng dẫn chọn Hiện, bắt buộc sao chép (chốt 2026-12-25): bấm đủ các nút Sao chép. Nút đã bấm đổi tên nên mỗi lượt lấy nút đầu còn lại.
+    const copies = panel.getByRole("button", { name: /^Sao chép / });
+    for (let left = await copies.count(); left > 0; left -= 1) await copies.first().click();
   }
   await step.click();
 }
