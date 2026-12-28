@@ -46,6 +46,8 @@ const student = {
 };
 const fieldsOf = (raw: unknown) =>
   InsuranceOrderForm.safeParse(raw).error?.issues.map((i) => String(i.path[0]));
+const messagesOf = (raw: unknown) =>
+  InsuranceOrderForm.safeParse(raw).error?.issues.map((i) => i.message);
 
 describe("ô nhập của đơn bảo hiểm", () => {
   test("xe máy: chuẩn hoá SĐT, địa chỉ, biển số", () => {
@@ -67,6 +69,46 @@ describe("ô nhập của đơn bảo hiểm", () => {
     ).toMatchObject({ licensePlate: "84B1-12345" });
     expect(fieldsOf({ ...motorbike, vehicleType: "1001" })).toEqual(["vehicleType"]);
     expect(fieldsOf({ ...motorbike, vehicleType: "9999" })).toEqual(["vehicleType"]);
+  });
+
+  test("biển số có hai dấu - liền nhau bị từ chối, kể cả khi có dấu cách ở giữa", () => {
+    for (const licensePlate of ["84B1--12345", "84B1- -12345"]) {
+      expect(fieldsOf({ ...motorbike, licensePlate })).toEqual(["licensePlate"]);
+      expect(messagesOf({ ...motorbike, licensePlate })).toEqual([
+        "Biển số xe không được có hai dấu - liền nhau",
+      ]);
+    }
+    expect(fieldsOf({ ...motorbike, licensePlate: "84-B1-123.45" })).toBeUndefined();
+  });
+
+  test("số khung, số máy: để trống được, chặn mã ảo", () => {
+    for (const real of ["", "RLHJF1803EY123456", "jf18e-0123456", "123456", "RLH 12.3/4*5"]) {
+      expect(messagesOf({ ...motorbike, chassisNumber: real })).toBeUndefined();
+      expect(messagesOf({ ...motorbike, engineNumber: real })).toBeUndefined();
+    }
+    expect(
+      InsuranceOrderForm.parse({ ...motorbike, chassisNumber: "  jf18e   0123 " }),
+    ).toMatchObject({ chassisNumber: "jf18e 0123" });
+
+    for (const fake of ["000000", "1-1.1", "KO", "KHONG CO", "-", "*"]) {
+      expect(messagesOf({ ...motorbike, chassisNumber: fake })).toEqual(["Số khung không hợp lệ"]);
+      expect(messagesOf({ ...motorbike, engineNumber: fake })).toEqual(["Số máy không hợp lệ"]);
+    }
+    for (const odd of ["######", "KHÔNG1", "12345Đ", "123_45"]) {
+      expect(messagesOf({ ...motorbike, chassisNumber: odd })).toEqual([
+        "Số khung chỉ được có chữ không dấu, số và dấu - . / *",
+      ]);
+      expect(messagesOf({ ...motorbike, engineNumber: odd })).toEqual([
+        "Số máy chỉ được có chữ không dấu, số và dấu - . / *",
+      ]);
+    }
+    expect(fieldsOf({ ...motorbike, chassisNumber: "000", engineNumber: "KO" })).toEqual([
+      "chassisNumber",
+      "engineNumber",
+    ]);
+    expect(messagesOf({ ...motorbike, chassisNumber: "1".padEnd(51, "2") })).toEqual([
+      "Tối đa 50 ký tự",
+    ]);
   });
 
   test("tai nạn điện: ngày sinh ở quá khứ, hộ từ 1 tới 50 người", () => {

@@ -13,6 +13,26 @@ const optionalLine = (max: number) =>
     .pipe(z.string().max(max, `Tối đa ${max} ký tự`).refine(noControlChar, CONTROL_CHAR_MESSAGE))
     .default("");
 
+// Chặn mã ảo như ######, 000000, KO, như mgst-app (chốt 2026-12-22). Không kiểm độ dài: nhiều đơn chỉ ghi dãy số cuối của số thật.
+const vehicleNumber = (label: string) =>
+  z
+    .string({ error: "Dữ liệu không hợp lệ." })
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(
+      z
+        .string()
+        .max(50, "Tối đa 50 ký tự")
+        .regex(/^[A-Za-z0-9 ./*-]*$/, {
+          message: `${label} chỉ được có chữ không dấu, số và dấu - . / *`,
+          abort: true,
+        })
+        .refine((v) => {
+          const code = v.replace(/[ ./*-]/g, "");
+          return v === "" || (/\d/.test(code) && !/^(\d)\1*$/.test(code));
+        }, `${label} không hợp lệ`),
+    )
+    .default("");
+
 const day = (message: string) => z.string({ error: message }).refine(isDay, message);
 
 const address = requiredLine("Nhập địa chỉ", 200);
@@ -76,6 +96,7 @@ export const InsuranceOrderForm = z.discriminatedUnion(
       phone: customerInfo.phone,
       address,
       // Biển số nằm trong chữ ký: dấu nháy lẫn vào làm PVI trả -105 (đơn mgst-app 2026-10-03). Dấu cách thì bỏ, mgst-app không gửi dấu cách.
+      // Hai dấu - liền nhau là chú thích của SQL, gây lỗi SQL ở PVI (mgst-app chặn từ 2026-12-25).
       licensePlate: z
         .string({ error: PLATE })
         .transform((v) => v.replace(/\s+/g, "").toUpperCase())
@@ -84,11 +105,12 @@ export const InsuranceOrderForm = z.discriminatedUnion(
             .string()
             .min(1, { message: PLATE, abort: true })
             .max(20, "Tối đa 20 ký tự")
-            .regex(/^[0-9A-ZĐ.-]+$/, "Biển số chỉ gồm chữ, số, dấu chấm, dấu gạch ngang"),
+            .regex(/^[0-9A-ZĐ.-]+$/, "Biển số chỉ gồm chữ, số, dấu chấm, dấu gạch ngang")
+            .refine((v) => !v.includes("--"), "Biển số xe không được có hai dấu - liền nhau"),
         ),
       vehicleType: z.literal(DEFAULT_VEHICLE_TYPE, { error: "Chọn loại xe" }),
-      chassisNumber: optionalLine(50),
-      engineNumber: optionalLine(50),
+      chassisNumber: vehicleNumber("Số khung"),
+      engineNumber: vehicleNumber("Số máy"),
       acceptOverlap: z.boolean({ error: "Dữ liệu không hợp lệ." }).default(false),
     }),
     z.object({
