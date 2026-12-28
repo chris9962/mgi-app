@@ -2,6 +2,7 @@ import { Landmark } from "lucide-react";
 import Link from "next/link";
 import { bankTag } from "@/components/customers/customerView";
 import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
+import { ReclaimBankButton } from "@/components/customers/ReclaimBankButton";
 import { TopBar } from "@/components/shell/TopBar";
 import { Card } from "@/components/ui/Card";
 import { DataTable, EmptyRow } from "@/components/ui/DataTable";
@@ -289,7 +290,19 @@ export default async function CustomerBanksPage({
                     )}
                   </td>
                   <td>{r.schoolName}</td>
-                  <td>{bankTag(r.status, true)}</td>
+                  <td>
+                    <div className="flex flex-col items-start gap-1.5">
+                      {bankTag(r.status, true)}
+                      {r.status === "selected" && (
+                        <ReclaimBankButton
+                          compact
+                          customerBankId={r.id}
+                          bankName={r.bankName}
+                          fullName={r.fullName}
+                        />
+                      )}
+                    </div>
+                  </td>
                   <td>
                     <CheckCell check={r.check} />
                   </td>

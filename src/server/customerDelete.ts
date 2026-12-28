@@ -15,7 +15,7 @@ import { writeAudit } from "./audit";
 import { removeQuietly, s3PhotoStore, type PhotoStore } from "./customerPhotos";
 import { syncCustomerStatus } from "./customerStatus";
 import type { Tx } from "./photoChecks";
-import { can } from "@/lib/permissions";
+import { can, reviewsBank } from "@/lib/permissions";
 import type { SessionUser } from "@/lib/types";
 
 type Fail = { ok: false; message: string; status: 403 | 404 | 409 };
@@ -23,6 +23,7 @@ const fail = (message: string, status: Fail["status"]): Fail => ({ ok: false, me
 const FORBIDDEN = fail("Không có quyền xoá.", 403);
 const BANK_NOT_FOUND = fail("Không tìm thấy ngân hàng của hồ sơ.", 404);
 const PASSED_WITH_VOUCHER = fail("Hồ sơ đã cấp mã voucher, không xoá được ngân hàng Đạt.", 409);
+const ALREADY_SUBMITTED = fail("Ngân hàng đã gửi kiểm tra, không thu hồi được.", 409);
 
 type Store = Pick<PhotoStore, "remove">;
 
@@ -163,6 +164,58 @@ export async function deleteCustomerBank(
     await writeAudit(tx, {
       userId: actor.id,
       action: "delete_customer_bank",
+      targetType: "customer_banks",
+      targetId: customerBankId,
+      detail: { customerId: target.customerId, ...row },
+      ip,
+    });
+    return { ok: true as const, keys };
+  });
+  if (!r.ok) return r;
+  await removeQuietly(store, r.keys);
+  return { ok: true, customerId: target.customerId };
+}
+
+// Chủ dự án chốt 2026-12-28: người quản ngân hàng của dòng thu hồi dòng Đang tạo để mã giới thiệu có lại một lượt.
+export async function reclaimCustomerBank(
+  actor: SessionUser,
+  customerBankId: string,
+  ip: string | null,
+  store: Store = s3PhotoStore,
+): Promise<{ ok: true; customerId: string } | Fail> {
+  const [target] = await db
+    .select({ customerId: customerBanks.customerId, bankId: customerBanks.bankId })
+    .from(customerBanks)
+    .where(eq(customerBanks.id, customerBankId));
+  if (!target || !reviewsBank(actor, target.bankId)) return BANK_NOT_FOUND;
+  const r = await db.transaction(async (tx) => {
+    // Khoá hồ sơ như lúc học sinh gửi kiểm tra: lượt gửi chen vào thì dòng đã sang Chờ kiểm tra khi đọc lại.
+    await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.id, target.customerId))
+      .for("update");
+    const [row] = await tx
+      .select({
+        bank: banks.name,
+        slot: customerBanks.slot,
+        status: customerBanks.status,
+        referralCode: customerBanks.referralCode,
+        daoSale: customerBanks.daoSale,
+      })
+      .from(customerBanks)
+      .innerJoin(banks, eq(banks.id, customerBanks.bankId))
+      .where(
+        and(eq(customerBanks.id, customerBankId), eq(customerBanks.customerId, target.customerId)),
+      );
+    if (!row) return BANK_NOT_FOUND;
+    if (row.status !== "selected") return ALREADY_SUBMITTED;
+    const keys = await photoKeys(tx, [customerBankId]);
+    await tx.delete(customerBanks).where(eq(customerBanks.id, customerBankId));
+    await syncCustomerStatus(tx, target.customerId);
+    await writeAudit(tx, {
+      userId: actor.id,
+      action: "reclaim_customer_bank",
       targetType: "customer_banks",
       targetId: customerBankId,
       detail: { customerId: target.customerId, ...row },

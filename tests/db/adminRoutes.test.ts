@@ -15,6 +15,7 @@ import { GET as photoRoute } from "../../src/app/api/admin/photos/[id]/route";
 import { POST as reviewRoute } from "../../src/app/api/admin/customer-banks/[id]/review/route";
 import { DELETE as deleteCustomerRoute } from "../../src/app/api/admin/customers/[id]/route";
 import { DELETE as deleteCustomerBankRoute } from "../../src/app/api/admin/customer-banks/[id]/route";
+import { POST as reclaimRoute } from "../../src/app/api/admin/customer-banks/[id]/reclaim/route";
 import { XLSX_TYPE } from "../../src/lib/excel";
 
 const SITE = `http://${process.env.ADMIN_HOST ?? "admin.localhost"}:3100`;
@@ -160,6 +161,31 @@ describe("route quản lý theo quyền", () => {
         )
       ).status,
     ).toBe(404);
+  });
+
+  test("Nhân viên thu hồi ngân hàng Đang tạo mình quản; ngân hàng khác 404, đã gửi kiểm tra 409, id sai dạng 404", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Routerec Phạm Gia Hân",
+      status: "pending_review",
+      submittedAt: new Date(),
+      banks: [
+        { key: "A", status: "selected" },
+        { key: "B", status: "selected" },
+      ],
+    });
+    const reclaim = async (id: string, who: string) =>
+      (
+        await reclaimRoute(
+          req(`/api/admin/customer-banks/${id}/reclaim`, who, { method: "POST" }),
+          params(id),
+        )
+      ).status;
+    expect(await reclaim("abc", "staff")).toBe(404);
+    expect(await reclaim(c.rows.B, "staff")).toBe(404);
+    expect(await reclaim(rowA, "staff")).toBe(409);
+    expect(await reclaim(c.rows.A, "lonely")).toBe(403);
+    expect(await reclaim(c.rows.A, "staff")).toBe(204);
+    expect(await reclaim(c.rows.A, "staff")).toBe(404);
   });
 
   test("chưa đăng nhập 401, Origin của trang khác 403", async () => {

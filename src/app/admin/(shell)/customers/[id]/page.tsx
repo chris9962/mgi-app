@@ -18,6 +18,7 @@ import {
   DeleteCustomerButton,
 } from "@/components/customers/DeleteButtons";
 import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
+import { ReclaimBankButton } from "@/components/customers/ReclaimBankButton";
 import { SessionActions } from "@/components/customers/SessionActions";
 import { NoteButton, ReviewActions } from "@/components/customers/ReviewActions";
 import { bankTag, customerTag } from "@/components/customers/customerView";
@@ -139,7 +140,7 @@ function BankCard({
   const action = (
     <>
       {bankTag(bank.status, true)}
-      {canDelete && (
+      {canDelete && bank.status !== "selected" && (
         <DeleteCustomerBankButton
           customerBankId={bank.id}
           bankName={bank.name}
@@ -211,6 +212,15 @@ function BankCard({
             </p>
           )}
           <ReviewActions bank={actionBank} />
+          {bank.status === "selected" && (
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+              <ReclaimBankButton
+                customerBankId={bank.id}
+                bankName={bank.name}
+                fullName={customer.fullName}
+              />
+            </div>
+          )}
         </div>
       )}
     </Card>

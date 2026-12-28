@@ -16,7 +16,12 @@ import {
   vouchers,
   zaloMessages,
 } from "../../src/server/db/schema";
-import { deleteCustomer, deleteCustomerBank } from "../../src/server/customerDelete";
+import {
+  deleteCustomer,
+  deleteCustomerBank,
+  reclaimCustomerBank,
+} from "../../src/server/customerDelete";
+import { listCodes } from "../../src/server/referralCodes";
 import type { SessionUser } from "../../src/lib/types";
 
 let p: Program;
@@ -225,6 +230,105 @@ describe("xoá ngân hàng trong hồ sơ", () => {
   test("dòng không có trả 404", async () => {
     expect(
       await deleteCustomerBank(p.manager, randomUUID(), null, fakeStore().store),
+    ).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("thu hồi ngân hàng Đang tạo", () => {
+  async function holding() {
+    const c = await insertCustomer(p, {
+      fullName: "Thu Hồi Trần Minh Anh",
+      status: "pending_review",
+      submittedAt: new Date(),
+      banks: [
+        { key: "A", status: "selected" },
+        { key: "B", status: "pending" },
+        { key: "C", status: "selected" },
+      ],
+    });
+    const keys = [key(), key()];
+    await db.insert(proofPhotos).values([
+      { customerBankId: c.rows.A, slotId: p.slot.A, s3Key: keys[0] },
+      { customerBankId: c.rows.B, slotId: p.slot.B, s3Key: keys[1] },
+    ]);
+    return { ...c, keys };
+  }
+  const codeA = async () => {
+    const { rows } = await listCodes(p.manager, {
+      month: "2026-11",
+      q: "",
+      bankId: p.bank.A,
+      hideStopped: false,
+      page: 1,
+    });
+    return { holding: rows[0].holding, used: rows[0].used };
+  };
+  const rowOf = (id: string) => db.select().from(customerBanks).where(eq(customerBanks.id, id));
+
+  test("Nhân viên quản ngân hàng thu hồi dòng Đang tạo: xoá dòng và ảnh, mã có lại một lượt, ngân hàng khác giữ nguyên, ghi audit", async () => {
+    const c = await holding();
+    const before = await codeA();
+    const s = fakeStore();
+    expect(await reclaimCustomerBank(staffA, c.rows.A, null, s.store)).toEqual({
+      ok: true,
+      customerId: c.id,
+    });
+    expect(await rowOf(c.rows.A)).toEqual([]);
+    expect((await rowOf(c.rows.B)).length).toBe(1);
+    expect((await rowOf(c.rows.C)).length).toBe(1);
+    expect(s.removed).toEqual([c.keys[0]]);
+    expect(await codeA()).toEqual({ holding: before.holding - 1, used: before.used - 1 });
+    const [a] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "reclaim_customer_bank"), eq(auditLog.targetId, c.rows.A)));
+    expect(a.userId).toBe(staffA.id);
+    expect(a.detail).toMatchObject({
+      customerId: c.id,
+      status: "selected",
+      referralCode: "CODE-A",
+    });
+  });
+
+  test("Quản lý thu hồi được; hồ sơ hết ngân hàng thì về trạng thái Mới", async () => {
+    const c = await insertCustomer(p, {
+      fullName: "Thu Hồi Lê Văn Bình",
+      status: "banks_selected",
+      banks: [{ key: "A", status: "selected" }],
+    });
+    expect(await reclaimCustomerBank(p.manager, c.rows.A, null, fakeStore().store)).toMatchObject({
+      ok: true,
+    });
+    const [after] = await db
+      .select({ status: customers.status })
+      .from(customers)
+      .where(eq(customers.id, c.id));
+    expect(after.status).toBe("new");
+  });
+
+  test("dòng đã gửi kiểm tra không thu hồi được", async () => {
+    const c = await holding();
+    const s = fakeStore();
+    expect(await reclaimCustomerBank(staffA, c.rows.B, null, s.store)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect((await rowOf(c.rows.B)).length).toBe(1);
+    expect(s.removed).toEqual([]);
+  });
+
+  test("Nhân viên không quản ngân hàng của dòng nhận 404, dòng giữ nguyên", async () => {
+    const c = await holding();
+    expect(await reclaimCustomerBank(staffA, c.rows.C, null, fakeStore().store)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+    expect((await rowOf(c.rows.C)).length).toBe(1);
+  });
+
+  test("dòng không có trả 404", async () => {
+    expect(
+      await reclaimCustomerBank(p.manager, randomUUID(), null, fakeStore().store),
     ).toMatchObject({ ok: false, status: 404 });
   });
 });
