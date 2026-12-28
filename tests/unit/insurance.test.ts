@@ -106,6 +106,10 @@ describe("ô nhập của đơn bảo hiểm", () => {
       "chassisNumber",
       "engineNumber",
     ]);
+    expect(
+      InsuranceOrderForm.parse({ ...motorbike, chassisNumber: undefined, engineNumber: undefined }),
+    ).toMatchObject({ chassisNumber: "", engineNumber: "" });
+    expect(messagesOf({ ...motorbike, chassisNumber: "1".padEnd(50, "2") })).toBeUndefined();
     expect(messagesOf({ ...motorbike, chassisNumber: "1".padEnd(51, "2") })).toEqual([
       "Tối đa 50 ký tự",
     ]);
