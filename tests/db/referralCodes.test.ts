@@ -23,6 +23,7 @@ import { createSchool } from "../../src/server/schools";
 import { createCode, listCodes, setCodeActive, updateCode } from "../../src/server/referralCodes";
 import { BankForm, GuideForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { currentYearMonth } from "../../src/lib/month";
 import type { SessionUser } from "../../src/lib/types";
@@ -83,6 +84,7 @@ beforeAll(async () => {
       contactName: "A",
       contactPhone: "0903111222",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!a.ok || !b.ok || !s.ok) throw new Error("dựng dữ liệu lỗi");

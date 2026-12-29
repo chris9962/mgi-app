@@ -101,6 +101,8 @@ export async function cleanTestUsers() {
     await db.delete(s.schoolClasses).where(inArray(s.schoolClasses.schoolId, schools));
     await db.delete(s.schools).where(inArray(s.schools.id, schools));
   }
+  // Sau trường: trường của test trỏ vào bộ câu của test.
+  await db.delete(s.bankDoneTexts).where(like(s.bankDoneTexts.name, startsWith(TEST_NAME)));
   if (banks.length) {
     await db.delete(s.userManagedBanks).where(inArray(s.userManagedBanks.bankId, banks));
     await db.delete(s.bankPhotoSlots).where(inArray(s.bankPhotoSlots.bankId, banks));

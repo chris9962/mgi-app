@@ -1,3 +1,4 @@
+import type { BankDoneText } from "./bankDoneTextForm";
 import type { BankGift } from "./giftForm";
 import type { StudentGuideSteps } from "./guideSteps";
 import type { VoucherState } from "./voucherState";
@@ -95,6 +96,8 @@ export type StudentState = {
   zaloUrl: string;
   zaloOaUrl: string;
   thanksText: string;
+  // Bộ câu của trường; trường chưa chọn thì là 4 câu Quỹ khuyến học.
+  bankDoneText: BankDoneText;
   gifts: StudentGift[];
 };
 

@@ -7,6 +7,7 @@ import { createSchool, publicSchool, setSchoolActive } from "../../src/server/sc
 import { customerFromRequest, newCustomerToken, touchCustomer } from "../../src/server/customers";
 import { startCustomerSession } from "../../src/server/customerSessions";
 import { hashToken } from "../../src/server/auth/session";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { getSettings } from "../../src/server/settings";
 import { GET as getPublicSchool } from "../../src/app/api/schools/[id]/route";
@@ -26,6 +27,7 @@ beforeAll(async () => {
       contactName: "A",
       contactPhone: "0903111222",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!s.ok) throw new Error(s.message);

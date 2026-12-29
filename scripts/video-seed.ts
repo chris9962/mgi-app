@@ -14,6 +14,7 @@ import {
   users,
 } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/auth/password";
+import { seedBankDoneTexts } from "../src/server/bankDoneTexts";
 import { KEY } from "../src/server/settings";
 import { putImage } from "../src/server/storage";
 import { bankScreen } from "../tests/support/bankScreen";
@@ -158,6 +159,7 @@ async function main() {
       updatedBy: userId("admin"),
     })),
   );
+  await seedBankDoneTexts();
   console.log(
     `Seed video: ${userRows.length} tài khoản, hướng dẫn ${guides.length} ngân hàng, ${VIDEO_CODES.length} mã giới thiệu.`,
   );

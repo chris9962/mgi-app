@@ -46,10 +46,23 @@ const BANK_RANGE = {
   icon: "gift" as const,
   text: "3. Từ 10.000 đến 50.000 đồng vào tài khoản mới",
 };
-const state = (banks: StudentBank[], eligible: number, bankTotal = 4): StudentState =>
+// 4 câu chạy trước khi có bộ câu theo trường (chốt 2026-12-11, 2026-12-16).
+const STUDY_FUND = {
+  invite: INVITE,
+  giftLine: "Đóng góp 25.000 đồng vào Quỹ khuyến học",
+  thanks: "Cảm ơn bạn đã đồng hành cùng quỹ khuyến học",
+  rewardLine: "25.000 đồng được đóng góp vào Quỹ khuyến học",
+};
+const state = (
+  banks: StudentBank[],
+  eligible: number,
+  bankTotal = 4,
+  bankDoneText: StudentState["bankDoneText"] = STUDY_FUND,
+): StudentState =>
   ({
     banks,
     bankTotal,
+    bankDoneText,
     eligibleBanks: Array.from({ length: eligible }, (_, i) => ({
       id: `e${i}`,
       name: `Bank ${i}`,
@@ -225,6 +238,50 @@ describe("hộp chúc mừng theo bảng Câu chữ theo trường hợp", () =>
       null,
       "Xem quà",
     ]);
+  });
+});
+
+// Chốt 2026-12-29: 4 câu nhắc quỹ đi theo bộ câu của trường, số tiền nằm trong câu.
+describe("câu nhắc quỹ lấy từ bộ câu của trường", () => {
+  const UNION = {
+    invite: "Mời bạn mở thêm một tài khoản ngân hàng để đồng hành cùng Quỹ công tác Đoàn.",
+    giftLine: "25.000 đồng được đóng góp vào Quỹ công tác Đoàn",
+    thanks: "Cảm ơn bạn đã đồng hành cùng Quỹ công tác Đoàn",
+    rewardLine: "25.000 đồng được đóng góp vào Quỹ công tác Đoàn",
+  };
+
+  test("xong ngân hàng thứ 1: lời mời là Câu mời, quà số 1 là Dòng quà", () => {
+    const s = state([bank("mb", "MB Bank", "pending", money(30000))], 3, 4, UNION);
+    const v = bankDoneView(s, "mb")!;
+    expect(v.thanks).toBeNull();
+    expect(v.mission).toEqual({
+      heading: UNION.invite,
+      text: null,
+      lines: [
+        { icon: "fund", text: "1. 25.000 đồng được đóng góp vào Quỹ công tác Đoàn" },
+        { icon: "insurance", text: "2. Bảo hiểm PVI (thời hạn 01 năm)" },
+        BANK_RANGE,
+      ],
+    });
+  });
+
+  test("xong ngân hàng thứ 2: ô cảm ơn là Câu cảm ơn, dòng cuối của phần thưởng là Dòng phần thưởng", () => {
+    const s = state(
+      [
+        bank("mb", "MB Bank", "passed", money(30000)),
+        bank("tp", "TPBank", "pending", money(30000)),
+      ],
+      2,
+      4,
+      UNION,
+    );
+    const v = bankDoneView(s, "tp")!;
+    expect(v.thanks).toBe("Cảm ơn bạn đã đồng hành cùng Quỹ công tác Đoàn");
+    expect(v.earned.at(-1)).toEqual({
+      icon: "fund",
+      text: "3. 25.000 đồng được đóng góp vào Quỹ công tác Đoàn",
+    });
+    expect(JSON.stringify(v)).not.toContain("khuyến học");
   });
 });
 

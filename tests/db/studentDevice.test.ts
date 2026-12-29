@@ -16,6 +16,7 @@ import {
 } from "../../src/server/customerSessions";
 import { MAX_PROFILES } from "../../src/lib/studentDevice";
 import { CustomerForm } from "../../src/lib/customerForm";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { GET as deviceRoute } from "../../src/app/api/customers/device/route";
 import { DELETE as forgetRoute } from "../../src/app/api/customers/me/session/route";
@@ -59,6 +60,7 @@ beforeAll(async () => {
       contactName: "A",
       contactPhone: "0903111223",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!s.ok) throw new Error(s.message);

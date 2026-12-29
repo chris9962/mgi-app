@@ -247,6 +247,22 @@ export const bankPhotoSlots = pgTable(
   ],
 );
 
+// Bộ câu nhắc quỹ ở hộp Hoàn thành của web học sinh; mỗi trường chọn một bộ (chốt 2026-12-29).
+export const bankDoneTexts = pgTable(
+  "bank_done_texts",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    invite: text("invite").notNull(),
+    giftLine: text("gift_line").notNull(),
+    thanks: text("thanks").notNull(),
+    rewardLine: text("reward_line").notNull(),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("bank_done_texts_name").on(sql`lower(${t.name})`)],
+);
+
 export const schools = pgTable("schools", {
   id: id(),
   name: text("name").notNull(),
@@ -257,6 +273,8 @@ export const schools = pgTable("schools", {
     .references(() => wards.code),
   contactName: text("contact_name").notNull(),
   contactPhone: text("contact_phone").notNull(),
+  // Để trống được: migration chỉ thêm cột, script db:seed-bank-done-texts gán bộ Quỹ khuyến học cho trường đã có.
+  bankDoneTextId: uuid("bank_done_text_id").references(() => bankDoneTexts.id),
   active: boolean("active").notNull().default(true),
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: createdAt(),

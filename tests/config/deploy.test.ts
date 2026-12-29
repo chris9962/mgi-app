@@ -123,6 +123,18 @@ describe("script deploy", () => {
     expect(text.slice(text.indexOf("== 7/7"))).toMatch(/MA_DB" = "401"/);
   });
 
+  test("app và bản test: tạo sẵn bộ câu sau migrate, trước khi container mới phục vụ", () => {
+    const app = read("deploy/deploy.sh");
+    const seed = app.indexOf("bun run db:seed-bank-done-texts");
+    expect(seed).toBeGreaterThan(app.indexOf("bun run db:migrate"));
+    expect(seed).toBeLessThan(app.indexOf('chay_app "$IMAGE:new"'));
+    const testEnv = read("deploy/test-env.sh");
+    expect(testEnv.indexOf("bun run db:seed-bank-done-texts")).toBeGreaterThan(
+      testEnv.indexOf("bun run db:migrate"),
+    );
+    expect(read("docs/deploy.md")).toContain("db:seed-bank-done-texts");
+  });
+
   test("container app có trần RAM đủ cho ảnh HEIC 48 MP đổi WebP trong app (đo 1,22 GB một ảnh): production 2 ảnh cùng lúc, bản test 1 ảnh", () => {
     const gb = (text: string) => Number(text.match(/doc_env APP_MEMORY (\d+)g/)?.[1]);
     const deploy = read("deploy/deploy.sh");

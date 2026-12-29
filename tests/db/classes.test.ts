@@ -25,6 +25,7 @@ import { listCustomers, readCustomerFilters } from "../../src/server/customerLis
 import { updateCustomerInfo } from "../../src/server/customerDetail";
 import { ClassForm } from "../../src/lib/classForm";
 import { CustomerEditForm, CustomerForm, CustomerSelfEditForm } from "../../src/lib/customerForm";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import type { SessionUser } from "../../src/lib/types";
 
@@ -44,6 +45,7 @@ const school = async (name: string) => {
       contactName: "Lê Thu Hương",
       contactPhone: "0903111222",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!r.ok) throw new Error(r.message);

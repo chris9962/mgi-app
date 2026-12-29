@@ -25,6 +25,7 @@ import { cancelBanks, uploadPhoto } from "../../src/server/customerPhotos";
 import { BankForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
 import { CustomerForm } from "../../src/lib/customerForm";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import type { SessionUser } from "../../src/lib/types";
 
@@ -66,6 +67,7 @@ beforeAll(async () => {
       contactName: "A",
       contactPhone: "0903111222",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!s.ok) throw new Error(s.message);

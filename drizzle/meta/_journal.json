@@ -337,6 +337,13 @@
       "when": 1798177346055,
       "tag": "0047_guide_code_copied",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798549803230,
+      "tag": "0048_bank_done_texts",
+      "breakpoints": true
     }
   ]
 }

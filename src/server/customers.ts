@@ -26,6 +26,7 @@ import { writeCustomerInfo, type AuditedInfo } from "./customerDetail";
 import { syncCustomerStatus } from "./customerStatus";
 import { hashToken } from "./auth/session";
 import { startCustomerSession, studentTokenFromRequest } from "./customerSessions";
+import { bankDoneTextOf } from "./bankDoneTexts";
 import { publicSchool } from "./schools";
 import { getSettings } from "./settings";
 import { giftState } from "./gift";
@@ -743,6 +744,7 @@ export async function studentState(
     zaloUrl: settings.zaloUrl,
     zaloOaUrl: settings.zaloOaUrl,
     thanksText: settings.thanksText,
+    bankDoneText: await bankDoneTextOf(customer.schoolId),
     gifts: await giftState(customer.id),
   };
 }

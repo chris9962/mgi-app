@@ -17,6 +17,7 @@ import {
   parseCustomerBankFilters,
   type CustomerBankFilters,
 } from "../../src/lib/customerBankFilters";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import type { SessionUser } from "../../src/lib/types";
 
@@ -49,6 +50,7 @@ beforeAll(async () => {
       contactName: "B",
       contactPhone: "0903111333",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!s.ok) throw new Error(s.message);

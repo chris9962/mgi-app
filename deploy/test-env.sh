@@ -38,6 +38,7 @@ case "${1:-}" in
     ./deploy/db.sh
     bun run db:migrate
     bun run db:backfill-classes
+    bun run db:seed-bank-done-texts
     docker build --target runner -t mgi-bank-app:test .
     chung
     docker rm -f "$APP" >/dev/null 2>&1 || true

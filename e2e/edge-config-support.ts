@@ -1,4 +1,5 @@
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { STUDY_FUND_TEXT_ID } from "../src/lib/bankDoneTextForm";
 
 export const BASE = "http://admin.localhost:3100";
 export const PASSWORD = "e2e23test";
@@ -99,6 +100,7 @@ export async function createSchool(
     contactName: "Người liên hệ",
     contactPhone: "0903111222",
     insuredGroup: "0407",
+    bankDoneTextId: STUDY_FUND_TEXT_ID,
     ...extra,
   });
   expect(r.status, JSON.stringify(r.body)).toBe(201);

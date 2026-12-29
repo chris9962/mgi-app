@@ -42,6 +42,7 @@ import { GET as managerOptionsRoute } from "../../src/app/api/admin/users/option
 import { GET as filterSchoolsRoute } from "../../src/app/api/admin/customer-banks/schools/route";
 import { BankForm, GuideForm } from "../../src/lib/bankForm";
 import { CodeForm } from "../../src/lib/codeForm";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { UserForm } from "../../src/lib/userForm";
 import type { SessionUser } from "../../src/lib/types";
@@ -208,6 +209,7 @@ describe("ca biên cấu hình: dữ liệu đã đổi hoặc không có", () =
         contactName: "A",
         contactPhone: "0903 111 222",
         insuredGroup: "0407",
+        bankDoneTextId: STUDY_FUND_TEXT_ID,
       }),
     );
     if (!bank.ok || !school.ok) throw new Error("tạo dữ liệu lỗi");
@@ -346,6 +348,7 @@ describe("ca biên cấu hình: tìm nhiều từ như mgst-app, mỗi từ mộ
         contactName: "A",
         contactPhone: "0903111222",
         insuredGroup: "0407",
+        bankDoneTextId: STUDY_FUND_TEXT_ID,
       }),
     );
     if (!school.ok) throw new Error(school.message);

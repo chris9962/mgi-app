@@ -14,6 +14,7 @@ import {
   users,
 } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/auth/password";
+import { seedBankDoneTexts } from "../src/server/bankDoneTexts";
 import { newCustomerToken } from "../src/server/customers";
 import { plain } from "../src/lib/text";
 import { putImage } from "../src/server/storage";
@@ -174,6 +175,8 @@ async function main() {
     tokenHash: newCustomerToken().tokenHash,
   });
   await (await import("./e2e-seed-business")).seedBusiness(admin.id);
+  // Trường của e2e nhận bộ câu Quỹ khuyến học: hộp Sửa trường bắt buộc chọn bộ câu.
+  await seedBankDoneTexts();
   await pool.end();
 }
 

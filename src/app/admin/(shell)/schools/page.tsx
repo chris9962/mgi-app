@@ -9,6 +9,7 @@ import { SearchBox } from "@/components/ui/SearchBox";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { AddSchoolButton, SchoolActions } from "@/components/schools/SchoolActions";
 import { requirePage } from "@/server/auth/current";
+import { bankDoneTextOptions } from "@/server/bankDoneTexts";
 import { listProvinces, listSchools, PAGE_SIZE } from "@/server/schools";
 import { studentLink } from "@/lib/links";
 import { can } from "@/lib/permissions";
@@ -22,9 +23,10 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
   const user = await requirePage("schools");
   const sp = await searchParams;
   const q = readParam(sp, "q");
-  const [{ rows, total, page: current }, provinces] = await Promise.all([
+  const [{ rows, total, page: current }, provinces, textSets] = await Promise.all([
     listSchools({ q, page: Number(readParam(sp, "page")) || 1 }),
     listProvinces(),
+    bankDoneTextOptions(),
   ]);
   const href = (p: number) =>
     `/schools?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}`;
@@ -42,7 +44,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                 href={`/api/admin/schools/export?${new URLSearchParams(q ? { q } : {})}`}
               />
             )}
-            <AddSchoolButton provinces={provinces} />
+            <AddSchoolButton provinces={provinces} textSets={textSets} />
           </>
         }
       />
@@ -94,10 +96,12 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                       link={studentLink(s.id)}
                       active={s.active}
                       provinces={provinces}
+                      textSets={textSets}
                       school={{
                         id: s.id,
                         name: s.name,
                         insuredGroup: s.insuredGroup,
+                        bankDoneTextId: s.bankDoneTextId ?? "",
                         provinceCode: s.provinceCode,
                         wardCode: s.wardCode,
                         contactName: s.contactName,

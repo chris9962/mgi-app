@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db/client";
-import { customers, provinces, schoolClasses, schools, wards } from "./db/schema";
+import { bankDoneTexts, customers, provinces, schoolClasses, schools, wards } from "./db/schema";
 import { writeAudit } from "./audit";
 import { matchesEachTerm } from "./search";
 import type { SessionUser } from "@/lib/types";
@@ -13,6 +13,7 @@ export type SchoolRow = {
   id: string;
   name: string;
   insuredGroup: InsuredGroup;
+  bankDoneTextId: string | null;
   provinceCode: string;
   wardCode: string;
   wardName: string;
@@ -33,6 +34,7 @@ const columns = {
   id: schools.id,
   name: schools.name,
   insuredGroup: schools.insuredGroup,
+  bankDoneTextId: schools.bankDoneTextId,
   provinceCode: wards.provinceCode,
   wardCode: schools.wardCode,
   wardName: wards.name,
@@ -115,9 +117,20 @@ async function wardFails(values: SchoolFormValues): Promise<Fail | null> {
     : { ok: false, message: "Xã/phường không thuộc tỉnh đã chọn.", field: "wardCode", status: 400 };
 }
 
+async function textFails(values: SchoolFormValues): Promise<Fail | null> {
+  const [text] = await db
+    .select({ id: bankDoneTexts.id })
+    .from(bankDoneTexts)
+    .where(eq(bankDoneTexts.id, values.bankDoneTextId));
+  return text
+    ? null
+    : { ok: false, message: "Không tìm thấy bộ câu.", field: "bankDoneTextId", status: 400 };
+}
+
 const record = (values: SchoolFormValues) => ({
   name: values.name,
   insuredGroup: values.insuredGroup,
+  bankDoneTextId: values.bankDoneTextId,
   wardCode: values.wardCode,
   contactName: values.contactName,
   contactPhone: values.contactPhone,
@@ -128,7 +141,7 @@ export async function createSchool(
   values: SchoolFormValues,
   ip?: string | null,
 ): Promise<{ ok: true; id: string } | Fail> {
-  const denied = await wardFails(values);
+  const denied = (await wardFails(values)) ?? (await textFails(values));
   if (denied) return denied;
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -156,7 +169,7 @@ export async function updateSchool(
 ): Promise<{ ok: true } | Fail> {
   const before = await getSchool(id);
   if (!before) return { ok: false, message: "Không tìm thấy trường.", status: 404 };
-  const denied = await wardFails(values);
+  const denied = (await wardFails(values)) ?? (await textFails(values));
   if (denied) return denied;
   await db.transaction(async (tx) => {
     await tx.update(schools).set(record(values)).where(eq(schools.id, id));

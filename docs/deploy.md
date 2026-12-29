@@ -293,6 +293,8 @@ Sau bước migrate, `deploy/deploy.sh` chạy `bun run db:backfill-classes`. Sc
 
 Sau đó `deploy/deploy.sh` chạy `bun run db:backfill-code-display`. Hướng dẫn lưu trước bản 2026-12-25 chưa có lựa chọn ở ô Mã giới thiệu trên web học sinh. Script đặt lựa chọn theo luật cũ trong code: hướng dẫn của VPBank và VPBank NEO là Hiện, bắt buộc sao chép; hướng dẫn của ví là Hiện; hướng dẫn còn lại là Không hiện. Script giữ nguyên hướng dẫn đã có lựa chọn, nên chạy lại không đổi gì. Script in số hướng dẫn của từng lựa chọn.
 
+Tiếp theo `deploy/deploy.sh` chạy `bun run db:seed-bank-done-texts`. Script tạo 2 bộ câu có sẵn của hộp Hoàn thành trên web học sinh: Quỹ khuyến học và Quỹ công tác Đoàn. Hai bộ mang id cố định trong `src/lib/bankDoneTextForm.ts`. Bộ đã có thì script giữ nguyên tên và câu Quản trị đã sửa ở trang Cài đặt. Trường chưa có bộ câu thì script gán bộ Quỹ khuyến học. Script in số bộ mới và số trường vừa gán. Chạy lại không tạo trùng. DB local phải chạy script này một lần trước `bun test:db`: test tạo trường chọn bộ Quỹ khuyến học.
+
 Migration `0018_voucher_zalo_insurance` chỉ thêm cột và bảng. Bảng `sms_messages` ở lại để container cũ chạy được khi `deploy.sh` tự lùi; lượt deploy sau mới xoá bảng này.
 
 Sau lượt deploy đầu tiên có migration `0018`, người vận hành gỡ worker SMS cũ nếu máy chủ còn container đó.

@@ -15,6 +15,7 @@ export type SchoolDefaults = {
   id?: string;
   name: string;
   insuredGroup: InsuredGroup | "";
+  bankDoneTextId: string;
   provinceCode: string;
   wardCode: string;
   contactName: string;
@@ -23,10 +24,12 @@ export type SchoolDefaults = {
 
 export function SchoolFormDialog({
   provinces,
+  textSets,
   initial,
   onClose,
 }: {
   provinces: { code: string; name: string }[];
+  textSets: { id: string; name: string }[];
   initial?: SchoolDefaults;
   onClose: () => void;
 }) {
@@ -34,6 +37,7 @@ export function SchoolFormDialog({
   const start = initial ?? {
     name: "",
     insuredGroup: "",
+    bankDoneTextId: "",
     provinceCode: "",
     wardCode: "",
     contactName: "",
@@ -65,6 +69,7 @@ export function SchoolFormDialog({
     const raw = {
       name: f.get("name"),
       insuredGroup: f.get("insuredGroup"),
+      bankDoneTextId: f.get("bankDoneTextId"),
       provinceCode,
       wardCode,
       contactName: f.get("contactName"),
@@ -123,6 +128,17 @@ export function SchoolFormDialog({
             ...INSURED_GROUPS.map((g) => ({ value: g, label: INSURED_GROUP_LABEL[g] })),
           ]}
           error={errors.insuredGroup}
+        />
+        <Select
+          name="bankDoneTextId"
+          label="Bộ câu"
+          required
+          defaultValue={start.bankDoneTextId}
+          options={[
+            ...(start.bankDoneTextId ? [] : [{ value: "", label: "Chọn bộ câu" }]),
+            ...textSets.map((t) => ({ value: t.id, label: t.name })),
+          ]}
+          error={errors.bankDoneTextId}
         />
         <div className="grid grid-cols-2 items-start gap-3 narrow:grid-cols-1">
           <Select

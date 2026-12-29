@@ -7,6 +7,7 @@ import { createSchool } from "../../src/server/schools";
 import { createCustomer } from "../../src/server/customers";
 import { CONSENT_VERSION } from "../../src/lib/consent";
 import { CustomerForm } from "../../src/lib/customerForm";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import { POST as createRoute } from "../../src/app/api/customers/route";
 import { POST as reserveRoute } from "../../src/app/api/customers/me/banks/route";
@@ -54,6 +55,7 @@ beforeAll(async () => {
       contactName: "A",
       contactPhone: "0903111222",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!s.ok) throw new Error(s.message);

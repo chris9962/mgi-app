@@ -12,6 +12,7 @@ import {
   pageScroll,
   PHONE,
 } from "./edge-config-support";
+import { STUDY_FUND_TEXT_ID } from "../src/lib/bankDoneTextForm";
 
 const rows = (page: Page) => page.locator("tbody tr");
 const cellOf = (page: Page, name: string) => page.getByRole("cell", { name, exact: true });
@@ -208,6 +209,7 @@ test("Trường: form báo lỗi đúng ô khi bỏ trống, chỉ khoảng tr�
   await expect(d.locator('[id$="-error"]')).toHaveText([
     "Nhập tên trường",
     "Chọn nhóm đối tượng bảo hiểm",
+    "Chọn bộ câu",
     "Chọn tỉnh/thành phố",
     "Chọn xã/phường",
     "Nhập họ tên người liên hệ",
@@ -253,6 +255,7 @@ test("Trường: SĐT gõ có dấu cách hoặc dấu chấm lưu được thà
   await page.getByRole("option", { name: "Xã Châu Thành" }).click();
   await d.getByLabel("Họ tên người liên hệ").fill("Lê Hương");
   await d.getByLabel("Nhóm đối tượng bảo hiểm").selectOption("0407");
+  await d.getByLabel("Bộ câu").selectOption({ label: "Quỹ khuyến học" });
   await d.getByLabel("SĐT người liên hệ").fill("0903 111 222");
   await d.getByRole("button", { name: "Tạo trường" }).click();
   await expect(d).toBeHidden();
@@ -265,6 +268,7 @@ test("Trường: SĐT gõ có dấu cách hoặc dấu chấm lưu được thà
     contactName: "A",
     contactPhone: "0903.111.333",
     insuredGroup: "0407",
+    bankDoneTextId: STUDY_FUND_TEXT_ID,
   });
   expect(r.status).toBe(201);
 });
@@ -291,6 +295,7 @@ test("Trường: Enter ở ô tên gửi form; bấm Tạo hai lần lúc máy c
     await page.getByRole("option", { name: "Xã Châu Thành" }).click();
     await d.getByLabel("Họ tên người liên hệ").fill("Lê Hương");
     await d.getByLabel("Nhóm đối tượng bảo hiểm").selectOption("0407");
+    await d.getByLabel("Bộ câu").selectOption({ label: "Quỹ khuyến học" });
     await d.getByLabel("SĐT người liên hệ").fill("0903111222");
     await d.getByLabel("Tên trường", { exact: true }).fill(name);
     if (how === "enter") await d.getByLabel("Tên trường", { exact: true }).press("Enter");
@@ -309,6 +314,7 @@ test("Trường: Enter ở ô tên gửi form; bấm Tạo hai lần lúc máy c
     contactName: "A",
     contactPhone: "0903111222",
     insuredGroup: "0407",
+    bankDoneTextId: STUDY_FUND_TEXT_ID,
   });
   expect(other).toEqual({
     status: 400,
@@ -332,6 +338,7 @@ test("Trường: Enter ở ô tên gửi form; bấm Tạo hai lần lúc máy c
     contactName: "B",
     contactPhone: "0903111333",
     insuredGroup: "0407",
+    bankDoneTextId: STUDY_FUND_TEXT_ID,
   });
   expect(dup.status).toBe(201);
 });
@@ -360,6 +367,7 @@ test("Trường: phân quyền: có quyền Trường mà không có Xuất Exce
     contactName: "A",
     contactPhone: "0903111222",
     insuredGroup: "0407",
+    bankDoneTextId: STUDY_FUND_TEXT_ID,
   };
   expect((await api(none, "POST", "/api/admin/schools", body)).status).toBe(403);
   expect((await api(none, "PATCH", `/api/admin/schools/${id}`, body)).status).toBe(403);

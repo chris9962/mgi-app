@@ -7,6 +7,7 @@ afterAll(() => pool.end());
 
 const TABLES = [
   "audit_log",
+  "bank_done_texts",
   "bank_guides",
   "bank_photo_slots",
   "banks",
@@ -46,7 +47,7 @@ const TABLES = [
 ];
 
 describe("schema", () => {
-  test("có đúng 37 bảng trong public", async () => {
+  test("có đúng 38 bảng trong public", async () => {
     const { rows } = await pool.query(
       "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1",
     );

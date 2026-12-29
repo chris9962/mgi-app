@@ -10,6 +10,7 @@ import {
   setSchoolActive,
   updateSchool,
 } from "../../src/server/schools";
+import { STUDY_FUND_TEXT_ID, UNION_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 import type { SessionUser } from "../../src/lib/types";
 
@@ -21,6 +22,7 @@ const form = (name: string, extra: Record<string, string> = {}) =>
     contactName: "Lê Thu Hương",
     contactPhone: "0903111222",
     insuredGroup: "0407",
+    bankDoneTextId: STUDY_FUND_TEXT_ID,
     ...extra,
   });
 
@@ -68,6 +70,34 @@ describe("trường", () => {
         .where(and(eq(auditLog.userId, actor.id), eq(auditLog.targetId, r.id)))
     ).map((x) => x.a);
     expect(actions.sort()).toEqual(["close_school", "create_school", "update_school"]);
+  });
+
+  test("trường lưu bộ câu đã chọn; sửa trường đổi được bộ câu", async () => {
+    const r = await createSchool(actor, form("Bộ câu"));
+    if (!r.ok) throw new Error(r.message);
+    const read = async () =>
+      (await listSchools({ q: TEST_NAME + "Bộ câu", page: 1 })).rows.find((x) => x.id === r.id);
+    expect((await read())?.bankDoneTextId).toBe(STUDY_FUND_TEXT_ID);
+    const edited = await updateSchool(
+      actor,
+      r.id,
+      form("Bộ câu", { bankDoneTextId: UNION_FUND_TEXT_ID }),
+    );
+    expect(edited.ok).toBe(true);
+    expect((await read())?.bankDoneTextId).toBe(UNION_FUND_TEXT_ID);
+  });
+
+  test("bộ câu không có trong danh sách bị từ chối ở ô Bộ câu, lúc tạo và lúc sửa", async () => {
+    const UNKNOWN = "00000000-0000-4000-8000-000000000000";
+    const fail = { ok: false, field: "bankDoneTextId", status: 400 };
+    expect(
+      await createSchool(actor, form("Sai bộ câu", { bankDoneTextId: UNKNOWN })),
+    ).toMatchObject(fail);
+    const r = await createSchool(actor, form("Sửa sai bộ câu"));
+    if (!r.ok) throw new Error(r.message);
+    expect(
+      await updateSchool(actor, r.id, form("Sửa sai bộ câu", { bankDoneTextId: UNKNOWN })),
+    ).toMatchObject(fail);
   });
 
   test("ô chọn trường ghi tên kèm tên xã, bỏ trường đã đóng", async () => {

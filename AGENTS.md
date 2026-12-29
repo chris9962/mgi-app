@@ -68,7 +68,7 @@ Test `tests/unit/releases.test.ts` kiểm id, version, tên bản và câu chữ
 
 ## Test và commit
 
-- `bun run test` (unit, không cần DB), `bun test:db` (DB local, dữ liệu test tiền tố `zz_test_` / `ZZTEST `, dọn ở `tests/db/helpers.ts`),
+- `bun run test` (unit, không cần DB), `bun test:db` (DB local đã chạy `bun run db:seed-bank-done-texts`, dữ liệu test tiền tố `zz_test_` / `ZZTEST `, dọn ở `tests/db/helpers.ts`),
   `bun test:s3` (bucket dev), `bun run e2e` (Playwright trên bản build production: `scripts/e2e-run.sh` build, bật `next start` ở cổng 3100 thay dev server, seed, chạy, dọn; tài khoản `zz_e2e_*`, dữ liệu `ZZE2E `, seed và dọn ở `scripts/e2e-*.ts`),
   `bunx tsc --noEmit`, `bun run lint`. Viết test trước, xem test fail rồi mới code (TDD).
 - Định dạng code bằng prettier (`.prettierrc.json`, dòng 100 ký tự). Chạy `bun run format` trước khi commit. `bun run format:check` báo file chưa định dạng.

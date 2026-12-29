@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
+import { BankDoneTextForm } from "../../src/lib/bankDoneTextForm";
 import { BankForm, GuideItem } from "../../src/lib/bankForm";
 import { ClassForm } from "../../src/lib/classForm";
 import { CodeForm } from "../../src/lib/codeForm";
@@ -33,8 +34,21 @@ const FORMS: [string, ZodType, Record<string, unknown>, string[]][] = [
       contactName: "Người liên hệ",
       contactPhone: "0903111222",
       insuredGroup: "0407",
+      bankDoneTextId: UUID,
     },
     ["name", "provinceCode", "wardCode", "contactName"],
+  ],
+  [
+    "Bộ câu",
+    BankDoneTextForm,
+    {
+      name: "Bộ câu",
+      invite: "Câu mời",
+      giftLine: "Dòng quà",
+      thanks: "Cảm ơn",
+      rewardLine: "Dòng",
+    },
+    ["name", "invite", "giftLine", "thanks", "rewardLine"],
   ],
   ["Lớp", ClassForm, { name: "10A1" }, ["name"]],
   [

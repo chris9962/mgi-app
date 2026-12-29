@@ -5,6 +5,7 @@ import { INSURED_GROUPS } from "./insurance";
 export const SchoolForm = z.object({
   name: z.string().trim().min(1, "Nhập tên trường").refine(noControlChar, CONTROL_CHAR_MESSAGE),
   insuredGroup: z.enum(INSURED_GROUPS, { error: "Chọn nhóm đối tượng bảo hiểm" }),
+  bankDoneTextId: z.uuid("Chọn bộ câu"),
   provinceCode: z
     .string()
     .min(1, "Chọn tỉnh/thành phố")

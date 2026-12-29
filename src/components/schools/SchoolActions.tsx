@@ -11,8 +11,15 @@ import { apiSend } from "@/lib/api";
 import { SchoolFormDialog, type SchoolDefaults } from "./SchoolFormDialog";
 
 type Provinces = { code: string; name: string }[];
+type TextSets = { id: string; name: string }[];
 
-export function AddSchoolButton({ provinces }: { provinces: Provinces }) {
+export function AddSchoolButton({
+  provinces,
+  textSets,
+}: {
+  provinces: Provinces;
+  textSets: TextSets;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -20,7 +27,13 @@ export function AddSchoolButton({ provinces }: { provinces: Provinces }) {
         <Plus size={16} aria-hidden />
         Thêm trường
       </Button>
-      {open && <SchoolFormDialog provinces={provinces} onClose={() => setOpen(false)} />}
+      {open && (
+        <SchoolFormDialog
+          provinces={provinces}
+          textSets={textSets}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
@@ -61,11 +74,13 @@ export function SchoolActions({
   link,
   active,
   provinces,
+  textSets,
 }: {
   school: Required<SchoolDefaults>;
   link: string;
   active: boolean;
   provinces: Provinces;
+  textSets: TextSets;
 }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"qr" | "edit" | "toggle" | null>(null);
@@ -119,7 +134,12 @@ export function SchoolActions({
         </Dialog>
       )}
       {dialog === "edit" && (
-        <SchoolFormDialog provinces={provinces} initial={school} onClose={() => setDialog(null)} />
+        <SchoolFormDialog
+          provinces={provinces}
+          textSets={textSets}
+          initial={school}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === "toggle" && (
         <ConfirmDialog

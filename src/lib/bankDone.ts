@@ -1,11 +1,8 @@
+import type { BankDoneText } from "./bankDoneTextForm";
 import { bankGiftLabel, type BankGift } from "./giftForm";
 import type { StudentBank, StudentBankInfo, StudentState } from "./studentState";
 
-// Mỗi hồ sơ góp quỹ khuyến học một lần, ở ngân hàng thứ 2 (chốt 2026-12-11). Web chỉ hiện dòng này, database không lưu.
-export const STUDY_FUND = 25_000;
-// Câu của chủ dự án, chốt 2026-12-16: hiện từ ngân hàng thứ 2, lúc hồ sơ đã góp quỹ.
-const FUND_THANKS = "Cảm ơn bạn đã đồng hành cùng quỹ khuyến học";
-
+// Mỗi hồ sơ góp quỹ một lần, ở ngân hàng thứ 2 (chốt 2026-12-11). Web chỉ hiện câu của bộ câu, database không lưu tiền góp.
 const counted = (b: StudentBank) => b.status === "pending" || b.status === "passed";
 const money = (amount: number) => bankGiftLabel({ amount, coins: false });
 
@@ -49,7 +46,7 @@ const firstReward = ({ gift }: StudentBank): DoneLine[] =>
   gift ? [{ icon: "gift", text: `Phần thưởng ${bankGiftLabel(gift)} đang chờ duyệt` }] : [];
 
 // Quà gộp mọi ngân hàng đã xong từ ngân hàng thứ 2, bảo hiểm ghi số mã trên một dòng (phác thảo 2026-12-16).
-function earnedLines(done: StudentBank[]): DoneLine[] {
+function earnedLines(done: StudentBank[], rewardLine: string): DoneLine[] {
   const paid = done.filter((b) => b.gift && !b.gift.coins);
   const sum = paid.reduce((s, b) => s + (b.gift?.amount ?? 0), 0);
   const codes = done.length - 1;
@@ -66,7 +63,7 @@ function earnedLines(done: StudentBank[]): DoneLine[] {
       icon: "insurance",
       text: codes > 1 ? `${twoDigits(codes)} mã ${INSURANCE_TERM}` : INSURANCE_TERM,
     },
-    { icon: "fund", text: `${money(STUDY_FUND)} được đóng góp vào Quỹ khuyến học` },
+    { icon: "fund", text: rewardLine },
   );
   return numbered(lines);
 }
@@ -74,7 +71,11 @@ function earnedLines(done: StudentBank[]): DoneLine[] {
 const onlyWallets = (list: StudentBankInfo[]) => list.every((b) => b.kind === "wallet");
 
 // Lời mời khi xong ngân hàng thứ 1 (phác thảo 2026-12-16). Ví tặng xu, không chuyển tiền vào tài khoản, nên chỉ còn ví thì ghi quà của ví.
-function fundMission(next: StudentBank | undefined, eligible: StudentBankInfo[]): DoneMission {
+function fundMission(
+  next: StudentBank | undefined,
+  eligible: StudentBankInfo[],
+  { invite, giftLine }: BankDoneText,
+): DoneMission {
   const offers = next
     ? next.giftOffer
       ? [{ name: next.name, gift: next.giftOffer }]
@@ -88,12 +89,12 @@ function fundMission(next: StudentBank | undefined, eligible: StudentBankInfo[])
         ? giftText(offers[0].name, offers[0].gift)
         : "Quà tặng của ví mở thêm";
   const lines: DoneLine[] = [
-    { icon: "fund", text: `Đóng góp ${money(STUDY_FUND)} vào Quỹ khuyến học` },
+    { icon: "fund", text: giftLine },
     { icon: "insurance", text: INSURANCE_TERM },
     ...(gift ? [{ icon: "gift" as const, text: gift }] : []),
   ];
   return {
-    heading: "Mời bạn mở thêm một tài khoản ngân hàng để đồng hành cùng Chương trình khuyến học.",
+    heading: invite,
     text: null,
     lines: numbered(lines),
   };
@@ -131,8 +132,12 @@ export function bankDoneView(state: StudentState, bankId: string): DoneView | nu
     (b) => b.status === "selected" && b.added === bank.added && b.id !== bank.id,
   );
   const canAdd = state.school.active && state.eligibleBanks.length > 0;
-  const mission =
-    next || canAdd ? (n >= 2 ? familyMission : fundMission)(next, state.eligibleBanks) : null;
+  const text = state.bankDoneText;
+  const mission = !(next || canAdd)
+    ? null
+    : n >= 2
+      ? familyMission(next, state.eligibleBanks)
+      : fundMission(next, state.eligibleBanks, text);
   const primary: DonePrimary = next
     ? { action: "next", label: `Làm tiếp ${next.name}`, bankId: next.id }
     : canAdd
@@ -142,9 +147,10 @@ export function bankDoneView(state: StudentState, bankId: string): DoneView | nu
   const last = !first && !mission && n === total;
   return {
     title: last ? `Hoàn thành cả ${total} ngân hàng!` : `Hoàn thành ${bank.name}!`,
-    thanks: n >= 2 ? FUND_THANKS : null,
+    // Câu cảm ơn hiện từ ngân hàng thứ 2, lúc hồ sơ đã góp quỹ (chốt 2026-12-16).
+    thanks: n >= 2 ? text.thanks : null,
     done: n,
-    earned: first ? firstReward(bank) : earnedLines(done),
+    earned: first ? firstReward(bank) : earnedLines(done, text.rewardLine),
     mission,
     primary,
   };

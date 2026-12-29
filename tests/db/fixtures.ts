@@ -16,6 +16,7 @@ import { createCode } from "../../src/server/referralCodes";
 import { createSchool } from "../../src/server/schools";
 import { BankForm } from "../../src/lib/bankForm";
 import { CodeForm, type GiftPayer } from "../../src/lib/codeForm";
+import { STUDY_FUND_TEXT_ID } from "../../src/lib/bankDoneTextForm";
 import { SchoolForm } from "../../src/lib/schoolForm";
 
 import { plain } from "../../src/lib/text";
@@ -48,6 +49,7 @@ export async function setupProgram(
       contactName: "A",
       contactPhone: "0903111222",
       insuredGroup: "0407",
+      bankDoneTextId: STUDY_FUND_TEXT_ID,
     }),
   );
   if (!s.ok) throw new Error(s.message);

@@ -16,6 +16,7 @@ import {
   WARD,
 } from "./edge-config-support";
 import { DEFAULT_CONFIRM_MESSAGE } from "../src/lib/settingsForm";
+import { STUDY_FUND_TEXT_ID } from "../src/lib/bankDoneTextForm";
 
 const ID = "00000000-0000-4000-8000-00000000c0de";
 const WRITES: [string, string][] = [
@@ -165,6 +166,7 @@ test("API: ký tự NUL, ký tự điều khiển, nửa cặp surrogate ở m�
     contactName: "Người liên hệ",
     contactPhone: "0903111222",
     insuredGroup: "0407",
+    bankDoneTextId: STUDY_FUND_TEXT_ID,
   };
   const bank = {
     code: "ZZCNUL2",
