@@ -4,6 +4,7 @@ import {
   bankPhotoSlots,
   customerBanks,
   customers,
+  giftClaims,
   proofPhotos,
   reviewEvents,
   schools,
@@ -11,7 +12,7 @@ import {
   wards,
 } from "./db/schema";
 import { writeAudit } from "./audit";
-import { queuePhotoChecks } from "./photoChecks";
+import { queuePhotoChecks, type Tx } from "./photoChecks";
 import { deleteImage, putImage, type PutResult } from "./storage";
 import { syncCustomerStatus } from "./customerStatus";
 import { voucherCode, voucherSecret } from "./voucher";
@@ -103,7 +104,7 @@ export async function reviewCustomerBank(
     const from = row.status;
     if (!(from === "pending" || (from === "failed" && input.result === "passed")))
       return transitionError(from);
-    // Đạt cấp voucher, không đảo lại được: như luật duyệt số tiền của mgst-app, người kiểm phải thấy đúng ảnh đang dùng. Thay ảnh khoá cùng dòng hồ sơ nên không lọt giữa hai câu.
+    // Đạt cấp voucher, voucher đã gửi không thu lại được: như luật duyệt số tiền của mgst-app, người kiểm phải thấy đúng ảnh đang dùng. Thay ảnh khoá cùng dòng hồ sơ nên không lọt giữa hai câu.
     if (input.result === "passed" && input.photos) {
       const current = await tx
         .select({ id: proofPhotos.id })
@@ -129,7 +130,15 @@ export async function reviewCustomerBank(
               ),
             )
         : [];
-    const issue = otherPassed.length > 0;
+    // Ngân hàng trả về Chờ kiểm tra rồi Đạt lại không được cấp thừa mã (chốt 2026-12-30). Mã trước 2026-12-10 không gắn ngân hàng nên không tính.
+    const bankVouchers = otherPassed.length
+      ? await tx
+          .select({ id: vouchers.id })
+          .from(vouchers)
+          .innerJoin(customerBanks, eq(customerBanks.id, vouchers.customerBankId))
+          .where(eq(customerBanks.customerId, c.id))
+      : [];
+    const issue = otherPassed.length > bankVouchers.length;
     const secret = voucherSecret();
     if (issue && !secret)
       return fail("Máy chủ chưa cài khoá voucher (VOUCHER_SECRET), chưa đánh dấu Đạt được.", 500);
@@ -202,6 +211,93 @@ export async function reviewCustomerBank(
       targetType: "customer_banks",
       targetId: input.customerBankId,
       detail: { from, to: input.result, voucher: code ?? null, reason: failReason || null },
+      ip,
+    });
+    return { ok: true as const };
+  });
+}
+
+// Chủ dự án chốt 2026-12-30: ngân hàng đã có voucher hoặc đã chuyển quà thì không trả về Chờ kiểm tra.
+export async function reopenBlocks(
+  ex: Pick<Tx, "select">,
+  customerId: string,
+): Promise<{ id: string; reason: "voucher" | "gift" }[]> {
+  const rows = await ex
+    .select({
+      id: customerBanks.id,
+      voucherId: vouchers.id,
+      bankPaidAt: customerBanks.giftPaidAt,
+      claimPaidAt: giftClaims.paidAt,
+    })
+    .from(customerBanks)
+    .leftJoin(vouchers, eq(vouchers.customerBankId, customerBanks.id))
+    .leftJoin(
+      giftClaims,
+      and(
+        eq(giftClaims.customerId, customerBanks.customerId),
+        eq(giftClaims.bankId, customerBanks.bankId),
+      ),
+    )
+    .where(eq(customerBanks.customerId, customerId));
+  return rows
+    .filter((r) => r.voucherId || r.bankPaidAt || r.claimPaidAt)
+    .map((r) => ({ id: r.id, reason: r.voucherId ? "voucher" : "gift" }));
+}
+
+export async function reopenCustomerBank(
+  actor: SessionUser,
+  customerBankId: string,
+  ip: string | null,
+): Promise<{ ok: true } | Fail> {
+  const target = await targetOf(actor, customerBankId);
+  if (!target) return NOT_FOUND;
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.id, target.customerId))
+      .for("update");
+    // Đánh dấu chuyển quà chỉ khoá dòng ngân hàng hoặc dòng khai, không khoá hồ sơ: khoá cả hai để hai thao tác chờ nhau.
+    const [row] = await tx
+      .select({
+        status: customerBanks.status,
+        reviewedAt: customerBanks.reviewedAt,
+        reviewedBy: customerBanks.reviewedBy,
+      })
+      .from(customerBanks)
+      .where(eq(customerBanks.id, customerBankId))
+      .for("update");
+    if (!row) return NOT_FOUND;
+    await tx
+      .select({ id: giftClaims.id })
+      .from(giftClaims)
+      .where(
+        and(eq(giftClaims.customerId, target.customerId), eq(giftClaims.bankId, target.bankId)),
+      )
+      .for("update");
+    if (row.status !== "passed")
+      return fail("Ngân hàng không còn Đạt. Tải lại trang để xem kết quả mới.", 409);
+    const block = (await reopenBlocks(tx, target.customerId)).find((b) => b.id === customerBankId);
+    if (block)
+      return block.reason === "voucher"
+        ? fail("Ngân hàng đã có voucher, không trả về Chờ kiểm tra được.", 409)
+        : fail("Ngân hàng đã chuyển quà, không trả về Chờ kiểm tra được.", 409);
+    await tx
+      .update(customerBanks)
+      .set({ status: "pending", reviewedAt: null, reviewedBy: null })
+      .where(eq(customerBanks.id, customerBankId));
+    await syncCustomerStatus(tx, target.customerId);
+    await writeAudit(tx, {
+      userId: actor.id,
+      action: "reopen_customer_bank",
+      targetType: "customer_banks",
+      targetId: customerBankId,
+      detail: {
+        from: row.status,
+        to: "pending",
+        reviewedAt: row.reviewedAt?.toISOString() ?? null,
+        reviewedBy: row.reviewedBy,
+      },
       ip,
     });
     return { ok: true as const };

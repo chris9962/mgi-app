@@ -19,6 +19,7 @@ import {
 } from "@/components/customers/DeleteButtons";
 import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
 import { ReclaimBankButton } from "@/components/customers/ReclaimBankButton";
+import { ReopenBankButton } from "@/components/customers/ReopenBankButton";
 import { SessionActions } from "@/components/customers/SessionActions";
 import { NoteButton, ReviewActions } from "@/components/customers/ReviewActions";
 import { bankTag, customerTag } from "@/components/customers/customerView";
@@ -212,6 +213,15 @@ function BankCard({
             </p>
           )}
           <ReviewActions bank={actionBank} />
+          {bank.canReopen && (
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+              <ReopenBankButton
+                customerBankId={bank.id}
+                bankName={bank.name}
+                fullName={customer.fullName}
+              />
+            </div>
+          )}
           {bank.status === "selected" && (
             <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
               <ReclaimBankButton

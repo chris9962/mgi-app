@@ -2,12 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { cleanTestUsers, fakeStore, makeActor } from "./helpers";
-import { insertCustomer, setupProgram, type Program } from "./fixtures";
+import { insertCustomer, insertVoucher, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
 import {
   auditLog,
   customerBanks,
   customers,
+  giftClaims,
   photoChecks,
   proofPhotos,
   reviewEvents,
@@ -15,6 +16,7 @@ import {
   zaloMessages,
 } from "../../src/server/db/schema";
 import {
+  reopenCustomerBank,
   replacePhoto,
   reviewCustomerBank,
   saveNote,
@@ -22,6 +24,8 @@ import {
 } from "../../src/server/review";
 import { voucherCode } from "../../src/server/voucher";
 import { studentState } from "../../src/server/customers";
+import { getCustomerDetail } from "../../src/server/customerDetail";
+import { markBankGiftPaid } from "../../src/server/gift";
 import type { SessionUser } from "../../src/lib/types";
 
 let p: Program;
@@ -344,6 +348,153 @@ describe("đánh dấu cùng lúc", () => {
       expect((await vouchersOf(c.id)).length).toBe(1);
       expect((await zaloOf(c.id)).length).toBe(1);
       expect((await customerOf(c.id)).status).toBe("reviewed");
+    }
+  });
+});
+
+describe("trả về Chờ kiểm tra", () => {
+  const reopen = (actor: SessionUser, id: string) => reopenCustomerBank(actor, id, "1.2.3.4");
+  const canReopen = async (customerId: string, id: string) =>
+    (await getCustomerDetail(staffA, customerId))!.banks.find((b) => b.id === id)!.canReopen;
+  const claim = (customerId: string, bankId: string, paidAt: Date | null) =>
+    db.insert(giftClaims).values({
+      customerId,
+      bankId,
+      accountNumber: "0123456789",
+      accountName: "TRAN MINH ANH",
+      paidAt,
+    });
+
+  test("ngân hàng Đạt chưa có voucher: về Chờ kiểm tra, xoá người và giờ đánh dấu, nhật ký giữ giá trị cũ", async () => {
+    const c = await student("pending", null);
+    await mark(staffA, c.rows.A, "passed");
+    const before = await rowOf(c.rows.A);
+    expect((await customerOf(c.id)).status).toBe("reviewed");
+    expect(await canReopen(c.id, c.rows.A)).toBe(true);
+
+    expect(await reopen(staffA2, c.rows.A)).toEqual({ ok: true });
+
+    const row = await rowOf(c.rows.A);
+    expect([row.status, row.reviewedAt, row.reviewedBy]).toEqual(["pending", null, null]);
+    expect((await customerOf(c.id)).status).toBe("pending_review");
+    expect(await canReopen(c.id, c.rows.A)).toBe(false);
+    const state = await studentState(await customerOf(c.id), undefined, fakeStore().store);
+    expect(state.banks.map((b) => b.status)).toEqual(["pending"]);
+    const [a, ...rest] = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "reopen_customer_bank"), eq(auditLog.targetId, c.rows.A)));
+    expect(rest).toEqual([]);
+    expect([a.userId, a.ip]).toEqual([staffA2.id, "1.2.3.4"]);
+    expect(a.detail).toEqual({
+      from: "passed",
+      to: "pending",
+      reviewedAt: before.reviewedAt!.toISOString(),
+      reviewedBy: staffA.id,
+    });
+    expect((await eventsOf([c.rows.A])).length).toBe(1);
+  });
+
+  test("trả về rồi đánh Không đạt được", async () => {
+    const c = await student("pending", null);
+    await mark(staffA, c.rows.A, "passed");
+    expect(await reopen(staffA, c.rows.A)).toEqual({ ok: true });
+    expect(await mark(staffA, c.rows.A, "failed")).toEqual({ ok: true });
+    expect((await rowOf(c.rows.A)).status).toBe("failed");
+  });
+
+  test("ngân hàng ngoài phạm vi trả 404, không đổi gì", async () => {
+    const c = await student("passed", "pending");
+    expect(await reopen(staffB, c.rows.A)).toMatchObject({ ok: false, status: 404 });
+    expect(await reopen(staffA, randomUUID())).toMatchObject({ ok: false, status: 404 });
+    expect((await rowOf(c.rows.A)).status).toBe("passed");
+  });
+
+  test("Đang tạo, Chờ kiểm tra, Không đạt không trả về được", async () => {
+    for (const status of ["selected", "pending", "failed"] as const) {
+      const c = await student(status, null);
+      expect(await canReopen(c.id, c.rows.A)).toBe(false);
+      expect(await reopen(staffA, c.rows.A)).toMatchObject({ ok: false, status: 409 });
+      expect((await rowOf(c.rows.A)).status).toBe(status);
+    }
+  });
+
+  test("ngân hàng đã có voucher không trả về được; ngân hàng khác của hồ sơ vẫn trả về được", async () => {
+    const c = await student("passed", "passed");
+    await insertVoucher(c.id, c.rows.A);
+    expect(await canReopen(c.id, c.rows.A)).toBe(false);
+    expect(await reopen(staffA, c.rows.A)).toMatchObject({ ok: false, status: 409 });
+    expect((await rowOf(c.rows.A)).status).toBe("passed");
+    expect(await reopen(staffB, c.rows.B)).toEqual({ ok: true });
+  });
+
+  test("ngân hàng tự chuyển quà: đã đánh dấu chuyển thì không trả về được", async () => {
+    const c = await student("passed", null);
+    await db
+      .update(customerBanks)
+      .set({ giftPaidAt: new Date() })
+      .where(eq(customerBanks.id, c.rows.A));
+    expect(await canReopen(c.id, c.rows.A)).toBe(false);
+    expect(await reopen(staffA, c.rows.A)).toMatchObject({ ok: false, status: 409 });
+    expect((await rowOf(c.rows.A)).status).toBe("passed");
+  });
+
+  test("công ty chuyển quà: chỉ chặn khi quà của chính ngân hàng đó đã chuyển", async () => {
+    const c = await student("passed", "passed");
+    await claim(c.id, p.bank.A, null);
+    await claim(c.id, p.bank.B, new Date());
+    expect(await canReopen(c.id, c.rows.A)).toBe(true);
+    expect(await reopen(staffB, c.rows.B)).toMatchObject({ ok: false, status: 409 });
+    expect(await reopen(staffA, c.rows.A)).toEqual({ ok: true });
+  });
+
+  test("đánh Đạt lại ngân hàng đầu: không cấp thêm voucher, không thêm tin Zalo; ngân hàng Đạt thứ 3 vẫn được cấp", async () => {
+    const c = await student("pending", "pending", { c: "pending" });
+    await mark(staffA, c.rows.A, "passed");
+    await mark(staffB, c.rows.B, "passed");
+    expect(await reopen(staffA, c.rows.A)).toEqual({ ok: true });
+    expect(await mark(staffA, c.rows.A, "passed")).toEqual({ ok: true });
+    expect((await vouchersOf(c.id)).map((v) => v.customerBankId)).toEqual([c.rows.B]);
+    expect((await zaloOf(c.id)).length).toBe(1);
+    expect(await mark(staffC, c.rows.C, "passed")).toEqual({ ok: true });
+    expect((await vouchersOf(c.id)).map((v) => v.customerBankId).sort()).toEqual(
+      [c.rows.B, c.rows.C].sort(),
+    );
+    expect((await zaloOf(c.id)).length).toBe(2);
+  });
+
+  test("voucher cấp trước 2026-12-10 không gắn ngân hàng: ngân hàng Đạt thứ 2 vẫn được cấp như cũ", async () => {
+    const c = await student("passed", "pending");
+    await insertVoucher(c.id);
+    expect(await mark(staffB, c.rows.B, "passed")).toEqual({ ok: true });
+    expect((await vouchersOf(c.id)).length).toBe(2);
+  });
+
+  test("hai người cùng trả về: một người được, một nhật ký", async () => {
+    const c = await student("passed", null);
+    const results = await Promise.all([reopen(staffA, c.rows.A), reopen(staffA2, c.rows.A)]);
+    expect(results.filter((r) => r.ok).length).toBe(1);
+    expect(results.find((r) => !r.ok)).toMatchObject({ ok: false, status: 409 });
+    const logs = await db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "reopen_customer_bank"), eq(auditLog.targetId, c.rows.A)));
+    expect(logs.length).toBe(1);
+  });
+
+  test("trả về cùng lúc với đánh dấu chuyển quà: chỉ một thao tác được", async () => {
+    const voucherStaff = await makeActor("review_voucher", "staff", ["vouchers"]);
+    for (let i = 0; i < 5; i++) {
+      const c = await student("passed", null);
+      const [back, paid] = await Promise.all([
+        reopen(staffA, c.rows.A),
+        markBankGiftPaid(voucherStaff, c.id, c.rows.A, null),
+      ]);
+      expect([back.ok, paid.ok].filter(Boolean).length).toBe(1);
+      const row = await rowOf(c.rows.A);
+      expect([row.status, row.giftPaidAt !== null]).toEqual(
+        back.ok ? ["pending", false] : ["passed", true],
+      );
     }
   });
 });

@@ -20,6 +20,7 @@ import { writeAudit } from "./audit";
 import { customerWhere } from "./customerList";
 import { giftDetail, type GiftDetail } from "./gift";
 import { queuePhotoChecks, type Tx } from "./photoChecks";
+import { reopenBlocks } from "./review";
 import { classForUnit } from "./classes";
 import { customerScope, reviewsBank } from "@/lib/permissions";
 import { parseCustomerFilters } from "@/lib/customerFilters";
@@ -64,6 +65,7 @@ export type DetailBank = {
   reviewer: string | null;
   reviewedAt: Date | null;
   managed: boolean;
+  canReopen: boolean;
   note: string;
   failReason: string;
   slots: DetailSlot[];
@@ -265,6 +267,7 @@ export async function getCustomerDetail(
         .from(customerSessions)
         .where(and(eq(customerSessions.customerId, id), isNull(customerSessions.revokedAt))),
     ]);
+  const blocks = await reopenBlocks(db, id);
 
   return {
     id: c.id,
@@ -319,6 +322,7 @@ export async function getCustomerDetail(
       return {
         ...r,
         managed,
+        canReopen: managed && r.status === "passed" && !blocks.some((b) => b.id === r.id),
         managers: managers
           .filter((m) => m.bankId === r.bankId)
           .map(({ id, fullName }) => ({ id, fullName })),
