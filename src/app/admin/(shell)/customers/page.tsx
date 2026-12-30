@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import Link from "next/link";
+import { CustomerNoteButton } from "@/components/customers/CustomerNoteButton";
 import { bankTag } from "@/components/customers/customerView";
 import { TopBar } from "@/components/shell/TopBar";
 import { Card } from "@/components/ui/Card";
@@ -180,9 +181,18 @@ export default async function CustomersPage({
       <main className="p-6">
         <FilterChips chips={chipsOf(f, schools, classes)} />
         <Card title="Hồ sơ học sinh" icon={<Users size={17} aria-hidden />} meta={`${total} hồ sơ`}>
-          <DataTable caption="Hồ sơ học sinh, trường, ngân hàng đã chọn và người kiểm">
+          <DataTable caption="Hồ sơ học sinh, trường, ngân hàng đã chọn, người kiểm và ghi chú">
             <TableHead
-              columns={["Ngày", "Họ tên", "Đơn vị", "Trường", "SĐT", "Ngân hàng", "Người kiểm"]}
+              columns={[
+                "Ngày",
+                "Họ tên",
+                "Đơn vị",
+                "Trường",
+                "SĐT",
+                "Ngân hàng",
+                "Người kiểm",
+                "Ghi chú",
+              ]}
             />
             <tbody>
               {rows.map((c) => (
@@ -206,10 +216,23 @@ export default async function CustomersPage({
                       <span className="text-text-3">Chưa kiểm</span>
                     )}
                   </td>
+                  <td>
+                    <div className="flex items-start gap-2">
+                      <CustomerNoteButton customerId={c.id} fullName={c.fullName} note={c.note} />
+                      {c.note && (
+                        <p
+                          title={c.note}
+                          className="line-clamp-2 w-48 pt-1.5 whitespace-pre-line wrap-anywhere"
+                        >
+                          {c.note}
+                        </p>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
               {!rows.length && (
-                <EmptyRow colSpan={7}>
+                <EmptyRow colSpan={8}>
                   {q || Object.keys(params).length
                     ? "Không có hồ sơ khớp bộ lọc."
                     : "Chưa có hồ sơ nào."}

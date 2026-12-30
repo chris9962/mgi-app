@@ -99,6 +99,7 @@ export type CustomerDetail = {
   parentPhone: string | null;
   address: string;
   dob: string | null;
+  note: string;
   status: CustomerStatus;
   schoolName: string;
   submittedAt: Date | null;
@@ -129,6 +130,7 @@ export async function getCustomerDetail(
       parentPhone: customers.parentPhone,
       address: customers.address,
       dob: customers.dob,
+      note: customers.note,
       status: customers.status,
       schoolName: schools.name,
       submittedAt: customers.submittedAt,
@@ -277,6 +279,7 @@ export async function getCustomerDetail(
     parentPhone: c.parentPhone,
     address: c.address,
     dob: c.dob,
+    note: c.note,
     status: c.status,
     schoolName: c.schoolName,
     submittedAt: c.submittedAt,
@@ -427,6 +430,29 @@ export async function writeCustomerInfo(
     tx,
     sent.filter((r) => named.some((n) => n.guideId === r.guideId)).map((r) => r.id),
   );
+}
+
+// Hồ sơ đã có voucher khoá thông tin học sinh, không khoá ghi chú.
+export async function saveCustomerNote(
+  actor: SessionUser,
+  id: string,
+  note: string,
+  ip: string | null,
+): Promise<{ ok: true } | Fail> {
+  return db.transaction(async (tx) => {
+    const locked = await lockCustomer(tx, actor, id);
+    if (!locked) return NOT_FOUND;
+    await tx.update(customers).set({ note }).where(eq(customers.id, id));
+    await writeAudit(tx, {
+      userId: actor.id,
+      action: "save_customer_note",
+      targetType: "customers",
+      targetId: id,
+      detail: { before: locked.customer.note, after: note },
+      ip,
+    });
+    return { ok: true as const };
+  });
 }
 
 export async function updateCustomerInfo(

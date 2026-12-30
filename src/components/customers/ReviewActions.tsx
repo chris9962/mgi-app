@@ -114,7 +114,19 @@ function ReplaceDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
   );
 }
 
-function NoteDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
+export function NoteDialog({
+  title,
+  label,
+  url,
+  note,
+  onClose,
+}: {
+  title: string;
+  label: string;
+  url: string;
+  note: string;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const id = useId();
   const [errors, setErrors] = useState<{ note?: string; form?: string }>({});
@@ -123,7 +135,7 @@ function NoteDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
-    const r = await apiSend("PUT", `/api/admin/customer-banks/${bank.id}/note`, {
+    const r = await apiSend("PUT", url, {
       note: String(new FormData(event.currentTarget).get("note") ?? ""),
     });
     setPending(false);
@@ -136,7 +148,7 @@ function NoteDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
   return (
     <Dialog
       open
-      title="Ghi chú nội bộ"
+      title={title}
       onClose={onClose}
       dismissible={!pending}
       footer={
@@ -151,13 +163,13 @@ function NoteDialog({ bank, onClose }: { bank: Bank; onClose: () => void }) {
       }
     >
       <form id="review-note" onSubmit={submit} noValidate className="flex flex-col gap-3.5 pb-1">
-        <Field id={id} label={`Ghi chú cho ${bank.name}`} error={errors.note}>
+        <Field id={id} label={label} error={errors.note}>
           <textarea
             id={id}
             name="note"
             rows={5}
             maxLength={1000}
-            defaultValue={bank.note}
+            defaultValue={note}
             data-autofocus
             aria-invalid={errors.note ? true : undefined}
             aria-describedby={errors.note ? `${id}-error` : undefined}
@@ -186,7 +198,15 @@ export function NoteButton({ bank }: { bank: Bank }) {
       >
         <Pencil size={15} aria-hidden />
       </button>
-      {open && <NoteDialog bank={bank} onClose={() => setOpen(false)} />}
+      {open && (
+        <NoteDialog
+          title="Ghi chú nội bộ"
+          label={`Ghi chú cho ${bank.name}`}
+          url={`/api/admin/customer-banks/${bank.id}/note`}
+          note={bank.note}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

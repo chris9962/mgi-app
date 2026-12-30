@@ -17,6 +17,7 @@ import {
   DeleteCustomerBankButton,
   DeleteCustomerButton,
 } from "@/components/customers/DeleteButtons";
+import { CustomerNoteButton } from "@/components/customers/CustomerNoteButton";
 import { GiftPaidButton } from "@/components/customers/GiftPaidButton";
 import { ReclaimBankButton } from "@/components/customers/ReclaimBankButton";
 import { ReopenBankButton } from "@/components/customers/ReopenBankButton";
@@ -573,6 +574,15 @@ export default async function CustomerPage({
             action={customerTag(c.status)}
           >
             <InfoList items={info} />
+            <section aria-label="Ghi chú" className="mt-4 flex flex-col gap-1.5">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                Ghi chú
+                <CustomerNoteButton customerId={c.id} fullName={c.fullName} note={c.note} />
+              </h3>
+              <p className="rounded-xl bg-panel px-3 py-2.5 text-sm whitespace-pre-line">
+                {c.note || muted("Chưa có ghi chú")}
+              </p>
+            </section>
             {(c.canEdit || canDelete) && (
               <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
                 {c.canEdit && (

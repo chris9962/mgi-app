@@ -47,6 +47,7 @@ export type CustomerListRow = {
   className: string;
   schoolName: string;
   phone: string;
+  note: string;
   status: CustomerStatus;
   submittedAt: Date | null;
   createdAt: Date;
@@ -144,6 +145,7 @@ const rowColumns = {
   className: customers.className,
   schoolName: schools.name,
   phone: customers.phone,
+  note: customers.note,
   status: customers.status,
   submittedAt: customers.submittedAt,
   createdAt: customers.createdAt,

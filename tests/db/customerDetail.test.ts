@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { cleanTestUsers, makeActor } from "./helpers";
+import { cleanTestUsers, fakeStore, makeActor } from "./helpers";
 import { insertCustomer, setupProgram, type Program } from "./fixtures";
 import { db } from "../../src/server/db/client";
 import {
@@ -17,8 +17,12 @@ import {
 import {
   getCustomerDetail,
   photoForView,
+  saveCustomerNote,
   updateCustomerInfo,
 } from "../../src/server/customerDetail";
+import { listCustomers } from "../../src/server/customerList";
+import { studentState } from "../../src/server/customers";
+import { parseCustomerFilters } from "../../src/lib/customerFilters";
 import { CustomerEditForm } from "../../src/lib/customerForm";
 import type { SessionUser } from "../../src/lib/types";
 
@@ -252,5 +256,53 @@ describe("sửa thông tin", () => {
       ok: false,
       status: 404,
     });
+  });
+});
+
+describe("ghi chú của hồ sơ", () => {
+  test("người xem được hồ sơ ghi và xoá được, kể cả hồ sơ đã có voucher; bảng, trang chi tiết và nhật ký có ghi chú, học sinh không thấy", async () => {
+    const c = await submitted("Detail Ghi Chú");
+    await db
+      .insert(vouchers)
+      .values({ customerId: c.id, code: `ZZTEST-${randomUUID().slice(0, 8)}` });
+    const inList = async () =>
+      (await listCustomers(staffA, parseCustomerFilters({ q: "Detail Ghi Chú" }), 1)).rows.find(
+        (r) => r.id === c.id,
+      )!.note;
+    expect(await inList()).toBe("");
+    expect(await saveCustomerNote(staffA, c.id, "Hẹn gọi lại\nthứ hai", "1.2.3.4")).toEqual({
+      ok: true,
+    });
+    expect(await inList()).toBe("Hẹn gọi lại\nthứ hai");
+    expect((await getCustomerDetail(staffA, c.id))!.note).toBe("Hẹn gọi lại\nthứ hai");
+    const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
+    expect(JSON.stringify(await studentState(row, undefined, fakeStore().store))).not.toContain(
+      "Hẹn gọi lại",
+    );
+    expect(await saveCustomerNote(staffA, c.id, "", null)).toEqual({ ok: true });
+    expect(await inList()).toBe("");
+    const logs = await db
+      .select({ userId: auditLog.userId, detail: auditLog.detail })
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "save_customer_note"), eq(auditLog.targetId, c.id)))
+      .orderBy(auditLog.id);
+    expect(logs).toEqual([
+      { userId: staffA.id, detail: { before: "", after: "Hẹn gọi lại\nthứ hai" } },
+      { userId: staffA.id, detail: { before: "Hẹn gọi lại\nthứ hai", after: "" } },
+    ]);
+  });
+
+  test("người không quản ngân hàng nào của hồ sơ trả 404, ghi chú không đổi", async () => {
+    const c = await submitted();
+    expect(await saveCustomerNote(staffNone, c.id, "x", null)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+    expect(await saveCustomerNote(staffA, randomUUID(), "x", null)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+    const [row] = await db.select().from(customers).where(eq(customers.id, c.id));
+    expect(row.note).toBe("");
   });
 });

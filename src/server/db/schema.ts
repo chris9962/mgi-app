@@ -387,6 +387,8 @@ export const customers = pgTable(
     // Học sinh không khai địa chỉ ở B1; nhân viên nhập lúc tặng bảo hiểm.
     address: text("address").notNull().default(""),
     dob: date("dob"),
+    // Ghi chú nội bộ của cả hồ sơ, học sinh không thấy; ghi chú của từng ngân hàng ở customer_banks.note.
+    note: text("note").notNull().default(""),
     status: customerStatus("status").notNull().default("new"),
     // Cột cũ, phiên đăng nhập nằm ở customer_sessions từ migration 0024; giữ để container cũ lùi được, lượt deploy sau mới xoá.
     tokenHash: text("token_hash").unique(),
